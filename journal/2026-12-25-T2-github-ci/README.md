@@ -10,6 +10,9 @@
   style (13 diffs with the default). Added `rustfmt.toml` with that one setting, which matches the code
   as written; only one call in `tests/model.rs` then needed `cargo fmt` (2+/4- lines). Chose this over
   reformatting all of F1's code to the default, to keep the diff small.
+- Spec review: dropped a job-wide `RUSTFLAGS=-D warnings` (it made the tests fail on warnings too,
+  which was not asked). Kept `rustfmt.toml` and the one-line reformat: without them `cargo fmt --check`
+  fails and the workflow cannot pass.
 - Ran all three commands locally: all pass. Parsed the workflow YAML: valid.
 
 ## What failed
