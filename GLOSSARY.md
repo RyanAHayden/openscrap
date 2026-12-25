@@ -34,3 +34,10 @@ _Said_: set, theme
 _On screen_: the folder name, e.g. Crafty Charm
 _In code_: gallery::GallerySet, GalleryCategory, scan_gallery
 _Avoid_: pack, collection, album
+
+**Project file**:
+The file a saved scrapbook is kept in: its pages and the objects on them, next to a folder of copied pictures
+_Said_: saved scrapbook, .sbm
+_On screen_: Save / Open (the scrapbook's name)
+_In code_: project::Document, src/project.rs
+_Avoid_: document file, save file
