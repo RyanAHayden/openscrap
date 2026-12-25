@@ -21,6 +21,9 @@ use egui::{
 
 use crate::features::{Extra, Extras, Highlight};
 use crate::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
+use crate::project::Document;
+use crate::project_model::ProjectPages;
+use std::path::{Path, PathBuf};
 
 /// The original's default selected-object outline (Preferences > Environment, "Selected"), RGBA.
 /// See `research/ui-colours.md`.
@@ -230,9 +233,128 @@ pub struct Editor {
     redo: Vec<Page>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
+    /// The project file open in the editor, when one is.
+    project: Option<OpenProject>,
+}
+
+/// A project file open in the editor: its pages, the folder it is kept in, and which page is shown.
+#[derive(Debug, Clone)]
+struct OpenProject {
+    /// The project's pages. The shown page lives in [`Editor::page`] while it is shown, so its
+    /// entry here is out of date until the page is switched or [`Editor::project`] is asked.
+    pages: ProjectPages,
+    /// The folder that holds the project file and its `Resources`.
+    folder: Option<PathBuf>,
+    /// The index of the page shown.
+    current: usize,
+    /// Each page's Undo, Redo and extras marks, kept while another page is shown.
+    kept: Vec<PageState>,
+}
+
+/// What the editor keeps for a page that is not shown.
+#[derive(Debug, Clone, Default)]
+struct PageState {
+    undo: Vec<Page>,
+    redo: Vec<Page>,
+    uses: Vec<(ItemId, Extra)>,
 }
 
 impl Editor {
+    /// An editor on a project file's first page, nothing selected. The file's folder is where its
+    /// pictures are looked for (its `Resources`).
+    pub fn open(path: &Path, extras: Extras) -> Result<Editor, String> {
+        let document = Document::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let folder = path.parent().map(Path::to_path_buf);
+        Editor::from_project(ProjectPages::load(&document), folder, extras)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    /// An editor on a project's first page, nothing selected. `folder` is the folder that holds
+    /// the project file, when there is one. A project with no pages cannot be shown.
+    pub fn from_project(
+        pages: ProjectPages,
+        folder: Option<PathBuf>,
+        extras: Extras,
+    ) -> Result<Editor, String> {
+        let Some(first) = pages.pages.first() else {
+            return Err("the project has no pages".to_string());
+        };
+        let mut editor = Editor::new(first.page.clone(), extras);
+        let kept = vec![PageState::default(); pages.pages.len()];
+        editor.project = Some(OpenProject { pages, folder, current: 0, kept });
+        Ok(editor)
+    }
+
+    /// The project open in the editor, with the shown page's edits in it; `None` on a lone page.
+    pub fn project(&self) -> Option<ProjectPages> {
+        let open = self.project.as_ref()?;
+        let mut pages = open.pages.clone();
+        pages.pages[open.current].page = self.page.clone();
+        Some(pages)
+    }
+
+    /// The folder that holds the open project file, when there is one.
+    pub fn folder(&self) -> Option<&Path> {
+        self.project.as_ref()?.folder.as_deref()
+    }
+
+    /// How many pages there are to switch between: the project's pages, or 1 on a lone page.
+    pub fn page_count(&self) -> usize {
+        self.project.as_ref().map_or(1, |p| p.pages.pages.len())
+    }
+
+    /// The index of the page shown, from 0.
+    pub fn page_index(&self) -> usize {
+        self.project.as_ref().map_or(0, |p| p.current)
+    }
+
+    /// A page's tab text ("Page 1"), as the project names it.
+    pub fn page_name(&self, index: usize) -> Option<String> {
+        match &self.project {
+            Some(p) => p.pages.pages.get(index).map(|lp| lp.name().to_string()),
+            None => (index == 0).then(|| "Page 1".to_string()),
+        }
+    }
+
+    /// Show another page of the project. The shown page's edits, Undo and Redo are kept for when
+    /// it is shown again; the selection is cleared. Returns false when there is no such page.
+    pub fn show_page(&mut self, index: usize) -> bool {
+        let Some(open) = self.project.as_mut() else { return index == 0 };
+        if index >= open.pages.pages.len() {
+            return false;
+        }
+        if index == open.current {
+            return true;
+        }
+        let leaving = open.current;
+        open.pages.pages[leaving].page =
+            std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
+        open.kept[leaving] = PageState {
+            undo: std::mem::take(&mut self.undo),
+            redo: std::mem::take(&mut self.redo),
+            uses: std::mem::take(&mut self.uses),
+        };
+        let shown = std::mem::take(&mut open.kept[index]);
+        (self.undo, self.redo, self.uses) = (shown.undo, shown.redo, shown.uses);
+        open.current = index;
+        self.selected = None;
+        self.gesture = None;
+        self.before_gesture = None;
+        true
+    }
+
+    /// Show the next page (Page Down). Returns false on the last page.
+    pub fn next_page(&mut self) -> bool {
+        let next = self.page_index() + 1;
+        next < self.page_count() && self.show_page(next)
+    }
+
+    /// Show the previous page (Page Up). Returns false on the first page.
+    pub fn previous_page(&mut self) -> bool {
+        let i = self.page_index();
+        i > 0 && self.show_page(i - 1)
+    }
+
     /// An editor on this page, nothing selected.
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
@@ -246,6 +368,7 @@ impl Editor {
             undo: Vec::new(),
             redo: Vec::new(),
             origin: Pos2::ZERO,
+            project: None,
         }
     }
 
@@ -432,6 +555,9 @@ impl Editor {
 
     /// Draw the editor into this UI and handle clicks and drags on the page.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        if self.project.is_some() {
+            self.page_tabs(ui);
+        }
         let full = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(full, Sense::click_and_drag());
         let painter = ui.painter_at(full);
@@ -529,11 +655,40 @@ impl Editor {
         corners(p).map(|c| self.to_screen(c))
     }
 
-    /// Ctrl+Z undoes, Ctrl+Y (or Ctrl+Shift+Z) redoes, as in the original's Edit menu.
+    /// The page tabs above the page, one per page of the project, named as the project names
+    /// them ("Page 1", "Page 2"...), as in the original. A click on a tab shows its page.
+    fn page_tabs(&mut self, ui: &mut egui::Ui) {
+        let mut pick = None;
+        ui.horizontal(|ui| {
+            for i in 0..self.page_count() {
+                let name = self.page_name(i).unwrap_or_default();
+                if ui.selectable_label(i == self.page_index(), name).clicked() {
+                    pick = Some(i);
+                }
+            }
+        });
+        if let Some(i) = pick {
+            self.show_page(i);
+        }
+    }
+
+    /// Ctrl+Z undoes, Ctrl+Y (or Ctrl+Shift+Z) redoes, as in the original's Edit menu; Page Up
+    /// and Page Down show the previous and next page, as in its Page menu.
     fn handle_keys(&mut self, ctx: &egui::Context) {
-        // A focused widget (a text field) keeps its own undo.
-        if ctx.memory(|m| m.focused().is_some()) {
+        // A text field being typed in keeps its own keys (and its own undo).
+        if ctx.egui_wants_keyboard_input() {
             return;
+        }
+        let (previous, next) = ctx.input_mut(|i| {
+            let previous = i.consume_key(egui::Modifiers::NONE, egui::Key::PageUp);
+            let next = i.consume_key(egui::Modifiers::NONE, egui::Key::PageDown);
+            (previous, next)
+        });
+        if previous {
+            self.previous_page();
+        }
+        if next {
+            self.next_page();
         }
         let (undo, redo) = ctx.input_mut(|i| {
             let redo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
