@@ -18,7 +18,9 @@
 //!   [`ItemKind::Embellishment`].
 //! - Captions, journal text and ribbon text become [`ItemKind::Text`]: the words,
 //!   the font family, the size in points (the file's font height is in page
-//!   pixels) and the fill's first colour. Which of the three it was is kept aside.
+//!   pixels), the fill's first colour and which of the three it is
+//!   ([`TextKind`]). New text of each kind is saved as the original writes a
+//!   caption, journal text or ribbon text it adds itself.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
 //! - Groups are not page-model items: their members are laid out flat on the page,
@@ -38,11 +40,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use crate::model::{self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem};
+use crate::model::{
+    self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem, TextKind,
+};
 use crate::project::{
-    AdjustColor, Document, Eraser, Fill, Font, HexColour, Image, InteractiveRectangle, JournalText,
-    Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings, Segments, Shadow,
-    Transforms,
+    AdjustColor, Caption, Document, Eraser, Fill, Font, HexColour, Image, InteractiveRectangle,
+    JournalText, Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings,
+    RibbonText, Segments, Shadow, SmoothedLine, Transforms,
 };
 
 /// Points per inch, for font sizes.
@@ -360,27 +364,28 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&p.rectangle.points, dpi)))
         }
         ObjectBody::Caption(c) => {
-            let kind = text_kind(&c.text, &c.font, &c.fill, dpi);
+            let kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, dpi);
             Some((kind, corners_placement(&caption_corners(c), dpi)))
         }
         ObjectBody::JournalText(j) => {
-            let kind = text_kind(&j.text, &j.font, &j.fill, dpi);
+            let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, dpi);
             Some((kind, corners_placement(&j.rectangle.points, dpi)))
         }
         ObjectBody::RibbonText(r) => {
-            let kind = text_kind(&r.text, &r.font, &r.fill, dpi);
+            let kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
             Some((kind, bounds_placement(&r.curve.points, dpi)))
         }
         ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
     }
 }
 
-fn text_kind(text: &str, font: &Font, fill: &Fill, dpi: f64) -> ItemKind {
+fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> ItemKind {
     ItemKind::Text(TextItem {
         text: text.to_string(),
         font: font.typeface.clone(),
         point_size: font.height.abs() / dpi * POINTS_PER_INCH,
         colour: fill.color_one.rgba().unwrap_or(Rgba::BLACK),
+        kind,
     })
 }
 
@@ -547,14 +552,15 @@ impl Saver<'_> {
     }
 }
 
-/// Whether two kinds save as the same kind of object (a picture, or text).
+/// Whether two kinds save as the same kind of object (a picture, or the same
+/// kind of text: a caption that becomes ribbon text is a new object).
 fn same_family(a: &ItemKind, b: &ItemKind) -> bool {
-    let picture = |k: &ItemKind| match k {
-        ItemKind::Text(_) => Some(false),
+    let family = |k: &ItemKind| match k {
+        ItemKind::Text(t) => Some(Some(t.kind)),
         ItemKind::Paper { paper: Paper::Solid(_) } => None,
-        _ => Some(true),
+        _ => Some(None),
     };
-    picture(a).is_some() && picture(a) == picture(b)
+    family(a).is_some() && family(a) == family(b)
 }
 
 /// Write what changed in the item's content into its object.
@@ -838,6 +844,12 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
         1.0
     };
     let (prefix, body) = match &item.kind {
+        ItemKind::Text(t) if t.kind == TextKind::Caption => {
+            ("Caption", new_caption(t, item.placement, points, dpi))
+        }
+        ItemKind::Text(t) if t.kind == TextKind::Ribbon => {
+            ("Ribbon Text", new_ribbon_text(t, &points, dpi))
+        }
         ItemKind::Text(t) => {
             let rectangle = InteractiveRectangle {
                 points,
@@ -848,29 +860,13 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
             let body = ObjectBody::JournalText(JournalText {
                 shadow: Shadow::default_with(false),
                 text: t.text.clone(),
-                fill: Fill {
-                    color_one: HexColour::from_rgba(t.colour),
-                    color_two: HexColour("0000ffff".into()),
-                    fill_style: 0,
-                    pattern_image: String::new(),
-                    transforms: Transforms::identity("00000000", 0.0, 0.0),
-                },
-                outline: Outline {
-                    color: HexColour("ff99ccff".into()),
-                    thickness: 0.05,
-                    visible: false,
-                },
+                fill: new_text_fill(t),
+                outline: new_text_outline(),
                 align: 0.0,
                 character_spacing: 1.0,
                 line_spacing: 1.2,
                 rectangle,
-                font: Font {
-                    typeface: t.font.clone(),
-                    height: font_height(t.point_size, dpi),
-                    width: 0.0,
-                    weight: 400,
-                    charset: Some(1),
-                },
+                font: new_text_font(t, 400, dpi),
             });
             ("Journal Text", body)
         }
@@ -925,5 +921,116 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
         global_shadow_enabled: true,
         body,
         extra: Vec::new(),
+    })
+}
+
+/// A new text object's fill: solid, in the item's colour; the second colour is
+/// the original's default blue (used only by a colour blend).
+fn new_text_fill(t: &TextItem) -> Fill {
+    Fill {
+        color_one: HexColour::from_rgba(t.colour),
+        color_two: HexColour("0000ffff".into()),
+        fill_style: 0,
+        pattern_image: String::new(),
+        transforms: Transforms::identity("00000000", 0.0, 0.0),
+    }
+}
+
+/// A new text object's outline: the original's default, hidden.
+fn new_text_outline() -> Outline {
+    Outline { color: HexColour("ff99ccff".into()), thickness: 0.05, visible: false }
+}
+
+fn new_text_font(t: &TextItem, weight: i32, dpi: f64) -> Font {
+    Font {
+        typeface: t.font.clone(),
+        height: font_height(t.point_size, dpi),
+        width: 0.0,
+        weight,
+        charset: Some(1),
+    }
+}
+
+/// The font height every caption gets in the original (its caption dialog has
+/// no size), and the line height and baseline shift it writes for it with the
+/// default font. Checked in F15 against a caption added in the original.
+const CAPTION_FONT_HEIGHT: f64 = 100.0;
+const CAPTION_BASEHEIGHT: f64 = 96.0;
+const CAPTION_Y_FONT_ADJUSTMENT: f64 = 23.0;
+
+/// A line of a caption or ribbon curve, as the original writes it.
+fn new_line(points: Vec<Point>) -> SmoothedLine {
+    SmoothedLine {
+        closed: false,
+        points,
+        handles: Vec::new(),
+        segments: Segments { closed: None, children: Vec::new() },
+        smoothness: 1.0,
+    }
+}
+
+/// A new caption: its box's top and bottom edges are the two lines the text is
+/// stretched between, as the original makes one (Caption, then OK).
+///
+/// The original measures the text for `TextWidth` and `Baseheight`; openscrap
+/// does not, so it writes the box's width in whole pixels (what the original's
+/// own new caption has, as its box is the measured text) and the default font's
+/// line height, scaled with the font height.
+fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64) -> ObjectBody {
+    let font = new_text_font(t, 700, dpi);
+    let scale = font.height / CAPTION_FONT_HEIGHT;
+    // The original's caption aspect is that of its written corners
+    // (953.9999999999999 / 96 gave 9.937499999999998, not 9.9375).
+    let mut settings = RectangleSettings { aspect_ratio: 1.0, maintain_aspect_ratio: None };
+    set_aspect(&mut settings, &corners);
+    let (top, bottom) = match corners.as_slice() {
+        [a, b, c, d] => (vec![*a, *b], vec![*d, *c]),
+        _ => (Vec::new(), Vec::new()),
+    };
+    ObjectBody::Caption(Caption {
+        shadow: Shadow::default_with(false),
+        fill: new_text_fill(t),
+        outline: new_text_outline(),
+        text: t.text.clone(),
+        spacing: 1.0,
+        dist_below_path: 0.0,
+        y_font_adjustment: (CAPTION_Y_FONT_ADJUSTMENT * scale).round(),
+        baseheight: (CAPTION_BASEHEIGHT * scale).round(),
+        text_width: (placement.size.width * dpi).round(),
+        rectangle_mode: 1,
+        stretch_text_to_fit: true,
+        preserve_x_scale: true,
+        font,
+        top: new_line(top),
+        bottom: new_line(bottom),
+        handles: Vec::new(),
+        segments: Segments { closed: Some(true), children: Vec::new() },
+        settings,
+    })
+}
+
+/// New ribbon text: an arch across the item's box, from its bottom-left corner
+/// up to the middle of its top edge and down to its bottom-right corner, the
+/// shape the original gives new ribbon text (Ribbon Text, then OK).
+fn new_ribbon_text(t: &TextItem, corners: &[Point], dpi: f64) -> ObjectBody {
+    let curve = match corners {
+        [a, b, c, d] => {
+            let top = Point { x: as_written((a.x + b.x) / 2.0), y: as_written((a.y + b.y) / 2.0) };
+            vec![*d, top, *c]
+        }
+        _ => Vec::new(),
+    };
+    ObjectBody::RibbonText(RibbonText {
+        shadow: Shadow::default_with(false),
+        fill: new_text_fill(t),
+        outline: new_text_outline(),
+        text: t.text.clone(),
+        spacing: 1.0,
+        dist_below_path: -3.0,
+        y_font_adjustment: 0.0,
+        prevent_overlapping: false,
+        overlap_mode: 0,
+        font: new_text_font(t, 400, dpi),
+        curve: new_line(curve),
     })
 }

@@ -110,6 +110,18 @@ pub enum ItemKind {
     Text(TextItem),
 }
 
+/// Which of the original's three kinds of text a text box is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextKind {
+    /// A Caption: one line, stretched to fill its box (bold by default).
+    Caption,
+    /// Journal Text: lines that wrap inside the box.
+    #[default]
+    Journal,
+    /// Ribbon Text: one line along a curve, an arch by default.
+    Ribbon,
+}
+
 /// A text box's words and how they look.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextItem {
@@ -119,11 +131,32 @@ pub struct TextItem {
     /// Font size, in points.
     pub point_size: f64,
     pub colour: Rgba,
+    /// Caption, journal text or ribbon text.
+    pub kind: TextKind,
 }
 
 impl TextItem {
+    /// Journal text with these words, font and size.
     pub fn new(text: impl Into<String>, font: impl Into<String>, point_size: f64) -> Self {
-        Self { text: text.into(), font: font.into(), point_size, colour: Rgba::BLACK }
+        Self {
+            text: text.into(),
+            font: font.into(),
+            point_size,
+            colour: Rgba::BLACK,
+            kind: TextKind::Journal,
+        }
+    }
+
+    /// A caption with these words, in the default font at the size the
+    /// original gives every caption (36 pt: its caption dialog has no size).
+    pub fn caption(text: impl Into<String>) -> Self {
+        Self { kind: TextKind::Caption, ..Self::new(text, "", 36.0) }
+    }
+
+    /// Ribbon text with these words, in the default font at the original's
+    /// default size (24 pt).
+    pub fn ribbon(text: impl Into<String>) -> Self {
+        Self { kind: TextKind::Ribbon, ..Self::new(text, "", 24.0) }
     }
 }
 
