@@ -95,13 +95,42 @@ python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `c
 - A new scrapbook defaults to the name "My Scrapbook" and asks "Confirm Overwrite" if one with that name exists. The
   welcome dialog's close button asks "Do you really want to close this program?".
 
+## Same checks on Windows (T29)
+
+Run on the Windows VM (Server 2025, 1280x800), same exe as the Wine install (sha256 `19f542a8…fa35c65` for both),
+same test projects (`context/dumps/t24/`). Box texts were read with `GetWindowText` on the box's controls, so
+they are exact, not read off a picture. Screenshots, the saved project and the driver script are in
+`context/screenshots/t29/` (git-ignored).
+
+- **Load of 251 pages: same as Wine.** Box "Page Limit Reached", information icon, one OK. Its text is **one string**:
+  `This edition of Scrapbook MAX! is limited to 250 pages. 1 pages were not loaded.` followed by a CR LF. There is no
+  line break after "pages."; the box wraps the text to its width (on Windows the wrap fell after "250 pages. 1"). So
+  the "second line" seen under Wine is word wrap, not part of the text. After OK, Page > Duplicate gives "Cannot
+  Duplicate Page" / "Scrapbook MAX! is limited to 250 pages.", so the project holds 250 pages.
+- **Page > Import of 1 page at 250 pages: same as Wine.** Dialog title "Import Page" (the "Select Page(s)" tab inside
+  it). OK gives "Warning" / `Warning the maximum number of pages has been reached`, then "Notice" / `An error occured
+  when importing the page.` The skinned OK button of the Import Page dialog ignores a `BM_CLICK` message; it needs a
+  real mouse click.
+- **Page > Import of 2 pages at 249 pages: same as Wine.** "Warning" / `Warning the maximum number of pages has been
+  reached`, then "Warning" / `Warning, not all pages could be added to your scrapbook.` Undo became enabled. The last
+  tab is the first chosen page; Save As then wrote 250 `<Page>` elements, the last named `two Page 1`.
+- **Name of an imported page: "<source project name> <page name>"**, on both. Source project "two" gives
+  `two Page 1`; source "My Scrapbook" gives `My Scrapbook Page 1` (checked on Windows, last tab). The Wine run's
+  "Copy of My Scrapbook Page 1" is the same rule: its source project was named "Copy of My Scrapbook" (that project is
+  in the Wine prefix). No "Copy of" is added by the import.
+- **After an import, File > Save is greyed out** (Windows): the import does not mark the project as changed, though
+  Undo is enabled. Only Save As saved it. Not looked at under Wine.
+
 ## Not verified
 
 - Load and import messages (T24): only one size each was tried (251 pages on load, so "1 pages"; 1 page at 250 and 2
   at 249 on import). A project of 300 pages, or an import of pages with objects, was not tried. Whether the strings
   for the import messages come from the string table or are hard-coded was not looked up in the exe. The page dropped
   on load was not checked to be the last one by content (all 251 pages were blank; only the tab names show it).
-  Wine only, not Windows.
+  All three paths were run again on Windows by T29, with the same results (see above).
+- T29 on Windows: the last tab after loading 251 pages was not read (the Duplicate box shows the count is 250, not
+  which page was dropped). Whether Save stays greyed after an import under Wine was not tried. Only one Windows build
+  (Server 2025) was used; no older Windows (7, 10) of the app's own era.
 - Whether the save runs through the same PNG path for text, photos or groups: only an embellishment was tried.
 - The PNG's size rule (400x398 against about 290 px on screen) was not explained; not compared with the object's
   stored size.
