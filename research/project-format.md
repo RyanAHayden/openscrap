@@ -19,8 +19,14 @@ Each sample adds one thing to the one before (so the diff of two neighbours is t
 | `s-embel` | 8505 B | Embellishment `Crafty Charm 012` (Crafty Charm theme) |
 
 Extra: `s-embel` saved again after dragging the embellishment, to see how a move is stored (see "Coordinates").
-The journal text and ribbon text were not saved here (the dialog's OK button was off screen); their XML comes from the Crafty Charm
-template and from the exe.
+
+R12 added three more projects, saved by the original (dumps in `context/dumps/r12/`, task R12; the first five are R2's):
+
+| Sample | What it holds |
+|---|---|
+| `r12-text` | Caption `Hello & <b> "q" caf` (typed with `& < > "`), Journal Text `Journal one & two` centred, Ribbon Text `Ribbon <r>` |
+| `r12-pic` | Photo with a shape mask (`photoshape-0005`) from a file named `café.jpg`; a flipped, cropped and rotated photo; both in a Group; a second `test-photo.jpg` from another folder (name clash), Locked |
+| `r12-pages` | Page 1 at 30 x 20 cm, 78.74 px/cm, tiled background picture; page 2 named `A&B p` in pixels, untiled background at 50% transparency; a Caption with Color Blend fill, shadow, outline and Pin; a right-aligned Journal Text; a music track, Random order |
 
 ## Container: the project folder
 
@@ -28,13 +34,22 @@ template and from the exe.
 <Projects>\<name>\
   <name>.sbm              the project (XML)
   thumbnail.dat           JPEG 136x136, project picture for the Open dialog (not read back for the document)
-  Pages\page.ptn          JPEG 136x136, thumbnail of page 1 (created on a save after the first; one file per page, naming past page 1 not seen)
-  Resources\AutoPlay\Images\   a COPY of every picture the pages use (paper, photo, embellishment), plus an empty Resized\ folder
-  Resources\AutoPlay\Audio\    copies of background music (not exercised)
+  Pages\page.ptn          JPEG 136x136, thumbnail of page 1; page 2 is Pages\page_1.ptn, page 3 would be page_2.ptn (R12: seen for 2 pages)
+  Resources\AutoPlay\Images\   a COPY of every picture the pages use (paper, photo, embellishment, shape, page background), plus a Resized\ folder
+                               (empty for objects; a page background also gets a copy in Resized\)
+  Resources\AutoPlay\Audio\    a copy of each background music track (R12: seen, `Court Composer (short).ogg`)
 ```
 
 - Every file added to a page is **copied** into `Resources\AutoPlay\Images\` by its file name only (`brick-001.jpg`, `test-photo.jpg`,
-  `Crafty Charm 012.png`; the file's own date is kept). Name clashes were not tried (see Not verified).
+  `Crafty Charm 012.png`; the file's own date is kept). Gallery shapes (`photoshape-0005.png`) and page backgrounds
+  (`Crafty Charm Bkgd 01.jpg`) are copied the same way.
+- **Name clash** (R12): a second, different file with the same name (`clash\test-photo.jpg` after `Documents\test-photo.jpg`) is stored as
+  `test-photo_1.jpg` and the object's `File` says `AutoPlay\Images\test-photo_1.jpg`. The first copy is untouched. (A third clash would
+  presumably be `_2`; not tried.) Importing the very same file twice was not tried either.
+- A picture whose file name has a non-ASCII letter (`café.jpg`) is copied under that name (UTF-8 on disk under Wine). In the `.sbm` the name is
+  the single Latin-1 byte `E9`, not UTF-8 and not an entity: `AutoPlay\Images\caf<E9>.jpg`.
+- Clearing a page's "Background image" tick keeps `ImageFile` and `ImageAlpha` in the XML and keeps the copied file in `Resources`; nothing was
+  deleted by that. Which files the app deletes when an object that uses one is removed: not tried (see Open questions).
 - The New dialog writes the folder at once; a second project of the same name asks to overwrite.
 - **Save As copies the folder, and the copies share the page-1 picture path of the old name** (see `Thumbnail` below).
   Resource copies made in one project showed up in the other projects of the same session (the app writes the whole resource set again).
@@ -53,7 +68,12 @@ template and from the exe.
   Float noise like `399.9999999999999` is real data (rotation maths); a reader must accept any float text, a writer need not copy it.
 - Booleans: `0` / `1`.
 - Colours: 8 hex digits **RRGGBBAA**, lowercase (`ffffffff` white opaque, `000000bf` black 75%).
-- Text content (`Text`, captions) escaping and non-Latin-1 characters were **not tested** (see Not verified).
+- Escaping (R12, seen in `r12-text` and `r12-pages`): in **attribute values** `&` `<` `>` `"` are written `&amp;` `&lt;` `&gt;` `&quot;`
+  (caption `Text="Hello &amp; &lt;b&gt; &quot;q&quot; caf"`, page `Name="A&amp;B p"`). In **element text** `&` is `&amp;`
+  (`<Text>Journal one &amp; two</Text>`); `<` `>` `"` in element text were not typed there, so unknown (a reader should accept all five
+  entities, plus numeric ones). Apostrophe was not tried. The Page name box refuses `\ / : * ? " < > |` with a message; `&` is allowed.
+- Characters above U+00FF cannot be stored in this encoding; what the app writes for them was **not tried** (could not type one, see Not verified).
+  A Latin-1 letter in a file name is written as one raw Latin-1 byte (see "Container").
 
 ### Byte account of `s-blank.sbm` (1324 bytes, all accounted for)
 
@@ -87,7 +107,9 @@ DocumentData
   IRProductName         text, "Scrapbook MAX! 2.0"
   ProductType           text, "Commercial"
   ProjectInfo
-    AudioBGMusic        ShuffleMode (0/1), Tracks (empty in samples; track element shape not seen)
+    AudioBGMusic        ShuffleMode (0 Sequential, 1 Random), Tracks: one `<Track>AutoPlay\Audio\<file>.ogg</Track>` per track
+                        (path relative to Resources\, R12; set in Publish To > Slideshow > Music... and saved with the project even
+                        when the Slideshow dialog is cancelled; `PublishLocations` stayed empty)
     TemplateName        absolute Windows path of the .sm2t the project started from (the Blank theme gives the Blank Scrapbook path)
     Tags                comma list; a template writes lowercase <tags/>: accept both
   PublishLocations      six path elements (see above); empty until the user publishes
@@ -98,14 +120,23 @@ DocumentData
 
 ### `<Page Name Width Height Thumbnail>`
 
-- `Name`: tab text ("Page 1"). `Width`, `Height`: **pixels** (1600 = 8 in x 200 dpi). `<PageSizeData>` repeats the size in inches plus
-  `Resolution` (dpi). Pixels = inches x dpi (checked for 8x8 at 200: 1600). `ResolutionUnit` was 0 and `HeightWidthUnit` 1 in
-  every sample (meaning, probably dpi and inches, **not verified**: only one page size was saved).
+- `Name`: tab text ("Page 1"); a second page asks for a name (default "Page 2") and is added with the same size as the previous page.
+  `Width`, `Height`: **pixels** (1600 = 8 in x 200 dpi). `<PageSizeData>` repeats the size in the chosen unit plus `Resolution`.
+- Units (R12, Page > Settings > Size): `HeightWidthUnit` **0 = pixels, 1 = inches, 2 = centimeters**; `ResolutionUnit` **0 = pixels/inch,
+  1 = pixels/centimeter**. `Height`/`Width` inside `PageSizeData` are in that unit (`%f`). Samples: 8 x 8 in at 200 (units 1/0, 1600 px);
+  30 x 20 cm at 78.74 px/cm (units 2/1) gave `Width="2362" Height="1575"` (30 x 78.74 = 2362.2, truncated); the same page switched to
+  Pixels wrote `Height 1575.000000`, `Width 2362.000000`, `HeightWidthUnit 0` and kept `Resolution 78.74`, `ResolutionUnit 1`.
+  Non-square pages work (30 x 20). Changing the size does not change `Resolution` when only the unit of the size changes.
 - `Thumbnail`: **absolute** path to `Pages\page.ptn`. Empty on the first save of a new project; filled on later saves. After Save As
   it can still name the *old* project's folder (seen: `s-paper` pointed into `s-blank\Pages\`). A reader must ignore it and use
   `<project folder>\Pages\page.ptn`; a writer should write it empty or correct.
-- `<Background Color ShowImage TileImage ImageFile ImageAlpha>`: page colour RRGGBBAA, optional background picture (not exercised;
-  `ImageFile` is presumably relative like object files), tile flag, alpha 0-255.
+- `<Background Color ShowImage TileImage ImageFile ImageAlpha>`: page colour RRGGBBAA, optional background picture (R12: seen),
+  tile flag, alpha 0-255. With the picture on: `ShowImage="1"`, `ImageFile="AutoPlay\Images\Crafty Charm Bkgd 01.jpg"` (relative to
+  `Resources\`, like object files). `TileImage="1"` repeats the picture at its own size (confirmed on screen); untiled it is stretched to the
+  page. The dialog's Transparency 50 wrote `ImageAlpha="127"` (255 = opaque; 255 x (1 - 50/100) = 127.5, cut to 127). Unticking the picture
+  sets `ShowImage="0"` but leaves `ImageFile`/`ImageAlpha` as they were.
+- Several pages: one `<Page>` after the other, in tab order, each with its own `PageSizeData`, `Background`, `GlobalShadow` and objects
+  (R12, two pages). A page's `Thumbnail` is the absolute path of its `Pages\page.ptn` (page 2: `page_1.ptn`).
 - `<GlobalShadow Enabled Angle Distance BlurRadius Color>`: the page-wide shadow that objects with `GlobalShadowEnabled="1"` use.
   Defaults: enabled, angle `7.06858347057703` (= 2.25 pi: radians, 405 degrees = 45), distance 10 px, blur 8 px, colour `000000bf`.
 - Then `<Object>` elements, **first in file = back, last = front** (confirmed on screen: later objects draw over earlier ones).
@@ -123,7 +154,7 @@ counter: `Paper Scrap1`, `Photo1`, `Caption1`, `Embellishment1`, `Journal Text1`
 | 2 | paragraph object | Journal Text (wrapped paragraph in a box) | Crafty Charm template |
 | 3 | image object | Photo, Paper Scrap, Embellishment (told apart by `Image Type`) | `s-paper`, `s-photo`, `s-embel`, templates |
 | 6 | ribbon text object | Ribbon Text (text on a curve) | Crafty Charm template |
-| 30 | group object | Group of objects | **ctor only, no sample** (children layout unknown) |
+| 30 | group object | Group of objects | `r12-pic` (see "Group") |
 
 Types 4, 5 and others were not found (not used by any saved sample; the exe may keep them for retired object kinds).
 
@@ -131,7 +162,10 @@ Child elements common to all objects, in this order: `<Shadow>` first. Then the 
 journal) `<InteractiveRectangle>`.
 
 - `<Shadow Enabled Angle Distance BlurRadius Color>`: the object's own shadow, same fields as `GlobalShadow`. `Enabled="0"` in all
-  new objects here; the page-wide one is used while `GlobalShadowEnabled="1"` (exact interplay: **not verified**).
+  new objects here; ticking "Shadow" in the caption dialog wrote `Enabled="1"` with the same default angle/distance/blur/colour
+  (R12). `GlobalShadowEnabled` stayed `1` either way; exact interplay of the two: **not verified**.
+- `Locked` and `Pinned` (R12): Edit > Lock wrote `Locked="1"` on that object; Edit > Pin wrote `Pinned="1"`. Everything else on the object
+  was unchanged. A locked object is skipped by Select All, so it is not pulled into a Group made from a Select All.
 
 #### Picture objects (Type 3)
 
@@ -150,8 +184,27 @@ journal) `<InteractiveRectangle>`.
 - `Alpha`: 0-255 opacity (255 = opaque; the dialog's Transparency 0 slider gives 255). `ApplyShape/InvertShape/ShapeFile` mask (shape from
   Gallery > Shapes), `ApplyEraser/InvertEraser/EraserFile` an erase mask (new in 2.0.7 compared with the template, which has no eraser fields).
 - `ImageTransforms`: `SourceWidth/SourceHeight` are the picture's own pixel size (100x100 paper, 300x200 photo, 400x390 embellishment).
-  Identity matrix `sx=1 shy=0 shx=0 sy=1 tx=0 ty=0` and Zoom 1, offsets 0, scale 1 in every sample; they change on crop, zoom
-  and pan (not exercised here). Matrix attribute meaning follows the usual 2D affine order (sx, shy, shx, sy, tx, ty), as the names say.
+  Identity matrix `sx=1 shy=0 shx=0 sy=1 tx=0 ty=0` and Zoom 1, offsets 0, scale 1 in every sample before R12. Matrix attribute meaning
+  follows the usual 2D affine order (sx, shy, shx, sy, tx, ty), as the names say.
+- **Flip** (R12, Effects > Flip Horizontal): `ImageTransforms FlipX="1"` and the `Preadjust` matrix becomes `sx="-1" shy="-0" shx="0" sy="1"
+  tx="<SourceWidth>" ty="0"` (300 for a 300-wide picture): the flip is mirrored about the picture's own width. Note the text `-0`.
+- **Crop** (R12, Crop button in the Photo dialog, one corner dragged in): the corner points of the object become the new frame and
+  `CropTransform ScaleX/ScaleY` plus its `Matrix` (`sx`, `sy` = the scale, `tx`/`ty` an offset in source pixels) change, e.g.
+  `ScaleX="0.7762863534675546" ScaleY="0.7762863534675616"`, `Matrix sx=0.7762863534675617 sy=0.7762863534675616 tx=67.11409395973149 ty=0`.
+  The frame was 233 x 155 px against a 300 x 200 source (ratio 0.776 = the scale), aspect ratio still 1.5 (Keep aspect on). How `tx` relates to
+  the amount cut off was not worked out from one sample: a reader needs crop-with-offset samples to be sure. `Preadjust` (Zoom, Offset) stayed
+  at defaults.
+- **Rotation** (R12): there is no angle field. Rotating by dragging just outside a corner handle only moves the four
+  `InteractiveRectangle` points: they stay in the order top-left, top-right, bottom-right, bottom-left **of the unrotated frame**.
+  Sample: `(-22.53,61.15) (185.11,-44.32) (255.42,94.11) (47.78,199.57)`; the top edge runs by (207.6, -105.5), so the angle is
+  `atan2(dy, dx) = -26.9 degrees` in page coordinates (y down), which on screen is **counter-clockwise** (the picture visibly tilted up to the
+  right). So: angle (clockwise positive on screen) = `atan2(P2.y - P1.y, P2.x - P1.x)`. Points may lie outside the page (negative x, y).
+  Size = distance between corners (233 x 155 here); no rounding to the page grid.
+- **Shape mask** (R12, "Custom shape" > Select...): `ApplyShape="1"`, `ShapeFile="AutoPlay\Images\photoshape-0005.png"` (the Gallery file, copied
+  into `Resources`), and `ShapeTransforms SourceWidth/SourceHeight` = the mask's pixel size (500 x 500, the Fancy shapes). `InvertShape` stayed 0
+  (the "Invert shape" tick was not used). The photo itself (here 120 x 80) keeps its own rectangle; the mask is stretched over it.
+  Only a Fancy shape was used; the Objects category was not saved.
+- A photo with a `File` name from another folder keeps only its name (see "Container"); `Alpha` stayed 255.
 - `AdjustColor`: neutral values `Enabled=0 Hue=0 RelativeHue=1 Saturation=0 RelativeSaturation=1 Lightness=0`.
 - `RectangleSettings AspectRatio` = width / height of the rectangle (1, 1.5 = 300/200, 1.0256 = 400/390).
   `MaintainAspectRatio="1"` is on for pictures.
@@ -176,17 +229,39 @@ journal) `<InteractiveRectangle>`.
   under Wine, which caused a "font not found" warning on each open). Fonts are referenced by family name only; nothing is embedded.
 - The caption has no `<Alignment>`/`<Text>` element: its text is an attribute here.
 
-#### Journal text (Type 2), from the template
+- Fill styles (R12, caption dialog "Style"): `FillStyle` **0 = Solid Color, 1 = Color Blend** (two colours, `ColorOne` top to `ColorTwo` bottom
+  on screen: black to blue by default). The third entry, Image/Pattern, was not saved (its value is probably 2; `PatternImage` holds the path).
+- Outline (R12, Advanced tab > Show outline): `<Outline Visible="1">` with `Thickness` unchanged (0.05) and a new element after
+  the text block: `<OutlinePipeline WorldUnits="1" ContourWidth="5" ContourJoin="2" ContourInnerJoin="3"/>` (ContourWidth = the dialog's Thickness 5.0).
+  Without an outline this element is absent.
+- Text width follows the text (R12): "Fill" gave `TextWidth 146`, `Hello & <b> "q" caf` gave 916 (both `Baseheight 96`, font Height 100).
 
-`<Text>` (element, text content), `<Fill>`, `<Outline>`, `<Alignment Align="0">` (0 left; centre/right values not seen), `<Spacing CharacterSpacing="1" LineSpacing="1.2"/>`,
-`<InteractiveRectangle>` (the box; text wraps inside it), `<Font Typeface Height Width Weight/>` (no CharSet; `Height` is 69.44 in the template; it is not 12 pt x 200 / 72 = 33.3,
-so how font height relates to point size is **not verified**).
+#### Journal text (Type 2)
 
-#### Ribbon text (Type 6), from the template
+R12 saved one (`r12-text`): `<Text>` (element, text content, `&amp;` escaped), `<Fill>`, `<Outline>`, `<Alignment Align>`, `<Spacing CharacterSpacing="1" LineSpacing="1.2"/>`,
+`<InteractiveRectangle>` (the box; text wraps inside it, here 579 x 26.66 for one line), `<Font Typeface Height Width Weight CharSet/>`.
 
-`<Fill>`, `<Outline>`, then `<InteractiveBendableText Text Spacing DistBelowPath yFontAdjustment PreventOverlapping OverlapMode>` holding `<Font>`
-and `<InteractiveSmoothedPolyline Closed="0">` with `<InteractivePolyline>` (3 control points in the sample) and `<SmoothedPolyline Smoothness="1"/>`.
-The text follows the smoothed curve through the points.
+- `Alignment Align`: **0 = left, 0.5 = centre, 1 = right** (the three buttons under the text box; seen 0.5 and 1).
+- `Font Height` is the point size converted at the page's resolution: 12 pt at 200 dpi gave `33.33333333333334` (= 12 x 200 / 72), so the template's 69.44
+  is 25 pt. Weight 400 (bold is off by default here, unlike the caption's 700). On the 78.74 px/cm page the same 12 pt gave 32.81 =
+  12 x (78.74 x 2.5) / 72: that fits a 2.5 cm-per-inch factor instead of 2.54, from one sample only; treat as unproven.
+- The default box was 579 px wide (the page was 1600): a new object is not scaled to the page; the box height is the text height. The last
+  corner has `-5.96e-015` noise, like the 6e-015 noise elsewhere.
+
+#### Ribbon text (Type 6)
+
+R12 saved one (`r12-text`): `<Fill>`, `<Outline>`, then `<InteractiveBendableText Text Spacing DistBelowPath yFontAdjustment PreventOverlapping OverlapMode>` holding `<Font>`
+and `<InteractiveSmoothedPolyline Closed="0">` with `<InteractivePolyline>` (3 control points) and `<SmoothedPolyline Smoothness="1"/>`.
+The text follows the smoothed curve through the points. New defaults: `Spacing 1`, `DistBelowPath -3`, `yFontAdjustment 0`, font 24 pt = `Height 66.67`,
+`Weight 400`, points `(11.1,96.7) (177.8,63.3) (344.4,96.7)` (a shallow arch). No `<Alignment>`. `Text="Ribbon &lt;r&gt;"` (attribute escaping).
+
+#### Group (Type 30)
+
+R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ...>` containing `<Shadow>`, an `<InteractiveRectangle>`
+(the axis-aligned bounding box of the members' corner points, with `<Handles/>` and `<Segments Closed="1"/>` as for pictures;
+`AspectRatio="1"` although the box is 278 x 244, so do not trust it) and `<Children>` holding the member `<Object>` blocks in full, in
+the order of the page. Children keep **page coordinates** (not relative to the group). Name counter: `Group1`. A locked object was not
+included (see Locked). Where a group sits in the object order, nested groups and ungrouping were not tried.
 
 ## Coordinates and units
 
@@ -229,22 +304,45 @@ The text follows the smoothed curve through the points.
   The reader must accept both element names (`Transforms`/`ImageTransforms`, `GlobalShadow`/`Shadow` on `Page`).
   (Statement from `content-formats.md` and checked here only against the Crafty Charm journal/ribbon objects: `Transforms` appears in Fill in both.)
 
-## Open questions (not in the samples)
+## Open questions: status after R12
 
-- Meaning of `ResolutionUnit` / `HeightWidthUnit` values other than 0 / 1; non-square or metric pages.
-- Group object children, `Locked`/`Pinned` = 1, page background picture, shape and eraser files, non-neutral crop/zoom/flip/colour adjust, text effects
-  (outline visible, gradient fill `FillStyle` values), alignment values, rotation sign convention, music track element, multiple pages
-  (`Page` order and `Pages\page.ptn` naming), escaping of `& < > "` and characters above U+00FF in names and text.
-- Which of the many `Resources` files the app deletes when objects are removed.
+Answered by R12 (sections above): `ResolutionUnit`/`HeightWidthUnit` values and non-square, metric pages; group children; `Locked`/`Pinned`;
+page background picture; shape mask file; flip and crop matrices; rotation (sign and storage); outline and Color Blend fill; alignment
+values; music track element; two pages and `.ptn` naming; escaping of `& < > "` in attributes and `&` in element text; name clash in `Resources`;
+journal and ribbon text as saved by the app; font height to point size.
+
+Still open, with what was tried:
+
+- Eraser (`ApplyEraser`, `EraserFile`): not saved. Effects > Eraser is a paint-mode tool; the mouse-drag work needed was not tried.
+- `InvertShape="1"`, shape from the Objects category, `Alpha` below 255 (Transparency slider on a picture), colour adjust (`AdjustColor` non-neutral),
+  Zoom/Offset in `Preadjust`, Grayscale/Sepia/Blur effects: not saved (the effects menu items write somewhere not looked at).
+- `FillStyle` 2 (Image/Pattern) and `PatternImage`: the item exists in the dropdown; selecting an image was not tried.
+- Characters above U+00FF in text, and `é` (U+00E9) inside typed text: **could not be typed** through XTEST (the key had no key code in the private
+  Xwayland keymap, and a key code added at run time was ignored by Wine; Alt-code entry was not tried). Only a file name with `é` was saved
+  (raw `E9`). `<`, `>`, `"` inside **element** text (journal text) and apostrophes: not typed there.
+- Which files the app deletes from `Resources` when an object that uses one is removed or a page is removed: only the background-picture tick was
+  tried (nothing deleted). Object delete, page remove and Save As of a changed project were not tried.
+- Importing the same file twice (same bytes), a third name clash (`_2`?), and a clash on a gallery file name: not tried.
+- Pages beyond two (`page_2.ptn`), Page > Duplicate / Import / Organize, and pixel-exact size rounding for other sizes (30 x 78.74 gave 2362 from 2362.2;
+  rounding versus truncation not told apart: only fractions below .5 were tried): not tried.
+- The `HeightWidthUnit` and `ResolutionUnit` of the Size tab's presets other than 8 x 8 in, and of `Pixels/Inch` with centimeter sizes: not saved
+  (only the combinations listed above).
+- Nested groups, ungroup and Group of a rotated group; locked or pinned members of a group.
+- `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
 
 ## Not verified
 
-- Only the five samples (and one move) were saved by the original; journal text, ribbon text and group data come from the template or the exe's constructors.
+- Eight samples (and one move) were saved by the original (five in R2, three in R12). Everything above that says "R12" was seen in those, each
+  case from one sample; the exe was not read again for it. Journal text and ribbon text (R2 only had the template) and group data are now from the app.
 - Float/exponent formatting is read from the samples, not from the exe's formatter.
-- `ResolutionUnit`, `HeightWidthUnit`, `Alignment`, `FillStyle`, `Locked`, `Pinned` values other than the ones seen are unknown.
-- Name clashes in `Resources\AutoPlay\Images`, text escaping, non-ASCII text and multiple pages were not tried.
+- `Alignment`, `FillStyle`, `ResolutionUnit`, `HeightWidthUnit` values other than the ones listed are unknown; "bold off by default in the journal" and the
+  2.5 factor for font height on cm pages are from one sample each.
+- Crop: the meaning of the `CropTransform` offset (`tx`) was not derived from one sample. Rotation sign comes from the corner points and one
+  screenshot, not from a second sample with the opposite turn.
+- The `r12-pic`, `r12-pages` and `r12-text` runs used a private copy of the Wine prefix (`context/wine-r12`, git-ignored) because another
+  task was running the app in the shared one; fonts, the gallery and the app are identical copies, so behaviour should match.
 - The Ghidra pass looked only at the Object attribute writer, the object constructors and the ProductID check; the full loader (what it does on a
   missing or unknown element) was not followed. The decompile shows no function names, so these are read from strings and constants, not from symbols.
 - Screen-to-page scale of the drag was not derived; the window got resized mid-session under Xwayland.
-- Photo and paper samples were used with default settings (no shape, no shadow, no rotation).
+- The R2 photo and paper samples used default settings; shape, rotation, crop and flip were covered only by the R12 samples (default shadow, alpha 255).
 - The page thumbnail `page.ptn` is a JPEG by `file`; its pixels were not compared with the page.
