@@ -25,6 +25,9 @@ Result: done. `cargo test --test editor_open` passes (7 tests).
   - A two-page project (the photo sample plus a page added with `LoadedPage::new`) switches pages, keeping each page's edits and Undo.
   - Through egui_kittest: a click on the "Page 2" tab, a click on its photo, Page Up and Page Down.
   - The binary with a missing file.
+  - The original's own two-page project (R12), when it is on the machine: both pages and their names.
+  - After the spec review: the sample test compares every item with the project file's, not the page
+    with itself.
   - A headless screenshot of the template sample, `target/tmp/editor-shots/template-open.png`, looked at: tab "Page 1" above the page, text and placeholders drawn.
 - What failed first: egui_kittest has no `click_at`. A press and release in place (`drag_at`, `drop_at`) is used instead.
 
@@ -32,6 +35,8 @@ Result: done. `cargo test --test editor_open` passes (7 tests).
 
 - The tabs' look and place against the original's tabs (icon, rename, colours). Not compared: the original under Wine is not activated, and this task did not run it.
 - Whether the original keeps Undo per page or across pages. Not checked, same reason. openscrap keeps it per page.
-- No fixture has more than one page, so the multi-page tests build the second page in code. A real multi-page project file from the original was not tried.
+- No fixture in git has more than one page, so the multi-page tests in git build the second page in code.
+  A two-page project saved by the original (R12's `context/dumps/r12/r12-pages.sbm`, git-ignored) opens
+  and switches in a test that runs only where that file is; it passed here (tabs "Page 1" and "A&B p").
 - Pictures still show as placeholders. The page renderer is F11.
 - Zoom to fit a large page is not done (not asked). A 12-inch page fits the default window at 40 points per inch.

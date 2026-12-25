@@ -205,3 +205,24 @@ fn screenshot_of_the_template_sample_open_in_the_editor() {
     assert!(tl.y > 20.0, "the page sits below the tabs: {tl:?}");
     assert_ne!(&img.get_pixel(tl.x as u32, tl.y as u32).0[..3], &openscrap::editor::STAGE[..3]);
 }
+
+/// A two-page project saved by the original (R12), its second page renamed "A&B p". It lives in
+/// the git-ignored `context/` (the original's output never enters git), so the test is skipped
+/// where it is missing.
+#[test]
+fn a_two_page_project_saved_by_the_original_switches_pages() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/r12/r12-pages.sbm");
+    if !path.exists() {
+        eprintln!("skipped: {} is not on this machine", path.display());
+        return;
+    }
+    let mut ed = Editor::open(&path, Extras::none()).unwrap();
+    let want = ProjectPages::load(&Document::read(&path).unwrap());
+    assert_eq!(ed.page_count(), 2);
+    assert_eq!(ed.page_name(0).as_deref(), Some("Page 1"));
+    assert_eq!(ed.page_name(1).as_deref(), Some("A&B p"));
+    assert_eq!(ed.page, want.pages[0].page);
+    assert!(ed.next_page());
+    assert_eq!(ed.page, want.pages[1].page);
+    eprintln!("page 1: {} items, page 2: {} items", want.pages[0].page.len(), ed.page.len());
+}
