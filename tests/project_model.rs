@@ -119,11 +119,12 @@ fn journal_text_ribbon_text_and_groups_load_from_the_template() {
     assert_eq!(ribbon.text, "In the garden");
     assert_eq!(ribbon.font, "Georgia");
     assert!(close(ribbon.point_size, 54.0));
-    // The curve's bounds: x 1300.5..2100.125, y 1900.25..2050.75.
-    assert_placement(
-        items[1].placement,
-        Placement::new(1300.5 / 200.0, 1900.25 / 200.0, 799.625 / 200.0, 150.5 / 200.0),
-    );
+    // Its ends (1300.5, 1900.25) and (2100.125, 1910) are not level, so it is turned by the
+    // chord's angle, its box as long as the chord.
+    let p = items[1].placement;
+    let (dx, dy) = (2100.125 - 1300.5, 1910.0 - 1900.25);
+    assert!(close(p.rotation, f64::atan2(dy, dx).to_degrees()), "{p:?}");
+    assert!(close(p.size.width, f64::hypot(dx, dy) / 200.0), "{p:?}");
     let ItemKind::Text(journal) = &items[2].kind else { panic!() };
     assert!(journal.text.starts_with("We planted tomatoes & beans."));
     assert_placement(items[2].placement, Placement::new(7.0, 7.5, 4.0, 1.5));
@@ -642,4 +643,66 @@ fn new_captions_and_ribbon_text_save_as_the_original_adds_them_when_present() {
         assert_eq!(a, b, "line {}", n + 1);
     }
     assert_eq!(ours, theirs);
+}
+
+/// A turned ribbon text: the original keeps only its turned curve, so the turn is read from the
+/// curve's ends, and the box is the arch's, turned that way.
+#[test]
+fn turned_ribbon_text_loads_with_its_turn_and_saves_back_unchanged() {
+    let mut pages = load("blank");
+    let turned = Placement::new(1.0, 1.5, 2.6, 0.26).rotated(30.0);
+    pages.pages[0].page.add(ItemKind::Text(TextItem::ribbon("This is ribbon text")), turned);
+    let (doc, again) = reload(&pages);
+    let item = again.pages[0].page.items().last().unwrap();
+    assert_placement(item.placement, turned);
+    let ItemKind::Text(t) = &item.kind else { panic!("{item:?}") };
+    let want = [(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)];
+    assert_eq!(t.curve.len(), 3);
+    for (got, want) in t.curve.iter().zip(want) {
+        assert!(close(got.0, want.0) && close(got.1, want.1), "{:?}", t.curve);
+    }
+    assert_eq!(again.save().unwrap().to_bytes(), doc.to_bytes());
+}
+
+/// F18's sample: ribbon text added in the original under Wine and turned by dragging outside
+/// its corner (git-ignored, in `context/dumps/t21`). It loads turned by its chord's angle and
+/// saves back byte for byte.
+#[test]
+fn the_originals_turned_ribbon_text_loads_turned_and_saves_back_when_present() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("context/dumps/t21/original-turned/f18-turned-font.sbm");
+    let Ok(theirs) = std::fs::read(path) else {
+        eprintln!("context/dumps/t21 not present: skipped");
+        return;
+    };
+    let doc = Document::parse(&theirs).unwrap();
+    let pages = ProjectPages::load(&doc);
+    let items = pages.pages[0].page.items();
+    let ribbon = items
+        .iter()
+        .find(|i| matches!(&i.kind, ItemKind::Text(t) if t.kind == TextKind::Ribbon))
+        .unwrap();
+    let turn = ribbon.placement.rotation;
+    assert!((turn - 53.7).abs() < 0.05, "turn {turn}");
+    // The arch's box: as long as its chord, a tenth of it high.
+    let (d, c) = ((212.4043273293963, -272.1857743820992), (496.688888888889, 115.4000000000001));
+    let chord = f64::hypot(c.0 - d.0, c.1 - d.1) / 200.0;
+    assert!((ribbon.placement.size.width - chord).abs() < 1e-6, "{:?}", ribbon.placement);
+    assert!((ribbon.placement.size.height - chord / 10.0).abs() < 1e-3, "{:?}", ribbon.placement);
+    assert_eq!(pages.save().unwrap().to_bytes(), theirs);
+}
+
+/// A new caption in a font that is not on this machine gets the default font's line height
+/// and baseline shift, as measured in the original (96 and 23 for its height of 100).
+#[test]
+fn a_new_caption_in_a_font_not_on_this_machine_gets_the_default_fonts_metrics() {
+    let mut pages = load("blank");
+    let mut caption = TextItem::caption("This is Caption Text");
+    caption.font = "No Such Font At All 12345".into();
+    pages.pages[0]
+        .page
+        .add(ItemKind::Text(caption), Placement::new(0.0, 0.0, 954.0 / 200.0, 96.0 / 200.0));
+    let doc = pages.save().unwrap();
+    let ObjectBody::Caption(c) = &doc.pages[0].objects[0].body else { panic!() };
+    assert_eq!((c.baseheight, c.y_font_adjustment), (96.0, 23.0));
 }

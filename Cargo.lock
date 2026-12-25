@@ -1910,6 +1910,7 @@ dependencies = [
  "parley",
  "pollster 0.4.0",
  "roxmltree",
+ "skrifa 0.50.0",
  "vello",
  "zip",
 ]
