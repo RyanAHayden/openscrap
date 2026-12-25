@@ -1,6 +1,7 @@
 //! openscrap: a Rust remake of Scrapbook MAX! 2.
 
 pub mod features;
+pub mod gallery;
 pub mod install;
 pub mod model;
 pub mod template;

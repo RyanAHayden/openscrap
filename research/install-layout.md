@@ -39,7 +39,7 @@ No product key or activation code appears in this file.
 | `Images/Embellishments` (same two themes) | 47 |
 | `Images/Paper Scraps` (Brick, Canvas, Cloth, Construction Paper, Fancy Mats, Fur, Reptile, Scales, Stone, Swirl, Weave, Wood) | 286 |
 | `Images/Shapes` (Fancy, Objects) | 120 |
-| `Images/Photos` | 0 |
+| `Images/Photos` | 10 (sample `.jpg`, no sets; recounted in F5) |
 | `Audio/Music` | 3 (`.ogg`) |
 | `Templates` | 3 `.sm2t` (Blank Scrapbook, Crafty Charm, Hints Of Autumn; 6 KB, 12.5 MB, 12.3 MB) |
 

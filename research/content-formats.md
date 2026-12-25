@@ -35,7 +35,7 @@ archives are ZIP, documents are XML text. Only the extensions are renamed.
 - Embellishments carry real alpha (RGBA PNG). A theme folder can also hold a paper `.jpg` (Crafty Charm has `Crafty Charm Paper 04.jpg`).
 - Shapes are grayscale PNG masks. The template XML has `ApplyShape`, `InvertShape` and `ShapeFile` on every picture frame, so a
   shape is a mask applied to a photo (Hints of Autumn's embellishment folder also holds `photoshape-NNNN.png` files).
-  Which channel means "keep" was not checked. File names run `photoshape-0005.png` to `photoshape-0158.png`, plus names like `photoshape-airplane.png`.
+  White keeps, black is cut away (checked in F5 against the templates' page previews: see `gallery.md`). File names run `photoshape-0005.png` to `photoshape-0158.png`, plus names like `photoshape-airplane.png`.
 - Counts: 13 backgrounds, 47 embellishments, 286 paper scraps, 120 shapes (see `install-layout.md`).
   The trial/full installer ships only a starter set; the retail booster packs are gone (see follow-ups).
 
@@ -96,13 +96,15 @@ Same schema for a saved project and for the page data inside a template. Root is
 ## What a reader needs
 
 Everything above is readable with ordinary crates (`image` for PNG/JPEG, `zip`, an XML parser). No custom codec, no decryption.
-Open questions that need the app, not only the files: shape mask polarity, object types beyond 2/3/6, z-order, and the full element list in a rich project.
+Open questions that need the app, not only the files: z-order and the full element list in a rich project.
+Shape mask polarity (white keeps) and object type 1 (`Caption`) were settled in F5 from the templates' page previews: see `gallery.md`.
 
 ## Not verified
 
 - Hints Of Autumn's `.sbm` and the three `.izp` files other than `create.izp` were listed, not read. They are assumed to match Crafty Charm and `create.izp`.
-- Object-type meanings (2, 3, 6) and z-order are read from names in one template, not checked in the app UI.
-- Shape mask polarity and `_sbmax.jpg` as the folder icon were not checked in the running app.
+- Object-type meanings (1, 2, 3, 6) and z-order are read from names in two templates, not checked in the app UI.
+- Shape mask polarity was checked against the original's saved page previews (F5), not by applying a shape in the running app;
+  `_sbmax.jpg` as the folder icon was not checked in the running app.
 - `SpellUS.lex`, `Custom.dic`, `HTML_Template/`, the three `.gif`/`.bmp`/`.ico` files and the `.ogg` audio were not opened (not content for the editor; audio is standard by its extension and `_res_types.xml` only).
 - `scrsav.dat` / `ssapp.dat` identified as UPX PE files by `file`, not unpacked.
 - Retail booster-pack formats (gallery pack archive, `ScrapbookMAX2.GalleryArchive`) were not seen: no sample on this machine. They are likely ZIP like `.sm2t`.
