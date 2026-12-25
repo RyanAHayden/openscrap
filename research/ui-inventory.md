@@ -1,6 +1,6 @@
 # Scrapbook MAX! 2: UI inventory (checklist for openscrap)
 
-Source: the full build (2.0.7.0) running under Wine, plus its own help (`Docs/sbmax20.chm`, `Docs/User Guide.pdf`)
+Source: the full installer's build (2.0.7.0, the same exe family as the trial; R1 saw the same trial strings in it) running under Wine, plus its own help (`Docs/sbmax20.chm`, `Docs/User Guide.pdf`)
 and the exe's string table. Screenshots are in git-ignored `context/screenshots/R4/` (never in git).
 Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine;
 **[help]** from the original's help only; **[exe]** only a string/command name found in the exe (not seen on screen).
@@ -65,7 +65,7 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
   - [ ] Send Backward (Ctrl+Down)
   - [ ] Send to Back (Ctrl+Shift+Down)
 - [ ] Group (Ctrl+G), Ungroup (Ctrl+Shift+G). A group cannot be resized or have properties edited.
-- [ ] Lock (Ctrl+L): locked objects cannot be selected; single unlock only via right-click Unlock.
+- [ ] Lock (Ctrl+L): locked objects cannot be selected; the help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
 - [ ] Unlock All (Ctrl+Shift+L)
 - [ ] Pin (Ctrl+P): cannot move/resize/rotate, still selectable for properties.
 - [ ] Unpin (Ctrl+Shift+P)
@@ -138,7 +138,7 @@ Order, left to right:
 Standard toolbar
 - [ ] New (magic wand icon), Open, Save, Print (printer icon)
 - [ ] Undo, Redo
-- [ ] Arrange group: Bring to Front, Bring Forward, Send Backward, Send to Back (the last has a drop-down arrow: the toolbar overflow list)
+- [ ] Arrange group: Bring to Front, Bring Forward, Send Backward, Send to Back (a small drop-down arrow follows the group; I take it for the toolbar's overflow list, **not verified**)
 
 Common toolbar
 - [ ] Add Photo, Add Embellishment, Add Paper Scrap
