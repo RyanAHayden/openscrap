@@ -23,7 +23,7 @@
 - Nothing was saved to other projects.
 
 ## Findings worth acting on
-- The exe-only commands in R4 section 7 are not reachable from the UI, as far as R8 could find. None of them is in Customize > All Commands, except Duplicate.
+- The exe-only commands in R4 section 7 are not reachable from the UI, as far as R8 could find. None of them is in Customize > All Commands. A few match a visible item under another name (Restore aspect and Bendable in the object right-click menu, Toggle Rulers = View > Ruler, maybe Duplicate Object = Page > Duplicate).
 - The real Image Effects list differs from the one R4 wrote from help. It has 31 entries, with "Negative Noise" and no plain Negative or Noise. The inventory has the full list.
 - The Publish toolbar button (printer icon, F7) opens the same list as File > Publish To.
 

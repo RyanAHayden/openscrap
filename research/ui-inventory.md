@@ -4,7 +4,7 @@ Source: the full installer's build (2.0.7.0, the same exe family as the trial; R
 and the exe's string table. R4 took its screenshots in git-ignored `context/screenshots/R4/` (never in git).
 On 2026-12-25 R8 opened almost every dialog under Wine. Tooltips now work (mouse moved in small steps, about 2.5 s dwell).
 R8's screenshots are in git-ignored `context/screenshots/R8/`.
-Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine (R4);
+Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine (R4, or R1 for print preview);
 **[seen R8]** confirmed on screen under Wine by R8; **[help]** from the original's help only; **[exe]** only a string/command name found in the exe (not seen on screen).
 No product key or login appears here.
 
@@ -104,7 +104,7 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [ ] Journal Text (Ctrl+6)
 - [ ] Properties (Ctrl+Enter): greyed out with no selection. [seen R8]
 
-Photo, Embellishment and Paper Scrap first open the Select dialog, then that object's Properties dialog (section 5). [seen R8]
+Photo and Paper Scrap first open the Select dialog, then that object's Properties dialog (section 5). [seen R8] Embellishment did the same in the help; the Select Embellishment dialog itself was not opened by R8.
 
 ### Effects (greyed out unless a photo or embellishment is selected; effects work only on those two)
 - [ ] Red Eye Removal... (section 5) [seen R8]
@@ -211,9 +211,9 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed.
 - [ ] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel.
 - [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help.
-  - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; R4's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
+  - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
   - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help.
-  - [ ] The send form (From/To/Subject) was not reached (see Not verified).
+  - [ ] The send form was not reached (see Not verified). From the help only [help]: Send Email has From, To, CC, Subject, Attach and Body; there is also an SMTP Login box (username, password, remember).
 - [ ] Export Template...: "Template name:" (default the project name); checkboxes "Remove photos" (ticked), "Optimize embellishment sizes" (unticked), "Ungroup/unpin/unlock objects" (ticked); group "Optional Details": Designer, Tags (prefilled sample "Feminine, Anniversary, Home"), Website, Email, Copyright; OK, Cancel, Help.
 - [ ] Import Template...: Wine-style file Open dialog (back/forward/up, folder tree, file list, "File name:", "Files of type:" drop-down: "Template Files (*.sm2t, *.smt)" / "Gallery Packs (*.smb)" / "All files (*.*)"; Open, Cancel). The importer window ("Details" button lists where files went) [help].
 
@@ -233,7 +233,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help.
 - [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable.
 - [ ] Publish to Slideshow [seen R8]: group "Slideshow": Filename (default `<project>.exe`, a self-running exe) + Browse; Page time 5 seconds; Background colour drop-down (black); "Auto-start slideshow" (ticked); "Loop slideshow" (ticked); Preset (Standard); Advanced: JPEG quality 80, Width x Height 1024 x 1024; Music...; OK, Cancel, Help.
-- [ ] Publish to Photo CD and Publish to Slideshow CD [seen R8 as a message only]: under Wine both stop at "You cannot use this publishing option because Scrapbook MAX! could not find any CD or DVD burner drives on your system." (OK). The real dialogs were not seen; they need a burner.
+- [ ] Publish to Photo CD and Publish to Slideshow CD [seen R8 as a message only]: under Wine both stop at "You cannot use this publishing option because Scrapbook MAX! could not find any CD or DVD burner drives on your system." (OK). The real dialogs were not seen; they need a burner. From the help only [help]: Photo CD has a CD writer drive and image settings; Slideshow CD has a CD writer drive, Page time, Background, Auto-start, Loop and Music....
 - [ ] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help.
 - [ ] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help.
 - [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes.
@@ -292,7 +292,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 ### Preferences (Edit > Preferences...) [seen R8: all eight pages]
 The left tree lists all eight pages. OK, Cancel and Help sit at the left under the tree. Each page's title is drawn in a black-to-grey bar.
 - [ ] Document [seen R8]: group Auto-Save: "Enabled" (ticked); "Interval:" 30 Minutes; "Purge level:" 5 Documents. Group "File Associations": "Reset Scrapbook MAX! file associations:" button Reset.
-- [ ] Environment [seen R8]: group "Selected Object Colors": Selected (light blue-grey), Grouped (green), Pinned (maroon) colour drop-downs. Group "Stage Colors": Background (light grey). Group "Drag and Drop": "Automatically create object (don't ask)" (unticked).
+- [ ] Environment [seen R8]: group "Selected Object Colors": Selected (light blue-grey), Grouped (green), Pinned (maroon) colour drop-downs. Group "Stage Colors": Background (light grey). Group "Drag and Drop": "Automatically create object (don't ask)" (unticked). The earlier help-based list also named "assistant" and "auto-create photo" options; only this one checkbox is on screen in 2.0.7.0.
 - [ ] Content [seen R8]: group "Content From Previous Versions": Show project files, Show templates, Show gallery content (all ticked); sub-option "Exclude duplicate categories" (ticked). Group Fonts: "Show only template-safe fonts" (unticked).
 - [ ] Spell Checker [seen R8]: ticked: "Check spelling as you type", "Auto-correct text as you type", "Always suggest corrections", "Ignore words in UPPERCASE", "Ignore words with numbers", "Ignore Internet and file addresses", "Correct two initial capitals". Unticked: "Suggest from main dictionaries only", "Capitalize sentences". "Custom dictionary:" path box + Browse (default in the user's roaming app-data folder). "Main Dictionaries" list with toolbar icons (new, delete, move up, move down); the first entry is the install's SpellUS lexicon.
 - [ ] Performance [seen R8]: group "Memory Usage": Automatic (recommended) [default], Use lots of memory, Conserve memory. Group "Page Cache": "Page cache size:" 5. Group "Thumbnail Provider": "Windows shell" [default], "Scrapbook MAX! program".
@@ -315,8 +315,8 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
-These have a status-bar help string, so the app defines them; the Customize dialog may expose them. Decide per item whether openscrap needs it.
-[seen R8] None of these appear in Customize > All Commands, so R8 found no UI path to them, except Duplicate (Page > Duplicate, listed in section 2).
+These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.
+[seen R8] The Customize dialog does not expose them: Customize > All Commands has none of the names below. Some are the same thing as a visible item under another name (Restore aspect and Bendable are in the object right-click menu, section 4; Toggle Rulers is View > Ruler; Duplicate Object may be the same command as Page > Duplicate, not checked). The rest have no UI path that R8 found.
 
 - [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image; Keep Aspect and Restore aspect; Bendable toggle
 - [ ] Toggle Grid, Snap to Grid, Edit Grid; Toggle Rulers
