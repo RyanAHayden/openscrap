@@ -257,6 +257,21 @@ and `<InteractiveSmoothedPolyline Closed="0">` with `<InteractivePolyline>` (3 c
 The text follows the smoothed curve through the points. New defaults: `Spacing 1`, `DistBelowPath -3`, `yFontAdjustment 0`, font 24 pt = `Height 66.67`,
 `Weight 400`, points `(11.1,96.7) (177.8,63.3) (344.4,96.7)` (a shallow arch). No `<Alignment>`. `Text="Ribbon &lt;r&gt;"` (attribute escaping).
 
+#### What `Font Height` means: the em size (R20)
+
+**The saved `Font Height` is the em size in page pixels, not the Windows cell height (ascent + descent).** `Height / dpi x 72` is the point size and the font is drawn at that many points.
+
+- Test: `context/dumps/r20.sbm` (git-ignored) opened in the original (Wine, private prefix copy `context/wine-r20`): a Journal text and a straight Ribbon text, both "HHHH" in `kawoszeh`, `Height="150"`, on the 200 dpi page.
+  Screenshot: `context/screenshots/r20/kawoszeh-test.png`.
+- kawoszeh (units per em 1000): capital H is 660 high, advance 604, ink from 18 to 550; hhea/win ascent 1018, descent 260 (cell 1.278 em); typo ascender 740.
+- Measured at the view's zoom (0.718, from the box's left edge and the ribbon's baseline): H ink 71-72 screen px high and the four letters 255 px wide. Both give 109 screen px per em, which is 152 page px: **em = Height (150)** within 1-2%.
+  A cell-height rule would give em = 150 / 1.278 = 117 and 84 screen px per em; the letters would be 77% of the measured size. Rejected.
+- Journal and ribbon draw the same ink (same rows, columns 92 to 346), so both use the same size rule and the same advances (no extra letter gap at `Spacing 1`).
+- Journal text: the baseline is 110 page px below the box's top at 150 em, i.e. about 0.74 em (kawoszeh's typo ascender is 0.74; its hhea/win ascent is 1.018, which would be 153 px). One sample; the rule for the first baseline is not settled.
+- Crafty template's ribbon (`kawoszeh`, `Height 166.67` = 60 pt, path x 1439 to 2237): the 48% screenshot (`context/screenshots/f24/crafty-48.png`) has its ink from page x 1446 to 2194 (748 px; screen scale 0.48 assumed, page edge at screen x 17). Our render draws it at 60 pt and gets 1482 to 2224 (742 px). **The sizes agree (within 1%); the F23 gap is where the text starts.**
+  The original starts the words at the path's first point (ink starts 7 px after it, the R's left bearing); we centre them on the path. One template, so treat "starts at the first point, not centred" as likely, not proven (the path is shorter than the words along the curve, which hides the difference; a longer path or an `Alignment` would settle it).
+- The template's page image (136 px wide, columns 83 to 122) is not the same render as the running original's (columns 82 to 124 at the same scale); it is not a reference for sizes.
+
 #### Group (Type 30)
 
 R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ...>` containing `<Shadow>`, an `<InteractiveRectangle>`
