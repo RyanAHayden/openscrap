@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **F24** Next try at Empty photo frames drawn as the original draws them: a grey frame with its prompt to pick a photo, instead of the warm placeholder (F16): The 'Double-click to select a photo' prompt inside empty frames is drawn by F17 (text through vello), same session; also check: Prompt font, size and colour against the running original at full size | files: src/page_render.rs, tests/page_render_frames.rs | after: F16
 ### Follow-ups
 
 - [ ] **F18** (follow-up, normal) Add Caption and Ribbon Text to the editor: the page model can now make both (F15, TextItem::caption and TextItem::ribbon), but the editor (src/editor.rs) only shows text and has no way to add either. Add the two commands the original has (toolbar Caption and Ribbon Text, Ctrl+4 and Ctrl+5) that put a new one with the original's default words on the page. Check: a test in tests/editor.rs adds one of each and saves; the saved objects are Caption1 and Ribbon Text1 — also check what F15 skipped: A turned or non-default-font new caption or ribbon text against the original's own | files: src/editor/input.rs, src/editor/add.rs, tests/editor.rs
