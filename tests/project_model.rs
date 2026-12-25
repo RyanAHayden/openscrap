@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use openscrap::model::{ItemKind, Paper, Placement, Rgba, Size, TextItem};
+use openscrap::model::{ItemKind, Paper, Placement, Rgba, Size, TextItem, TextKind};
 use openscrap::project::{Document, Object, ObjectBody};
 use openscrap::project_model::{LoadedPage, ProjectPages, SaveError};
 
@@ -511,4 +511,114 @@ fn edits_save_as_the_original_saves_them_again_when_present() {
     let member = p.pages[0].groups()[0].items[0];
     p.pages[0].page.move_by(member, 0.5, 0.5).unwrap();
     assert!(p.save().unwrap().to_bytes() == resaved("Copy of t12-group").unwrap(), "group");
+}
+
+/// F15: a caption and ribbon text added in the original itself (Caption, OK;
+/// Ribbon Text, OK, on a blank 8 x 8 inch page at 200 dpi) saved these values.
+/// The same two items made in the page model save the same attributes.
+#[test]
+fn new_captions_and_ribbon_text_get_the_defaults_the_original_writes() {
+    let mut pages = load("blank");
+    let page = &mut pages.pages[0].page;
+    page.add(
+        ItemKind::Text(TextItem::caption("This is Caption Text")),
+        Placement::new(0.0, 0.0, 953.9999999999999 / 200.0, 96.0 / 200.0),
+    );
+    page.add(
+        ItemKind::Text(TextItem::ribbon("This is ribbon text")),
+        Placement::new(
+            17.57777777777778 / 200.0,
+            63.33333333333334 / 200.0,
+            (544.9111111111112 - 17.57777777777778) / 200.0,
+            (116.0666666666667 - 63.33333333333334) / 200.0,
+        ),
+    );
+    let doc = pages.save().unwrap();
+    let objects = &doc.pages[0].objects;
+    assert_eq!(names(objects), vec!["Caption1", "Ribbon Text1"]);
+    assert!(matches!(objects[0].body, ObjectBody::Caption(_)));
+    assert!(matches!(objects[1].body, ObjectBody::RibbonText(_)));
+    let text = String::from_utf8_lossy(&doc.to_bytes()).into_owned();
+    for want in [
+        r#"<InteractiveStretchableText Text="This is Caption Text" Spacing="1" DistBelowPath="0" yFontAdjustment="23" Baseheight="96" TextWidth="954" RectangleMode="1" StretchTextToFit="1" PreserveXScale="1">"#,
+        r#"<Font Typeface="" Height="100" Width="0" Weight="700" CharSet="1"/>"#,
+        r#"<Point x="953.9999999999999" y="96"/>"#,
+        r#"<RectangleSettings AspectRatio="9.937499999999998"/>"#,
+        r#"<InteractiveBendableText Text="This is ribbon text" Spacing="1" DistBelowPath="-3" yFontAdjustment="0" PreventOverlapping="0" OverlapMode="0">"#,
+        r#"<Font Typeface="" Height="66.66666666666667" Width="0" Weight="400" CharSet="1"/>"#,
+        r#"<Point x="17.57777777777778" y="116.0666666666667"/>"#,
+        r#"<Point x="281.2444444444445" y="63.33333333333334"/>"#,
+        r#"<Point x="544.9111111111112" y="116.0666666666667"/>"#,
+    ] {
+        assert!(text.contains(want), "missing {want}\n{text}");
+    }
+
+    // Read back, they are a caption and ribbon text again, in the same boxes.
+    let (_, again) = reload(&pages);
+    let items = again.pages[0].page.items();
+    let kinds: Vec<_> = items
+        .iter()
+        .map(|i| match &i.kind {
+            ItemKind::Text(t) => t.kind,
+            k => panic!("not text: {k:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, vec![TextKind::Caption, TextKind::Ribbon]);
+    for (got, want) in items.iter().zip(pages.pages[0].page.items()) {
+        assert_placement(got.placement, want.placement);
+    }
+}
+
+#[test]
+fn text_that_changes_kind_saves_as_a_new_object_of_that_kind() {
+    // The sample's caption made ribbon text: a new Ribbon Text object in its
+    // place in the stack.
+    let mut pages = load("text");
+    let page = &mut pages.pages[0].page;
+    let at = page.items().iter().position(|i| matches!(i.kind, ItemKind::Text(_))).unwrap();
+    let caption = page.ids()[at];
+    if let Some(ItemKind::Text(t)) = page.kind_mut(caption) {
+        t.kind = TextKind::Ribbon;
+    }
+    let doc = pages.save().unwrap();
+    let objects = &doc.pages[0].objects;
+    assert!(matches!(objects[at].body, ObjectBody::RibbonText(_)), "{:?}", objects[at].body);
+    assert_eq!(names(objects)[at], "Ribbon Text1");
+}
+
+/// F15's sample: a caption and ribbon text added in the original under Wine to
+/// T12's blank project and saved with File > Save (git-ignored, in
+/// `context/dumps/f15`; see `research/project-writer.md`). The same two items
+/// added in openscrap, in the boxes the original gave them, save the same bytes,
+/// apart from the page's `Thumbnail`, which a plain Save writes as a full path.
+#[test]
+fn new_captions_and_ribbon_text_save_as_the_original_adds_them_when_present() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps");
+    let (Ok(blank), Ok(theirs)) = (
+        std::fs::read(root.join("t12/orig/s-blank/s-blank.sbm")),
+        std::fs::read(root.join("f15/original-new/f15-new.sbm")),
+    ) else {
+        eprintln!("context/dumps/f15 not present: skipped");
+        return;
+    };
+    let theirs_doc = Document::parse(&theirs).unwrap();
+    let added = ProjectPages::load(&theirs_doc);
+    let mut p = ProjectPages::load(&Document::parse(&blank).unwrap());
+    for item in added.pages[0].page.items() {
+        let ItemKind::Text(t) = &item.kind else { panic!() };
+        let fresh = match t.kind {
+            TextKind::Caption => TextItem::caption(t.text.clone()),
+            TextKind::Ribbon => TextItem::ribbon(t.text.clone()),
+            TextKind::Journal => panic!("no journal text in the sample"),
+        };
+        p.pages[0].page.add(ItemKind::Text(fresh), item.placement);
+    }
+    let mut ours = p.save().unwrap();
+    ours.pages[0].thumbnail = theirs_doc.pages[0].thumbnail.clone();
+    let ours = String::from_utf8_lossy(&ours.to_bytes()).into_owned();
+    let theirs = String::from_utf8_lossy(&theirs).into_owned();
+    for (n, (a, b)) in ours.lines().zip(theirs.lines()).enumerate() {
+        assert_eq!(a, b, "line {}", n + 1);
+    }
+    assert_eq!(ours, theirs);
 }

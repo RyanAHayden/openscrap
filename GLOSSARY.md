@@ -55,3 +55,10 @@ _Said_: the editor
 _On screen_: openscrap editor (window title)
 _In code_: editor::Editor, src/editor.rs, openscrap --editor
 _Avoid_: canvas, scene view
+
+**Text kind**:
+Which of the three kinds of text a text box is: a caption (one line stretched to its box), journal text (lines that wrap in the box) or ribbon text (one line along a curve)
+_Said_: caption, journal text, ribbon text
+_On screen_: Caption, Journal Text, Ribbon Text
+_In code_: TextKind, TextItem::kind
+_Avoid_: text type, text style

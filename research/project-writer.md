@@ -127,6 +127,44 @@ Checked in Scrapbook MAX! 2.0.7 under Wine (same headless setup as T12, prefix c
 - openscrap's save (Photo1's file changed to a 150x400 `swap.jpg`) re-saved by the original with Save As is byte for byte ours.
 - Test: `a_changed_picture_file_saves_as_the_original_saves_it_again_when_present` (skipped when the files are absent), and `a_picture_whose_file_changed_saves_the_new_files_size`.
 
+## New captions and ribbon text (F15)
+
+The page model's text now has a kind (`TextKind` in `src/model.rs`): Caption, Journal or Ribbon. Loading sets it from the object type. `new_object` saves new text of each kind as the original writes it. Text whose kind changes is saved as a new object of the new kind.
+
+Checked in Scrapbook MAX! 2.0.7 under Wine (headless sway, prefix copy `context/wine-f15`). Files in the git-ignored `context/dumps/f15/`.
+
+- Opened T12's blank project (`s-blank`). Toolbar Caption, then OK with the dialog's defaults. Toolbar Ribbon Text, then OK. Then File > Save.
+- The dialogs' default words: `This is Caption Text` and `This is ribbon text`.
+- The original's save is `context/dumps/f15/original-new/f15-new.sbm`.
+
+What the original wrote:
+
+- Caption (`Caption1`, type 1):
+  - `Spacing="1" DistBelowPath="0" yFontAdjustment="23" Baseheight="96" TextWidth="954" RectangleMode="1" StretchTextToFit="1" PreserveXScale="1"`.
+  - Font: `Typeface="" Height="100" Weight="700" CharSet="1"` (bold on by default).
+  - Box at (0,0), 953.9999999999999 x 96 (the measured text). `TextWidth` is that width in whole pixels.
+  - `AspectRatio="9.937499999999998"`: the ratio of the written corners, not of 954 / 96.
+- Ribbon text (`Ribbon Text1`, type 6):
+  - `Spacing="1" DistBelowPath="-3" yFontAdjustment="0" PreventOverlapping="0" OverlapMode="0"`.
+  - Font: `Typeface="" Height="66.66666666666667" Weight="400" CharSet="1"` (24 pt).
+  - Curve: (17.58,116.07), (281.24,63.33), (544.91,116.07). An arch from the bottom-left corner of its box, up to the middle of the top edge, down to the bottom-right corner.
+  - The width follows the words (R12's shorter `Ribbon <r>` was 333.33 wide). In both samples the left end is at width / 30, the top at y 63.33, and the arch is width / 10 high.
+- Fill, outline and shadow are the same as for new journal text.
+
+What openscrap writes for a new caption or ribbon text, from its box in the page model:
+
+- Caption: the top line is the box's top edge, the bottom line its bottom edge. `TextWidth` is the box width in whole pixels. `Baseheight` 96 and `yFontAdjustment` 23 are scaled by font height / 100. `AspectRatio` comes from the corners.
+- Ribbon text: the arch as above, through the box's corners.
+- `TextItem::caption(text)` gives 36 pt (height 100 at 200 dpi, the only caption size the original has). `TextItem::ribbon(text)` gives 24 pt.
+
+Result: the same two items added in openscrap, in the boxes the original gave them, save byte for byte what the original saved. The one difference is the page's `Thumbnail`, which a plain Save writes as a full path (see T12).
+
+Tests in `tests/project_model.rs`:
+
+- `new_captions_and_ribbon_text_get_the_defaults_the_original_writes` (always runs, with the values above)
+- `new_captions_and_ribbon_text_save_as_the_original_adds_them_when_present` (skipped when the files are absent)
+- `text_that_changes_kind_saves_as_a_new_object_of_that_kind`
+
 ## Not verified
 
 - Changing a picture's file in the original's own UI (its photo dialog was not driven). Only the original's open and re-save of a swapped file was checked.
@@ -135,6 +173,10 @@ Checked in Scrapbook MAX! 2.0.7 under Wine (same headless setup as T12, prefix c
 - The meaning of the 4-digit `BGColor`.
 - Whether the app accepts 17-digit numbers. This only happens for values the app would not write.
 - Whether the original refits a group's box itself when a member is moved in its own UI (only checked that it keeps the box openscrap wrote).
-- New captions and ribbon text: still not compared (T16, 2026-12-25). The page model has one text kind (`ItemKind::Text` in `src/model.rs`), and `new_object` in `src/project_model.rs` always saves it as journal text, so openscrap cannot make a new caption or ribbon text. Compare their defaults with the original's own once openscrap can add them. T19 (2026-12-25) found the same; F15 adds making them and runs this comparison as its check.
+- New captions and ribbon text (F15): only the original's defaults were compared (default words, default font, a 200 dpi page).
+  - openscrap does not measure text. A caption's `TextWidth` and a ribbon's curve come from the box given in the page model, not from the words.
+  - `Baseheight` 96 and `yFontAdjustment` 23 are for the default font under Wine. Scaling them for other font heights is a guess: the original's captions are always height 100.
+  - The original did not open openscrap's file for this check. Its bytes are the original's own save, apart from `Thumbnail`.
+  - A turned new caption or ribbon text was not compared.
 - New photos' other defaults were compared only through the original's re-save of openscrap's object (it kept them), not against a photo added in the original's own UI (its photo dialog was not driven).
 - Fonts other than the default and sizes other than 12 pt for the height formula; pages at other resolutions.
