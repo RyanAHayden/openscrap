@@ -377,17 +377,41 @@ pub struct Page {
     pub objects: Vec<Object>,
 }
 
-/// `<PageSizeData>`: the page's size in inches and its resolution.
+/// `<PageSizeData>`: the page's size and its resolution, each in the unit the
+/// user picked in Page > Settings > Size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PageSizeData {
-    /// Inches.
+    /// In `height_width_unit`.
     pub width: f64,
-    /// Inches.
+    /// In `height_width_unit`.
     pub height: f64,
-    /// Dots per inch.
+    /// In `resolution_unit`.
     pub resolution: f64,
+    /// 0 = pixels per inch, 1 = pixels per centimetre.
     pub resolution_unit: i64,
+    /// 0 = pixels, 1 = inches, 2 = centimetres.
     pub height_width_unit: i64,
+}
+
+impl PageSizeData {
+    /// The resolution in pixels per inch, or `None` for an unknown unit.
+    pub fn dpi(&self) -> Option<f64> {
+        match self.resolution_unit {
+            0 => Some(self.resolution),
+            1 => Some(self.resolution * 2.54),
+            _ => None,
+        }
+    }
+
+    /// A length in `height_width_unit` as pixels, or `None` for an unknown unit.
+    pub fn to_pixels(&self, length: f64) -> Option<f64> {
+        match self.height_width_unit {
+            0 => Some(length),
+            1 => Some(length * self.dpi()?),
+            2 => Some(length / 2.54 * self.dpi()?),
+            _ => None,
+        }
+    }
 }
 
 /// `<Background>`: a colour, and an optional image over it.
@@ -478,7 +502,15 @@ pub struct Image {
     pub apply_shape: bool,
     pub invert_shape: bool,
     pub shape_file: String,
+    /// `ApplyEraser`, `InvertEraser`, `EraserFile`: written by 2.0.7 projects,
+    /// absent from templates (read as off and empty).
+    pub apply_eraser: bool,
+    pub invert_eraser: bool,
+    pub eraser_file: String,
+    /// `<Transforms>` in a template, `<ImageTransforms>` in a saved project.
     pub transforms: Option<Transforms>,
+    /// `<EraserTransforms>`, in saved projects only.
+    pub eraser_transforms: Option<Transforms>,
 }
 
 /// `<Transforms>`: flips, source size, and the two matrices.
@@ -654,8 +686,8 @@ fn page_from(page: &Element) -> Result<Page, SbmError> {
     let objects = page.children_named("Object").map(object_from).collect::<Result<_, _>>()?;
     Ok(Page {
         name: page.attr("Name").unwrap_or("").to_string(),
-        width_px: attr_f64(page, "Width", size.width * size.resolution)?,
-        height_px: attr_f64(page, "Height", size.height * size.resolution)?,
+        width_px: attr_f64(page, "Width", size.to_pixels(size.width).unwrap_or(0.0))?,
+        height_px: attr_f64(page, "Height", size.to_pixels(size.height).unwrap_or(0.0))?,
         thumbnail: page.attr("Thumbnail").unwrap_or("").to_string(),
         size,
         background,
@@ -726,7 +758,15 @@ fn image_from(img: &Element) -> Result<Image, SbmError> {
         apply_shape: attr_bool(img, "ApplyShape", false)?,
         invert_shape: attr_bool(img, "InvertShape", false)?,
         shape_file: img.attr("ShapeFile").unwrap_or("").to_string(),
-        transforms: img.child("Transforms").map(transforms_from).transpose()?,
+        apply_eraser: attr_bool(img, "ApplyEraser", false)?,
+        invert_eraser: attr_bool(img, "InvertEraser", false)?,
+        eraser_file: img.attr("EraserFile").unwrap_or("").to_string(),
+        transforms: img
+            .child("Transforms")
+            .or_else(|| img.child("ImageTransforms"))
+            .map(transforms_from)
+            .transpose()?,
+        eraser_transforms: img.child("EraserTransforms").map(transforms_from).transpose()?,
     })
 }
 
@@ -761,7 +801,12 @@ pub fn transforms_from(t: &Element) -> Result<Transforms, SbmError> {
     Ok(Transforms {
         flip_x: attr_bool(t, "FlipX", false)?,
         flip_y: attr_bool(t, "FlipY", false)?,
-        bg_color: attr_color(t, "BGColor", Rgba { r: 0, g: 0, b: 0, a: 0 })?,
+        // A saved project's unused `<EraserTransforms>` holds `BGColor="0000"`
+        // (four digits, meaning unknown): read any all-zero value as clear.
+        bg_color: match t.attr("BGColor") {
+            Some(v) if !v.is_empty() && v.bytes().all(|b| b == b'0') => Rgba { r: 0, g: 0, b: 0, a: 0 },
+            _ => attr_color(t, "BGColor", Rgba { r: 0, g: 0, b: 0, a: 0 })?,
+        },
         source_width: attr_f64(t, "SourceWidth", 0.0)?,
         source_height: attr_f64(t, "SourceHeight", 0.0)?,
         preadjust,
