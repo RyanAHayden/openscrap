@@ -175,6 +175,33 @@ pub struct Item {
     pub id: ItemId,
     pub kind: ItemKind,
     pub placement: Placement,
+    /// How its picture is shown in its frame (photos, papers and embellishments; plain for the
+    /// rest).
+    pub look: PictureLook,
+}
+
+/// How a picture is shown in its frame: mirrored (Effects > Flip Horizontal and Flip
+/// Vertical), and cut by a shape (Custom shape) and by the eraser (Effects > Eraser).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PictureLook {
+    /// Mirrored left to right.
+    pub flip_x: bool,
+    /// Mirrored top to bottom.
+    pub flip_y: bool,
+    /// The shape: stretched over the frame, not mirrored with the picture.
+    pub shape: Option<Mask>,
+    /// The eraser's mask: stretched over the frame and mirrored with the picture.
+    pub eraser: Option<Mask>,
+}
+
+/// A mask picture: where it is white the picture shows, where black it is cut away, and grey
+/// shows it partly; inverted, the other way round.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mask {
+    /// The mask's picture file, named as a picture's source is.
+    pub source: String,
+    /// Black keeps and white cuts.
+    pub invert: bool,
 }
 
 /// What can go wrong when changing a page.
@@ -259,7 +286,7 @@ impl Page {
         let id = ItemId(self.next_id);
         self.next_id += 1;
         let placement = placement.rotated(placement.rotation);
-        self.items.push(Item { id, kind, placement });
+        self.items.push(Item { id, kind, placement, look: PictureLook::default() });
         id
     }
 
@@ -325,6 +352,12 @@ impl Page {
     /// Gives the item a new size; its top-left corner stays put.
     pub fn resize(&mut self, id: ItemId, size: Size) -> Result<(), ModelError> {
         self.item_mut(id)?.placement.size = size;
+        Ok(())
+    }
+
+    /// Sets how the item's picture is shown in its frame: flips, shape and eraser.
+    pub fn set_look(&mut self, id: ItemId, look: PictureLook) -> Result<(), ModelError> {
+        self.item_mut(id)?.look = look;
         Ok(())
     }
 

@@ -325,6 +325,9 @@ impl Loader {
             return Node::Kept(Box::new(object.clone()));
         };
         let id = self.page.add(kind.clone(), placement);
+        if let ObjectBody::Picture(p) = &object.body {
+            let _ = self.page.set_look(id, picture_look(&p.image));
+        }
         let placement = self.page.get(id).map(|i| i.placement).unwrap_or(placement);
         self.sources.insert(id, Source { object: object.clone(), kind, placement });
         Node::Item(id)
@@ -346,6 +349,21 @@ fn background_paper(b: &crate::project::Background) -> Paper {
         Paper::Image(b.image_file.clone())
     } else {
         Paper::Solid(b.color.rgba().unwrap_or(Rgba::WHITE))
+    }
+}
+
+/// How a picture object shows its picture: its flips (`ImageTransforms FlipX/FlipY`), its shape
+/// (`ApplyShape`, `InvertShape`, `ShapeFile`) and its eraser (`ApplyEraser`, `InvertEraser`,
+/// `EraserFile`). A shape or eraser that is not applied, or names no file, is left out.
+fn picture_look(image: &crate::project::Image) -> model::PictureLook {
+    let mask = |apply: bool, invert: bool, file: &str| {
+        (apply && !file.is_empty()).then(|| model::Mask { source: file.to_string(), invert })
+    };
+    model::PictureLook {
+        flip_x: image.transforms.flip_x,
+        flip_y: image.transforms.flip_y,
+        shape: mask(image.apply_shape, image.invert_shape, &image.shape_file),
+        eraser: image.eraser.as_ref().and_then(|e| mask(e.apply, e.invert, &e.file)),
     }
 }
 

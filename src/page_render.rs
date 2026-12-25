@@ -9,10 +9,14 @@
 //! [`Images`] finds each one on disk, decodes it once and keeps it. A picture that cannot be found
 //! or read is drawn as a placeholder, as the editor drew every picture before.
 //!
+//! A picture is drawn with its item's look ([`crate::model::PictureLook`]): mirrored by its flips,
+//! then cut by its eraser (mirrored with it) and by its shape (not mirrored), each a mask
+//! stretched over the frame ([`Images::mask`]).
+//!
 //! Text items are drawn here too, in their layer order among the pictures: parley lays the words
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
 //! inside its box; a caption is one line stretched to fill its box; ribbon text stands
-//! along its curve ([`ribbon_path`]), centred on it. An empty photo frame shows the original's prompt.
+//! along its curve ([`ribbon_path`]) from its start. An empty photo frame shows the original's prompt.
 //! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
 //! drawn in the font it names.
 
@@ -23,6 +27,7 @@ use std::path::{Path, PathBuf};
 use vello::kurbo::{Affine, Rect as KRect};
 use vello::peniko::{
     Blob, Color, Extend, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
+    Mix,
 };
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
@@ -33,7 +38,7 @@ use parley::{
     GenericFamily, Layout, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
 };
 
-use crate::model::{ItemKind, Page, Paper, Placement, Rgba, TextItem, TextKind};
+use crate::model::{ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, TextItem, TextKind};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
 /// blue-grey selected outline.
@@ -106,6 +111,8 @@ pub struct Images {
     roots: Vec<PathBuf>,
     /// Each source as named, and the picture read for it (`None`: not found or not readable).
     cache: HashMap<String, Option<Picture>>,
+    /// Each mask as named and whether it is inverted, and the grey picture made from it.
+    masks: HashMap<(String, bool), Option<Picture>>,
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
     /// drawn again.
     generation: u64,
@@ -132,6 +139,7 @@ impl Images {
             self.roots.push(root);
             // A source not found before may be found now.
             self.cache.retain(|_, found| found.is_some());
+            self.masks.retain(|_, found| found.is_some());
             self.generation += 1;
         }
     }
@@ -169,6 +177,19 @@ impl Images {
         }
         let found = self.resolve(source).and_then(|path| read_picture(&path).ok());
         self.cache.insert(source.to_string(), found.clone());
+        found
+    }
+
+    /// A shape's or eraser's mask as a grey picture, read on first use: each pixel's brightness
+    /// (times its opacity), turned the other way round when the mask is inverted. White shows the
+    /// picture, black cuts it away. `None` when the file is not found or cannot be read.
+    pub fn mask(&mut self, mask: &Mask) -> Option<Picture> {
+        let key = (mask.source.clone(), mask.invert);
+        if let Some(found) = self.masks.get(&key) {
+            return found.clone();
+        }
+        let found = self.resolve(&mask.source).and_then(|path| read_mask(&path, mask.invert).ok());
+        self.masks.insert(key, found.clone());
         found
     }
 
@@ -220,6 +241,27 @@ pub fn read_picture(path: &Path) -> Result<Picture, String> {
     Ok(picture_from_rgba(img.to_rgba8()))
 }
 
+/// Read a mask file (PNG or JPEG, grey or colour) as an opaque grey picture: each pixel's
+/// brightness times its opacity, or 255 less that when `invert`. Scaled down as
+/// [`read_picture`] does.
+pub fn read_mask(path: &Path, invert: bool) -> Result<Picture, String> {
+    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = if img.width().max(img.height()) > MAX_SIDE {
+        img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    let mut rgba = img.to_rgba8();
+    for p in rgba.pixels_mut() {
+        let [r, g, b, a] = p.0;
+        let bright = 0.299 * f64::from(r) + 0.587 * f64::from(g) + 0.114 * f64::from(b);
+        let keep = (bright * f64::from(a) / 255.0).round().clamp(0.0, 255.0) as u8;
+        let v = if invert { 255 - keep } else { keep };
+        p.0 = [v, v, v, 255];
+    }
+    Ok(picture_from_rgba(rgba))
+}
+
 /// A picture from straight RGBA pixels.
 pub fn picture_from_rgba(img: image::RgbaImage) -> Picture {
     let (width, height) = img.dimensions();
@@ -263,6 +305,49 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
                 None,
                 &KRect::new(0.0, 0.0, w, h),
             );
+        }
+    }
+}
+
+/// The transform that mirrors a w x h box (inches) in itself: left to right for `flip_x`, top to
+/// bottom for `flip_y`, as the original's Preadjust matrix mirrors a picture about its own size.
+fn flip_transform(w: f64, h: f64, flip_x: bool, flip_y: bool) -> Affine {
+    let (sx, tx) = if flip_x { (-1.0, w) } else { (1.0, 0.0) };
+    let (sy, ty) = if flip_y { (-1.0, h) } else { (1.0, 0.0) };
+    Affine::translate((tx, ty)) * Affine::scale_non_uniform(sx, sy)
+}
+
+/// Draw a picture's content into its w x h frame (inches) placed by `t`, with its look: the
+/// content (drawn by `content`, given the transform to draw it with) mirrored by the look's
+/// flips, then cut by the eraser's mask, mirrored with it, then by the shape's mask, stretched
+/// over the frame and not mirrored. A mask that is not found cuts nothing.
+fn draw_with_look(
+    s: &mut Scene,
+    t: Affine,
+    w: f64,
+    h: f64,
+    look: &PictureLook,
+    images: &mut Images,
+    content: impl FnOnce(&mut Scene, Affine),
+) {
+    let flip = flip_transform(w, h, look.flip_x, look.flip_y);
+    let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
+    let shape = look.shape.as_ref().and_then(|m| images.mask(m));
+    let frame = KRect::new(0.0, 0.0, w, h);
+    // Each mask is a layer around what it cuts: the content (and the eraser) inside the shape's.
+    if shape.is_some() {
+        s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
+    }
+    if eraser.is_some() {
+        s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
+    }
+    content(s, t * flip);
+    for (mask, mirror) in [(eraser, flip), (shape, Affine::IDENTITY)] {
+        if let Some(mask) = mask {
+            s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
+            draw_picture(s, t * mirror, w, h, Some(&mask));
+            s.pop_layer();
+            s.pop_layer();
         }
     }
 }
@@ -792,12 +877,16 @@ pub fn scene_with(
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
                 let pic = images.get(source);
-                draw_tiled(&mut s, t, w, h, pic.as_ref());
+                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
+                    draw_tiled(s, t, w, h, pic.as_ref())
+                });
             }
             ItemKind::Photo { source }
             | ItemKind::Embellishment { source } => {
                 let pic = images.get(source);
-                draw_picture(&mut s, t, w, h, pic.as_ref());
+                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
+                    draw_picture(s, t, w, h, pic.as_ref())
+                });
             }
             ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
         }
