@@ -28,6 +28,13 @@ The page renderer drew no text. The editor drew text with egui over the page tex
 
 Check: `cargo test --test page_render_text` renders a page with a photo above a text item and finds the photo's pixels over the text.
 
+## Second session (tick only)
+- The first session's commit (7435fa4) was already merged to main; it ended before `done`, so the task stayed open.
+  Its leftover branch held only plan lines that were filed since (F20, F21).
+- Checked on today's main: `cargo test --test page_render_text` passes on the GPU (`OPENSCRAP_REQUIRE_GPU=1`), and the
+  editor still skips egui text when it has a GPU (`src/editor.rs`, `on_gpu`). Since then F22 drew ribbon text on its
+  curve and F23 found the install's fonts.
+
 ## Not verified
 - Fonts: the template's own font (kawoszeh) is not installed here, so every crafty text is drawn in the fallback sans-serif. Arial is not checked to be the font fontique picked.
 - The prompt's colour (128 grey) and exact size: only the 136 px page images were compared. There is no full-size screenshot of the running original, which is not activated yet under Wine.
