@@ -71,10 +71,42 @@ All four are plain ZIP (`file` calls two of them "Microsoft OOXML" because of en
 Ordinary crates cover it: `zip`, an XML parser (accept ISO-8859-1 and mixed tag case), `image` (sniff the header, never trust the
 extension). Writing `.sbm` should keep ISO-8859-1 and CRLF to stay readable by the original.
 
+## R10: `.smb` search and a rich saved project (2026-12-25)
+
+**`.smb` pack: none exists on this machine.** Searched the whole home folder (not Steam, Games, caches) and `context/` for `*.smb`, `*.smt`,
+`*.sm2t`: only the three shipped `.sm2t` templates turned up (in `wine-full` and `wine-r12`). The "2012 backup" that is here is
+`context/installer/full/` (the installer and `Key.txt`), which holds no pack. `Documents/Scrapbook MAX! 2.0/Gallery/` is the app's own folder tree.
+So the `.smb` inside stays **unknown**; the ZIP guess above stands. To settle it, the user has to supply a pack (or the backup's gallery folder).
+
+**Rich project: `r12-text` (saved by the original under Wine, build 2.0.7.0, 5460 B) compared with the Crafty Charm template.** It holds a
+caption (Type 1), a journal text (Type 2) and a ribbon text (Type 6). **No shape was saved** (`r12-pic` has the page and no objects), so shapes
+are still only known from the template (`ApplyShape`/`ShapeFile`). Findings:
+
+- **Same schema as the template** for journal (Type 2) and ribbon (Type 6): same child order (`Shadow`, `Text` for journal, `Fill`/`Transforms`,
+  `Outline`, then `Alignment`+`Spacing`+`InteractiveRectangle`+`Font`, or `InteractiveBendableText` with `Font` and `InteractiveSmoothedPolyline`).
+  This confirms the earlier "from the template" description of both with a file the app wrote itself.
+- Difference 1: saved `Font` has `CharSet="1"`; the template's journal/ribbon `Font` has no `CharSet`. Readers treat it as optional.
+- Difference 2: `Font Typeface=""` when the Font box was left empty (the template names `Arial`, `kawoszeh`). Resolve an empty name to a default.
+- `Alignment Align`: **0.5** was saved for a centred journal (the template has 0 = left). So the value is a fraction of the box width (0, 0.5, and by
+  extension 1 for right; 1 is inferred, not saved).
+- Journal box: saved `InteractiveRectangle` is 579 x 26.66 px with `AspectRatio` 21.71 (= width / height); a new journal box is sized to its text
+  (one line, font height 33.33); the font-height-to-point-size link is **still not verified**.
+- Ribbon text: three control points, default at x 11.1 / 177.8 / 344.4 and y 96.7 / 63.3 / 96.7 (a shallow arch, 333 px wide); `DistBelowPath` -3,
+  `yFontAdjustment` 0, `Height` 66.67. Same attributes as the template.
+- Caption (Type 1) uses `InteractiveStretchableText` (attrs `Text Spacing DistBelowPath yFontAdjustment Baseheight TextWidth RectangleMode
+  StretchTextToFit PreserveXScale`), two polylines `Poly1` (top edge) and `Poly2` (bottom edge, y = `Baseheight` 96), `Handles`, `Segments Closed="1"`,
+  `RectangleSettings AspectRatio` (= `TextWidth` / `Baseheight` = 916 / 96 = 9.54). `TextWidth` grows with the text.
+- **Escaping:** text `Hello & <b> "q" caf...` is written `Hello &amp; &lt;b&gt; &quot;q&quot; caf`: `& < "` are escaped in attributes (and `&amp;` in element
+  text, journal). The one non-ASCII character typed after `caf` (an `e` with acute, U+00E9) is **missing** in the file: either the automation did not type it
+  or the app dropped it. Which one was not checked, so non-ASCII text round trip is open.
+- Page: this project's page carries `Thumbnail="C:\users\...\Pages\page.ptn"` (first save) and `page_1.ptn` later; `Pages/` holds 1872 B and 951 B files.
+  An empty project (`r12-pic`) has an empty `Pages/` folder.
+- Autosave files: **not seen**. No autosave file exists next to the projects or in the user profile (interval is 30 in `Preferences.xml`); the app was not left running long enough.
+
 ## Follow-ups
 
-- Get a real `.smb` pack (the user's 2012 backup may have one) and list it.
-- Save a rich project in the app (text, ribbon text, shapes) to learn the rest of the object types and the autosave files.
+- Needs the user: a real `.smb` pack, or the gallery folder of the 2012 backup. Queued as a person-only check (see the journal).
+- Save a project with a shape applied (Gallery > Shapes on a photo or paper), a non-ASCII caption, two pages, and one left running 30+ minutes for autosave.
 
 ## Not verified
 
@@ -83,4 +115,5 @@ extension). Writing `.sbm` should keep ISO-8859-1 and CRLF to stay readable by t
 - `intro.izp`, `newpage.izp`, `open.izp` were listed, not extracted or viewed.
 - `vid.dat`, `ppdata.dat`, `cmdbars.dat`: only seen as strings in the exe; their format is unknown.
 - Object type labels 1, 2, 3, 6 come from element names and one or two templates, not from the app's UI.
-- The saved project is the blank one: no objects, so object serialization of a saved project was not compared with the template's.
+- (Settled by R10 for text, journal and ribbon: `r12-text` was compared. Still open: shapes, groups, multiple pages.)
+- R10: the `r12-text` file was read, not re-saved by me; how the missing U+00E9 got lost, and the meaning of `Align` 1, were not tested. No `.smb` found, so nothing about it changed.
