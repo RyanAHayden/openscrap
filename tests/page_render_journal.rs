@@ -32,6 +32,15 @@ fn black(p: [u8; 3]) -> bool {
     p.iter().all(|&c| c < 50)
 }
 
+/// Whether `img`'s pixel at (x, y) is black; a pixel off the image is not.
+fn black_at(img: &RgbImage, x: i64, y: i64) -> bool {
+    x >= 0
+        && y >= 0
+        && x < img.width() as i64
+        && y < img.height() as i64
+        && black(img.get_pixel(x as u32, y as u32).0)
+}
+
 /// The black ink in the band, in screenshot pixels, read from `img` with its pixel (x, y) at
 /// screenshot pixel (x - dx, y - dy).
 fn ink(img: &RgbImage, dx: i64, dy: i64) -> Vec<(u32, u32)> {
@@ -119,7 +128,7 @@ fn the_crafty_templates_journal_text_matches_the_original_at_full_size() {
             .iter()
             .filter(|&&(x, y)| {
                 let (px, py) = (x as i64 + ox + dx, y as i64 + oy + dy);
-                black(ours.get_pixel(px as u32, py as u32).0)
+                black_at(&ours, px, py)
             })
             .count();
         hit as f64 / their_ink.len() as f64
@@ -145,7 +154,7 @@ fn the_crafty_templates_journal_text_matches_the_original_at_full_size() {
                 .iter()
                 .filter(|&&(x, y)| {
                     let (px, py) = (x as i64 + ox + best.0, y as i64 + oy + dy);
-                    black(ours.get_pixel(px as u32, py as u32).0)
+                    black_at(&ours, px, py)
                 })
                 .count() as f64
                 / sub.len() as f64;
@@ -162,7 +171,7 @@ fn the_crafty_templates_journal_text_matches_the_original_at_full_size() {
         let mut n = 0;
         for y in 815u32..880 {
             for x in BAND.0..BAND.2 {
-                if black(img.get_pixel((x as i64 + dx) as u32, (y as i64 + dy) as u32).0) {
+                if black_at(img, x as i64 + dx, y as i64 + dy) {
                     n += 1;
                 }
             }
@@ -185,7 +194,7 @@ fn the_crafty_templates_journal_text_matches_the_original_at_full_size() {
     for (n, dy) in line_shifts.iter().enumerate() {
         assert!(dy.abs() <= 3, "line {}: ours lies {dy} pixels below the original's", n + 1);
     }
-    assert!(our_below <= their_below + 300, "a fourth line drawn: {our_below} black pixels");
+    assert!(our_below <= their_below + 50, "a fourth line drawn: {our_below} black pixels");
     assert_eq!(their_lines.len(), our_lines.len(), "the number of lines drawn in the band");
     for (t, o) in their_lines.iter().zip(&our_lines) {
         assert!(

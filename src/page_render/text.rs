@@ -44,7 +44,7 @@ fn typo_ascent_descent(data: &[u8], index: u32) -> Option<(f32, f32)> {
 /// the font's typographic ascender below the top, and each next one `spacing` times the font's
 /// typographic ascender plus descender lower (`research/journal-text.md`). A line with no glyphs
 /// takes the line before's font.
-pub fn journal_baselines(layout: &Layout<()>, spacing: f32) -> Vec<(f32, f32)> {
+fn journal_baselines(layout: &Layout<()>, spacing: f32) -> Vec<(f32, f32)> {
     let mut out: Vec<(f32, f32)> = Vec::new();
     let (mut ascent, mut descent) = (0.8, 0.2);
     for line in layout.lines() {
