@@ -32,7 +32,7 @@ Screenshots are in the git-ignored `context/screenshots/f24/` (`crafty-48.png`, 
   - In the 48% screenshot, the lower-left frame's prompt is the same distance from its frame's centre (within 1 px).
 - **Level:** both crafty frames look like diamonds, but the frames themselves are not turned (their corner points are
   level in the file): the frame embellishment on top hides the grey square's corners, as the resized frames of T27
-  show. Whether a turned frame turns its prompt is not known.
+  show. **A turned frame turns its prompt with it, about the frame's centre** (see the section below).
 - Ink boxes at 100% (page px), upper-right frame:
   - Line 1, "Double-click to": columns 1560 to 2016, rows 544 (top of the tall letters) to 595 (baseline).
   - Line 2, "select a photo": columns 1569 to 2004, rows 610 to 676 (bottom of its descenders), baseline 662.
@@ -59,13 +59,64 @@ The same template with only the two frames' corner points changed in the `.sbm` 
 - The line spacing (0.942 em) and the place (centred across, the baselines' midpoint about 0.24 em below the centre)
   scale with it: 0.247, 0.232, 0.211 and 0.234 em in the four frames that differ. The spread is about one pixel.
 
-`src/page_render.rs` draws the prompt from these numbers (`EMPTY_FRAME_PROMPT_*`, `empty_frame_prompt_scale`).
+`src/page_render/frames.rs` draws the prompt from these numbers (`EMPTY_FRAME_PROMPT_*`, `empty_frame_prompt_scale`).
 `tests/page_render_frames.rs` renders the crafty page at 200 ppi, and with the frames resized as above, and compares
 it with these ink boxes.
+
+## Bigger and turned frames (T30)
+
+The same template, with the two empty frames made bigger or turned. Checked in the running original at 100% zoom,
+under Wine.
+
+- **How:**
+  - Prefix copy `context/wine-t30` (from `context/wine-t26`).
+  - Files in `C:\t30\frames`:
+    - `big.sbm` and `turned.sbm`: only the two empty frames' corner points changed.
+    - `bigbare.sbm` and `turnedbare.sbm`: the same, with every other object on page 1 removed. The template's mats
+      and diamond borders hide parts of the bigger and turned prompts (`big-start.png` shows that).
+  - Screenshots in `context/screenshots/t30/` (git-ignored).
+- **Recipe:**
+  - A private headless sway, its output set to 2800x2700 (`swaymsg output HEADLESS-1 resolution 2800x2700`).
+  - A rootful Xwayland of that size, and `wine explorer /desktop=sb,2800x2700`.
+  - The whole 2400 px page fits at 100%. Page coordinates come from the page's own edges (page = screen - (193, 177)
+    here). The 1500 px frame's grey edges agree on all four sides. No status-bar reading is needed.
+  - Exact 100% zoom: Ctrl + wheel steps are about 5% apart, and skip 100% when Fit All starts at 30% (97%, 102%).
+    Use the keyboard instead: Alt, then Right arrows to View, Down to open it, Zoom Level, Right, Down six times
+    to 100%, Enter.
+- **Bigger frames:** scale = line 1 ink width / 457.
+
+| Frame (page px) | Scale (rule) | Line 1 ink: columns, top, baseline | Line 2 baseline, columns |
+|---|---|---|---|
+| 1500 x 1500, at (880, 20)-(2380, 1520) | 1.446 (1.445) | 1302-1962, 675, 749 | 845, 1315-1944 |
+| 1400 x 900, at (20, 1480)-(1420, 2380) | 1.151 (1.156) | 459-984, 1854, 1913 | 1990, 469-970 |
+
+  - The 4:3 box rule holds above full size, for a square and for a height-limited frame.
+  - Line spacing: 96 px at 1.446 (0.934 em), 77 px at 1.151 (0.941 em). The 0.942 em still fits.
+- **Turned frames:** 30 degrees clockwise, about the template frames' centres.
+  - Upper frame: 1038.4 x 519.2, centred (1788.03, 610.97). Lower frame: 1038.4 square, centred (593.04, 1806.01).
+  - Measured by turning the screenshot back 30 degrees about each centre:
+    - Upper: line 1 columns 1637-1941, top 567, baseline 601. Line 2 baseline 645, columns 1643-1932.
+    - Lower: line 1 columns 366-823, top 1740, baseline 1791. Line 2 baseline 1858, columns 375-810.
+  - These match the unturned 1038 x 519 frame and the template frame within 1-2 px. The turn back costs about 1 px.
+  - **The prompt turns with its frame.** A turned frame scales its prompt by its own sides (0.665 and 1.0), not by
+    the box around it (that would give 1.115 and 1.366).
+- **Turned frames past the page edge:** in the original's view, they are drawn past it, onto the grey around the page.
+- **Drop below centre:** the baselines' midpoint, in page px below the frame's centre, in six frames:
+
+| Scale | 0.50 | 0.665 | 0.70 | 1.00 | 1.151 | 1.446 |
+|---|---|---|---|---|---|---|
+| Drop (page px) | 7.5 | 11.0 | 11.5 | 17.5 | 21.5 | 27.0 |
+
+  - A plain multiple of the size (T27's 0.24 em) was out by 2.3 px at 1.446, close to the test's 3 px edge.
+  - A straight line fits all six within 0.6 px: 0.29 of the prompt's size (em), less 2.8 page px (0.014 in).
+  - The code now uses that: `EMPTY_FRAME_PROMPT_DROP` = 0.29, `EMPTY_FRAME_PROMPT_DROP_LESS` = 0.014 in.
+  - Why that constant: unknown. It may be whole-pixel rounding in the text drawing.
+- **Our renderer now:** the same numbers, within 1 px, in all four new frames (`tests/page_render_frames.rs`,
+  `the_prompt_in_bigger_and_turned_frames_matches_the_original`, checks within 3 px).
 
 ## Open
 
 - Why the prompt sits below the frame's centre, and why 4:3: the rule was not found in the program. It is measured
-  from five frames of one template.
-- Turned frames: the prompt stays level, but whether a turned frame scales it by its own sides was not tried.
+  from nine frames of one template (T27, T30).
+- Whether the 2.8 px drop shortfall is a fixed distance on the page or on the screen: only 100% zoom was measured.
 - The original's own font under Windows. Wine draws Arial with what it has, and the widths match Arial's metrics, so the shapes should be the same.

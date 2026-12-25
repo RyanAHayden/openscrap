@@ -14,8 +14,8 @@ use super::text::draw_layout;
 /// shows 201,201,201 inside both frames).
 pub const EMPTY_FRAME: [u8; 4] = [201, 201, 201, 255];
 
-/// The prompt an empty photo frame shows, in two centred lines, level whatever the frame's turn,
-/// as the original's page images show it.
+/// The prompt an empty photo frame shows, in two centred lines. It turns with its frame, about
+/// the frame's centre, as the running original draws it (T30).
 pub const EMPTY_FRAME_PROMPT: &str = "Double-click to\nselect a photo";
 
 /// The prompt's colour: 128 grey, as the running original draws it at 100% zoom
@@ -35,7 +35,9 @@ pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
 /// prompt is scaled with its frame, as if it were a 4:3 picture fitted inside it, keeping its
 /// shape. The crafty template's 1038.4-pixel (5.192-inch) square frames give it full size; in the
 /// running original (T27) a 727-pixel square frame draws it at 0.70, a 519-pixel one at 0.50, a
-/// frame 1038 wide and 519 tall at 0.665 and one 519 wide and 1038 tall at 0.50.
+/// frame 1038 wide and 519 tall at 0.665 and one 519 wide and 1038 tall at 0.50. Bigger frames
+/// scale it up the same way (T30): a 1500-pixel square frame draws it at 1.446, one 1400 wide and
+/// 900 tall at 1.151. A turned frame scales it by its own sides, not by the box around it.
 pub const EMPTY_FRAME_PROMPT_BOX: (f64, f64) = (5.192, 5.192 * 0.75);
 
 /// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
@@ -44,10 +46,19 @@ pub const EMPTY_FRAME_PROMPT_BOX: (f64, f64) = (5.192, 5.192 * 0.75);
 pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
 
 /// How far below the frame's centre the point midway between the prompt's two baselines sits, a
-/// multiple of its size: in the running original at full size the first baseline is 16 page
-/// pixels above the centre and the second 51 below (T27 found F24's reading 27 pixels too high),
-/// and the scaled prompts of smaller frames sit 0.21 to 0.23 of their size below.
-pub const EMPTY_FRAME_PROMPT_DROP: f64 = 0.24;
+/// multiple of its size, less [`EMPTY_FRAME_PROMPT_DROP_LESS`]: in the running original at full
+/// size the first baseline is 16 page pixels above the centre and the second 51 below (17.5 below
+/// in all; T27 found F24's reading 27 pixels too high). Measured in six frames (T27, T30), the
+/// midpoint sits 7.5 page pixels below at 0.50 of full size, 11 at 0.665, 11.5 at 0.70, 21.5 at
+/// 1.151 and 27 at 1.446: a straight line of 0.29 of the prompt's size less 2.8 page pixels fits
+/// all six within 0.6 pixels (a plain multiple of the size is out by up to 1.5).
+pub const EMPTY_FRAME_PROMPT_DROP: f64 = 0.29;
+
+/// What the prompt's drop below its frame's centre comes short of
+/// [`EMPTY_FRAME_PROMPT_DROP`], in inches whatever the prompt's scale: 2.8 page pixels at 200 per
+/// inch, measured at 100% zoom (whether it is a fixed distance on the screen instead was not
+/// tried).
+pub const EMPTY_FRAME_PROMPT_DROP_LESS: f64 = 0.014;
 /// How much an empty frame `w` by `h` inches scales its prompt: the largest that fits
 /// [`EMPTY_FRAME_PROMPT_BOX`] inside it, keeping its shape.
 pub fn empty_frame_prompt_scale(w: f64, h: f64) -> f64 {
@@ -55,12 +66,14 @@ pub fn empty_frame_prompt_scale(w: f64, h: f64) -> f64 {
     (w.abs() / bw).min(h.abs() / bh)
 }
 
-/// Draw an empty photo frame's prompt, level and centred on the frame's centre (`centre`, in
-/// inches on the page), scaled by `scale` ([`empty_frame_prompt_scale`]).
+/// Draw an empty photo frame's prompt, centred on the frame's centre (`centre`, in inches on the
+/// page), scaled by `scale` ([`empty_frame_prompt_scale`]) and turned with the frame
+/// (`turn_degrees`, clockwise on the page, about its centre).
 pub(super) fn draw_prompt(
     s: &mut Scene,
     centre: (f64, f64),
     scale: f64,
+    turn_degrees: f64,
     pixels_per_inch: f64,
     tl: &mut TextLayouts,
 ) {
@@ -83,6 +96,8 @@ pub(super) fn draw_prompt(
     let lw = f64::from(l.width());
     let t = Affine::scale(pixels_per_inch)
         * Affine::translate(centre)
+        * Affine::rotate(turn_degrees.to_radians())
+        * Affine::translate((0.0, -EMPTY_FRAME_PROMPT_DROP_LESS))
         * Affine::scale(scale / POINTS_PER_INCH)
         * Affine::translate((-lw / 2.0, -middle + drop));
     let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;

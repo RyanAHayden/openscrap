@@ -210,11 +210,13 @@ fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
 }
 
 /// An empty frame of another size than the crafty template's, and its prompt as the running
-/// original draws it at 100% zoom (T27, `research/empty-frame-prompt.md`), in page pixels at 200
-/// per inch: the frame's corners, the first line's ink (first and last column, top row and
-/// baseline), the second line's baseline and its first and last column.
+/// original draws it at 100% zoom (T27, T30, `research/empty-frame-prompt.md`), in page pixels at
+/// 200 per inch: the frame's corners before its turn, its turn (degrees clockwise, about its
+/// centre), and in the frame's own unturned axes the first line's ink (first and last column, top
+/// row and baseline), the second line's baseline and its first and last column.
 struct SizedFrame {
     frame: (f64, f64, f64, f64),
+    turn: f64,
     line_1: (u32, u32, u32, u32),
     line_2_baseline: u32,
     line_2_columns: (u32, u32),
@@ -228,12 +230,14 @@ const SIZED_FRAMES: [(SizedFrame, SizedFrame); 2] = [
     (
         SizedFrame {
             frame: (1424.59, 247.53, 2151.47, 974.41),
+            turn: 0.0,
             line_1: (1628, 563, 1947, 599),
             line_2_baseline: 646,
             line_2_columns: (1634, 1938),
         },
         SizedFrame {
             frame: (333.44, 1546.41, 852.64, 2065.61),
+            turn: 0.0,
             line_1: (479, 1772, 707, 1797),
             line_2_baseline: 1830,
             line_2_columns: (484, 701),
@@ -243,12 +247,14 @@ const SIZED_FRAMES: [(SizedFrame, SizedFrame); 2] = [
     (
         SizedFrame {
             frame: (1268.83, 351.37, 2307.23, 870.57),
+            turn: 0.0,
             line_1: (1636, 566, 1939, 600),
             line_2_baseline: 644,
             line_2_columns: (1642, 1931),
         },
         SizedFrame {
             frame: (333.44, 1286.81, 852.64, 2325.21),
+            turn: 0.0,
             line_1: (479, 1772, 707, 1797),
             line_2_baseline: 1830,
             line_2_columns: (484, 701),
@@ -260,6 +266,91 @@ const SIZED_FRAMES: [(SizedFrame, SizedFrame); 2] = [
 /// running original puts it in frames of four other sizes.
 #[test]
 fn the_prompt_in_frames_of_other_sizes_matches_the_original() {
+    check_sized_frames(&SIZED_FRAMES, false, "prompt-sizes");
+}
+
+/// Frames bigger than the template's, and turned frames (T30). Measured in copies of the crafty
+/// template whose page 1 keeps only its two empty frames (the template's mats and borders would
+/// hide parts of these prompts), with the frames' corner points changed.
+const BIGGER_AND_TURNED_FRAMES: [(SizedFrame, SizedFrame); 2] = [
+    // A 1500-pixel square frame (scale 1.446) and one 1400 wide and 900 tall (scale 1.151).
+    (
+        SizedFrame {
+            frame: (880.0, 20.0, 2380.0, 1520.0),
+            turn: 0.0,
+            line_1: (1302, 675, 1962, 749),
+            line_2_baseline: 845,
+            line_2_columns: (1315, 1944),
+        },
+        SizedFrame {
+            frame: (20.0, 1480.0, 1420.0, 2380.0),
+            turn: 0.0,
+            line_1: (459, 1854, 984, 1913),
+            line_2_baseline: 1990,
+            line_2_columns: (469, 970),
+        },
+    ),
+    // The template's frames turned 30 degrees about their centres: one 1038 wide and 519 tall,
+    // and the 1038 square. The prompt turns with its frame and is sized by the frame's own sides,
+    // as in the unturned frames of those sizes (within the 1 pixel the turn back costs).
+    (
+        SizedFrame {
+            frame: (1268.83, 351.37, 2307.23, 870.57),
+            turn: 30.0,
+            line_1: (1637, 567, 1941, 601),
+            line_2_baseline: 645,
+            line_2_columns: (1643, 1932),
+        },
+        SizedFrame {
+            frame: (73.84, 1286.81, 1112.24, 2325.21),
+            turn: 30.0,
+            line_1: (366, 1740, 823, 1791),
+            line_2_baseline: 1858,
+            line_2_columns: (375, 810),
+        },
+    ),
+];
+
+/// The prompt keeps scaling with its frame above the template's size, and turns with a turned
+/// frame, sized by the frame's own sides, as the running original draws it.
+#[test]
+fn the_prompt_in_bigger_and_turned_frames_matches_the_original() {
+    check_sized_frames(&BIGGER_AND_TURNED_FRAMES, true, "prompt-bigger-turned");
+}
+
+/// The page as seen in a turned frame's own axes: each pixel of the result is the page at that
+/// point turned `degrees` clockwise about `centre` (page pixels), sampled bilinearly.
+fn unturned(img: &RgbaImage, centre: (f64, f64), degrees: f64) -> RgbaImage {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (w, h) = img.dimensions();
+    let at = |x: i64, y: i64, c: usize| -> f64 {
+        if x < 0 || y < 0 || x >= i64::from(w) || y >= i64::from(h) {
+            255.0
+        } else {
+            f64::from(img.get_pixel(x as u32, y as u32).0[c])
+        }
+    };
+    RgbaImage::from_fn(w, h, |x, y| {
+        let (dx, dy) = (f64::from(x) + 0.5 - centre.0, f64::from(y) + 0.5 - centre.1);
+        let sx = centre.0 + dx * cos - dy * sin - 0.5;
+        let sy = centre.1 + dx * sin + dy * cos - 0.5;
+        let (x0, y0) = (sx.floor(), sy.floor());
+        let (fx, fy) = (sx - x0, sy - y0);
+        let (x0, y0) = (x0 as i64, y0 as i64);
+        let mut p = [0u8; 4];
+        for (c, v) in p.iter_mut().enumerate() {
+            let top = at(x0, y0, c) * (1.0 - fx) + at(x0 + 1, y0, c) * fx;
+            let bottom = at(x0, y0 + 1, c) * (1.0 - fx) + at(x0 + 1, y0 + 1, c) * fx;
+            *v = (top * (1.0 - fy) + bottom * fy).round() as u8;
+        }
+        image::Rgba(p)
+    })
+}
+
+/// The crafty page with its upper-right and lower-left empty frames moved, resized and turned as
+/// `pairs` give, each pair drawn once: each frame's prompt is checked against the original's in
+/// the frame's own axes, within 3 pixels. `bare` keeps only the two frames on the page.
+fn check_sized_frames(pairs: &[(SizedFrame, SizedFrame)], bare: bool, name: &str) {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/r3/crafty");
     let file = base.join("_sbm_template.sbm");
     if !file.exists() {
@@ -273,8 +364,19 @@ fn the_prompt_in_frames_of_other_sizes_matches_the_original() {
     let mut images = Images::new();
     images.add_project(&base);
     let ppi = 200.0;
-    for (n, (upper, lower)) in SIZED_FRAMES.iter().enumerate() {
+    for (n, (upper, lower)) in pairs.iter().enumerate() {
         let mut page = pages.pages[0].page.clone();
+        if bare {
+            let others: Vec<ItemId> = page
+                .items()
+                .iter()
+                .filter(|it| !matches!(&it.kind, ItemKind::Photo { source } if source.is_empty()))
+                .map(|it| it.id)
+                .collect();
+            for id in others {
+                page.remove(id).unwrap();
+            }
+        }
         let mut frames: Vec<(ItemId, f64)> = page
             .items()
             .iter()
@@ -287,13 +389,22 @@ fn the_prompt_in_frames_of_other_sizes_matches_the_original() {
             let (x0, y0, x1, y1) = sized.frame;
             page.move_to(*id, x0 / ppi, y0 / ppi).unwrap();
             page.resize(*id, Size::new((x1 - x0) / ppi, (y1 - y0) / ppi)).unwrap();
+            page.rotate_to(*id, sized.turn).unwrap();
         }
-        let out = render_page(&mut gpu, &page, &mut images, ppi).unwrap();
-        save(&out, &format!("prompt-sizes-{n}"));
+        let page_image = render_page(&mut gpu, &page, &mut images, ppi).unwrap();
+        save(&page_image, &format!("{name}-{n}"));
         for sized in [upper, lower] {
+            let (x0, y0, x1, y1) = sized.frame;
+            let turned_back;
+            let out = if sized.turn == 0.0 {
+                &page_image
+            } else {
+                turned_back = unturned(&page_image, ((x0 + x1) / 2.0, (y0 + y1) / 2.0), sized.turn);
+                &turned_back
+            };
             let (a, top, b, base_1) = sized.line_1;
             let below = sized.line_2_baseline + (sized.line_2_baseline - base_1) / 2;
-            let lines = prompt_lines(&out, a - 30, top - 15, b + 30, below);
+            let lines = prompt_lines(out, a - 30, top - 15, b + 30, below);
             eprintln!("frame {:?}: prompt lines {lines:?}", sized.frame);
             let (l1, l2) = match lines.as_slice() {
                 [l1, l2] => (*l1, *l2),
@@ -316,7 +427,7 @@ fn the_prompt_in_frames_of_other_sizes_matches_the_original() {
             // The second line's baseline: the last ink row of "select a", which has no
             // descenders (its first third).
             let third = (l2.2 - l2.0) / 3;
-            let base_2 = prompt_lines(&out, l2.0, l2.1, l2.0 + third, l2.3 + 1)[0].3;
+            let base_2 = prompt_lines(out, l2.0, l2.1, l2.0 + third, l2.3 + 1)[0].3;
             assert!(
                 base_2.abs_diff(sized.line_2_baseline) <= 3,
                 "line 2 baseline in {:?}: original {}, ours {base_2}",
