@@ -99,8 +99,8 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [ ] Photo (Ctrl+1)
 - [ ] Embellishment (Ctrl+2)
 - [ ] Paper Scrap (Ctrl+3)
-- [ ] Caption (Ctrl+4)
-- [ ] Ribbon Text (Ctrl+5)
+- [x] Caption (Ctrl+4) [openscrap F18: adds it with the defaults; no Properties dialog yet]
+- [x] Ribbon Text (Ctrl+5) [openscrap F18: same]
 - [ ] Journal Text (Ctrl+6)
 - [ ] Properties (Ctrl+Enter): greyed out with no selection. [seen R8]
 

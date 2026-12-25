@@ -90,3 +90,10 @@ _Said_: rotate handle
 _On screen_: curved-arrow pointer outside a corner
 _In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
 _Avoid_: rotate knob
+
+**Toolbar**:
+The strip of buttons above the page that runs common commands, such as adding a Caption or Ribbon Text.
+_Said_: toolbar
+_On screen_: Caption, Ribbon Text buttons
+_In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
+_Avoid_: button bar, ribbon

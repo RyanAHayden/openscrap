@@ -282,15 +282,22 @@ fn screenshot_shows_the_rotate_pointer_outside_a_corner() {
     assert!(black > 10, "black pixels of the rotate pointer: {black}");
 }
 
-/// The original's blank project and its own save after Caption and Ribbon Text (T12, F15), and
-/// the same with a non-default font, turned (F18); in git-ignored `context/dumps`.
-fn original_dumps() -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps");
-    Some((
-        std::fs::read(root.join("t12/orig/s-blank/s-blank.sbm")).ok()?,
-        std::fs::read(root.join("f15/original-new/f15-new.sbm")).ok()?,
-        std::fs::read(root.join("t21/original-turned/f18-turned-font.sbm")).ok()?,
-    ))
+/// A file of the original's in git-ignored `context/dumps`, when present.
+fn dump(path: &str) -> Option<Vec<u8>> {
+    std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps").join(path))
+        .ok()
+}
+
+/// The original's blank project (T12) and one of its own saves after Caption and Ribbon Text:
+/// with the defaults (F15), or `turned` in a non-default font (F18, saved while T21 ran the
+/// original, hence its folder).
+fn original_dumps(turned: bool) -> Option<(Vec<u8>, Vec<u8>)> {
+    let theirs = if turned {
+        "t21/original-turned/f18-turned-font.sbm"
+    } else {
+        "f15/original-new/f15-new.sbm"
+    };
+    Some((dump("t12/orig/s-blank/s-blank.sbm")?, dump(theirs)?))
 }
 
 fn editor_on(sbm: &[u8]) -> Editor {
@@ -376,7 +383,7 @@ fn caption_and_ribbon_text_commands_add_the_originals_defaults_and_save_as_capti
 
 #[test]
 fn caption_and_ribbon_text_added_in_the_editor_save_as_the_originals_own_when_present() {
-    let Some((blank, theirs, _)) = original_dumps() else {
+    let Some((blank, theirs)) = original_dumps(false) else {
         eprintln!("context/dumps not present: skipped");
         return;
     };
@@ -404,7 +411,7 @@ fn same_but_rounding(a: &str, b: &str) -> bool {
 
 #[test]
 fn a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_present() {
-    let Some((blank, _, theirs)) = original_dumps() else {
+    let Some((blank, theirs)) = original_dumps(true) else {
         eprintln!("context/dumps not present: skipped");
         return;
     };
