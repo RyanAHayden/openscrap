@@ -4,6 +4,7 @@ pub mod features;
 pub mod gallery;
 pub mod install;
 pub mod model;
+pub mod sbm;
 pub mod template;
 
 /// The program's name, as shown to the user.
