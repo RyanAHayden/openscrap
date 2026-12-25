@@ -206,6 +206,41 @@ fn screenshot_of_the_template_sample_open_in_the_editor() {
     assert_ne!(&img.get_pixel(tl.x as u32, tl.y as u32).0[..3], &openscrap::editor::STAGE[..3]);
 }
 
+/// The page tabs of a two-page project, drawn, to compare with the original's tab strip (T22):
+/// `target/tmp/editor-shots/page-tabs.png`. The shown tab is raised and joined to the page area,
+/// so the strip under it is the window colour, while under the other tab runs the dark baseline.
+#[test]
+fn screenshot_of_the_page_tabs() {
+    let Some(rs) = render_state() else { return };
+    let (ed, _) = two_pages();
+    let ed = RefCell::new(ed);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 200.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+    let img = h.render().expect("render");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("editor-shots");
+    std::fs::create_dir_all(&dir).unwrap();
+    img.save(dir.join("page-tabs.png")).unwrap();
+
+    use egui_kittest::kittest::Queryable;
+    let one = h.get_by_label("Page 1").rect();
+    let two = h.get_by_label("Page 2").rect();
+    assert!(one.right() <= two.left() + 1.0, "tabs side by side: {one:?} {two:?}");
+    // The bottom rows of each tab, below its text: the shown tab is open to the page area, the
+    // other sits on the dark baseline.
+    let dark_at_bottom = |r: egui::Rect| {
+        let bottom = r.bottom() as u32;
+        (bottom.saturating_sub(4)..bottom).any(|y| {
+            let p = img.get_pixel(r.center().x as u32, y).0;
+            p[0] < 80 && p[1] < 80 && p[2] < 80
+        })
+    };
+    assert!(!dark_at_bottom(one), "the shown tab is joined to the page area");
+    assert!(dark_at_bottom(two), "the other tab sits on the baseline");
+}
+
 /// A two-page project saved by the original (R12), its second page renamed "A&B p". It lives in
 /// the git-ignored `context/` (the original's output never enters git), so the test is skipped
 /// where it is missing.

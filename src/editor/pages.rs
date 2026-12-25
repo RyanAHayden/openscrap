@@ -130,19 +130,113 @@ impl Editor {
     }
 }
 
+/// The page tab strip's look, as the original draws it under Wine (T22, measured on its
+/// screenshot): a light strip; the shown tab white, raised by two pixels and open to the page
+/// area; the other tabs flat on a dark baseline, each closed by a grey line on its right; a page
+/// icon before each name.
+mod tab_look {
+    use egui::Color32;
+
+    /// The strip behind the tabs.
+    pub const STRIP: Color32 = Color32::from_gray(245);
+    /// The shown tab's face.
+    pub const SHOWN: Color32 = Color32::WHITE;
+    /// The shown tab's left and top edges.
+    pub const EDGE: Color32 = Color32::from_gray(177);
+    /// The shown tab's outer right edge, and the line that closes each other tab.
+    pub const SEPARATOR: Color32 = Color32::from_gray(166);
+    /// The baseline under the tabs that are not shown, and the shown tab's inner right edge.
+    pub const BASELINE: Color32 = Color32::BLACK;
+    /// The light line under the baseline.
+    pub const UNDER_BASELINE: Color32 = Color32::WHITE;
+    /// The tab text.
+    pub const TEXT: Color32 = Color32::BLACK;
+    /// Tab height without the shown tab's raise, in points.
+    pub const HEIGHT: f32 = 20.0;
+    /// How much higher the shown tab stands.
+    pub const RAISE: f32 = 2.0;
+    /// Space left and right inside a tab, and between the icon and the name.
+    pub const PAD: f32 = 6.0;
+    /// The page icon's size.
+    pub const ICON: egui::Vec2 = egui::vec2(11.0, 13.0);
+    /// The page icon's outline, its blue-grey fill and its light right edge.
+    pub const ICON_LINE: Color32 = Color32::from_rgb(122, 137, 171);
+    pub const ICON_FILL: Color32 = Color32::from_rgb(181, 192, 219);
+    pub const ICON_LIGHT: Color32 = Color32::from_rgb(234, 245, 251);
+}
+
 impl Editor {
     /// The page tabs above the page, one per page of the project, named as the project names
-    /// them ("Page 1", "Page 2"...), as in the original. A click on a tab shows its page.
+    /// them ("Page 1", "Page 2"...), with a page icon, drawn as the original draws them. A click on
+    /// a tab shows its page.
     pub(super) fn page_tabs(&mut self, ui: &mut egui::Ui) {
+        use egui::{CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, pos2, vec2};
+        use tab_look::*;
+
+        let font = FontId::proportional(12.0);
+        let shown = self.page_index();
+        let width = ui.available_width();
+        let (strip, _) = ui.allocate_exact_size(vec2(width, HEIGHT + RAISE + 2.0), Sense::hover());
+        // The strip, and the item spacing under it down to the stage: light, as in the original.
+        let gap = vec2(width, ui.spacing().item_spacing.y);
+        ui.painter().rect_filled(
+            Rect::from_min_size(strip.left_bottom(), gap),
+            CornerRadius::ZERO,
+            STRIP,
+        );
+        let painter = ui.painter_at(strip);
+        painter.rect_filled(strip, CornerRadius::ZERO, STRIP);
+        // The baseline and its light line run the whole strip; the shown tab covers them.
+        let base_y = strip.bottom() - 1.5;
+        painter.hline(strip.x_range(), base_y - 1.0, Stroke::new(1.0, BASELINE));
+        painter.hline(strip.x_range(), base_y, Stroke::new(1.0, UNDER_BASELINE));
+
         let mut pick = None;
-        ui.horizontal(|ui| {
-            for i in 0..self.page_count() {
-                let name = self.page_name(i).unwrap_or_default();
-                if ui.selectable_label(i == self.page_index(), name).clicked() {
-                    pick = Some(i);
-                }
+        let mut x = strip.left() + 4.0;
+        for i in 0..self.page_count() {
+            let name = self.page_name(i).unwrap_or_default();
+            let galley = painter.layout_no_wrap(name.clone(), font.clone(), TEXT);
+            let w = PAD + ICON.x + PAD * 0.6 + galley.size().x + PAD;
+            let is_shown = i == shown;
+            let top = if is_shown { strip.top() + 1.0 } else { strip.top() + 1.0 + RAISE };
+            let rect = Rect::from_min_max(pos2(x, top), pos2(x + w, base_y + 0.5));
+            let response =
+                ui.interact(rect, ui.make_persistent_id(("page tab", i)), Sense::click());
+            response
+                .widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, is_shown, &name));
+            if response.clicked() {
+                pick = Some(i);
             }
-        });
+
+            if is_shown {
+                painter.rect_filled(rect, CornerRadius::ZERO, SHOWN);
+                painter.vline(rect.left() + 0.5, rect.y_range(), Stroke::new(1.0, EDGE));
+                painter.hline(rect.x_range(), rect.top() + 0.5, Stroke::new(1.0, EDGE));
+                painter.vline(rect.right() - 1.5, rect.y_range(), Stroke::new(1.0, BASELINE));
+                painter.vline(rect.right() - 0.5, rect.y_range(), Stroke::new(1.0, SEPARATOR));
+            } else {
+                let sides = (rect.top() + 2.0)..=(base_y - 2.0);
+                painter.vline(rect.right() - 0.5, sides, Stroke::new(1.0, SEPARATOR));
+            }
+
+            // The page icon: a page with a blue-grey face and a light right edge.
+            let mid = (rect.top() + base_y) / 2.0;
+            let icon =
+                Rect::from_min_size(pos2(rect.left() + PAD, (mid - ICON.y / 2.0).round()), ICON);
+            painter.rect_filled(icon, CornerRadius::ZERO, ICON_FILL);
+            painter.vline(icon.right() - 1.5, icon.y_range(), Stroke::new(1.0, ICON_LIGHT));
+            painter.hline(icon.x_range(), icon.top() + 2.5, Stroke::new(1.0, SHOWN));
+            painter.rect_stroke(
+                icon,
+                CornerRadius::ZERO,
+                Stroke::new(1.0, ICON_LINE),
+                StrokeKind::Inside,
+            );
+
+            let text_at = pos2(icon.right() + PAD * 0.6, mid - galley.size().y / 2.0);
+            painter.galley(text_at, galley, TEXT);
+            x += w;
+        }
         if let Some(i) = pick {
             self.show_page(i);
         }
