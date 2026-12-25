@@ -372,6 +372,28 @@ fn new_journal_text_and_pictures_get_the_defaults_the_original_writes() {
     assert_eq!(source_size(&pages.save().unwrap().pages[0].objects[2]), (Some(0.0), Some(0.0)));
 }
 
+#[test]
+fn a_picture_whose_file_changed_saves_the_new_files_size() {
+    // F10: Photo1 is a 320 x 240 picture; swapped for a 30 x 20 one, save_in
+    // writes the new size, as for a new picture.
+    let folder = ProjectFolder::with_picture("swapped", 30, 20);
+    let mut pages = load("photo");
+    let photo = pages.pages[0].page.ids()[1];
+    let before = pages.save_in(&folder.0).unwrap();
+    assert_eq!(source_size(&before.pages[0].objects[1]), (Some(320.0), Some(240.0)));
+    *pages.pages[0].page.kind_mut(photo).unwrap() =
+        ItemKind::Photo { source: r"AutoPlay\Images\pic.png".into() };
+    let doc = pages.save_in(&folder.0).unwrap();
+    let ObjectBody::Picture(p) = &doc.pages[0].objects[1].body else { panic!() };
+    assert_eq!(p.image.file, r"AutoPlay\Images\pic.png");
+    assert_eq!(source_size(&doc.pages[0].objects[1]), (Some(30.0), Some(20.0)));
+    // The paper scrap, whose file did not change, keeps its size.
+    assert_eq!(source_size(&doc.pages[0].objects[0]), (Some(64.0), Some(64.0)));
+
+    // Without the project folder the old size is not kept: 0, for the original to fill in.
+    assert_eq!(source_size(&pages.save().unwrap().pages[0].objects[1]), (Some(0.0), Some(0.0)));
+}
+
 /// Significant digits of each number written in attribute values.
 fn longest_number(text: &str) -> usize {
     text.split('"')
