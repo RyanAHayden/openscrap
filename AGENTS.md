@@ -20,6 +20,10 @@ reverse engineered from the original and then improved. Same features and file f
 
 - Installer: `context/installer/scrapbook-max-trial.exe` (2.0 trial, Setup Factory 8.0, 32-bit; sha256
   `91b56e5a…54b7b6`). The full version unlocks with the user's product key.
+- Full installer: `context/installer/full/install-scrapbook-max.exe` (Setup Factory 8, 2.0.7.0, from the user's
+  2012 backup); the user's key (likely a serial and an activation code) is in `context/installer/full/Key.txt` (read it
+  there; never copy it out). Installed under Wine in `context/wine-full` (`wine install-scrapbook-max.exe /S`); layout and the
+  headless-Wine recipe are in `research/install-layout.md`. Activation is not done yet.
 - Runs under Wine on this desktop (`/usr/bin/wine`); the `windows-vm` Docker container is the fallback for
   anything Wine gets wrong (see ~/.claude/ACCESS.md). Ghidra is installed (`/usr/bin/ghidra`).
 - Findings go in `research/<topic>.md`: file formats, UI inventory, behaviour notes. Compare against the
