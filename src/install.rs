@@ -148,7 +148,10 @@ impl Install {
         out.push('\n');
         for kind in ContentKind::ALL {
             match self.folder(kind) {
-                Some(c) => out.push_str(&format!("  {}: {} files\n", kind.label(), c.files)),
+                Some(c) => {
+                    let noun = if c.files == 1 { "file" } else { "files" };
+                    out.push_str(&format!("  {}: {} {noun}\n", kind.label(), c.files));
+                }
                 None => out.push_str(&format!("  {}: missing\n", kind.label())),
             }
         }
@@ -328,8 +331,14 @@ fn count_files(dir: &Path) -> usize {
     entries
         .flatten()
         .map(|e| {
-            let path = e.path();
-            if path.is_dir() { count_files(&path) } else { usize::from(path.is_file()) }
+            // The entry's own type: a symlinked folder is not followed, so a
+            // link loop cannot recurse for ever. A symlinked file still counts.
+            match e.file_type() {
+                Ok(t) if t.is_dir() => count_files(&e.path()),
+                Ok(t) if t.is_file() => 1,
+                Ok(t) if t.is_symlink() => usize::from(e.path().is_file()),
+                _ => 0,
+            }
         })
         .sum()
 }

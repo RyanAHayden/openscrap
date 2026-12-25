@@ -88,7 +88,7 @@ fn report_lists_content_folders_and_missing_ones() {
     let install = find_install(None, &env_with_home(&home.0)).unwrap();
     let report = install.report();
     assert!(report.contains(&root.display().to_string()), "{report}");
-    assert!(report.contains("Templates: 1 files"), "{report}");
+    assert!(report.contains("Templates: 1 file\n"), "{report}");
     assert!(report.contains("Paper Scraps: missing"), "{report}");
     assert_eq!(install.content.len(), 1);
 }
@@ -236,4 +236,15 @@ fn real_install_when_given() {
     let install = find_install(Some(Path::new(&path)), &SearchEnv::default()).unwrap();
     println!("{}", install.report());
     assert!(install.folder(ContentKind::Templates).is_some_and(|c| c.files > 0));
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_loop_in_a_content_folder_is_not_followed() {
+    let dir = TempDir::new("symlink");
+    fake_install(&dir.0);
+    let shapes = dir.0.join("Gallery/Images/Shapes");
+    std::os::unix::fs::symlink(&shapes, shapes.join("loop")).unwrap();
+    let install = Install::open(&dir.0, Found::Configured).unwrap();
+    assert_eq!(files(&install, ContentKind::Shapes), Some(1));
 }
