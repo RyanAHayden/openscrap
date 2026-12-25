@@ -28,5 +28,9 @@ jobs:
         run: cargo fmt --all --check
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: software Vulkan for the editor's screenshot test
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1
       - name: cargo test
         run: cargo test --workspace
+        env:
+          OPENSCRAP_REQUIRE_GPU: "1"
