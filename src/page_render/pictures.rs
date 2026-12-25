@@ -263,6 +263,14 @@ pub(super) fn draw_with_look(
     }
 }
 
+/// The look the original draws an embellishment with: its flips and eraser, but never a shape.
+/// Embellishment Properties has no Custom shape, and an embellishment saved with `ApplyShape="1"`
+/// is drawn whole (T31, checked in the running original). The shape stays in the page model, so
+/// saving writes it back as read.
+pub(super) fn embellishment_look(look: &PictureLook) -> PictureLook {
+    PictureLook { shape: None, ..look.clone() }
+}
+
 /// The page resolution a paper scrap's picture is tiled at: one picture pixel is one page pixel,
 /// and the page model keeps inches, so the original's default 200 pixels per inch is used.
 pub const PAPER_TILE_DPI: f64 = 200.0;
