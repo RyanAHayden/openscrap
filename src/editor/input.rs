@@ -23,6 +23,7 @@ impl Editor {
         if ctx.egui_wants_keyboard_input() {
             return;
         }
+        self.add_keys(ctx);
         let (previous, next) = ctx.input_mut(|i| {
             let previous = i.consume_key(egui::Modifiers::NONE, egui::Key::PageUp);
             let next = i.consume_key(egui::Modifiers::NONE, egui::Key::PageDown);

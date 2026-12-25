@@ -2,9 +2,12 @@
 //! item that uses an extra. The last test renders the editor headless and checks the screenshot.
 
 use egui::{Pos2, vec2};
+use openscrap::editor::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box};
 use openscrap::editor::{Editor, OutlineKind, Pointer, SELECTED_OUTLINE, STAGE, contains, corners};
 use openscrap::features::{ACCENT, Extra, Extras};
-use openscrap::model::{ItemKind, Page, Placement, Size};
+use openscrap::model::{ItemKind, Page, Placement, Rgba, Size, TextKind};
+use openscrap::project::Document;
+use openscrap::project_model::ProjectPages;
 
 fn extras_on(list: &str) -> Extras {
     Extras::from_sources(None, Some(list))
@@ -277,4 +280,176 @@ fn screenshot_shows_the_rotate_pointer_outside_a_corner() {
         .filter(|&(x, y)| img.get_pixel(x, y).0[..3] == [0, 0, 0])
         .count();
     assert!(black > 10, "black pixels of the rotate pointer: {black}");
+}
+
+/// The original's blank project and its own save after Caption and Ribbon Text (T12, F15), and
+/// the same with a non-default font, turned (F18); in git-ignored `context/dumps`.
+fn original_dumps() -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps");
+    Some((
+        std::fs::read(root.join("t12/orig/s-blank/s-blank.sbm")).ok()?,
+        std::fs::read(root.join("f15/original-new/f15-new.sbm")).ok()?,
+        std::fs::read(root.join("t21/original-turned/f18-turned-font.sbm")).ok()?,
+    ))
+}
+
+fn editor_on(sbm: &[u8]) -> Editor {
+    let pages = ProjectPages::load(&Document::parse(sbm).unwrap());
+    Editor::from_project(pages, None, Extras::none()).unwrap()
+}
+
+/// The saved file's text, with the page thumbnail path taken from `like` (a plain Save in the
+/// original writes the full path of wherever the project was, see T12).
+fn saved_text(ed: &Editor, like: &[u8]) -> String {
+    let mut doc = ed.project().unwrap().save().unwrap();
+    doc.pages[0].thumbnail = Document::parse(like).unwrap().pages[0].thumbnail.clone();
+    String::from_utf8_lossy(&doc.to_bytes()).into_owned()
+}
+
+#[test]
+fn caption_and_ribbon_text_commands_add_the_originals_defaults_and_save_as_caption1_and_ribbon_text1()
+ {
+    let blank = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project/blank.sbm"),
+    )
+    .unwrap();
+    let ed = std::cell::RefCell::new(editor_on(&blank));
+    let before = ed.borrow().page.items().len();
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 560.0))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+
+    // Ctrl+4 and Ctrl+5, as in the original's Object menu.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num5);
+    h.run();
+    {
+        let ed = ed.borrow();
+        let items = ed.page.items();
+        assert_eq!(items.len(), before + 2);
+        let (caption, ribbon) = (&items[before], &items[before + 1]);
+        let ItemKind::Text(c) = &caption.kind else { panic!("{caption:?}") };
+        let ItemKind::Text(r) = &ribbon.kind else { panic!("{ribbon:?}") };
+        // The original's defaults: words, default font (empty), size, black.
+        assert_eq!(
+            (c.kind, c.text.as_str(), c.font.as_str()),
+            (TextKind::Caption, CAPTION_WORDS, "")
+        );
+        assert_eq!(
+            (r.kind, r.text.as_str(), r.font.as_str()),
+            (TextKind::Ribbon, RIBBON_WORDS, "")
+        );
+        assert_eq!((c.point_size, r.point_size), (36.0, 24.0));
+        assert_eq!((c.colour, r.colour), (Rgba::BLACK, Rgba::BLACK));
+        assert_eq!(caption.placement, new_caption_box());
+        assert_eq!(ribbon.placement, new_ribbon_box());
+        assert_eq!(ed.selected, Some(ribbon.id), "the new item is selected");
+    }
+
+    let saved = ed.borrow().project().unwrap().save().unwrap();
+    let names: Vec<&str> = saved.pages[0].objects.iter().map(|o| o.name.as_str()).collect();
+    assert_eq!(names[names.len() - 2..], ["Caption1", "Ribbon Text1"]);
+
+    // Undo takes each off again.
+    assert!(ed.borrow_mut().undo() && ed.borrow_mut().undo());
+    assert_eq!(ed.borrow().page.items().len(), before);
+    assert_eq!(ed.borrow().selected, None);
+
+    // The toolbar's Caption and Ribbon Text buttons do the same.
+    use egui_kittest::kittest::Queryable;
+    h.get_by_label("Caption").click();
+    h.run();
+    h.get_by_label("Ribbon Text").click();
+    h.run();
+    let ed = ed.borrow();
+    let kinds: Vec<TextKind> = ed.page.items()[before..]
+        .iter()
+        .map(|it| match &it.kind {
+            ItemKind::Text(t) => t.kind,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, [TextKind::Caption, TextKind::Ribbon]);
+}
+
+#[test]
+fn caption_and_ribbon_text_added_in_the_editor_save_as_the_originals_own_when_present() {
+    let Some((blank, theirs, _)) = original_dumps() else {
+        eprintln!("context/dumps not present: skipped");
+        return;
+    };
+    let mut ed = editor_on(&blank);
+    ed.add_caption();
+    ed.add_ribbon_text();
+    let ours = saved_text(&ed, &theirs);
+    let theirs = String::from_utf8_lossy(&theirs).into_owned();
+    for (n, (a, b)) in ours.lines().zip(theirs.lines()).enumerate() {
+        assert_eq!(a, b, "line {}", n + 1);
+    }
+    assert_eq!(ours, theirs);
+}
+
+/// Two lines are the same but for numbers that differ by rounding in their last digits.
+fn same_but_rounding(a: &str, b: &str) -> bool {
+    let (pa, pb): (Vec<&str>, Vec<&str>) = (a.split('"').collect(), b.split('"').collect());
+    pa.len() == pb.len()
+        && pa.iter().zip(&pb).all(|(x, y)| {
+            x == y
+                || matches!((x.parse::<f64>(), y.parse::<f64>()),
+                    (Ok(u), Ok(v)) if (u - v).abs() <= 1e-9 * u.abs().max(v.abs()).max(1.0))
+        })
+}
+
+#[test]
+fn a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_present() {
+    let Some((blank, _, theirs)) = original_dumps() else {
+        eprintln!("context/dumps not present: skipped");
+        return;
+    };
+    // In the original (F18): Caption, font BuilderMarker, OK, moved and turned; Ribbon Text,
+    // font BuilderMarker, OK, turned; Save.
+    let mut ed = editor_on(&blank);
+    let caption = ed.add_caption();
+    let ribbon = ed.add_ribbon_text();
+    for id in [caption, ribbon] {
+        let Some(ItemKind::Text(t)) = ed.page.kind_mut(id) else { panic!() };
+        t.font = "BuilderMarker".into();
+    }
+    // The caption's turned box, as the original's file gives it.
+    let dpi = 200.0;
+    let theirs_pages = ProjectPages::load(&Document::parse(&theirs).unwrap());
+    ed.place(caption, theirs_pages.pages[0].page.items()[0].placement);
+    // The ribbon's turned box: its arch runs from the turned bottom-left corner over the middle
+    // of the top edge to the bottom-right corner, the arch a tenth of the chord high, as for new
+    // ribbon text (F15). Taken from the original's curve ends.
+    let (d, c): ((f64, f64), (f64, f64)) =
+        ((212.4043273293963, -272.1857743820992), (496.688888888889, 115.4000000000001));
+    let (dx, dy) = (c.0 - d.0, c.1 - d.1);
+    let chord = dx.hypot(dy);
+    let turn = dy.atan2(dx);
+    let (w, h) = (chord, chord / 10.0);
+    let up = (turn.sin(), -turn.cos());
+    let centre = ((d.0 + c.0) / 2.0 + up.0 * h / 2.0, (d.1 + c.1) / 2.0 + up.1 * h / 2.0);
+    let p =
+        Placement::new((centre.0 - w / 2.0) / dpi, (centre.1 - h / 2.0) / dpi, w / dpi, h / dpi)
+            .rotated(turn.to_degrees());
+    ed.place(ribbon, p);
+
+    let ours = saved_text(&ed, &theirs);
+    let theirs = String::from_utf8_lossy(&theirs).into_owned();
+    assert_eq!(ours.lines().count(), theirs.lines().count());
+    let mut differ = Vec::new();
+    for (a, b) in ours.lines().zip(theirs.lines()) {
+        if !same_but_rounding(a, b) {
+            differ.push((a.to_string(), b.to_string()));
+        }
+    }
+    // The one difference: the caption's text metrics. The original measures the font
+    // (BuilderMarker gives yFontAdjustment 25 and Baseheight 104); openscrap does not measure
+    // text and writes the default font's 23 and 96.
+    assert_eq!(differ.len(), 1, "{differ:#?}");
+    assert!(differ[0].0.contains(r#"yFontAdjustment="23" Baseheight="96""#), "{differ:?}");
+    assert!(differ[0].1.contains(r#"yFontAdjustment="25" Baseheight="104""#), "{differ:?}");
 }

@@ -81,11 +81,13 @@ pub enum OutlineKind {
     Extra(Highlight),
 }
 
+mod add;
 mod geometry;
 mod input;
 mod pages;
 mod render;
 
+pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box};
 use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, UNDO_LEVELS, contains,
@@ -344,6 +346,7 @@ impl Editor {
 
     /// Draw the editor into this UI and handle clicks and drags on the page.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.add_toolbar(ui);
         if self.project.is_some() {
             self.page_tabs(ui);
         }
