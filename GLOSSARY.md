@@ -64,10 +64,10 @@ _In code_: TextKind, TextItem::kind
 _Avoid_: text type, text style
 
 **Handle**:
-A spot on the selected item's outline you drag to resize it (corners and sides) or turn it (the rotate handle).
+A round spot on the selected item's outline (corners and side middles) you drag to resize it; a whole side can be dragged too.
 _Said_: handle
-_On screen_: the small squares and the circle round the selected item
-_In code_: editor::Handle, Editor::handles, Editor::handle_at
+_On screen_: the small white circles round the selected item
+_In code_: editor::Handle, Editor::handles, Editor::handle_at, handle_under
 _Avoid_: grip, knob
 
 **Page tabs**:
@@ -90,3 +90,17 @@ _Said_: empty frame
 _On screen_: Double-click to select a photo
 _In code_: EMPTY_FRAME, ItemKind::Photo with an empty source
 _Avoid_: placeholder, empty slot
+
+**Rotate zone**:
+The area just outside each corner of the selected item where a drag turns it about its centre; the pointer becomes a curved arrow there. Nothing is drawn for it.
+_Said_: rotate handle
+_On screen_: curved-arrow pointer outside a corner
+_In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
+_Avoid_: rotate knob
+
+**Toolbar**:
+The strip of buttons above the page that runs common commands, such as adding a Caption or Ribbon Text.
+_Said_: toolbar
+_On screen_: Caption, Ribbon Text buttons
+_In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
+_Avoid_: button bar, ribbon
