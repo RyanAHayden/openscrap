@@ -49,7 +49,7 @@ R12 added three more projects, saved by the original (dumps in `context/dumps/r1
 - A picture whose file name has a non-ASCII letter (`café.jpg`) is copied under that name (UTF-8 on disk under Wine). In the `.sbm` the name is
   the single Latin-1 byte `E9`, not UTF-8 and not an entity: `AutoPlay\Images\caf<E9>.jpg`.
 - Clearing a page's "Background image" tick keeps `ImageFile` and `ImageAlpha` in the XML and keeps the copied file in `Resources`; nothing was
-  deleted by that. Which files the app deletes when an object that uses one is removed: not tried (see Open questions).
+  deleted by that. Which files the app deletes when an object that uses one is removed: deleting the object did not remove its file at once (R13). Unused files were gone after a later Page > Duplicate, Page > Add and save; which step did it was not isolated (see R13 findings).
 - The New dialog writes the folder at once; a second project of the same name asks to overwrite.
 - **Save As copies the folder, and the copies share the page-1 picture path of the old name** (see `Thumbnail` below).
   Resource copies made in one project showed up in the other projects of the same session (the app writes the whole resource set again).
@@ -70,8 +70,8 @@ R12 added three more projects, saved by the original (dumps in `context/dumps/r1
 - Colours: 8 hex digits **RRGGBBAA**, lowercase (`ffffffff` white opaque, `000000bf` black 75%).
 - Escaping (R12, seen in `r12-text` and `r12-pages`): in **attribute values** `&` `<` `>` `"` are written `&amp;` `&lt;` `&gt;` `&quot;`
   (caption `Text="Hello &amp; &lt;b&gt; &quot;q&quot; caf"`, page `Name="A&amp;B p"`). In **element text** `&` is `&amp;`
-  (`<Text>Journal one &amp; two</Text>`); `<` `>` `"` in element text were not typed there, so unknown (a reader should accept all five
-  entities, plus numeric ones). Apostrophe was not tried. The Page name box refuses `\ / : * ? " < > |` with a message; `&` is allowed.
+  (`<Text>Journal one &amp; two</Text>`); In element text `<` and `>` are `&lt;` and `&gt;` (R13, one sample), and `"` and `'` are **not** escaped there (R13). A reader should accept all five
+  entities, plus numeric ones. The Page name box refuses `\ / : * ? " < > |` with a message; `&` is allowed.
 - Characters above U+00FF cannot be stored in this encoding; what the app writes for them was **not tried** (could not type one, see Not verified).
   A Latin-1 letter in a file name is written as one raw Latin-1 byte (see "Container").
 
@@ -203,7 +203,7 @@ journal) `<InteractiveRectangle>`.
 - **Shape mask** (R12, "Custom shape" > Select...): `ApplyShape="1"`, `ShapeFile="AutoPlay\Images\photoshape-0005.png"` (the Gallery file, copied
   into `Resources`), and `ShapeTransforms SourceWidth/SourceHeight` = the mask's pixel size (500 x 500, the Fancy shapes). `InvertShape` stayed 0
   (the "Invert shape" tick was not used). The photo itself (here 120 x 80) keeps its own rectangle; the mask is stretched over it.
-  Only a Fancy shape was used; the Objects category was not saved.
+  R13 saved an Objects shape and `InvertShape="1"`: see the R13 findings.
 - A photo with a `File` name from another folder keeps only its name (see "Container"); `Alpha` stayed 255.
 - `AdjustColor`: neutral values `Enabled=0 Hue=0 RelativeHue=1 Saturation=0 RelativeSaturation=1 Lightness=0`.
 - `RectangleSettings AspectRatio` = width / height of the rectangle (1, 1.5 = 300/200, 1.0256 = 400/390).
@@ -230,7 +230,7 @@ journal) `<InteractiveRectangle>`.
 - The caption has no `<Alignment>`/`<Text>` element: its text is an attribute here.
 
 - Fill styles (R12, caption dialog "Style"): `FillStyle` **0 = Solid Color, 1 = Color Blend** (two colours, `ColorOne` top to `ColorTwo` bottom
-  on screen: black to blue by default). The third entry, Image/Pattern, was not saved (its value is probably 2; `PatternImage` holds the path).
+  on screen: black to blue by default). The third entry, Image/Pattern, is `FillStyle` 2 (R13, one sample; `PatternImage` holds the path).
 - Outline (R12, Advanced tab > Show outline): `<Outline Visible="1">` with `Thickness` unchanged (0.05) and a new element after
   the text block: `<OutlinePipeline WorldUnits="1" ContourWidth="5" ContourJoin="2" ContourInnerJoin="3"/>` (ContourWidth = the dialog's Thickness 5.0).
   Without an outline this element is absent.
@@ -282,9 +282,8 @@ included (see Locked). Where a group sits in the object order, nested groups and
 
 - Pictures: `File` relative to the project's `Resources\` (always `AutoPlay\Images\<name>`), file already **copied** into the project, so a
   project is self-contained: no reference back to the gallery. Photos from anywhere are copied the same way.
-- Page background picture: `Background ImageFile` (relative path, not exercised). Shapes and erasers: `ShapeFile` / `EraserFile` (not
-  exercised; the template stores them like `File`).
-- Pattern fill of text: `Fill PatternImage` (same kind of path).
+- Page background picture: `Background ImageFile` (relative path, not exercised). Shapes and erasers: `ShapeFile` / `EraserFile` (R12 Fancy shape; R13 Objects shape and an eraser; the template stores them like `File`).
+- Pattern fill of text: `Fill PatternImage` (same kind of path; R13: `AutoPlay\Images\brick-009.jpg`).
 - Template: `TemplateName` is an absolute path on the author's machine and is information only (the project does not need it to open).
 - Music: `AudioBGMusic Tracks` (empty in samples) and `Resources\AutoPlay\Audio\`.
 - Fonts: by name, from the machine.
@@ -304,37 +303,133 @@ included (see Locked). Where a group sits in the object order, nested groups and
   The reader must accept both element names (`Transforms`/`ImageTransforms`, `GlobalShadow`/`Shadow` on `Page`).
   (Statement from `content-formats.md` and checked here only against the Crafty Charm journal/ribbon objects: `Transforms` appears in Fill in both.)
 
-## Open questions: status after R12
+## Open questions: status after R13
 
 Answered by R12 (sections above, one sample each): `ResolutionUnit`/`HeightWidthUnit` values and non-square, metric pages; group children; `Locked`/`Pinned`;
 page background picture; shape mask file; flip matrix; rotation storage; outline and Color Blend fill; alignment
 values; music track element; two pages and `.ptn` naming; escaping of `& < > "` in attributes and `&` in element text; name clash in `Resources`;
 journal and ribbon text as saved by the app.
 
-Answered in part: crop (what is stored is known, the meaning of the offset `tx` is not); rotation sign (from one sample); font height to point
+Answered by R13 (sections below, one sample each unless said): `InvertShape="1"` (white is removed from the mask); an Objects-category shape saved like a Fancy shape; `Alpha` from the Transparency box; non-neutral `AdjustColor` (hue in degrees / 360, saturation and lightness in percent / 100); Grayscale and Sepia values; the eraser (`ApplyEraser`, `EraserFile`, a grayscale PNG); `FillStyle` 2 (image or pattern); rotation sign, now from two samples with opposite turns (R12 counter-clockwise, R13 clockwise); `"`, `'`, `<`, `>` in element text; the page names from Page > Duplicate and Page > Add, and the thumbnails `page.ptn`, `page_1.ptn`, `page_2.ptn`; the size of a template page (2400 x 2400); a pinned group; a Bendable caption. Resources cleanup: partly answered (unused files went after a later Duplicate, Add and save; see below).
+
+Answered in part: crop (what is stored is known, the meaning of the offset `tx` is not); font height to point
 size (exact at 200 dpi, a guess on the cm page); accented letter (file name only, see below).
 
 Still open, with what was tried:
 
-- Eraser (`ApplyEraser`, `EraserFile`): not saved. Effects > Eraser is a paint-mode tool; the mouse-drag work needed was not tried.
-- `InvertShape="1"`, shape from the Objects category, `Alpha` below 255 (Transparency slider on a picture), colour adjust (`AdjustColor` non-neutral),
-  Zoom/Offset in `Preadjust`, Grayscale/Sepia/Blur effects: not saved (only Flip Horizontal from the Effects menu was applied; the others were not
-  clicked, so what they write is unknown).
-- `FillStyle` 2 (Image/Pattern) and `PatternImage`: the item exists in the dropdown; selecting an image was not tried.
-- Characters above U+00FF in text, and `é` (U+00E9) inside typed text: **could not be typed** through XTEST (the key had no key code in the private
-  Xwayland keymap, and a key code added at run time was ignored by Wine; Alt-code entry was not tried). Only a file name with `é` was saved
-  (raw `E9`). `<`, `>`, `"` inside **element** text (journal text) and apostrophes: not typed there.
-- Which files the app deletes from `Resources` when an object that uses one is removed or a page is removed: only the background-picture tick was
-  tried (nothing deleted). Object delete, page remove and Save As of a changed project were not tried.
-- Importing the same file twice (same bytes), a third name clash (`_2`?), and a clash on a gallery file name: not tried (one clash was made, with a
-  different file of the same name; that was the whole test).
-- Pages beyond two (`page_2.ptn`) and Page > Duplicate / Import / Organize: not tried (the session ran out of its planned list first; only Page > Add
-  and Rename were used).
-- The `HeightWidthUnit` and `ResolutionUnit` of the Size tab's presets other than 8 x 8 in, and of `Pixels/Inch` with centimeter sizes: not saved
-  (only the combinations listed above).
-- Nested groups, ungroup and Group of a rotated group; locked or pinned members of a group: not tried (only one Group of two pictures was made; Group
-  was never run on an existing group).
+- Blur on a photo, and Flip Vertical: not tried. (R13 ran Blur on an embellishment only; it writes a new file.)
+- Nested groups, and locked or pinned members of a group: not done. R13 could not put a group into a second group (Group stayed greyed).
+- Which step removes unused `Resources` files (Save, Duplicate or Add): not isolated in R13.
+- `é` (U+00E9) and characters above U+00FF typed into text: **not typed**. R12 could not type them through XTEST, and Alt-code entry was not tried.
+  Only a file name with `é` was saved (raw `E9`).
+- Crop: the meaning of the `CropTransform` offset (`tx`). A crop-with-offset sample is needed.
 - `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
+- A third name clash (`_2`?), and the same file imported twice: not tried.
+- `HeightWidthUnit` and `ResolutionUnit` of the Size tab's other presets: not saved. R13's 12 x 12 in page came from a template, not from the Size tab.
+- Zoom and Offset in `Preadjust`: not changed in any sample.
+
+## R13 findings: a rich project saved by the original
+
+R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-rich`, 8 times. Dumps are in git-ignored `context/dumps/r13/`.
+**Each fact below is from one sample**, unless the line says otherwise.
+
+### Photo (Type 3, `Image Type="0"`, `bunny.jpg`, 640 x 512)
+
+- **Transparency** 30 wrote `Alpha="178"`: 255 x 0.70 = 178.5, cut down to 178. Transparency 0 gave 255.
+- **Shape from the Objects category** (`photoshape-apple.png`, 663 x 606) is saved the same way as a Fancy shape: `ApplyShape="1"`,
+  `ShapeFile="AutoPlay\Images\photoshape-apple.png"`, and `ShapeTransforms SourceWidth="663" SourceHeight="606"`.
+- **Invert shape** ticked wrote `InvertShape="1"`. The dialog preview showed the apple (the white part of the mask) cut out, and the photo kept
+  outside it. So with Invert off, white keeps. With Invert on, white is removed. This comes from the preview only, not from a rendered export.
+- **Advanced tab, Adjust color**: Hue 20, Saturation 10, Lightness 5 wrote
+  `<AdjustColor Enabled="1" Hue="0.05555555555555555" RelativeHue="1" Saturation="0.1" RelativeSaturation="1" Lightness="0.05"/>`.
+  Hue is degrees / 360. Saturation and Lightness are percent / 100. The two Relative ticks stayed on.
+- **Rotation dragged clockwise** (R12 was counter-clockwise). Corners: `(71.15,-69.59) (692.27,84.69) (568.85,581.59) (-52.27,427.31)`.
+  `atan2(dy, dx)` of the top edge is +13.95 degrees. With y down, a clockwise turn is positive. So the R12 formula holds for the opposite
+  turn too, and the sign now has two samples. Size stayed 640 x 512 (`AspectRatio` 1.25).
+- **Lock** (right-click > Lock) wrote `Locked="1"` on that object, with `Pinned="0"`.
+- **Pin** on a paper scrap wrote `Pinned="1" Locked="0"`.
+- **Pinned group** (Type 30): `Pinned="1"` on the Group object.
+- Right-click menu entries seen: Properties, Cut, Copy, Delete, Align, Arrange, Effects, Group, Ungroup, Lock, Pin, Unpin, Clear image,
+  Restore aspect, Save As PNG. Text objects add a "Bendable" tick.
+
+### Caption (Type 1), "Gradient test"
+
+- **Fill Style Color Blend** with the defaults: `FillStyle="1" ColorOne="000000ff" ColorTwo="0000ffff"` (black at the top, blue at the bottom).
+- **Character spacing** 2.5: `Spacing="2.5"`. `TextWidth` became 623 (wider, because of the spacing).
+- **Bendable** ticked: `RectangleMode="0"` (unticked it is `1`). Poly1 and Poly2 each have **three** points (start, middle, end) instead
+  of two. The three points seen in this sample: (693.5,138.7) (1005.0,138.7) (1316.5,138.7). Smoothness 0.5 wrote
+  `<SmoothedPolyline Smoothness="0.5"/>` (default `1`).
+- **Font** box left empty: `Typeface=""`, `Height="100"`, `Weight="700"`.
+- **Outline** unticked: `<Outline Color="ff99ccff" Thickness="0.05" Visible="0"/>` (defaults).
+
+### Ribbon text (Type 6), "Ribbon thirteen"
+
+- Size 36 gave `Font Height="100"`: 36 x 200 / 72 = 100. This fits the point-to-pixel formula (R12 saw it at 12 pt).
+- **Fill Style Image/Pattern** with `brick-009.jpg`: `FillStyle="2" PatternImage="AutoPlay\Images\brick-009.jpg"`. The Fill has
+  `Transforms SourceWidth="100" SourceHeight="100"`. `ColorOne` and `ColorTwo` stayed `000000ff` and `0000ffff`. The file was copied into
+  `Resources\AutoPlay\Images\`.
+- So `FillStyle` is: **0 = solid, 1 = colour blend, 2 = image or pattern.**
+
+### Journal text (Type 2)
+
+- Typed `Say "hi" to <b> and it's 5 > 3 & done`. Saved as `<Text>Say "hi" to &lt;b&gt; and it's 5 &gt; 3 &amp; done</Text>`.
+  In element text, `"` and `'` are **not** escaped. `<`, `>` and `&` are.
+- Centre button: `<Alignment Align="0.5"/>`.
+- Colour Blend fill: `FillStyle="1"`.
+- Size 12: Font Height 33.333, as before.
+
+### Embellishment (Type 3, `Image Type="2"`, Crafty Charm 018, 394 x 400)
+
+- **Shadow** ticked, with the dialog set to angle 90, distance 20, transparency 50, blur 4, and Global unticked:
+  - `GlobalShadowEnabled="0"` on the object (default `1`).
+  - `<Shadow Enabled="1" Angle="3.141592653589793" Distance="20" BlurRadius="4" Color="0000007f"/>`.
+  - Stored angle = (dialog degrees + 90) x pi / 180. The default dialog angle, 315, gives 7.0685834 rad (= 405 degrees). Dialog 90 gives pi.
+  - Colour alpha = 255 x (1 - transparency / 100). 25% gives `bf`, 50% gives `7f`.
+  - The page's own `GlobalShadow` stayed at the default.
+- **Effects > Grayscale**: `<AdjustColor Enabled="1" Hue="0" RelativeHue="1" Saturation="0" RelativeSaturation="0" Lightness="0"/>`
+  (saturation absolute, 0).
+- **Effects > Sepia**, applied after and replacing the Grayscale: `Hue="0.1027777777777778" RelativeHue="0" Saturation="0.25"
+  RelativeSaturation="0" Lightness="-0.1"` (hue 37 degrees, absolute).
+- **Effects > Blur** is destructive. The app wrote a new file, `Crafty Charm 018_1.png`, into Resources (187,621 B; the old file was
+  121,345 B; 394 x 400 RGBA, interlaced). `File` became `AutoPlay\Images\Crafty Charm 018_1.png`. The original file stayed in Resources
+  until a later cleanup. The sepia adjustment stayed.
+- **Effects > Eraser** opens a large dialog with a brush: Size 50 px, Softness 40 %, Transparency 0 %, and Save, Load and Reset buttons.
+  Two strokes, then OK, wrote `ApplyEraser="1" InvertEraser="0" EraserFile="AutoPlay\Images\eraser_ba20ba4a.png"` (`eraser_` plus 8 hex
+  digits) and `EraserTransforms SourceWidth="394" SourceHeight="400"` (the picture's pixel size).
+- The eraser file is an 8-bit grayscale PNG the size of the picture. 255 = kept, 0 = erased. This is the same polarity as shapes: white keeps.
+
+### Group (Type 30)
+
+- Two objects were selected with **Ctrl+click**. Shift+click did not add to the selection.
+- Caption and Ribbon Text grouped: `<Object Type="30" Name="Group1" Locked="0">`, with a `Pinned` attribute too. It holds `<Shadow>`,
+  an `<InteractiveRectangle>` (the union box, `AspectRatio` 6.796), and `<Children>`. The children are Caption1, then Ribbon Text1, in that
+  order. Each child keeps its own `Locked`, `Pinned` and page coordinates.
+- Ungroup is in the same menu.
+- A group could not be put into a second group. Group stayed greyed with the group selected, and adding the journal text to the selection
+  did not work. **Nested groups were not tried successfully.**
+
+### Delete and Resources
+
+- Delete key: the object left the XML on the next save. Its files stayed in `Resources\AutoPlay\Images` after that save.
+- After Page > Duplicate, Page > Add (a template page) and a save, the unused files were gone: `Crafty Charm 018_1.png`, the eraser file
+  and the old copies. So the app removes unused Resources files at some step. Which step (Save, Duplicate or Add) was not isolated.
+  Deleting an object does not do it by itself.
+
+### Pages
+
+- **Page > Duplicate**: `Name="Page 2"` (the next number). It copies every object with the same names (`Photo1` and so on) and the
+  same `Locked` and `Pinned` flags. Thumbnails: the first page is `Pages\page.ptn`, then `page_1.ptn`, then `page_2.ptn`.
+- **Page > Add** opens a "Select a Theme" box (Blank Page, Crafty Charm Page 1 to 5, Hints of Autumn Page 1 and 2, and more), then a
+  name box (default "Page 3"). I chose Crafty Charm Page 5:
+  - The new page is `Width="2400" Height="2400"`: 12 x 12 in at 200 dpi (`ResolutionUnit` 0, `HeightWidthUnit` 1). The template page brings
+    its own size. The project's other pages stayed at 1600.
+  - `Background ShowImage="1" TileImage="0" ImageFile="AutoPlay\Images\Crafty Charm Bkgd 03.jpg"`. The picture was also copied into
+    `Resources\AutoPlay\Images\Resized\`.
+  - 11 objects. Template photo frames are `Type="3"` with `Image Type="0"` and `File=""`, named `Photo7` and `Photo5`. Other template parts
+    are named `Photo2` to `Photo4`, `Photo6`, `Embellishment1` and `Embellishment2`, and are `Image Type="2"`. Then Journal Text1, then
+    Ribbon Text1 (fill `ColorOne="800080ff"`, `FillStyle` 0, shadow `Enabled="1"`), then `Photo1` last (`Image Type="2"`).
+  - So an object's **name does not say** whether it is a photo. Use `Image Type`.
+  - Z-order is file order, as noted before.
 
 ## Not verified
 
@@ -343,12 +438,12 @@ Still open, with what was tried:
 - Float/exponent formatting is read from the samples, not from the exe's formatter.
 - `Alignment`, `FillStyle`, `ResolutionUnit`, `HeightWidthUnit` values other than the ones listed are unknown; "bold off by default in the journal" and the
   2.5 factor for font height on cm pages are from one sample each.
-- Crop: the meaning of the `CropTransform` offset (`tx`) was not derived from one sample. Rotation sign comes from the corner points and one
-  screenshot, not from a second sample with the opposite turn.
-- The `r12-pic`, `r12-pages` and `r12-text` runs used a private copy of the Wine prefix (`context/wine-r12`, git-ignored) because another
+- Crop: the meaning of the `CropTransform` offset (`tx`) was not derived from one sample.- The `r12-pic`, `r12-pages` and `r12-text` runs used a private copy of the Wine prefix (`context/wine-r12`, git-ignored) because another
   task was running the app in the shared one; fonts, the gallery and the app are identical copies, so behaviour should match.
 - The Ghidra pass looked only at the Object attribute writer, the object constructors and the ProductID check; the full loader (what it does on a
   missing or unknown element) was not followed. The decompile shows no function names, so these are read from strings and constants, not from symbols.
 - Screen-to-page scale of the drag was not derived; the window got resized mid-session under Xwayland.
 - The R2 photo and paper samples used default settings; shape, rotation, crop and flip were covered only by the R12 samples (default shadow, alpha 255).
 - The page thumbnail `page.ptn` is a JPEG by `file`; its pixels were not compared with the page.
+- R13: one rich project (`r13-rich`, 8 saves) by the original. Every R13 fact is from one sample. Ctrl+S did not always save under the
+  XTEST input; the toolbar Save button did. The private prefix copy is `context/wine-r13` (git-ignored). The exe was not read again for R13.

@@ -96,7 +96,7 @@ Same schema for a saved project and for the page data inside a template. Root is
 ## What a reader needs
 
 Everything above is readable with ordinary crates (`image` for PNG/JPEG, `zip`, an XML parser). No custom codec, no decryption.
-Open questions that need the app, not only the files: z-order and the full element list in a rich project.
+R13 saved a rich project from the app (see `project-format.md`, R13 findings), so the element list and the z-order check now come from the app's saves. Open items: `project-format.md`, Open questions.
 Shape mask polarity (white keeps) and object type 1 (`Caption`) were settled in F5 from the templates' page previews: see `gallery.md`.
 
 ## R9 findings: Hints Of Autumn and the other archives
@@ -112,20 +112,22 @@ Read from `Hints Of Autumn.sm2t` (5 pages, 78 objects, the richest file on this 
   Page 5 (index 4) starts with two photo frames before its paper scrap: a photo can sit behind a paper.
 - **Shape masks apply to photos and paper scraps, not only photos:** 12 of 71 images have `ApplyShape="1"` (3 photos, 9 paper scraps). `InvertShape` is `0` in all 71.
   Shape files are `AutoPlay\Images\photoshape-0030.png` (12 uses), `photoshape-0009.png` (3), `photoshape-0102.png`, `Mask_Leaf04.png` (3), `Mask_QuarterRound_LL.png`. The `Mask_*` shapes are RGB PNG, not grayscale; the `photoshape-*` ones read as RGB too. Convert to luminance before use.
-- **Mask polarity, third look:** `photoshape-0030` and `Mask_Leaf04` are black at the corners and white in the middle; `Mask_QuarterRound_LL` is mostly white (mean 200 of 255), white at the sampled corner and centre, so it also cuts away only a small black part. Every sample has its shape as the white region, so "white keeps". Matches F5; `InvertShape="1"` was not seen, so its behaviour is still assumed (flips it).
-- **Alignment** values seen: `Align` 0, 0.5, 1 (almost certainly left, centre, right). **`FillStyle`** 0 = solid (`ColorTwo` is then an unused default `0000ffff`), 1 = a gradient (`ColorOne`/`ColorTwo` differ): seen once, so the second meaning is inferred.
+- **Mask polarity, third look:** `photoshape-0030` and `Mask_Leaf04` are black at the corners and white in the middle; `Mask_QuarterRound_LL` is mostly white (mean 200 of 255), white at the sampled corner and centre, so it also cuts away only a small black part. Every sample has its shape as the white region, so "white keeps". Matches F5. `InvertShape="1"` is now seen (R13, one sample): it removes the white part of the mask, so it flips the polarity.
+- **Alignment** values seen: `Align` 0, 0.5, 1. `0.5` is centre, confirmed by the Centre button (R13). 0 and 1 (left, right) are still inferred. **`FillStyle`** 0 = solid (`ColorTwo` is then an unused default `0000ffff`), 1 = colour blend (`ColorOne`/`ColorTwo` differ; R13 confirmed it on a caption), 2 = image or pattern (`PatternImage` holds the path; R13, one sample).
 - **Author info** (Hints Of Autumn): designer credited, (c) 2009 Indigo Rose, same shape as Crafty Charm.
 - **`.izp` files:** `intro.izp` (7 entries: `background.png`, `create_/open_` x norm/high/down PNG), `newpage.izp` (10: `bg.jpg`, `bg_import.jpg`, `ok_*` and `cancel_*` x norm/over/down/disabled), `open.izp` (9: `bg.jpg`, `ok_*`, `cancel_*`). All plain ZIP of images, no other content type. Button state names are not uniform: `intro` uses `high`, the dialogs use `over`.
-- **No rich saved project exists on the Wine install.** Searched the Wine prefix (`users`, `ProgramData`, the app folder): there are no `.sbm` files, only the three templates. The richest project is therefore the Hints Of Autumn template. Making a project with ribbon text, groups, shape, rotation, locked objects etc. needs the running app: queued as a follow-up.
+- **No rich saved project existed on the Wine install before R13.** Searched the Wine prefix (`users`, `ProgramData`, the app folder): there are no `.sbm` files, only the three templates. The richest project was therefore the Hints Of Autumn template. R13 made one with the running app: `r13-rich`, 8 saves, dumps in git-ignored `context/dumps/r13/`. It has ribbon text, a group, a shape, rotation, locks and an eraser (see `project-format.md`, R13 findings).
 
 ## Not verified
 
 - Object-type meanings (1, 2, 3, 6) and z-order are read from names and file order in three templates (now including Hints Of Autumn), not checked in the app UI beyond R2's samples.
 - Hints Of Autumn's `.sbm` was read by grep/regex counts, not by a full parse; the `.izp` files were listed, not unpacked or viewed.
-- Whether `InvertShape="1"` inverts the mask, and `Align` / `FillStyle` meanings above, are inferred from values.
-- Shape mask polarity was checked against the original's saved page previews (F5), not by applying a shape in the running app;
+- `Align` 0 and 1 (left, right) are inferred from values. `Align` 0.5 (centre) and `FillStyle` 0, 1, 2 were checked in the app by R13, one sample each. `InvertShape="1"` inverts the mask: R13, one sample, read from the dialog preview.
+- Shape mask polarity was checked against the original's saved page previews (F5). R13 read the polarity in the app's dialog preview (one sample);
   `_sbmax.jpg` as the folder icon was not checked in the running app.
 - `SpellUS.lex`, `Custom.dic`, `HTML_Template/`, the three `.gif`/`.bmp`/`.ico` files and the `.ogg` audio were not opened (not content for the editor; audio is standard by its extension and `_res_types.xml` only).
 - `scrsav.dat` / `ssapp.dat` identified as UPX PE files by `file`, not unpacked.
 - Retail booster-pack formats (gallery pack archive, `ScrapbookMAX2.GalleryArchive`) were not seen: no sample on this machine. They are likely ZIP like `.sm2t`.
 - Counts of element names come from one template (Crafty Charm); other templates may use more.
+- R13 facts (`project-format.md`, R13 findings) are from one sample each. That includes the eraser file (`eraser_` + 8 hex digits, 8-bit grayscale), the Blur copy (`_1.png`) and the shadow angle formula.
+- The app's reading of the R13 file (reopen) was not checked. The exe was not read again for R13.
