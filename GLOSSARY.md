@@ -12,3 +12,18 @@ _Said_: new features, optional features
 _On screen_: Extras
 _In code_: src/features.rs
 _Avoid_: feature flag, toggle
+
+# s2 glossary
+
+The words for each thing in s2: what the person says, what the app shows and what the code calls it, with
+a plain definition and the words to avoid. Kept by `agent-runner glossary` (add, show, forget); no implementation
+detail. (Format after mattpocock/skills domain-modeling, MIT.)
+
+## Language
+
+**Original install**:
+The folder where the user's own copy of Scrapbook MAX! 2 is installed, from which openscrap reads papers, embellishments, shapes, music and templates
+_Said_: the user's install of the original
+_On screen_: Scrapbook MAX! 2 found at …
+_In code_: install::Install, find_install, OPENSCRAP_INSTALL
+_Avoid_: game folder, data dir

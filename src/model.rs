@@ -6,7 +6,9 @@
 //!
 //! Lengths are in inches, as the original sizes its pages (12 x 12, 8.5 x 11).
 //! Positions are the item's top-left corner, measured from the page's top-left
-//! corner; rotation is in degrees, clockwise, about the item's centre.
+//! corner; rotation is in degrees, clockwise, about the item's centre. Checked
+//! against the original's save files (it saves pixels at the page's dpi, origin
+//! top-left, and corner points that turn clockwise): `research/page-geometry.md`.
 
 use std::fmt;
 
@@ -44,6 +46,25 @@ impl Placement {
     pub fn rotated(mut self, degrees: f64) -> Self {
         self.rotation = normalise_degrees(degrees);
         self
+    }
+
+    /// The placement the original saves as four corner points, in page pixels
+    /// at `dpi` pixels per inch (the page's resolution, 200 by default).
+    ///
+    /// The original keeps no rotation number: it saves the item's corners,
+    /// starting at the unrotated top-left and going round clockwise (top-right,
+    /// bottom-right, bottom-left), with y growing downwards. The first edge
+    /// is the item's width, the second its height; the edge's angle is the
+    /// rotation, clockwise on screen. See `research/page-geometry.md`.
+    pub fn from_corners(corners: [(f64, f64); 4], dpi: f64) -> Self {
+        let [p0, p1, p2, _] = corners;
+        let width = (p1.0 - p0.0).hypot(p1.1 - p0.1);
+        let height = (p2.0 - p1.0).hypot(p2.1 - p1.1);
+        let centre = ((p0.0 + p2.0) / 2.0, (p0.1 + p2.1) / 2.0);
+        let rotation = (p1.1 - p0.1).atan2(p1.0 - p0.0).to_degrees();
+        let x = (centre.0 - width / 2.0) / dpi;
+        let y = (centre.1 - height / 2.0) / dpi;
+        Placement::new(x, y, width / dpi, height / dpi).rotated(rotation)
     }
 }
 

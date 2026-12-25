@@ -160,3 +160,65 @@ fn add_normalises_rotation() {
     );
     assert_eq!(page.get(id).unwrap().placement.rotation, 10.0);
 }
+
+// Corner points copied from the original's Crafty Charm template (page 1),
+// saved at 200 pixels per inch. See research/page-geometry.md.
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-3
+}
+
+#[test]
+fn from_corners_unrotated_photo_well() {
+    let p = Placement::from_corners(
+        [
+            (1268.827930174564, 91.77057356608478),
+            (2307.231920199502, 91.77057356608478),
+            (2307.231920199502, 1130.174563591022),
+            (1268.827930174564, 1130.174563591022),
+        ],
+        200.0,
+    );
+    assert!(close(p.x, 6.344), "{p:?}");
+    assert!(close(p.y, 0.459), "{p:?}");
+    assert!(close(p.size.width, 5.192), "{p:?}");
+    assert!(close(p.size.height, 5.192), "{p:?}");
+    assert_eq!(p.rotation, 0.0);
+}
+
+#[test]
+fn from_corners_quarter_turn_is_clockwise() {
+    // The safety pin on the right edge: its clasp points down in the
+    // template's thumbnail, so the 200 x 82 image is turned 90° clockwise.
+    let p = Placement::from_corners(
+        [
+            (2384.928932188135, 1704.664618940454),
+            (2384.928932188135, 2147.958822456058),
+            (2203.178308746737, 2147.958822456056),
+            (2203.178308746738, 1704.664618940455),
+        ],
+        200.0,
+    );
+    assert!(close(p.rotation, 90.0), "{p:?}");
+    assert!(close(p.size.width, 443.294 / 200.0), "{p:?}");
+    assert!(close(p.size.height, 181.751 / 200.0), "{p:?}");
+    // The unrotated box shares the turned box's centre.
+    assert!(close(p.x + p.size.width / 2.0, 2294.054 / 200.0), "{p:?}");
+    assert!(close(p.y + p.size.height / 2.0, 1926.312 / 200.0), "{p:?}");
+}
+
+#[test]
+fn from_corners_tilted_pin_is_counter_clockwise() {
+    // The pin by the journal oval points up and to the right: 59.5° the
+    // other way, which is 300.5° clockwise.
+    let p = Placement::from_corners(
+        [
+            (1206.016559079946, 1889.730244265008),
+            (1430.73559427259, 1507.616248064112),
+            (1587.402332714957, 1599.751052493097),
+            (1362.683297522313, 1981.865048693993),
+        ],
+        200.0,
+    );
+    assert!((p.rotation - 300.46).abs() < 0.01, "{p:?}");
+    assert!(close(p.size.width / p.size.height, 2.439), "{p:?}");
+}
