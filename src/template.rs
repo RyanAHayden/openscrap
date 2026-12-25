@@ -226,10 +226,8 @@ impl<R: Read + Seek> Template<R> {
     /// One page thumbnail's JPEG bytes, by page index (0 is the first page).
     pub fn page_thumbnail(&mut self, page: usize) -> Result<Vec<u8>, TemplateError> {
         let names = self.page_thumbnail_names()?;
-        let name = names
-            .get(page)
-            .ok_or_else(|| TemplateError::Missing(format!("thumbnail for page {}", page + 1)))?
-            .clone();
+        let missing = || TemplateError::Missing(format!("thumbnail for page {}", page + 1));
+        let name = names.get(page).filter(|n| !n.is_empty()).ok_or_else(missing)?.clone();
         self.read(&name)
     }
 

@@ -121,7 +121,8 @@ fn reads_thumbnails() {
     assert!(t.pages_xml().unwrap().starts_with("<DocumentData>"));
 }
 
-/// Like "Blank Scrapbook": no page map, an empty `<FileMap/>`, one `_pgImage_0.jpg`.
+/// Like "Blank Scrapbook": no page map, an empty `<FileMap/>`, one `_pgImage_0.jpg`,
+/// an author line with no `<?xml?>` line, and a PNG `thumbnail.dat`.
 #[test]
 fn blank_template_without_page_map() {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -129,8 +130,9 @@ fn blank_template_without_page_map() {
     for (name, bytes) in [
         ("_filemap.xml", &b"<FileMap/>\r\n"[..]),
         ("_pgImage_0.jpg", JPEG),
+        ("_sbm_author_info", b"<AuthorInfo Designer=\"Scrapbook MAX!\" Email=\"\"/>"),
         ("_sbm_template.sbm", b"<DocumentData/>"),
-        ("thumbnail.dat", JPEG),
+        ("thumbnail.dat", PNG),
     ] {
         zip.start_file(name, opts).unwrap();
         zip.write_all(bytes).unwrap();
@@ -139,7 +141,10 @@ fn blank_template_without_page_map() {
     let mut t = Template::from_bytes(&bytes).unwrap();
     assert!(t.page_map().unwrap().is_empty());
     assert!(t.file_map().unwrap().is_empty());
-    assert_eq!(t.author_info().unwrap(), None);
+    let author = t.author_info().unwrap().unwrap();
+    assert_eq!(author.designer, "Scrapbook MAX!");
+    assert_eq!(author.copyright, "", "a missing attribute reads as empty");
+    assert_eq!(image_kind(&t.thumbnail().unwrap()), ImageKind::Png);
     assert_eq!(t.page_thumbnail_names().unwrap(), vec!["_pgImage_0.jpg"]);
     assert!(t.resource_files().is_empty());
 }
