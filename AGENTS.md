@@ -1,0 +1,31 @@
+# Agent notes
+
+openscrap: a Rust remake of Scrapbook MAX! 2 (Windows digital scrapbooking app by Bluegrass Publishing),
+reverse engineered from the original and then improved. Same features and file formats first, then better.
+
+## Non-negotiable
+
+- **The original's files never enter git.** Installer, installed program, its content (papers,
+  embellishments, fonts, templates), decompiles, dumps and screenshots of it live in git-ignored `context/`.
+  About to `git add` something under `context/`? Stop. Where openscrap needs the original's content, it reads
+  it at runtime from the user's own install.
+- **No decompiled code in the source.** Read the decompile, understand it, write our own Rust. No `FUN_…`,
+  `DAT_…` or bare addresses in shipped code: those go in `research/` notes only.
+- **Product key and logins are never written down** (not in git, notes, journals or task text). A task that
+  needs the licensed app asks for it through the runner's Needs you.
+- **Say what you did not verify.** Every journal entry ends with `## Not verified`: each thing not checked
+  against the original, and why, or `none`.
+
+## The original
+
+- Installer: `context/installer/scrapbook-max-trial.exe` (2.0 trial, Setup Factory 8.0, 32-bit; sha256
+  `91b56e5a…54b7b6`). The full version unlocks with the user's product key.
+- Runs under Wine on this desktop (`/usr/bin/wine`); the `windows-vm` Docker container is the fallback for
+  anything Wine gets wrong (see ~/.claude/ACCESS.md). Ghidra is installed (`/usr/bin/ghidra`).
+- Findings go in `research/<topic>.md`: file formats, UI inventory, behaviour notes. Compare against the
+  real app: same input project, same output (saved file, exported image).
+
+## How to write replies
+
+- Answer first, in a sentence or two. Short sentences, plain words, bullets over paragraphs.
+- Use names the user knows (the task id, the file, the feature as the app's UI calls it).
