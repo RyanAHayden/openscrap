@@ -240,7 +240,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Order Prints Online: opens a web page; not opened.
 
 ### Effects dialogs
-- [ ] Effects menu items [seen R8]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (cause not found).
+- [ ] Effects menu items [seen R8]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (R16 could not reproduce it: see "R16 findings" below).
 - [ ] Image Effects [seen R8] (Effects > Advanced..., or right-click): group "Effect:" (scrolling list, 31 entries); group "Settings:" (per effect); buttons Apply and Default (Default greyed when an effect has no settings); group "Preview:" (checkerboard with the picture); bottom Undo, OK, Cancel, Help. Resizable; F1 opens help for the focused effect [help]. The list in order, with each effect's settings at their default values:
   - [ ] Blur: Filter size 8, Intensity 57 %
   - [ ] Brightness/Contrast: Brightness slider, Contrast slider
@@ -274,7 +274,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - [ ] Watercolor: Blur 50 %, Increase contrast and Lighten image unticked
   - [ ] Wow: Style Wow, Max radius 500
   - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
-  - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. Not reproduced.
+  - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
 - [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
 - [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
 - [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
@@ -328,7 +328,30 @@ These have a status-bar help string, so the app defines them. Decide per item wh
 - [ ] File Properties (author information and project statistics); Tip of the Day; How Do I...?; Contact Support
 - [ ] Generate Error (crash-handler test item)
 
+## R16 findings: the two R8 Wine oddities (2026-12-25)
+
+Setup: a private copy of the Wine prefix (Wine 11, 2.0.7.0, private Xwayland, XTEST input), and the same installer on the `windows-vm` container (Windows Server 2025, installed with `/S`, driven by a scheduled task in the console session, screenshots by `CopyFromScreen`). Test project: Blank Scrapbook with one embellishment (Crafty Charm apple), later also a photo (`bunny.jpg`) and a small embellishment (Brass_Brad).
+
+1. Silent exit while stepping through Image Effects
+   - **Not reproduced under Wine.** Dialog open on an embellishment: 32 Down presses at 50 ms, then 6 rounds of 32 Up + 32 Down at 5 ms. The app stayed up and the list and the Settings panel kept up. The effect preview only changes on Apply, so list stepping alone does no image work.
+   - **A different Wine fault found.** Pressing Apply (Brightness/Contrast, default values) shows "Processing image..." with a full bar and never finishes. Wait of 36 s, Cancel click, all no effect; the app does not repaint. It happens on the embellishment and on the photo, at a 0.1 s pace and at a 6 s pace, in three fresh runs. So it is not a pace problem. R8's "Lens to Mosaic" run may have been Apply presses, not plain stepping (R8 wrote Down only); that would fit a hung or killed process, but it is a guess.
+   - **Native Windows: neither happens.** Apply on Brightness/Contrast ends at once (Undo becomes enabled). 34 Down presses at 50 ms, then 31 rounds of Down + Apply at 0.6 s: the process stayed alive. (The last screenshot was a black capture glitch from the VM's streaming display, so the process check is the evidence, not the picture.)
+   - Verdict: the Apply hang is Wine (the same build works on Windows). The silent exit is unexplained; the app itself did not exit under the same stress on Windows. Treat both as Wine problems, not behaviour to copy.
+2. Advanced... and Red Eye Removal... showing no dialog
+   - **Not reproduced under Wine.** Both opened for the apple, Red Eye also for the small Brass_Brad (selection shown zoomed), Advanced also for the photo. Windows: Advanced opened for the apple.
+   - Likeliest cause (a guess, not tested): in R8 the compositor kept re-tiling the private Xwayland window (it came out 1181 wide). Dialogs are placed for the wider window, so they open partly or wholly off-screen. R16 saw a Red Eye dialog clipped at the right edge once the window shrank to 1181 px. Other possible causes: the object was a locked background or still being added when the menu was used.
+   - Verdict: not reproduced under Wine or on Windows, so no sign it is the app; the cause stays a guess. Nothing here is a feature openscrap must copy.
+3. What this means for openscrap: Image Effects work needs no special handling of fast list stepping. Effects apply to embellishments as well as photos (the menu items enable for both).
+
+Tooling note for later runs: the Wine prefix's `Pictures` folder is a link to the real home Pictures folder, so a file written there lands on the host. The Add Photo dialog opens on a "Photos" folder with ten sample photos (bunny, dachshund, hibiscus, hydrangea, lake-louise, river-bend, rudbeckia, sunflower, wave-watching, yellow-flower), so none needs to be made. On the Windows VM a "Register Scrapbook MAX!" box appeared after creating the first scrapbook (Register Now / Register Later / "Don't ask me again"); it was not seen under Wine.
+
 ## Not verified
+
+Checked by R16:
+- Not looked at at all: the real Photo CD and Slideshow CD dialogs. The VM has no CD or DVD burner (not tried to add one: Docker offers no burner device, and under Windows the app would stop at the same no-burner message). Still help-only.
+- Not opened: Order Prints Online, and the send-mail form (File > Email...). Both need the network or a mail client and were not tried. Opening them would show a browser page or the mail client; the Windows VM has Edge but no mail setup, and the Wine prefix has no browser beyond Gecko. Left for a task that wants the exact wording.
+- Wine vs app for the silent exit: the exit itself never happened again, so its cause is open.
+- Windows run: only the apple embellishment was used there; photo, Red Eye and the small embellishment were Wine only. The Windows app was unactivated (full installer, no key entered).
 
 Not seen by R8:
 - Order Prints Online, Ordering Information, the send-mail form, the Drag and Drop Assistant, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the Select Embellishment dialog (presumably as Paper Scrap), the crop box behaviour itself.
