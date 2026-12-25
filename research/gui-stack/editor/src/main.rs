@@ -187,7 +187,8 @@ impl Gpu {
         Self { device, queue, renderer }
     }
 
-    /// Rgba8Unorm storage texture (vello writes it) that can also be viewed as sRGB (egui samples it).
+    /// Rgba8Unorm storage texture: vello writes it, egui samples it through a plain Unorm view.
+    /// The sRGB view format is allowed only to show the wrong-colour case (PAGE_VIEW=srgb).
     fn page_texture(&self, w: u32, h: u32) -> wgpu::Texture {
         self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("page"),
@@ -292,6 +293,7 @@ fn export_pdf(page: &Page, tcx: &mut TextCx, photo_rgba: &[u8], pw: u32, ph: u32
                                     GlyphId::new(g.id),
                                     g.advance / size,
                                     g.x / size,
+                                    // parley's y is down; krilla subtracts y_offset (y up, as HarfBuzz)
                                     -g.y / size,
                                     0.0,
                                     range.clone(),
@@ -504,6 +506,15 @@ fn drag(h: &mut egui_kittest::Harness<'_>, from: Pos2, to: Pos2) {
     h.run();
 }
 
+fn click(h: &mut egui_kittest::Harness<'_>, at: Pos2) {
+    h.hover_at(at);
+    h.run();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
+        h.run();
+    }
+}
+
 fn save(h: &mut egui_kittest::Harness<'_>, name: &str) -> image::RgbaImage {
     let img = h.render().expect("render");
     img.save(format!("shots/{name}.png")).unwrap();
@@ -583,7 +594,7 @@ fn main() {
     }
     save(&mut h, "1-moved");
 
-    // 2. rotate it with the rotate handle: drag the handle to the right of the centre -> +90 deg
+    // 2. rotate it with the rotate handle: drag the handle up and to the right of the centre (-30 deg from +x) -> 60 deg
     let (rh, c) = {
         let e = ed.borrow();
         (e.page.items[0].rotate_handle(), e.page.items[0].center)
@@ -610,15 +621,22 @@ fn main() {
     }
     save(&mut h, "3-resized");
 
-    // 4. a click on the rotated photo's corner area, outside its unrotated box, must still select it,
-    //    and a click on empty paper deselects.
-    h.hover_at(p(10.0, 10.0));
-    h.run();
-    h.event(egui::Event::PointerButton { pos: p(10.0, 10.0), button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
-    h.run();
-    h.event(egui::Event::PointerButton { pos: p(10.0, 10.0), button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
-    h.run();
+    // 4. a click on empty paper deselects; a click near a corner of the rotated photo, outside its
+    //    unrotated box, selects it again (hit-testing in the rotated frame).
+    click(&mut h, p(10.0, 10.0));
     check(ed.borrow().selected.is_none(), "click on empty paper deselects");
+    let corner = {
+        let it = &ed.borrow().page.items[0];
+        it.to_page((-95.0, -65.0))
+    };
+    let c0 = ed.borrow().page.items[0].center;
+    let outside_unrotated = (corner.0 - c0.0).abs() > 100.0 || (corner.1 - c0.1).abs() > 70.0;
+    click(&mut h, p(corner.0, corner.1));
+    check(
+        outside_unrotated && ed.borrow().selected == Some(0),
+        &format!("click at {corner:?}, outside the unrotated box, selects the rotated photo"),
+    );
+    click(&mut h, p(10.0, 10.0));
 
     // 5. drag and rotate the text
     let tc = ed.borrow().page.items[1].center;
@@ -691,12 +709,12 @@ fn main() {
         let d = mean_abs_diff(&crop, &ex);
         check(d < 2.0, &format!("screen canvas matches export readback (mean diff {d:.3} of 255)"));
     }
-    // put the edited state back for export, so the export shows rotation and text
+    // export page: the start page with the photo turned 25 deg, so the exports show a rotated photo and text
     let mut page = e.page.clone();
     page.items[0].angle = 25f64.to_radians();
     sync_text(&mut page, &mut e.tcx);
 
-    // screen vs export: canvas pixels from egui (sRGB view of the vello texture) vs a 1x export readback
+    // PNG and JPEG: a 1x readback of the vello render
     e.page = page.clone();
     let scene = build_scene(&page, &mut e.tcx, &e.photo, 1.0);
     let t1 = e.gpu.page_texture(PAGE_W as u32, PAGE_H as u32);

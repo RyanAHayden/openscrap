@@ -21,7 +21,15 @@ export component Page inherits Window {
         height: 100px;
         transform-rotation: 30deg;
     }
-    Text {
+    if !root.use-transform: Text {
+        x: 230px;
+        y: 200px;
+        text: "Summer at the lake";
+        font-size: 20px;
+        color: #283c78;
+        rotation-angle: -12deg;
+    }
+    if root.use-transform: Text {
         x: 230px;
         y: 200px;
         text: "Summer at the lake";

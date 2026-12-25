@@ -8,7 +8,7 @@ evidence are in `research/gui-stack.md`, section "The checks R5 skipped (T4)".
   wgpu texture, and egui shows that texture on the same wgpu 30 device. Drag, rotate and resize handles
   work in the item's rotated frame, with an undo stack. Text is laid out with parley; vello draws the
   glyph runs and krilla writes them to the PDF. PNG and JPEG come from a texture readback. A scripted
-  egui_kittest session checks 15 things (all PASS) and writes screenshots and exports.
+  egui_kittest session checks 13 things (all PASS) and writes screenshots and exports.
 - `research/gui-stack/slint-gpu/`: the R5 slint page plus rotated text, in a real window, once per renderer.
   I ran it in a private headless sway (`WLR_BACKENDS=headless`, its own socket), so nothing opened on the
   desktop, and stopped that sway afterwards. femtovg, femtovg-wgpu and skia-opengl rotate. The software

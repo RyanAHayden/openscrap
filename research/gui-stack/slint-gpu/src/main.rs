@@ -1,7 +1,8 @@
-//! slint GPU-renderer prototype (T4): the same page as ../slint (a picture with `rotation-angle: 30deg`),
-//! shown in a real window with the renderer picked by SLINT_BACKEND (winit-femtovg, winit-femtovg-wgpu,
-//! winit-skia-opengl, winit-skia-vulkan), then read back with `Window::take_snapshot` and saved as
-//! out-<SLINT_BACKEND>.png.
+//! slint GPU-renderer prototype (T4): the page of ../slint (a picture rotated 30 deg) plus a text rotated
+//! -12 deg, shown in a real window with the renderer picked by SLINT_BACKEND (winit-software,
+//! winit-femtovg, winit-femtovg-wgpu, winit-skia-opengl), then read back with `Window::take_snapshot` and
+//! saved as out-<SLINT_BACKEND>-<property>.png. ROT=transform rotates both with `transform-rotation`,
+//! otherwise both use the deprecated `rotation-angle`.
 //!
 //! Needs a Wayland display. Run it inside a private headless sway (see research/gui-stack.md), not on the
 //! desktop: `WAYLAND_DISPLAY=<headless socket> SLINT_BACKEND=winit-femtovg cargo run --release`.
