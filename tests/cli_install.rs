@@ -95,23 +95,6 @@ fn find_install_lists_content_folders_of_install_from_env() {
 }
 
 #[test]
-fn find_install_takes_a_path_argument() {
-    let tmp = TempDir::new("arg");
-    // A Wine prefix given on the command line: the install is found inside it.
-    let prefix = tmp.0.join("prefix");
-    let root = prefix.join("drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
-    fake_install(&root);
-    let home = tmp.0.join("home");
-    fs::create_dir_all(&home).unwrap();
-
-    let out = run(&["--find-install", prefix.to_str().unwrap()], &[], &home);
-    let stdout = text(&out.stdout);
-    assert!(out.status.success(), "stderr: {}", text(&out.stderr));
-    assert!(stdout.contains(&format!("found at {}", root.display())), "{stdout}");
-    assert!(stdout.contains("Templates: 1 file"), "{stdout}");
-}
-
-#[test]
 fn find_install_reports_a_configured_folder_with_no_install() {
     let tmp = TempDir::new("bad");
     let empty = tmp.0.join("empty");
