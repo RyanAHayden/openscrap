@@ -135,6 +135,6 @@ Checked in Scrapbook MAX! 2.0.7 under Wine (same headless setup as T12, prefix c
 - The meaning of the 4-digit `BGColor`.
 - Whether the app accepts 17-digit numbers. This only happens for values the app would not write.
 - Whether the original refits a group's box itself when a member is moved in its own UI (only checked that it keeps the box openscrap wrote).
-- New captions and ribbon text: still not compared (T16, 2026-12-25). The page model has one text kind (`ItemKind::Text` in `src/model.rs`), and `new_object` in `src/project_model.rs` always saves it as journal text, so openscrap cannot make a new caption or ribbon text. Compare their defaults with the original's own once openscrap can add them.
+- New captions and ribbon text: still not compared (T16, 2026-12-25). The page model has one text kind (`ItemKind::Text` in `src/model.rs`), and `new_object` in `src/project_model.rs` always saves it as journal text, so openscrap cannot make a new caption or ribbon text. Compare their defaults with the original's own once openscrap can add them. T19 (2026-12-25) found the same; F15 adds making them and runs this comparison as its check.
 - New photos' other defaults were compared only through the original's re-save of openscrap's object (it kept them), not against a photo added in the original's own UI (its photo dialog was not driven).
 - Fonts other than the default and sizes other than 12 pt for the height formula; pages at other resolutions.
