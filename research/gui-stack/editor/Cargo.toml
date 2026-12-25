@@ -1,0 +1,18 @@
+[package]
+name = "proto-editor"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not part of the openscrap crate's workspace.
+[workspace]
+
+[dependencies]
+egui = { version = "0.38", features = ["default_fonts"] }
+egui-wgpu = "0.38"
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+vello = "0.12"
+parley = "0.12"
+krilla = "*"
+pollster = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

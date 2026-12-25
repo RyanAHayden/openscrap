@@ -32,13 +32,45 @@ The `out.png` files are the proof for the task's check, except for iced and slin
 Rough dependency counts (`cargo tree`, unique crates, includes each prototype's test/headless helper):
 vello 127, egui 178, slint 279 (software renderer only), iced 407.
 
+## The checks R5 skipped (T4)
+
+Two more prototypes, run on 2026-12-25 on the same machine (AMD RX 9070 XT, Mesa radv, native Linux):
+
+- `research/gui-stack/editor/`: the recommended stack end to end. One page model (a photo and a two-line
+  text item), one vello renderer for it, drawn into a wgpu texture that egui shows, and the same model
+  exported to PNG, JPEG and PDF. A scripted egui_kittest session drives it headless. `cargo run --release`
+  prints PASS/FAIL per check and writes `shots/*.png`, `export.png`, `export.jpg`, `export.pdf`.
+- `research/gui-stack/slint-gpu/`: the R5 slint page (plus a rotated text) in a real window with each
+  GPU renderer, read back with `Window::take_snapshot`. It ran inside a private headless sway
+  (`WLR_BACKENDS=headless sway -c <config>`, its own `wayland-N` socket), so no window opened on the desktop.
+
+| Check | Result | Evidence |
+|---|---|---|
+| egui shows a vello texture | **yes**. egui 0.38.1 and vello 0.12.1 both use wgpu 30.0.2, so one device serves both: vello renders into an `Rgba8Unorm` storage texture, egui gets it through `egui_wgpu::Renderer::register_native_texture`. Screen pixels equal a readback of the same texture (mean diff 0.000 of 255). Catch: register the plain `Rgba8Unorm` view. An `Rgba8UnormSrgb` view darkens the page (paper 240,235,220 shows as 222,212,182; mean diff 28.4) | `editor/shots/0-initial.png`; `PAGE_VIEW=srgb cargo run --release` shows the failure |
+| Interaction | **yes**. Drag the photo body (moves to the pixel), drag the rotate handle (60.02 deg, asked for 60), drag the corner handle of the rotated photo (200x140 in its own frame), click empty paper (deselects), drag, rotate (20.00 deg) and resize the text (font 22 to 28.6). Hit-testing and handles use the item's rotated frame. Undo: 6 steps recorded, 3 undone with Ctrl+Z and 3 with the Undo button. The page then equals the start, and the frame matches the first one (mean diff 0.065) | `editor/shots/1-moved.png` to `5-undone.png` |
+| Rotated text | **yes**, three ways. vello draws parley 0.12 glyph runs (Noto Sans, two centred lines, -12 deg, then 20 deg) cleanly. egui's own `TextShape::with_angle` draws rotated text in the side panel. slint's GPU renderers rotate a `Text` too (below) | `editor/shots/4-text-edited.png`, `slint-gpu/out-*.png` |
+| PDF export | **yes**, with krilla 0.8.2. It uses the same model and the same parley layout, with the glyph ids and positions handed to krilla. The PDF is vector, with the photo as an image and real text: Noto Sans is embedded as a subset with a ToUnicode map (`pdffonts`). poppler at 72 dpi matches `export.png` within a mean diff of 1.5 of 255 | `editor/export.pdf`, `editor/shots/pdf-216dpi.png` |
+| PNG and JPEG export | **yes**. A readback of the vello texture, then the `image` crate | `editor/export.png`, `editor/export.jpg` |
+| Large page | 12x12 in at 300 dpi (3600x3600): vello render plus readback took 26 ms (25 ms warm), and the PNG encode 12 ms | printed by the run |
+| slint GPU renderers | **all rotate**. femtovg (OpenGL), femtovg-wgpu and skia-opengl each draw the rotated picture and the rotated text, with both `rotation-angle` and `transform-rotation`. The software renderer ignores both, for the picture and for the text. So R5's slint result was not a setup mistake: rotation needs a GPU renderer. `winit-skia-vulkan` is not a renderer name winit knows, so slint fell back to femtovg; skia-vulkan was not run | `slint-gpu/out-<renderer>-<property>.png` |
+
+What this changes:
+
+- The recommendation stands. The parts it relied on but had not tried now work together: the shared wgpu
+  device, the texture in egui, the handles over it, and the PDF from the same layout.
+- A design point for the editor: run text through parley once and feed the same glyph runs to vello (screen,
+  PNG, JPEG) and krilla (PDF). Then the PDF text matches the screen text, and it is real, selectable text.
+- slint is a real option only with a GPU renderer. Then it has no headless software path for the export,
+  and the licence question remains.
+- In slint 1.19 `rotation-angle` is deprecated; use `transform-rotation`.
+
 ## Findings per stack
 
 **egui.** `Image::rotate(angle, origin)` and `paint_at` draw a rotated textured quad with correct edges.
 Immediate mode suits a page editor: each frame we paint the page and read the pointer, so drag, resize and
 rotate handles are plain code over our own `Page` model, and undo is a command stack we own. The UI chrome
 (panels, menus, colour pickers, dialogs) comes free. Weak spots: text layout is egui's own (rotated text works
-through `TextShape` with an angle, not prototyped), no built-in PDF, and the look is "tool" rather than
+through `TextShape::with_angle`, tried in T4), no built-in PDF, and the look is "tool" rather than
 "consumer app" unless we style it.
 
 **vello.** Not a GUI toolkit: a GPU 2D renderer (scene of paths, images, layers, blend modes, glyph runs). It
@@ -54,10 +86,11 @@ rotation distorts it. A page canvas would need a custom widget or shader, so we 
 anyway and get less from the toolkit. It is the largest dependency tree and its API changes between releases.
 
 **slint.** Declarative `.slint` UI, good for forms, and it has `rotation-angle`. But the software renderer
-(the one that can run headless) ignored rotation in this prototype (a setup mistake on my side was not ruled out
-beyond the minimal `Image` with `rotation-angle` directly under `Window`). Rotation needs the femtovg, skia or
-vello renderers, which need a window and GL/Vulkan context; there is no display on this machine, so that
-was not run. Its licensing (GPL, royalty-free or commercial) is also a cost for a project that may be shared
+(the one that can run headless) ignored rotation in this prototype. T4 ruled out a setup mistake: `transform-rotation`, the 1.19 name,
+is ignored too. Rotation needs the femtovg, skia or
+vello renderers, which need a window and GL/Vulkan context. T4 ran femtovg, femtovg-wgpu and skia-opengl
+in a headless sway: all three rotate, and the software renderer does not, with either property name (see
+above). Its licensing (GPL, royalty-free or commercial) is also a cost for a project that may be shared
 as source; check before choosing it.
 
 ## Why this pick
@@ -66,20 +99,29 @@ as source; check before choosing it.
   choose the renderer for the canvas (vello) and the lightest shell that gets out of the way (egui).
 - One renderer for screen and export means PNG and JPEG are a texture readback plus an encoder (the same
   readback was done in the vello prototype). PDF is a separate step: walk the same `Page` and emit a PDF
-  (e.g. a PDF crate), embedding images; that was not prototyped.
+  with krilla, embedding images and the same parley glyph runs (prototyped in T4).
 - Fallback if vello is too unstable: egui's own painter for the canvas, with a CPU export path (tiny-skia).
   The prototype shows egui draws rotated images correctly, so the editor can start on it without vello and swap the
   renderer behind the page-render module later.
 
 ## Not verified
 
-Nothing below was tested; the prototypes cover only "build and draw one rotated image offscreen".
+R5's gaps that T4 closed: interaction, egui showing a vello texture, rotated text, PDF/JPEG export,
+large-page speed, and slint's GPU renderers (see "The checks R5 skipped"). Still not tested:
 
-- Interaction (drag, resize, rotate handles, selection, undo) in any stack: no display here, so no window was opened.
-- egui showing a vello texture live (via egui_wgpu): version pairing of egui's wgpu and vello's wgpu not checked.
-- Rotated text quality and layout in any stack.
-- PDF export, JPEG encoding, and large-page (e.g. 12x12 in at 300 dpi = 3600x3600) render speed and memory.
-- Slint with a GPU renderer (femtovg/skia/vello): rotation is documented, not seen here.
+- Interaction with a real mouse in a real window. The egui session is synthetic pointer and key events
+  (egui_kittest), headless. It shows the logic, not the feel (latency, cursor shapes, touchpads, HiDPI scale).
+- egui with vello inside an eframe window that presents to a surface. Only the offscreen egui_wgpu
+  renderer was used. The surface format eframe picks may need the colour check again (Unorm vs sRGB view).
+- Interaction in iced or slint. Only egui, the pick, was driven.
+- Text: one font (Noto Sans), Latin only, no wrapping width, no editing or caret. Right-to-left, emoji,
+  the original's bundled fonts and parley's text editing were not tried.
+- PDF: opened only in poppler (`pdftoppm`, `pdffonts`, `pdftotext`), not in Acrobat or a browser. Rotated
+  text extracts in a jumbled order in `pdftotext`. Colour is plain DeviceRGB, with no ICC profile or
+  print settings. The photo is embedded without interpolation, so it is sharp in the PDF and smooth on screen.
+- Large page: speed only, not memory. One run on a fast desktop GPU, with a scene of two items.
+- slint skia-vulkan: `winit-skia-vulkan` fell back to femtovg, so that renderer was not run. Which GL
+  driver the headless sway gave slint (radeonsi or llvmpipe) was not checked.
 - iced `Rotation::Floating` clipping might be avoidable with a layout trick; only the two stock modes were tried.
 - Windows/Wine behaviour; all runs were native Linux with a Vulkan GPU.
 - Dependency counts include test helpers and are only a rough size guide; build times were not measured cleanly.
