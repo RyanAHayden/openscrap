@@ -62,3 +62,24 @@ _Said_: caption, journal text, ribbon text
 _On screen_: Caption, Journal Text, Ribbon Text
 _In code_: TextKind, TextItem::kind
 _Avoid_: text type, text style
+
+**Handle**:
+A spot on the selected item's outline you drag to resize it (corners and sides) or turn it (the rotate handle).
+_Said_: handle
+_On screen_: the small squares and the circle round the selected item
+_In code_: editor::Handle, Editor::handles, Editor::handle_at
+_Avoid_: grip, knob
+
+**Page tabs**:
+One tab per page of the open project, named as the project names it; click one to show that page.
+_Said_: page tabs
+_On screen_: Page 1, Page 2 (the tabs above the page)
+_In code_: Editor::page_tabs, Editor::show_page, Editor::next_page, Editor::previous_page
+_Avoid_: page switcher
+
+**Page renderer**:
+What draws a page with its real papers, photos and embellishments, on the graphics card, for the editor to show.
+_Said_: page renderer
+_On screen_: the page with its pictures, as the editor shows it
+_In code_: page_render, page_render::scene, page_render::Gpu, Editor::attach_gpu
+_Avoid_: canvas, compositor

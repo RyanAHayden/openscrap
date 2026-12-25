@@ -1,0 +1,376 @@
+//! The page renderer: a [`Page`] drawn through vello, with its real pictures.
+//!
+//! As `research/gui-stack.md` picks: one vello scene per page ([`scene`]), rendered on the GPU
+//! into a texture ([`Gpu`]); the editor shows that texture through egui, and a readback of it is
+//! the page as an image ([`render_page`]).
+//!
+//! Pictures are named by the paths the project file keeps (`AutoPlay\Images\beach.jpg`, relative
+//! to the project's `Resources` folder) or by paths in the user's install or their own files.
+//! [`Images`] finds each one on disk, decodes it once and keeps it. A picture that cannot be found
+//! or read is drawn as a placeholder, as the editor drew every picture before.
+//!
+//! Text items are not drawn here yet: the editor draws them over the page texture.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use vello::kurbo::{Affine, Rect as KRect};
+use vello::peniko::{
+    Blob, Color, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
+};
+use vello::wgpu;
+use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
+
+use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
+
+/// The placeholder a picture that is not found is drawn with: a warm tone, far from the
+/// blue-grey selected outline.
+pub const PLACEHOLDER: [u8; 4] = [214, 200, 176, 255];
+
+/// The longest side a picture is kept at, in pixels. Bigger photos are scaled down when read, to
+/// stay inside the GPU's image limits and memory; the page never shows more than this.
+pub const MAX_SIDE: u32 = 4096;
+
+/// A picture, decoded: its pixels as vello takes them.
+#[derive(Debug, Clone)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    /// Straight (not premultiplied) RGBA, row by row.
+    pub data: ImageData,
+}
+
+/// The pictures a page names, found on disk and decoded once.
+#[derive(Debug, Clone, Default)]
+pub struct Images {
+    /// Folders a relative picture path is looked up in, in order.
+    roots: Vec<PathBuf>,
+    /// Each source as named, and the picture read for it (`None`: not found or not readable).
+    cache: HashMap<String, Option<Picture>>,
+    /// Counts the changes to where pictures are looked for, so a page drawn before one can be
+    /// drawn again.
+    generation: u64,
+}
+
+impl Images {
+    /// No folders: only absolute paths are found.
+    pub fn new() -> Images {
+        Images::default()
+    }
+
+    /// Look up relative paths for a project kept in `folder` (the folder that holds the `.sbm`
+    /// file): in its `Resources` folder, where the original copies every picture, then in the
+    /// folder itself.
+    pub fn add_project(&mut self, folder: &Path) {
+        self.add_root(folder.join("Resources"));
+        self.add_root(folder.to_path_buf());
+    }
+
+    /// Look up relative paths in this folder too (the user's install, for its papers and
+    /// embellishments), after the folders added before it.
+    pub fn add_root(&mut self, root: PathBuf) {
+        if !self.roots.contains(&root) {
+            self.roots.push(root);
+            // A source not found before may be found now.
+            self.cache.retain(|_, found| found.is_some());
+            self.generation += 1;
+        }
+    }
+
+    /// A number that changes whenever a folder is added, so pictures found may differ: a page
+    /// drawn at another generation should be drawn again.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// The folders relative paths are looked up in, in order.
+    pub fn roots(&self) -> &[PathBuf] {
+        &self.roots
+    }
+
+    /// Where a picture named by `source` is on disk, if it is anywhere this looks. Backslashes
+    /// (the original's separator) are read as folder separators.
+    pub fn resolve(&self, source: &str) -> Option<PathBuf> {
+        if source.is_empty() {
+            return None;
+        }
+        let rel: PathBuf = source.split(['\\', '/']).filter(|s| !s.is_empty()).collect();
+        let direct = Path::new(source);
+        if direct.is_absolute() {
+            return direct.is_file().then(|| direct.to_path_buf());
+        }
+        self.roots.iter().map(|root| root.join(&rel)).find(|p| p.is_file())
+    }
+
+    /// The picture named by `source`, read on first use. `None` when it is not found or cannot be
+    /// read (not PNG or JPEG, or broken).
+    pub fn get(&mut self, source: &str) -> Option<Picture> {
+        if let Some(found) = self.cache.get(source) {
+            return found.clone();
+        }
+        let found = self.resolve(source).and_then(|path| read_picture(&path).ok());
+        self.cache.insert(source.to_string(), found.clone());
+        found
+    }
+
+    /// The sources on this page whose picture is not found, in page order.
+    pub fn missing(&mut self, page: &Page) -> Vec<String> {
+        let mut out = Vec::new();
+        for source in sources(page) {
+            if self.get(&source).is_none() && !out.contains(&source) {
+                out.push(source);
+            }
+        }
+        out
+    }
+}
+
+/// The picture sources a page names: its background paper's image, then each item's, bottom
+/// first. An empty photo frame (a template's slot with no file chosen yet) names none.
+pub fn sources(page: &Page) -> Vec<String> {
+    let mut out = named_sources(page);
+    out.retain(|s| !s.is_empty());
+    out
+}
+
+fn named_sources(page: &Page) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Paper::Image(s) = &page.background {
+        out.push(s.clone());
+    }
+    for item in page.items() {
+        match &item.kind {
+            ItemKind::Photo { source } | ItemKind::Embellishment { source } => {
+                out.push(source.clone())
+            }
+            ItemKind::Paper { paper: Paper::Image(s) } => out.push(s.clone()),
+            ItemKind::Paper { paper: Paper::Solid(_) } | ItemKind::Text(_) => {}
+        }
+    }
+    out
+}
+
+/// Read a PNG or JPEG file as a picture, scaled down to at most [`MAX_SIDE`] on its longest side.
+pub fn read_picture(path: &Path) -> Result<Picture, String> {
+    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = if img.width().max(img.height()) > MAX_SIDE {
+        img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    Ok(picture_from_rgba(img.to_rgba8()))
+}
+
+/// A picture from straight RGBA pixels.
+pub fn picture_from_rgba(img: image::RgbaImage) -> Picture {
+    let (width, height) = img.dimensions();
+    let data = ImageData {
+        data: Blob::from(img.into_raw()),
+        format: ImageFormat::Rgba8,
+        alpha_type: ImageAlphaType::Alpha,
+        width,
+        height,
+    };
+    Picture { width, height, data }
+}
+
+fn color(c: Rgba) -> Color {
+    Color::from_rgba8(c.r, c.g, c.b, c.a)
+}
+
+/// The transform from an item's own frame (0..w, 0..h in inches, unturned) to page pixels.
+fn item_transform(p: &Placement, pixels_per_inch: f64) -> Affine {
+    let (w, h) = (p.size.width, p.size.height);
+    Affine::scale(pixels_per_inch)
+        * Affine::translate((p.x + w / 2.0, p.y + h / 2.0))
+        * Affine::rotate(p.rotation.to_radians())
+        * Affine::translate((-w / 2.0, -h / 2.0))
+}
+
+/// Draw a picture stretched over a w x h box (inches) placed by `t`, or the placeholder.
+fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Picture>) {
+    match picture {
+        Some(pic) => {
+            let fit = Affine::scale_non_uniform(w / pic.width as f64, h / pic.height as f64);
+            let brush = ImageBrush::new(pic.data.clone()).with_quality(ImageQuality::Medium);
+            s.draw_image(&brush, t * fit);
+        }
+        None => {
+            let [r, g, b, a] = PLACEHOLDER;
+            s.fill(
+                Fill::NonZero,
+                t,
+                Color::from_rgba8(r, g, b, a),
+                None,
+                &KRect::new(0.0, 0.0, w, h),
+            );
+        }
+    }
+}
+
+/// The vello scene of a page at this many pixels per inch: the background paper, then each paper,
+/// photo and embellishment, bottom first, each turned with its item. Text is left out (the editor
+/// draws it).
+pub fn scene(page: &Page, images: &mut Images, pixels_per_inch: f64) -> Scene {
+    let mut s = Scene::new();
+    let (pw, ph) = (page.size.width, page.size.height);
+    let root = Affine::scale(pixels_per_inch);
+    let page_box = KRect::new(0.0, 0.0, pw, ph);
+    match &page.background {
+        Paper::Solid(c) => s.fill(Fill::NonZero, root, color(*c), None, &page_box),
+        Paper::Image(source) => {
+            let pic = images.get(source);
+            draw_picture(&mut s, root, pw, ph, pic.as_ref());
+        }
+    }
+    for item in page.items() {
+        let p = &item.placement;
+        let t = item_transform(p, pixels_per_inch);
+        let (w, h) = (p.size.width, p.size.height);
+        match &item.kind {
+            ItemKind::Paper { paper: Paper::Solid(c) } => {
+                s.fill(Fill::NonZero, t, color(*c), None, &KRect::new(0.0, 0.0, w, h));
+            }
+            ItemKind::Paper { paper: Paper::Image(source) }
+            | ItemKind::Photo { source }
+            | ItemKind::Embellishment { source } => {
+                let pic = images.get(source);
+                draw_picture(&mut s, t, w, h, pic.as_ref());
+            }
+            ItemKind::Text(_) => {}
+        }
+    }
+    s
+}
+
+/// The page's size in pixels at this many pixels per inch (at least 1 x 1).
+pub fn pixel_size(page: &Page, pixels_per_inch: f64) -> (u32, u32) {
+    let px = |inches: f64| ((inches * pixels_per_inch).round() as u32).max(1);
+    (px(page.size.width), px(page.size.height))
+}
+
+/// A GPU device with a vello renderer on it.
+pub struct Gpu {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+    renderer: Renderer,
+}
+
+impl std::fmt::Debug for Gpu {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Gpu")
+    }
+}
+
+impl Gpu {
+    /// A vello renderer on this device (the editor passes egui's, so both share it).
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
+        let options =
+            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
+        let renderer = Renderer::new(&device, options).map_err(|e| e.to_string())?;
+        Ok(Gpu { device, queue, renderer })
+    }
+
+    /// A device of its own, with no window: for export and tests. An error when this machine has
+    /// no GPU adapter (nor a software one).
+    pub fn headless() -> Result<Gpu, String> {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let adapter =
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+                .map_err(|e| format!("no GPU adapter: {e}"))?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("openscrap page renderer"),
+            ..Default::default()
+        }))
+        .map_err(|e| format!("no GPU device: {e}"))?;
+        Gpu::new(device, queue)
+    }
+
+    /// A texture vello can render a page into and egui can show: `Rgba8Unorm`, so egui samples
+    /// the colours as written (an sRGB view would darken the page, see `research/gui-stack.md`).
+    pub fn texture(&self, width: u32, height: u32) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("page"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::STORAGE_BINDING
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    /// Render a scene into a texture made by [`Gpu::texture`], over white.
+    pub fn render(&mut self, scene: &Scene, texture: &wgpu::Texture) -> Result<(), String> {
+        let view = texture.create_view(&Default::default());
+        let size = texture.size();
+        let params = RenderParams {
+            base_color: Color::WHITE,
+            width: size.width,
+            height: size.height,
+            antialiasing_method: AaConfig::Area,
+        };
+        self.renderer
+            .render_to_texture(&self.device, &self.queue, scene, &view, &params)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The texture's pixels, read back from the GPU.
+    pub fn read_back(&self, texture: &wgpu::Texture) -> Result<image::RgbaImage, String> {
+        let wgpu::Extent3d { width: w, height: h, .. } = texture.size();
+        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("page readback"),
+            size: u64::from(row) * u64::from(h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(h),
+                },
+            },
+            texture.size(),
+        );
+        self.queue.submit([encoder.finish()]);
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| {
+            if let Err(e) = r {
+                eprintln!("page readback: {e}");
+            }
+        });
+        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        let data = slice.get_mapped_range().map_err(|e| format!("page readback: {e}"))?;
+        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h as usize {
+            let start = y * row as usize;
+            out.extend_from_slice(&data[start..start + (w * 4) as usize]);
+        }
+        drop(data);
+        buffer.unmap();
+        image::RgbaImage::from_raw(w, h, out).ok_or_else(|| "page readback: short".to_string())
+    }
+}
+
+/// A page as an image at this many pixels per inch, through vello on this GPU.
+pub fn render_page(
+    gpu: &mut Gpu,
+    page: &Page,
+    images: &mut Images,
+    pixels_per_inch: f64,
+) -> Result<image::RgbaImage, String> {
+    let (w, h) = pixel_size(page, pixels_per_inch);
+    let texture = gpu.texture(w, h);
+    gpu.render(&scene(page, images, pixels_per_inch), &texture)?;
+    gpu.read_back(&texture)
+}

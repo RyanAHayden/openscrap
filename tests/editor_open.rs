@@ -1,0 +1,228 @@
+//! The page editor opens a project file: `tests/fixtures/project`'s samples show their first
+//! page's items, and the page tabs and Page Up / Page Down switch between pages.
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use egui::vec2;
+use openscrap::editor::Editor;
+use openscrap::features::Extras;
+use openscrap::model::{ItemKind, Page, Placement, Size};
+use openscrap::project::Document;
+use openscrap::project_model::{LoadedPage, ProjectPages};
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project").join(format!("{name}.sbm"))
+}
+
+fn centre(p: &Placement) -> (f64, f64) {
+    (p.x + p.size.width / 2.0, p.y + p.size.height / 2.0)
+}
+
+#[test]
+fn a_project_files_first_page_is_shown_with_its_items() {
+    let path = fixture("photo");
+    let ed = Editor::open(&path, Extras::none()).unwrap();
+    let want = ProjectPages::load(&Document::read(&path).unwrap());
+    assert_eq!(ed.page, want.pages[0].page);
+    assert_eq!(ed.page.size, Size::new(8.0, 8.0));
+    assert_eq!(ed.folder(), path.parent());
+    assert_eq!(ed.page_count(), 1);
+    assert_eq!(ed.page_name(0).as_deref(), Some("Page 1"));
+
+    // Its photo is on the page and a click on it finds it.
+    let photo = ed
+        .page
+        .items()
+        .iter()
+        .find(
+            |it| matches!(&it.kind, ItemKind::Photo { source } if source.contains("beach day.jpg")),
+        )
+        .expect("the sample's photo");
+    assert_eq!(ed.hit_test(centre(&photo.placement)), Some(photo.id));
+}
+
+#[test]
+fn every_sample_opens_and_its_items_are_on_the_page() {
+    for name in ["blank", "paper", "photo", "text", "embel", "template"] {
+        let path = fixture(name);
+        let ed = Editor::open(&path, Extras::none()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let want = ProjectPages::load(&Document::read(&path).unwrap());
+        assert_eq!(ed.page.len(), want.pages[0].page.len(), "{name}");
+        // Each item the project file holds is on the page, the same and in the same order, and a
+        // click on its centre finds it or an item above it.
+        for (got, want) in ed.page.items().iter().zip(want.pages[0].page.items()) {
+            assert_eq!(got, want, "{name}");
+            let hit = ed.hit_test(centre(&got.placement)).expect("an item under the centre");
+            assert!(ed.page.z_index(hit) >= ed.page.z_index(got.id), "{name}");
+        }
+    }
+    // The template sample has an embellishment and text among its items.
+    let ed = Editor::open(&fixture("template"), Extras::none()).unwrap();
+    let kinds: Vec<_> = ed.page.items().iter().map(|it| &it.kind).collect();
+    assert!(kinds.iter().any(|k| matches!(k, ItemKind::Embellishment { .. })), "{kinds:?}");
+    assert!(kinds.iter().any(|k| matches!(k, ItemKind::Text(_))), "{kinds:?}");
+}
+
+#[test]
+fn a_missing_file_says_which_file() {
+    let err = Editor::open(Path::new("/no/such/folder/x.sbm"), Extras::none()).unwrap_err();
+    assert!(err.contains("x.sbm"), "{err}");
+}
+
+/// The photo sample with a second page that holds one photo at (1, 1).
+fn two_pages() -> (Editor, Page) {
+    let mut pages = ProjectPages::load(&Document::read(&fixture("photo")).unwrap());
+    let mut second = Page::new(Size::new(8.0, 8.0));
+    second.add(ItemKind::Photo { source: "two.jpg".into() }, Placement::new(1.0, 1.0, 2.0, 2.0));
+    pages.pages.push(LoadedPage::new("Page 2", second.clone()));
+    (Editor::from_project(pages, None, Extras::none()).unwrap(), second)
+}
+
+#[test]
+fn switching_pages_keeps_each_pages_edits_and_undo() {
+    let (mut ed, second) = two_pages();
+    let first = ed.page.clone();
+    assert_eq!(ed.page_count(), 2);
+    assert_eq!(ed.page_name(1).as_deref(), Some("Page 2"));
+
+    // Move an item on the first page, then show the second.
+    let id = first.items()[0].id;
+    let before = ed.page.clone();
+    ed.move_by(id, 1.0, 0.0);
+    ed.remember(before);
+    let moved = ed.page.clone();
+    ed.selected = Some(id);
+    assert!(ed.next_page());
+    assert_eq!(ed.page_index(), 1);
+    assert_eq!(ed.page, second);
+    assert_eq!(ed.selected, None, "the selection belongs to the page left");
+    assert!(!ed.can_undo(), "the second page has nothing to undo");
+    assert!(!ed.next_page(), "no page after the last");
+
+    // The project has the first page's edit in it.
+    let project = ed.project().unwrap();
+    assert_eq!(project.pages[0].page, moved);
+    assert_eq!(project.pages[1].page, second);
+
+    // Back on the first page: the move is there and can be undone.
+    assert!(ed.previous_page());
+    assert_eq!(ed.page, moved);
+    assert!(ed.undo());
+    assert_eq!(ed.page, first);
+    assert!(!ed.previous_page(), "no page before the first");
+    assert!(!ed.show_page(5));
+}
+
+#[test]
+fn the_page_tabs_and_page_down_switch_pages_on_screen() {
+    let (ed, second) = two_pages();
+    let first = ed.page.clone();
+    let ed = RefCell::new(ed);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 560.0))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+
+    // The tab named as the project names the page.
+    use egui_kittest::kittest::Queryable;
+    h.get_by_label("Page 2").click();
+    h.run();
+    assert_eq!(ed.borrow().page_index(), 1);
+    assert_eq!(ed.borrow().page, second);
+
+    // A click on the second page's photo selects it.
+    let at = {
+        let e = ed.borrow();
+        e.to_screen((2.0, 2.0))
+    };
+    h.hover_at(at);
+    h.run();
+    // Press and release in place: a click.
+    h.drag_at(at);
+    h.run();
+    h.drop_at(at);
+    h.run();
+    let id = second.items()[0].id;
+    assert_eq!(ed.borrow().selected, Some(id));
+
+    h.key_press(egui::Key::PageUp);
+    h.run();
+    assert_eq!(ed.borrow().page_index(), 0);
+    assert_eq!(ed.borrow().page, first);
+    h.key_press(egui::Key::PageDown);
+    h.run();
+    assert_eq!(ed.borrow().page_index(), 1);
+}
+
+#[test]
+fn the_command_line_names_a_missing_project() {
+    let out = Command::new(env!("CARGO_BIN_EXE_openscrap"))
+        .args(["--editor", "/no/such/folder/x.sbm"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("cannot open the project") && err.contains("x.sbm"), "{err}");
+}
+
+/// A wgpu device for egui's renderer, or `None` when this machine has none. Set
+/// `OPENSCRAP_REQUIRE_GPU=1` to make that a failure instead of a skip.
+fn render_state() -> Option<egui_wgpu::RenderState> {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    match made {
+        Ok(rs) => Some(rs),
+        Err(_) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none() => {
+            eprintln!("skipped: no wgpu adapter (set OPENSCRAP_REQUIRE_GPU=1 to fail)");
+            None
+        }
+        Err(e) => std::panic::resume_unwind(e),
+    }
+}
+
+#[test]
+fn screenshot_of_the_template_sample_open_in_the_editor() {
+    let Some(rs) = render_state() else { return };
+    let ed = RefCell::new(Editor::open(&fixture("template"), Extras::none()).unwrap());
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 560.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+    let img = h.render().expect("render");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("editor-shots");
+    std::fs::create_dir_all(&dir).unwrap();
+    img.save(dir.join("template-open.png")).unwrap();
+    // The page is drawn below the tab strip: the page's top-left pixel is not the stage grey.
+    let e = ed.borrow();
+    let tl = e.to_screen((0.1, 0.1));
+    assert!(tl.y > 20.0, "the page sits below the tabs: {tl:?}");
+    assert_ne!(&img.get_pixel(tl.x as u32, tl.y as u32).0[..3], &openscrap::editor::STAGE[..3]);
+}
+
+/// A two-page project saved by the original (R12), its second page renamed "A&B p". It lives in
+/// the git-ignored `context/` (the original's output never enters git), so the test is skipped
+/// where it is missing.
+#[test]
+fn a_two_page_project_saved_by_the_original_switches_pages() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/r12/r12-pages.sbm");
+    if !path.exists() {
+        eprintln!("skipped: {} is not on this machine", path.display());
+        return;
+    }
+    let mut ed = Editor::open(&path, Extras::none()).unwrap();
+    let want = ProjectPages::load(&Document::read(&path).unwrap());
+    assert_eq!(ed.page_count(), 2);
+    assert_eq!(ed.page_name(0).as_deref(), Some("Page 1"));
+    assert_eq!(ed.page_name(1).as_deref(), Some("A&B p"));
+    assert_eq!(ed.page, want.pages[0].page);
+    assert!(ed.next_page());
+    assert_eq!(ed.page, want.pages[1].page);
+    eprintln!("page 1: {} items, page 2: {} items", want.pages[0].page.len(), ed.page.len());
+}

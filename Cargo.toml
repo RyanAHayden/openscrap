@@ -11,6 +11,9 @@ roxmltree = "0.21.3"
 zip = { version = "2.2.1", default-features = false, features = ["deflate"] }
 egui = "0.38"
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "wayland", "x11", "wgpu"] }
+# The page renderer. vello 0.12 and egui 0.38 share wgpu 30, so one device serves both.
+vello = "0.12"
+pollster = "0.4"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
