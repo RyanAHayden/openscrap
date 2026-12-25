@@ -84,6 +84,11 @@ Checked live on 2026-12-25 on the full install (2.0.7) under Wine, same setup an
 - Two moves on Page 1 (photo, then the brick paper), nothing selected, two Ctrl+Z on Page 2:
   back on Page 1 the photo, put back by the last Undo, is selected.
 - Screenshots: context/screenshots/t25/ (02 to 13).
+- On the page shown (no page switch), checked on Windows in T33 (`windows-vm`, T30's `turnedbare.sbm`): a frame
+  moved down, then a click on the stage (status bar shows the page, 2400x2400: nothing selected), then Ctrl+Z: the
+  frame goes back and is selected (handles, status bar 1038x519). Another click on the stage, then Ctrl+Y: the
+  frame moves again and is selected. So Undo and Redo select their item on the page shown too.
+  Screenshots: context/screenshots/t33/u1-moved.png to u4-redone.png.
 
 ## Screenshots
 

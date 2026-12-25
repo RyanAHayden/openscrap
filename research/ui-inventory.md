@@ -341,6 +341,26 @@ They did not change with the zoom tried (one zoom only, so this is not proven).
 - Holding Ctrl, Alt or Shift over a corner handle does not change its pointer.
 - Screenshots and cursor images: `context/screenshots/t21/` (git-ignored).
 
+#### On a turned item, and at 25% and 50% [seen T33, Windows]
+
+Measured on Windows (the `windows-vm` container, Server 2025, 1280x800), not Wine. T30's `turnedbare.sbm`: two
+empty frames turned 30 degrees clockwise. Pointers read with `GetCursorInfo`, pixel by pixel, at 25% (2 px steps)
+and 50% (1 px steps).
+
+- Sizes are screen pixels and the same at 25% and 50%: handle reach 6 px, side band about 4 px either side,
+  rotate zone out to 16 px. So they do not scale with the zoom.
+- Handles, outline and side bands turn with the item.
+- Two-way pointers on a turned item: the handle's upright direction (corners at 45 degrees, not towards the real
+  corner of a long frame), plus the turn, snapped to the nearest of the four two-way pointers. Example, 30 degrees:
+  top-left corner up-down, top-right left-right, top and bottom sides NE-SW, left and right sides NW-SE.
+- Inside: move. Outside: plain arrow. Each corner keeps its quarter-ring rotate zone, with its own curved pointer.
+- **New, not seen on an upright item:** three of the four side-middle handles have a rotate zone instead of a
+  resize: a half disc of about 16 px radius on the outer side, covering the handle itself. On the 1038x519 frame these
+  were the left, top and bottom middles; the right middle stayed a resize (NW-SE). Seen at both zooms. Why one
+  side is left out was not found.
+- Apart from the plain arrow, the app uses its own cursor images, not the shared system ones: 13 different pointers
+  round one turned item, 8 of them curved rotate arrows. Captures: `context/screenshots/t33/vm-out/s25-cur*.png` (git-ignored).
+
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
 These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.

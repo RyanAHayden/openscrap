@@ -43,6 +43,16 @@ Scrapbook MAX! 2.0.7's Save As Image at Full Size, on the Crafty Charm page 1, r
 - The start rule holds at full size: the first ink column is 6 px apart, within B4's 8 px. R20's 48% reading (1446) agrees within 3 to 4 px.
 - The letters turn a little differently. At the arc's bottom (around page x 1840) ours reach about 19 px lower; at the right end (around x 2160) our "t" reaches about 30 px higher. Not explained.
 
+## Same export on Windows (T33)
+
+The same Save As Image (Full Size, PNG) of the same page, run on Windows (the `windows-vm` container, Server 2025)
+instead of Wine (`context/screenshots/t33/win-crafty-page1-full.png`, git-ignored).
+
+- Same size, 2400 x 2400. The ribbon's purple ink has the same bounds as Wine's export (x 1449 to 2230, rows 1866
+  to 2162 with a looser purple rule), and per 50 px column the ink rows agree within 1 px, at most 3 px in "Text".
+- The journal text's letter edges differ by a little (smoothing), not in place.
+- So the Wine numbers above stand for Windows too.
+
 ## Not found
 
 - What `DistBelowPath` (-3 in every file seen) and `Spacing` (1) mean: one sample cannot tell them apart from the
