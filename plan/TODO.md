@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **T15** Next try at Run the check T6 (Run the check F3 (Feature switches for extras beyond the original (things Scrapbook MAX!) skipped) skipped (T13): Pick the GUI stack (research/gui-stack.md recommends egui + vello), build the editor, then screenshot an object with an extra on beside a selected one | after: T13
 ### Follow-ups
 
 - [ ] **T10** (follow-up, low) Run the check R11 (Live checks left by the activation research: on a 1280x900 X display, add pages until the page-limit message (250 expected) and use right-click Save As PNG on an object in the full install; record…) skipped: full text of the 250-page message (clipped by screen edge). Check: full text of the 250-page message (clipped by screen edge) | files: research/activation.md | after: R11
