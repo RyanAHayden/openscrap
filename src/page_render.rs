@@ -11,8 +11,10 @@
 //!
 //! Text items are drawn here too, in their layer order among the pictures: parley lays the words
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
-//! inside its box; a caption is one line stretched to fill its box; ribbon text is one line
-//! centred in its box (not yet along its curve). An empty photo frame shows the original's prompt.
+//! inside its box; a caption is one line stretched to fill its box; ribbon text stands
+//! along its curve ([`ribbon_path`]), centred on it. An empty photo frame shows the original's prompt.
+//! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
+//! drawn in the font it names.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -25,6 +27,7 @@ use vello::peniko::{
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
 
+use parley::fontique::FontInfoOverride;
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight,
     GenericFamily, Layout, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
@@ -45,14 +48,28 @@ pub const EMPTY_FRAME: [u8; 4] = [201, 201, 201, 255];
 /// as the original's page images show it.
 pub const EMPTY_FRAME_PROMPT: &str = "Double-click to\nselect a photo";
 
-/// The prompt's colour: a mid grey (the original's 136-pixel page image blurs it to 160 at its
-/// darkest, so the true grey is darker).
+/// The prompt's colour: 128 grey, as the running original draws it at 100% zoom
+/// (`research/empty-frame-prompt.md`).
 pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
 
-/// The prompt's size in points, the same in every frame: in the original's page images of the
-/// crafty template (12 inch pages), its first line is about 2.3 inch wide, and the two lines
-/// about 0.7 inch tall.
-pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 26.0;
+/// The prompt's font: the running original's prompt has Arial's shapes and widths (Liberation
+/// Sans, its metric twin, where Arial is not installed; the default sans-serif when neither is).
+pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial, Liberation Sans";
+
+/// The prompt's size in points, the same in every frame: the running original's prompt at 100%
+/// zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200 pixels per
+/// inch page.
+pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
+
+/// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
+/// running original, which is 0.942 of the 71.1 page pixels of 25.6 pt at 200 per inch: less than
+/// the font's own line height.
+pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
+
+/// How far above the frame's centre the point midway between the prompt's two baselines sits, a
+/// multiple of its size: in the running original the first baseline is 43 page pixels above the
+/// centre and the second 24 below, in both of the crafty template's frames.
+pub const EMPTY_FRAME_PROMPT_RAISE: f64 = 0.134;
 
 /// Journal text's line spacing, a multiple of the font size: the original's default
 /// (`<Spacing LineSpacing="1.2"/>`).
@@ -246,6 +263,86 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
 pub struct TextLayouts {
     fonts: FontContext,
     layouts: LayoutContext<()>,
+    /// Font folders already added.
+    folders: Vec<PathBuf>,
+    /// Picture folders whose fonts were already looked for.
+    roots: Vec<PathBuf>,
+}
+
+/// The Windows family names (name 1 of the Windows platform's names, as Windows programs name
+/// fonts) of each font in a TrueType or OpenType file or collection, English first. Empty when
+/// the file cannot be read as one.
+pub fn windows_family_names(data: &[u8]) -> Vec<String> {
+    let u16_at = |at: usize| data.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]]));
+    let u32_at =
+        |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    // A collection lists where each font starts; a single font starts at 0.
+    let fonts: Vec<usize> = if data.starts_with(b"ttcf") {
+        let count = u32_at(8).unwrap_or(0) as usize;
+        (0..count.min(256)).filter_map(|i| u32_at(12 + 4 * i).map(|o| o as usize)).collect()
+    } else {
+        vec![0]
+    };
+    let mut out: Vec<String> = Vec::new();
+    for font in fonts {
+        let Some(tables) = u16_at(font + 4) else { continue };
+        let name_table = (0..tables as usize).find_map(|i| {
+            let record = font + 12 + 16 * i;
+            (data.get(record..record + 4)? == b"name").then(|| u32_at(record + 8))?
+        });
+        let Some(table) = name_table.map(|o| o as usize) else { continue };
+        let (Some(count), Some(strings)) = (u16_at(table + 2), u16_at(table + 4)) else { continue };
+        let mut found: Vec<(bool, String)> = Vec::new();
+        for i in 0..count as usize {
+            let r = table + 6 + 12 * i;
+            let fields: Option<Vec<u16>> = (0..6).map(|k| u16_at(r + 2 * k)).collect();
+            let Some([platform, encoding, language, name, len, offset]) =
+                fields.and_then(|f| <[u16; 6]>::try_from(f).ok())
+            else {
+                break;
+            };
+            // Windows names are UTF-16 in every encoding: symbol (0), Unicode BMP (1) and full (10).
+            if platform != 3 || ![0, 1, 10].contains(&encoding) || name != 1 {
+                continue;
+            }
+            let start = table + strings as usize + offset as usize;
+            let Some(bytes) = data.get(start..start + len as usize) else { continue };
+            let units: Vec<u16> =
+                bytes.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect();
+            let text = String::from_utf16_lossy(&units).trim().to_string();
+            if !text.is_empty() {
+                found.push((language != 0x409, text));
+            }
+        }
+        found.sort_by_key(|(other, _)| *other);
+        for (_, text) in found {
+            if !out.contains(&text) {
+                out.push(text);
+            }
+        }
+    }
+    out
+}
+
+/// Whether a file's name says it is a font file the page renderer reads.
+fn is_font_file(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    ["ttf", "otf", "ttc"].iter().any(|f| ext.eq_ignore_ascii_case(f))
+}
+
+/// The font folders that go with a folder pictures are looked up in: its own `Fonts` folder, and
+/// for an install inside a Wine prefix, the prefix's `windows/Fonts` folder, where the original's
+/// installer puts its fonts (`research/install-layout.md`). Only folders that are there.
+pub fn font_folders_for(root: &Path) -> Vec<PathBuf> {
+    let mut out = vec![root.join("Fonts")];
+    // An install at <prefix>/drive_c/Program Files (x86)/Scrapbook MAX! 2.0: up to drive_c.
+    if let Some(drive) = root.ancestors().find(|a| {
+        a.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("drive_c"))
+    }) {
+        out.push(drive.join("windows").join("Fonts"));
+    }
+    out.retain(|f| f.is_dir());
+    out
 }
 
 impl std::fmt::Debug for TextLayouts {
@@ -263,11 +360,92 @@ impl Default for TextLayouts {
 impl TextLayouts {
     /// Find the fonts on this machine (the system's font folders).
     pub fn new() -> TextLayouts {
-        TextLayouts { fonts: FontContext::new(), layouts: LayoutContext::new() }
+        TextLayouts {
+            fonts: FontContext::new(),
+            layouts: LayoutContext::new(),
+            folders: Vec::new(),
+            roots: Vec::new(),
+        }
     }
 
-    /// Lay `text` out in points: in the font family `font` (or the default sans-serif font when it
-    /// is empty or not on this machine), `points` big, broken into lines no wider than `wrap`
+    /// Use the fonts in this file too (TrueType or OpenType, one font or a collection): its
+    /// family names, as text items name them. An error when it cannot be read or holds no font.
+    pub fn add_font_file(&mut self, path: &Path) -> Result<Vec<String>, String> {
+        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let windows_names = windows_family_names(&data);
+        let blob = Blob::from(data);
+        let families = self.fonts.collection.register_fonts(blob.clone(), None);
+        let mut names: Vec<String> = Vec::new();
+        for (id, _) in families {
+            if let Some(name) = self.fonts.collection.family_name(id)
+                && !names.iter().any(|n| n == name)
+            {
+                names.push(name.to_string());
+            }
+        }
+        // The original names a font by its Windows family name (`Ubuntu Light`), which can
+        // differ from the family the font calls itself (`Ubuntu`): register it under that too.
+        // Not for a collection: a name given here would name every font in it.
+        let collection = blob.data().starts_with(b"ttcf");
+        if !names.is_empty() && !collection {
+            for windows in windows_names {
+                if names.iter().any(|n| n.eq_ignore_ascii_case(&windows)) {
+                    continue;
+                }
+                let info = FontInfoOverride { family_name: Some(&windows), ..Default::default() };
+                self.fonts.collection.register_fonts(blob.clone(), Some(info));
+                names.push(windows);
+            }
+        }
+        if names.is_empty() {
+            return Err(format!("{}: no font in it", path.display()));
+        }
+        Ok(names)
+    }
+
+    /// Use the fonts in this folder too (its `.ttf`, `.otf` and `.ttc` files, not its
+    /// subfolders), once: the family names found, in file name order. A folder already added, or
+    /// not there, adds none; a file that is not a font is passed over.
+    pub fn add_font_folder(&mut self, folder: &Path) -> Vec<String> {
+        if self.folders.iter().any(|f| f == folder) {
+            return Vec::new();
+        }
+        // A folder not there (yet) is tried again next time.
+        let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+        self.folders.push(folder.to_path_buf());
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_file() && is_font_file(p))
+            .collect();
+        files.sort();
+        let mut names = Vec::new();
+        for file in files {
+            for name in self.add_font_file(&file).unwrap_or_default() {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        names
+    }
+
+    /// Use the fonts that go with a folder pictures are looked up in ([`Images::add_root`]): the
+    /// font folders [`font_folders_for`] finds for it, once per folder.
+    pub fn add_fonts_for_root(&mut self, root: &Path) -> Vec<String> {
+        if self.roots.iter().any(|r| r == root) {
+            return Vec::new();
+        }
+        self.roots.push(root.to_path_buf());
+        let mut names = Vec::new();
+        for folder in font_folders_for(root) {
+            names.extend(self.add_font_folder(&folder));
+        }
+        names
+    }
+
+    /// Lay `text` out in points: in the font family `font` (several names separated by commas are
+    /// tried in order; the default sans-serif font when it is empty, or neither on this machine
+    /// nor in a font file or folder added), `points` big, broken into lines no wider than `wrap`
     /// points (`None`: only at line breaks in the text), each line aligned as asked.
     #[allow(clippy::too_many_arguments)]
     pub fn layout(
@@ -285,7 +463,15 @@ impl TextLayouts {
         let family = if font.trim().is_empty() {
             FontFamily::Single(sans)
         } else {
-            FontFamily::List(vec![FontFamilyName::named(font.trim()), sans].into())
+            // A list of names, separated by commas, is tried in order.
+            let mut names: Vec<FontFamilyName> = font
+                .split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(FontFamilyName::named)
+                .collect();
+            names.push(sans);
+            FontFamily::List(names.into())
         };
         b.push_default(StyleProperty::FontFamily(family));
         b.push_default(StyleProperty::FontSize(points));
@@ -341,7 +527,7 @@ fn draw_lines(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, bott
 /// Draw a text item over its w x h box (inches) placed by `t`: journal text wrapped inside the
 /// box from its top, only the lines whose baseline is inside the box (the original's page images
 /// show whole lines, the words that do not fit left out), a caption
-/// stretched to fill the box, ribbon text centred in it.
+/// stretched to fill the box, ribbon text along its curve.
 fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut TextLayouts) {
     if text.text.trim().is_empty() {
         return;
@@ -377,12 +563,112 @@ fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut
         }
         TextKind::Ribbon => {
             let l = tl.layout(&text.text, &text.font, points, false, None, None, Alignment::Start);
-            let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
-            let centre = Affine::translate((
-                (w - lw / POINTS_PER_INCH) / 2.0,
-                (h - lh / POINTS_PER_INCH) / 2.0,
+            let path = ribbon_path(&text.curve, w, h);
+            draw_on_path(s, t, &l, colour, &path);
+        }
+    }
+}
+
+/// How many straight pieces each piece of a ribbon curve between two control points is drawn
+/// with.
+const RIBBON_STEPS: usize = 32;
+
+/// A ribbon's curve in its item's frame (inches, 0..w and 0..h), as a line of many short
+/// straight pieces: the smooth curve through its control points (`curve`, fractions of the box;
+/// empty: the default arch from the bottom-left corner over the top middle to the bottom-right
+/// corner, as the original gives new ribbon text).
+pub fn ribbon_path(curve: &[(f64, f64)], w: f64, h: f64) -> Vec<(f64, f64)> {
+    let arch = [(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)];
+    let control: Vec<(f64, f64)> = if curve.len() >= 2 { curve.to_vec() } else { arch.to_vec() }
+        .into_iter()
+        .map(|(fx, fy)| (fx * w, fy * h))
+        .collect();
+    smooth_through(&control)
+}
+
+/// The smooth curve through these points (a Catmull-Rom spline, the original's smoothness 1),
+/// as a line of short straight pieces.
+fn smooth_through(p: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let n = p.len();
+    if n < 3 {
+        return p.to_vec();
+    }
+    // The direction the curve leaves each point in: along the line from the point before it to
+    // the point after it (at the ends, towards the next or from the last).
+    let tangent = |i: usize| {
+        let (a, b) = (p[i.saturating_sub(1)], p[(i + 1).min(n - 1)]);
+        let k = if i == 0 || i == n - 1 { 1.0 } else { 0.5 };
+        ((b.0 - a.0) * k, (b.1 - a.1) * k)
+    };
+    let mut out = vec![p[0]];
+    for i in 0..n - 1 {
+        let (p0, p1, m0, m1) = (p[i], p[i + 1], tangent(i), tangent(i + 1));
+        for step in 1..=RIBBON_STEPS {
+            let u = step as f64 / RIBBON_STEPS as f64;
+            let (u2, u3) = (u * u, u * u * u);
+            let h00 = 2.0 * u3 - 3.0 * u2 + 1.0;
+            let h10 = u3 - 2.0 * u2 + u;
+            let h01 = -2.0 * u3 + 3.0 * u2;
+            let h11 = u3 - u2;
+            out.push((
+                h00 * p0.0 + h10 * m0.0 + h01 * p1.0 + h11 * m1.0,
+                h00 * p0.1 + h10 * m0.1 + h01 * p1.1 + h11 * m1.1,
             ));
-            draw_layout(s, t * centre * to_inches, &l, colour);
+        }
+    }
+    out
+}
+
+/// The point at distance `d` along a line of straight pieces, and the angle of the piece it is on
+/// (radians). Before the start or past the end, the line goes on straight.
+fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
+    let mut left = d;
+    // Only pieces with a length: a zero-length one has no direction.
+    let pieces: Vec<usize> = (0..path.len().saturating_sub(1))
+        .filter(|&i| (path[i + 1].0 - path[i].0).hypot(path[i + 1].1 - path[i].1) > 0.0)
+        .collect();
+    for (n, &i) in pieces.iter().enumerate() {
+        let (a, b) = (path[i], path[i + 1]);
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        if left <= len || n + 1 == pieces.len() {
+            let f = left / len;
+            let at = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+            return (at, (b.1 - a.1).atan2(b.0 - a.0));
+        }
+        left -= len;
+    }
+    (path.first().copied().unwrap_or((0.0, 0.0)), 0.0)
+}
+
+/// Draw a one-line layout along a path in an item's frame (inches), placed on the page by `t`:
+/// each glyph stands on the path, turned with it where its middle is, and the words are centred
+/// along the path.
+fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, path: &[(f64, f64)]) {
+    let length: f64 = path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
+    let start = (length - f64::from(layout.width()) / POINTS_PER_INCH) / 2.0;
+    let Some(line) = layout.lines().next() else { return };
+    let baseline = line.metrics().baseline;
+    for item in line.items() {
+        let PositionedLayoutItem::GlyphRun(run) = item else { continue };
+        let font_run = run.run();
+        let coords: Vec<i16> = font_run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+        for g in run.positioned_glyphs() {
+            let half = f64::from(g.advance) / 2.0;
+            let middle = start + (f64::from(g.x) + half) / POINTS_PER_INCH;
+            let (at, angle) = point_along(path, middle);
+            let place = t
+                * Affine::translate(at)
+                * Affine::rotate(angle)
+                * Affine::scale(1.0 / POINTS_PER_INCH);
+            s.draw_glyphs(font_run.font())
+                .font_size(font_run.font_size())
+                .transform(place)
+                .normalized_coords(&coords)
+                .brush(colour)
+                .draw(
+                    Fill::NonZero,
+                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline }),
+                );
         }
     }
 }
@@ -392,18 +678,25 @@ fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut
 fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut TextLayouts) {
     let l = tl.layout(
         EMPTY_FRAME_PROMPT,
-        "",
+        EMPTY_FRAME_PROMPT_FONT,
         EMPTY_FRAME_PROMPT_POINTS,
         false,
-        None,
+        Some(EMPTY_FRAME_PROMPT_LINE_SPACING),
         None,
         Alignment::Center,
     );
-    let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
+    // Placed by its baselines: their midpoint a little above the frame's centre.
+    let baselines: Vec<f64> = l.lines().map(|line| f64::from(line.metrics().baseline)).collect();
+    let middle = match (baselines.first(), baselines.last()) {
+        (Some(a), Some(b)) => (a + b) / 2.0,
+        _ => 0.0,
+    };
+    let raise = EMPTY_FRAME_PROMPT_RAISE * f64::from(EMPTY_FRAME_PROMPT_POINTS);
+    let lw = f64::from(l.width());
     let t = Affine::scale(pixels_per_inch)
         * Affine::translate(centre)
         * Affine::scale(1.0 / POINTS_PER_INCH)
-        * Affine::translate((-lw / 2.0, -lh / 2.0));
+        * Affine::translate((-lw / 2.0, -middle - raise));
     let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;
     draw_layout(s, t, &l, Color::from_rgba8(r, g, b, a));
 }
@@ -421,6 +714,10 @@ pub fn scene_with(
     text_layouts: &mut TextLayouts,
     pixels_per_inch: f64,
 ) -> Scene {
+    // The fonts of the user's install (found where its pictures are) as well as the system's.
+    for root in images.roots() {
+        text_layouts.add_fonts_for_root(root);
+    }
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);

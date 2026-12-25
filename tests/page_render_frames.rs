@@ -5,7 +5,9 @@ use std::path::Path;
 
 use image::RgbaImage;
 use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size};
-use openscrap::page_render::{EMPTY_FRAME, Gpu, Images, PLACEHOLDER, render_page};
+use openscrap::page_render::{
+    EMPTY_FRAME, EMPTY_FRAME_PROMPT_COLOUR, Gpu, Images, PLACEHOLDER, render_page,
+};
 
 /// A GPU for vello, or `None` when this machine has none. Set `OPENSCRAP_REQUIRE_GPU=1` to make
 /// that a failure instead of a skip.
@@ -97,8 +99,9 @@ fn the_crafty_templates_empty_frames_match_the_originals_page_image() {
         .collect();
     assert_eq!(frames.len(), 2, "crafty page 1 has two empty photo frames");
     for p in frames {
-        // Above the prompt, well inside the frame's edges (the page image is a small JPEG).
-        for (fx, fy) in [(0.5, 0.25), (0.3, 0.5), (0.5, 0.75)] {
+        // Above, beside and below the prompt (which is about 0.45 of the frame wide), well inside
+        // the frame's edges (the page image is a small JPEG).
+        for (fx, fy) in [(0.5, 0.25), (0.2, 0.5), (0.5, 0.75)] {
             let (x, y) = on_page(p, fx, fy, ppi);
             let theirs = original.get_pixel(x, y).0;
             let o = out.get_pixel(x, y).0;
@@ -106,5 +109,101 @@ fn the_crafty_templates_empty_frames_match_the_originals_page_image() {
             eprintln!("frame at ({x}, {y}): ours {ours:?}, original {theirs:?}");
             assert!(max_diff(ours, theirs) <= 6, "({x}, {y}): ours {ours:?}, original {theirs:?}");
         }
+    }
+}
+
+/// The prompt in the crafty template's upper-right empty frame, measured in the running original
+/// at 100% zoom (page pixels, 200 per inch; `research/empty-frame-prompt.md`): the ink of its
+/// first line, "Double-click to", spans columns 1560 to 2016, from the top of its tall letters
+/// (row 518) to its baseline (row 568); the second line's baseline is row 635 and its ink spans
+/// columns 1569 to 2004; its colour is 128 grey.
+const ORIGINAL_PROMPT_LINE_1: (u32, u32, u32, u32) = (1560, 518, 2016, 568);
+const ORIGINAL_PROMPT_LINE_2_BASELINE: u32 = 635;
+const ORIGINAL_PROMPT_LINE_2_COLUMNS: (u32, u32) = (1569, 2004);
+
+/// The prompt's ink lines in a box of a page drawn at 200 pixels per inch: for each line (rows
+/// of ink with no gap), its first and last column and first and last row.
+fn prompt_lines(img: &RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) -> Vec<(u32, u32, u32, u32)> {
+    let ink = |x: u32, y: u32| {
+        let p = img.get_pixel(x, y).0;
+        p[0] < 185 && p[0].abs_diff(p[2]) < 6 && p[0].abs_diff(p[1]) < 6
+    };
+    let mut lines: Vec<(u32, u32, u32, u32)> = Vec::new();
+    for y in y0..y1 {
+        let cols: Vec<u32> = (x0..x1).filter(|&x| ink(x, y)).collect();
+        let (Some(&a), Some(&b)) = (cols.first(), cols.last()) else { continue };
+        match lines.last_mut() {
+            Some(l) if l.3 + 1 >= y => *l = (l.0.min(a), l.1, l.2.max(b), y),
+            _ => lines.push((a, y, b, y)),
+        }
+    }
+    lines
+}
+
+/// The crafty template drawn at the original's full size (200 pixels per inch): the empty
+/// frame's prompt has the size, place, line spacing and colour the running original gives it.
+#[test]
+fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/r3/crafty");
+    let file = base.join("_sbm_template.sbm");
+    if !file.exists() {
+        eprintln!("skipped: {} is not on this machine", file.display());
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let mut images = Images::new();
+    images.add_project(&base);
+    let page = &pages.pages[0].page;
+    let out = render_page(&mut gpu, page, &mut images, 200.0).unwrap();
+    save(&out, "crafty-prompt-full-size");
+    // Inside the frame, clear of the embellishment's grey button above it.
+    let lines = prompt_lines(&out, 1450, 510, 2130, 720);
+    eprintln!("prompt lines: {lines:?}");
+    // The first line has no descenders, so its last ink row is its baseline.
+    let (l1, l2) = match lines.as_slice() {
+        [a, b] => (*a, *b),
+        other => panic!("two lines of prompt, found {other:?}"),
+    };
+    let (a, b) = (ORIGINAL_PROMPT_LINE_1, l1);
+    for (what, theirs, ours) in
+        [("left", a.0, b.0), ("top", a.1, b.1), ("right", a.2, b.2), ("baseline", a.3, b.3)]
+    {
+        assert!(theirs.abs_diff(ours) <= 3, "line 1 {what}: original {theirs}, ours {ours}");
+    }
+    let (c0, c1) = ORIGINAL_PROMPT_LINE_2_COLUMNS;
+    assert!(c0.abs_diff(l2.0) <= 3 && c1.abs_diff(l2.2) <= 3, "line 2 columns: {l2:?}");
+    // The second line's baseline: the last ink row of "select a", which has no descenders.
+    let baseline_2 = prompt_lines(&out, l2.0, l2.1, l2.0 + 150, l2.3 + 1)[0].3;
+    assert!(
+        baseline_2.abs_diff(ORIGINAL_PROMPT_LINE_2_BASELINE) <= 3,
+        "line 2 baseline: original {ORIGINAL_PROMPT_LINE_2_BASELINE}, ours {baseline_2}"
+    );
+    // The letters' solid middle is the prompt's colour.
+    let mut counts = std::collections::HashMap::new();
+    for x in l1.0..=l1.2 {
+        for y in l1.1..=l1.3 {
+            *counts.entry(out.get_pixel(x, y).0).or_insert(0u32) += 1;
+        }
+    }
+    let ink = counts.iter().filter(|(p, _)| p[0] < 185).max_by_key(|(_, n)| **n).unwrap().0;
+    let grey =
+        [EMPTY_FRAME_PROMPT_COLOUR[0], EMPTY_FRAME_PROMPT_COLOUR[1], EMPTY_FRAME_PROMPT_COLOUR[2]];
+    assert!(max_diff([ink[0], ink[1], ink[2]], grey) <= 2, "the prompt's ink is {ink:?}");
+    assert_eq!(grey, [128, 128, 128], "the original's prompt grey");
+    // The lower-left frame's prompt sits the same way on its frame's centre, as the original's
+    // does (its 48% screenshot): its centre is 1195 page pixels left of and below the other's.
+    let lower = prompt_lines(&out, 1450 - 1195, 510 + 1195, 2130 - 1195, 720 + 1195);
+    let shifted: Vec<_> =
+        lines.iter().map(|l| (l.0 - 1195, l.1 + 1195, l.2 - 1195, l.3 + 1195)).collect();
+    assert_eq!(lower.len(), 2, "two lines of prompt in the lower-left frame: {lower:?}");
+    for (theirs, ours) in shifted.iter().zip(&lower) {
+        let near = |a: u32, b: u32| a.abs_diff(b) <= 2;
+        assert!(
+            near(theirs.0, ours.0) && near(theirs.1, ours.1) && near(theirs.2, ours.2),
+            "lower-left prompt {ours:?}, expected near {theirs:?}"
+        );
     }
 }
