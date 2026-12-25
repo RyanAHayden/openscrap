@@ -497,6 +497,25 @@ The Resources cleanup step (Save As) and nested groups were already answered by 
 - So: a letter with a best-fit match becomes that letter (`Ω` to `O`, as R15 `ő` to `o`); anything else becomes `?`. The file never
   holds a character outside Windows-1252, and the lost character cannot be told from a typed `?`.
 
+### Reopened in the original (T20)
+
+T20 opened all six F14 saves (`flocked-1` to `flocked-6`) in the original again (2.0.7.0, Wine virtual desktop, a private prefix copy),
+each from its own copy of the project folder, from the command line. Screenshots are in git-ignored `context/screenshots/t20/`, the
+re-saved files in `context/dumps/t20/in/`.
+
+- **Every file opened with no error.** The only message was "Missing Fonts: Arial". That comes from the Wine prefix having no Arial
+  font, not from the files.
+- Every object was drawn where the file puts it. The `x?O??y` caption and journal text showed as `x?O??y`.
+- `flocked-3` (the group with `Locked="1"`, members `Locked="0"`): dragging the group did nothing. Dragging the unlocked `aaa` moved
+  it. So the lock is read back, and it acts on the whole group.
+- `flocked-2` and `flocked-4` (a member that was locked before grouping, saved `Locked="0"`): one click selected the whole group
+  (`Group2` holds `Group1` in `flocked-4`). The group moved as one. So the cleared member lock stays cleared after a reopen.
+- Each file was moved and the move undone, then saved again with File > Save (Save is greyed out until something changes). The
+  re-save matched F14's save byte for byte, except for:
+  - the page `Thumbnail` path, which is the new folder
+  - an empty `Typeface=""`, which becomes `Arial`, as T12 saw
+- So `Locked`, the group nesting and the `?`/`O` bytes all come back as they were saved.
+
 ## R18 findings: nested groups, pinned and locked members, Duplicate
 
 R18 drove the original (2.0.7.0, under Wine) and saved one project, `r18-nest`, 4 times. Dumps are in git-ignored `context/dumps/r18/`.
@@ -736,8 +755,8 @@ R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-ri
 - The page thumbnail `page.ptn` is a JPEG by `file`; its pixels were not compared with the page.
 - R13: one rich project (`r13-rich`, 8 saves) by the original. Every R13 fact is from one sample. Ctrl+S did not always save under the
   XTEST input; the toolbar Save button did. The private prefix copy is `context/wine-r13` (git-ignored). The exe was not read again for R13.
-- F14: one project (`flocked`, 6 saves). The locked-member facts are from two groupings; the rest from one sample each. The saved files
-  were not reopened in the app. Only 4 characters with no Windows-1252 code were tried, in one caption and one journal box; Word Art
+- F14: one project (`flocked`, 6 saves). The locked-member facts are from two groupings; the rest from one sample each. T20 reopened all 6
+  saves in the app (see "Reopened in the original (T20)"); Unlock All and Select > Inverse on a reopened file were not tried. Only 4 characters with no Windows-1252 code were tried, in one caption and one journal box; Word Art
   text, page names and file names were not tried. The exe was not read for F14.
 - T18: one project (`t18-shape`, 6 saves), one photo, one eraser stroke, one turn: each fact from one sample. InvertEraser (the
   eraser's own invert) was not found in the Eraser dialog and not tried. Flips on a turned photo (flip after the turn) were not tried;
