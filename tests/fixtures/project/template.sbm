@@ -1,0 +1,117 @@
+<DocumentData>
+<ProductVersion>2.0.0.0</ProductVersion>
+<ProductID>{464A3546-6B47-4F3D-B18D-259B29D19F30}</ProductID>
+<IRProductName>Scrapbook MAX! 2.0</IRProductName>
+<ProductType>Commercial</ProductType>
+<ProjectInfo>
+<AudioBGMusic>
+<ShuffleMode>1</ShuffleMode>
+<Tracks/>
+</AudioBGMusic>
+<TemplateName>C:\Scrapbooks\Templates\Garden.sm2t</TemplateName>
+<tags>Garden, Spring</tags>
+</ProjectInfo>
+<Page Name="Page 1" Width="2400" Height="2400" Thumbnail="">
+<PageSizeData>
+<Height>12.000000</Height>
+<Width>12.000000</Width>
+<Resolution>200.000000</Resolution>
+<ResolutionUnit>0</ResolutionUnit>
+<HeightWidthUnit>1</HeightWidthUnit>
+</PageSizeData>
+<Background Color="ffeeddff" ShowImage="1" TileImage="0" ImageFile="AutoPlay\Images\garden bg.jpg" ImageAlpha="200"/>
+<Shadow Enabled="1" Angle="7.068583470577034" Distance="12" BlurRadius="6" Color="00000080"/>
+<Object Type="3" Name="Photo1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.068583470577034" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Image Type="0" File="" Alpha="255" ApplyShape="1" InvertShape="0" ShapeFile="AutoPlay\Images\oval.png">
+<Transforms FlipX="0" FlipY="1" BGColor="00000000">
+<Preadjust Zoom="1.25" OffsetX="-12.5" OffsetY="4" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</Transforms>
+</Image>
+<AdjustColor Enabled="0" Hue="0" RelativeHue="1" Saturation="0" RelativeSaturation="1" Lightness="0"/>
+<InteractiveRectangle>
+<Points>
+<Point x="100.0498753117207" y="1200.124688279302"/>
+<Point x="1100.049875311721" y="1200.124688279302"/>
+<Point x="1100.049875311721" y="2200.124688279302"/>
+<Point x="100.0498753117207" y="2200.124688279302"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+</Object>
+<Object Type="6" Name="Ribbon Text1" Locked="1" Pinned="1" GlobalShadowEnabled="0">
+<Shadow Enabled="1" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Fill ColorOne="336633ff" ColorTwo="0000ffff" FillStyle="0" PatternImage="">
+<Transforms FlipX="0" FlipY="0" BGColor="00000000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</Transforms>
+</Fill>
+<Outline Color="ff99ccff" Thickness="0.05" Visible="0"/>
+<InteractiveBendableText Text="In the garden" Spacing="1" DistBelowPath="-3" yFontAdjustment="0" PreventOverlapping="0" OverlapMode="0">
+<Font Typeface="Georgia" Height="150" Width="0" Weight="400"/>
+<InteractiveSmoothedPolyline Closed="0">
+<InteractivePolyline>
+<Points>
+<Point x="1300.5" y="1900.25"/>
+<Point x="1700" y="2050.75"/>
+<Point x="2100.125" y="1910"/>
+</Points>
+<Handles/>
+<Segments/>
+</InteractivePolyline>
+<SmoothedPolyline Smoothness="1"/>
+</InteractiveSmoothedPolyline>
+</InteractiveBendableText>
+</Object>
+<Object Type="2" Name="Journal Text1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Text>We planted tomatoes &amp; beans. The rain came &lt;late&gt; this year.</Text>
+<Fill ColorOne="000000ff" ColorTwo="0000ffff" FillStyle="0" PatternImage="">
+<Transforms FlipX="0" FlipY="0" BGColor="00000000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</Transforms>
+</Fill>
+<Outline Color="ff99ccff" Thickness="0.05" Visible="0"/>
+<Alignment Align="0.5"/>
+<Spacing CharacterSpacing="1" LineSpacing="1.2"/>
+<InteractiveRectangle>
+<Points>
+<Point x="1400" y="1500"/>
+<Point x="2200" y="1500"/>
+<Point x="2200" y="1800"/>
+<Point x="1400" y="1800"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="2.666666666666667"/>
+</InteractiveRectangle>
+<Font Typeface="Arial" Height="69.44444444444444" Width="0" Weight="400"/>
+<OutlinePipeline WorldUnits="1" ContourWidth="2.5" ContourJoin="2" ContourInnerJoin="3"/>
+</Object>
+<Object Type="30" Name="Group1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Members Count="2">
+<Member Ref="Photo1"/>
+<Member Ref="Journal Text1"/>
+</Members>
+<Note>made-up group shape for the reader test</Note>
+</Object>
+</Page>
+</DocumentData>

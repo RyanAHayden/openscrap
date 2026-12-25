@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="iso-8859-1"?><DocumentData>
+<ProductVersion>2.0.7.0</ProductVersion>
+<ProductID>{464A3546-6B47-4F3D-B18D-259B29D19F30}</ProductID>
+<IRProductName>Scrapbook MAX! 2.0</IRProductName>
+<ProductType>Commercial</ProductType>
+<ProjectInfo>
+<AudioBGMusic>
+<ShuffleMode>0</ShuffleMode>
+<Tracks/>
+</AudioBGMusic>
+<TemplateName>C:\Scrapbooks\Templates\Blank.sm2t</TemplateName>
+<Tags/>
+</ProjectInfo>
+<PublishLocations>
+<SSEXE_Filename/>
+<PDF_Filename/>
+<Images_Folder/>
+<SCNSAVER_Filename/>
+<HTML_OutputFolder/>
+<Video_Filename/>
+</PublishLocations>
+<MasterPipelineSettings WorldUnits="0" MiterLimit="4" InnerMiterLimit="1.01" StrokeWidth="0" StrokeStrokeWidth="0" StrokeCap="0" StrokeJoin="0" StrokeInnerJoin="1" ContourWidth="0" ContourJoin="0" ContourInnerJoin="1"/>
+<Page Name="Page 1" Width="1600" Height="1600" Thumbnail="">
+<PageSizeData>
+<Height>8.000000</Height>
+<Width>8.000000</Width>
+<Resolution>200.000000</Resolution>
+<ResolutionUnit>0</ResolutionUnit>
+<HeightWidthUnit>1</HeightWidthUnit>
+</PageSizeData>
+<Background Color="ffffffff" ShowImage="0" TileImage="0" ImageFile="" ImageAlpha="255"/>
+<GlobalShadow Enabled="1" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Object Type="3" Name="Paper Scrap1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Image Type="1" File="AutoPlay\Images\red-check.jpg" Alpha="255" ApplyShape="0" InvertShape="0" ShapeFile="" ApplyEraser="0" InvertEraser="0" EraserFile="">
+<ImageTransforms FlipX="0" FlipY="0" BGColor="00000000" SourceWidth="64" SourceHeight="64">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</ImageTransforms>
+<EraserTransforms FlipX="0" FlipY="0" BGColor="0000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</EraserTransforms>
+<ShapeTransforms FlipX="0" FlipY="0" BGColor="0000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</ShapeTransforms>
+</Image>
+<AdjustColor Enabled="0" Hue="0" RelativeHue="1" Saturation="0" RelativeSaturation="1" Lightness="0"/>
+<InteractiveRectangle>
+<Points>
+<Point x="0" y="0"/>
+<Point x="800" y="0"/>
+<Point x="800" y="800"/>
+<Point x="2.143131898507868e-014" y="800"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+</Object>
+<Object Type="3" Name="Photo1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Image Type="0" File="AutoPlay\Images\beach day.jpg" Alpha="255" ApplyShape="0" InvertShape="0" ShapeFile="" ApplyEraser="0" InvertEraser="0" EraserFile="">
+<ImageTransforms FlipX="0" FlipY="0" BGColor="00000000" SourceWidth="320" SourceHeight="240">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</ImageTransforms>
+<EraserTransforms FlipX="0" FlipY="0" BGColor="0000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</EraserTransforms>
+<ShapeTransforms FlipX="0" FlipY="0" BGColor="0000" SourceWidth="0" SourceHeight="0">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</CropTransform>
+</ShapeTransforms>
+</Image>
+<AdjustColor Enabled="0" Hue="0" RelativeHue="1" Saturation="0" RelativeSaturation="1" Lightness="0"/>
+<InteractiveRectangle>
+<Points>
+<Point x="120" y="80.5"/>
+<Point x="440" y="80.5"/>
+<Point x="440" y="320.5"/>
+<Point x="120" y="320.5"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1.333333333333333" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+</Object>
+</Page>
+</DocumentData>
