@@ -1,0 +1,40 @@
+// Same page twice: `rotation-angle` (what ../slint used, deprecated in 1.19) and `transform-rotation`.
+export component Page inherits Window {
+    width: 400px;
+    height: 280px;
+    background: #f0ebdc;
+    in property <image> photo;
+    in property <bool> use-transform;
+    if !root.use-transform: Image {
+        source: root.photo;
+        x: 120px;
+        y: 90px;
+        width: 160px;
+        height: 100px;
+        rotation-angle: 30deg;
+    }
+    if root.use-transform: Image {
+        source: root.photo;
+        x: 120px;
+        y: 90px;
+        width: 160px;
+        height: 100px;
+        transform-rotation: 30deg;
+    }
+    if !root.use-transform: Text {
+        x: 230px;
+        y: 200px;
+        text: "Summer at the lake";
+        font-size: 20px;
+        color: #283c78;
+        rotation-angle: -12deg;
+    }
+    if root.use-transform: Text {
+        x: 230px;
+        y: 200px;
+        text: "Summer at the lake";
+        font-size: 20px;
+        color: #283c78;
+        transform-rotation: -12deg;
+    }
+}
