@@ -370,16 +370,6 @@ fn new_journal_text_and_pictures_get_the_defaults_the_original_writes() {
 
     // Without the project folder the size is left for the original to fill in.
     assert_eq!(source_size(&pages.save().unwrap().pages[0].objects[2]), (Some(0.0), Some(0.0)));
-
-    // A picture given another file gets that file's size.
-    let mut pages = load("photo");
-    let page = &mut pages.pages[0].page;
-    let photo = page.ids()[1];
-    if let Some(ItemKind::Photo { source }) = page.kind_mut(photo) {
-        *source = r"AutoPlay\Images\pic.png".into();
-    }
-    let doc = pages.save_in(&folder.0).unwrap();
-    assert_eq!(source_size(&doc.pages[0].objects[1]), (Some(30.0), Some(20.0)));
 }
 
 /// Significant digits of each number written in attribute values.

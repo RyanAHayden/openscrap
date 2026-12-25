@@ -162,9 +162,9 @@ impl ProjectPages {
     }
 
     /// Like [`ProjectPages::save`], for a project kept in `folder` (the folder
-    /// that holds the `.sbm` file and `Resources`): a new or changed picture
-    /// gets its file's pixel size as its source size, as the original writes.
-    /// A picture file that cannot be read gets none.
+    /// that holds the `.sbm` file and `Resources`): a new picture gets its
+    /// file's pixel size as its source size, as the original writes. A picture
+    /// file that cannot be read (or is not PNG or JPEG) gets none.
     pub fn save_in(&self, folder: &Path) -> Result<Document, SaveError> {
         self.save_with(Some(folder))
     }
@@ -534,7 +534,7 @@ impl Saver<'_> {
         {
             let mut object = src.object.clone();
             if item.kind != src.kind {
-                set_content(&mut object, &src.kind, &item.kind, self.dpi, self.folder);
+                set_content(&mut object, &src.kind, &item.kind, self.dpi);
             }
             if item.placement != src.placement {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
@@ -558,13 +558,7 @@ fn same_family(a: &ItemKind, b: &ItemKind) -> bool {
 }
 
 /// Write what changed in the item's content into its object.
-fn set_content(
-    object: &mut Object,
-    old: &ItemKind,
-    new: &ItemKind,
-    dpi: f64,
-    folder: Option<&Path>,
-) {
+fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64) {
     match (&mut object.body, new) {
         (ObjectBody::Picture(p), kind) => {
             let (pk, file) = match kind {
@@ -574,12 +568,7 @@ fn set_content(
                 _ => return,
             };
             p.image.kind = pk;
-            if p.image.file != *file {
-                p.image.file = file.clone();
-                let (w, h) = source_size(folder, file);
-                p.image.transforms.source_width = Some(w);
-                p.image.transforms.source_height = Some(h);
-            }
+            p.image.file = file.clone();
         }
         (body, ItemKind::Text(t)) => {
             let ItemKind::Text(was) = old else { return };

@@ -59,10 +59,65 @@ Extends `research/project-format.md` (read it first; this file does not repeat i
 - Blank Scrapbook template: no XML declaration, `<tags/>` (lowercase), and `<Shadow>` on the page instead of `<GlobalShadow>`.
 - The reader accepts both spellings. The writer writes what the file had.
 
+## Checked against the original (T12)
+
+- Four project files saved by openscrap (through `project_model::ProjectPages`) were opened in Scrapbook MAX! 2.0.7 under Wine. Each opened without an error:
+  - a moved photo (from the R2 `s-photo` save)
+  - edited caption text (R12 `r12-text`)
+  - a new photo and new journal text (`s-photo`)
+  - a refitted group (one member of `Group1` in R12 `r12-pic` moved)
+- The screen showed each object where the file put it (checked by pixel position at 45 % zoom).
+- The group's selection box matched the written box.
+- Re-save method:
+  - The original greys out Save for an unchanged project, so File > Save As was used.
+  - Save As writes `<name>.sbm` in `Documents\Scrapbook MAX! 2.0\Projects\Copy of <name>\` and copies `Resources`.
+  - Files are kept in the git-ignored `context/dumps/t12/`: `orig/` (inputs), `t12-*` (our saves), `resaved/` (the original's saves).
+- After the fixes, the original's re-save is byte for byte ours for:
+  - the moved photo
+  - the new photo and new journal text
+  - the refitted group
+- For the caption edit, the only difference is a field the original always rewrites (below).
+
+Fields the original always rewrites:
+
+- An empty font name (`Typeface=""`, which its own saves write for the default font) becomes `Typeface="Arial"` on every text object (caption, journal, ribbon) when it saves a file it opened.
+  - Seen with its own untouched `r12-text` too.
+  - Opening such a file also shows a "Missing Fonts" box that lists Arial under Wine. This happens for its own file too.
+- A plain Save (Ctrl+S, after a change) writes the page's `Thumbnail` as the full path of `Pages\page.ptn` in the project folder. Save As keeps `Thumbnail` as read.
+- A caption's `TextWidth` is not recomputed when only its text changed. The original kept our old value.
+
+Fixed in `src/project_model.rs`. These differed before the fix:
+
+- New journal text:
+  - The original's own new journal text has `LineSpacing="1.2"` and `CharSet="1"`.
+  - For 12 pt at 200 dpi, `Height="33.33333333333334"` (points x dpi / 72, in that order; dividing first gives ...33).
+  - Its `Typeface` is empty (the default font).
+  - openscrap had line spacing 1, no `CharSet`, and ...33.
+- New picture:
+  - The original writes the picture file's pixel size as `SourceWidth`/`SourceHeight` of `ImageTransforms` (300x200 for a 300x200 JPEG; same for paper scraps and embellishments in the R2 saves).
+  - openscrap wrote 0. The original filled in the size on open.
+  - New API: `ProjectPages::save_in(folder)` reads the size from `<folder>\Resources\<File>`. `save()` still writes 0.
+  - Only PNG and JPEG sizes are read; other picture files get 0.
+  - A picture whose file is changed keeps its old size. What the original does with a wrong size was not checked.
+- Numbers:
+  - The original always prints 16 significant digits.
+  - A refitted group's `AspectRatio` that openscrap wrote with 17 digits (`1.1396430683421526`) came back as `1.139643068342153`.
+  - Every number openscrap works out on save is now rounded to the value the original's 16-digit text reads back as. That covers moved, turned, resized and new corners, refitted group boxes, aspect ratios and font heights.
+- The original did not move or refit the group box itself on open. It kept the box openscrap wrote.
+
+Tests in `tests/project_model.rs`:
+
+- `new_journal_text_and_pictures_get_the_defaults_the_original_writes`
+- `numbers_worked_out_on_save_have_16_digits_as_the_original_writes`
+- `edits_save_as_the_original_saves_them_again_when_present`: re-makes the four edits and compares them with the original's saves in `context/dumps/t12`. Skipped when absent.
+
 ## Not verified
 
 - Newline, tab and non-ASCII escaping in attributes and text (see Escaping).
 - The meaning of `Align` 0.5 and 1.
 - The meaning of the 4-digit `BGColor`.
 - Whether the app accepts 17-digit numbers. This only happens for values the app would not write.
-- Whether the app's own screen matches the model.
+- Whether the original refits a group's box itself when a member is moved in its own UI (only checked that it keeps the box openscrap wrote).
+- New captions and ribbon text: openscrap makes new text as journal text only, so their defaults were not compared.
+- New photos' other defaults were compared only through the original's re-save of openscrap's object (it kept them), not against a photo added in the original's own UI (its photo dialog was not driven).
+- Fonts other than the default and sizes other than 12 pt for the height formula; pages at other resolutions.
