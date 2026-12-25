@@ -4,6 +4,12 @@
 //! saved as out-<SLINT_BACKEND>-<property>.png. ROT=transform rotates both with `transform-rotation`,
 //! otherwise both use the deprecated `rotation-angle`.
 //!
+//! skia-vulkan (T17): slint 1.19 has no renderer named `skia-vulkan`. Vulkan is the `skia` renderer with
+//! the Vulkan graphics API asked for through `BackendSelector::require_vulkan()` (skia then draws through
+//! wgpu on its Vulkan backend). `SLINT_BACKEND=winit-skia-vulkan` here does that, so the file is
+//! out-winit-skia-vulkan-<property>.png. After the snapshot it prints the GPU driver libraries the
+//! process has loaded, to show which API really drew.
+//!
 //! Needs a Wayland display. Run it inside a private headless sway (see research/gui-stack.md), not on the
 //! desktop: `WAYLAND_DISPLAY=<headless socket> SLINT_BACKEND=winit-femtovg cargo run --release`.
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
@@ -30,10 +36,37 @@ fn test_image() -> Image {
     Image::from_rgba8(buf)
 }
 
+/// Prints the Vulkan and GL driver libraries mapped into this process (Linux only).
+fn print_gpu_libs() {
+    let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+    let mut libs: Vec<&str> = maps
+        .lines()
+        .filter_map(|l| l.split_whitespace().nth(5))
+        .filter(|p| {
+            let f = p.rsplit('/').next().unwrap_or(p);
+            f.starts_with("libvulkan") || f.starts_with("libEGL") || f.starts_with("libGL")
+                || f.contains("radeonsi") || f.contains("llvmpipe") || f.contains("lvp")
+                || f.contains("dri_gbm") || f.contains("libgallium") || f.contains("swrast")
+        })
+        .collect();
+    libs.sort();
+    libs.dedup();
+    println!("gpu libs: {}", if libs.is_empty() { "none".into() } else { libs.join(" ") });
+}
+
 fn main() {
     let backend = std::env::var("SLINT_BACKEND").unwrap_or_else(|_| "default".into());
     // ROT=transform uses `transform-rotation`; anything else the deprecated `rotation-angle`
     let transform = std::env::var("ROT").is_ok_and(|v| v == "transform");
+    if backend == "winit-skia-vulkan" {
+        // set explicitly, so slint's own parse of SLINT_BACKEND (which would not know this name) is skipped
+        slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name("skia".into())
+            .require_vulkan()
+            .select()
+            .expect("skia with Vulkan");
+    }
     let ui = Page::new().unwrap();
     ui.set_photo(test_image());
     ui.set_use_transform(transform);
@@ -49,6 +82,7 @@ fn main() {
                 let file = format!("out-{name}.png");
                 image::RgbaImage::from_raw(w, h, bytes).unwrap().save(&file).unwrap();
                 println!("wrote {file} {w}x{h}");
+                print_gpu_libs();
             }
             Err(e) => println!("take_snapshot failed on {name}: {e}"),
         }

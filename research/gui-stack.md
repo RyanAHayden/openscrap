@@ -68,7 +68,25 @@ Two more prototypes, run on 2026-12-25 on the same machine (AMD RX 9070 XT, Mesa
 | PDF export | **yes**, with krilla 0.8.2. It uses the same model and the same parley layout, with the glyph ids and positions handed to krilla. The PDF is vector, with the photo as an image and real text: Noto Sans is embedded as a subset with a ToUnicode map (`pdffonts`). poppler at 72 dpi matches `export.png` within a mean diff of 1.5 of 255 | `editor/export.pdf`, `editor/shots/pdf-216dpi.png` |
 | PNG and JPEG export | **yes**. A readback of the vello texture, then the `image` crate | `editor/export.png`, `editor/export.jpg` |
 | Large page | 12x12 in at 300 dpi (3600x3600): vello render plus readback took 26 ms (25 ms warm), and the PNG encode 12 ms | printed by the run |
-| slint GPU renderers | **all rotate**. femtovg (OpenGL), femtovg-wgpu and skia-opengl each draw the rotated picture and the rotated text, with both `rotation-angle` and `transform-rotation`. The software renderer ignores both, for the picture and for the text. So R5's slint result was not a setup mistake: rotation needs a GPU renderer. `winit-skia-vulkan` is not a renderer name winit knows, so slint fell back to femtovg; skia-vulkan was not run | `slint-gpu/out-<renderer>-<property>.png` |
+| slint GPU renderers | **all rotate**. femtovg (OpenGL), femtovg-wgpu and skia-opengl each draw the rotated picture and the rotated text, with both `rotation-angle` and `transform-rotation`. The software renderer ignores both, for the picture and for the text. So R5's slint result was not a setup mistake: rotation needs a GPU renderer. skia-vulkan (T17) rotates too: see "slint skia-vulkan" below | `slint-gpu/out-<renderer>-<property>.png` |
+
+### slint skia-vulkan (T17)
+
+- **The name.** slint 1.19 has no renderer called `skia-vulkan`, so `SLINT_BACKEND=winit-skia-vulkan` prints
+  "unrecognized renderer" and falls back to femtovg (what T4 saw). The winit backend knows `femtovg`,
+  `femtovg-wgpu`, `skia`, `skia-opengl`, `skia-wgpu`, `skia-software`, `software` and `vello`
+  (`create_renderer` in i-slint-backend-winit 1.19.1). Vulkan is the `skia` renderer plus a graphics-API
+  request: `slint::BackendSelector::new().backend_name("winit").renderer_name("skia").require_vulkan().select()`.
+  Skia then draws through wgpu, which may pick only a Vulkan adapter. The cargo feature is
+  `renderer-skia-vulkan` (on Linux any skia GPU feature already turns Vulkan on).
+- **How to run it.** In `slint-gpu/`, `SLINT_BACKEND=winit-skia-vulkan` now takes that selector path (the
+  name is the prototype's own, not slint's). Run inside the headless sway as above.
+- **Result: it rotates.** `slint-gpu/out-winit-skia-vulkan-rotation-angle.png` and
+  `slint-gpu/out-winit-skia-vulkan-transform-rotation.png` (400x280) show the picture at 30 deg and the text
+  at -12 deg. Against skia-opengl, about 5 of 112,000 pixels differ (ImageMagick `compare -metric AE`).
+- **Proof it was Vulkan.** After the snapshot the prototype prints the driver libraries mapped into the
+  process. skia-vulkan: `libvulkan.so.1` and `libvulkan_radeon.so` (RADV, AMD RX 9070 XT), and no EGL or GL
+  library. femtovg on the same sway: `libEGL_mesa` and `libgallium` (Mesa GL), and no Vulkan.
 
 What this changes:
 
@@ -104,8 +122,8 @@ anyway and get less from the toolkit. It is the largest dependency tree and its 
 **slint.** Declarative `.slint` UI, good for forms, and it has `rotation-angle`. But the software renderer
 (the one that can run headless) ignored rotation in this prototype. T4 ruled out a setup mistake: `transform-rotation`, the 1.19 name,
 is ignored too. Rotation needs the femtovg, skia or
-vello renderers, which need a window and GL/Vulkan context. T4 ran femtovg, femtovg-wgpu and skia-opengl
-in a headless sway: all three rotate, and the software renderer does not, with either property name (see
+vello renderers, which need a window and GL/Vulkan context. T4 ran femtovg, femtovg-wgpu and skia-opengl, and T17 skia on Vulkan,
+in a headless sway: all four rotate, and the software renderer does not, with either property name (see
 above). Its licensing (GPL, royalty-free or commercial) is also a cost for a project that may be shared
 as source; check before choosing it.
 
@@ -137,8 +155,8 @@ large-page speed, and slint's GPU renderers (see "The checks R5 skipped"). Still
   text extracts in a jumbled order in `pdftotext`. Colour is plain DeviceRGB, with no ICC profile or
   print settings. The photo is embedded without interpolation, so it is sharp in the PDF and smooth on screen.
 - Large page: speed only, not memory. One run on a fast desktop GPU, with a scene of two items.
-- slint skia-vulkan: `winit-skia-vulkan` fell back to femtovg, so that renderer was not run. Which GL
-  driver the headless sway gave slint (radeonsi or llvmpipe) was not checked.
+- slint skia-vulkan was run (T17), only on RADV. Which Mesa GL driver the GL renderers got (radeonsi or
+  llvmpipe) is still open: both live in `libgallium`, so the loaded-library list cannot tell them apart.
 - iced `Rotation::Floating` clipping might be avoidable with a layout trick; only the two stock modes were tried.
 - Windows/Wine behaviour; all runs were native Linux with a Vulkan GPU.
 - Dependency counts include test helpers and are only a rough size guide; build times were not measured cleanly.
