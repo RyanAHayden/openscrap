@@ -3,10 +3,18 @@
 Question: which Rust GUI stack for the page editor? The editor is a canvas of layered photos, papers,
 embellishments and rotated text, with drag / resize / rotate, undo, and export to PNG, JPEG and PDF.
 
-**Recommendation (needs the person's pick): egui (eframe) for the app shell, and our own page renderer on
-vello, drawn into a texture that egui shows.** The page renderer is one module that turns a `Page` into
+**Recommendation (pick made in T15): egui (eframe) for the app shell, with vello for the page renderer
+still to come, drawn into a texture that egui shows.** The page renderer is one module that turns a `Page` into
 pixels. The canvas and the export both call it, so the export matches the screen. egui does the panels,
 toolbars, dialogs, hit-testing and handles. Details and the alternatives are below.
+
+## The pick (T15)
+
+- egui 0.38 / eframe with the wgpu backend is now a dependency of the openscrap crate.
+- The editor starts in `src/editor.rs`, with egui's painter drawing the canvas. This is the fallback this note
+  names. vello comes in when the page renderer loads real images.
+- Headless screenshots use egui_kittest's wgpu renderer (`tests/editor.rs`). Trap: one RenderState serves
+  only one harness.
 
 ## What was built
 
