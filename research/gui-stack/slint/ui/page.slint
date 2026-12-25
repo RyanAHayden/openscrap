@@ -1,0 +1,15 @@
+export component Page inherits Window {
+    width: 400px;
+    height: 280px;
+    background: #f0ebdc;
+    in property <image> photo;
+    Image {
+        source: root.photo;
+        x: 120px;
+        y: 90px;
+        width: 160px;
+        height: 100px;
+        // rotates about the item's centre by default
+        rotation-angle: 30deg;
+    }
+}

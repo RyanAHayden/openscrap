@@ -1,0 +1,13 @@
+[package]
+name = "proto-egui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not part of the openscrap crate's workspace.
+[workspace]
+
+[dependencies]
+egui = "0.38"
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
