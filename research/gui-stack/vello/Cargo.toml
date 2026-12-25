@@ -1,0 +1,13 @@
+[package]
+name = "proto-vello"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not part of the openscrap crate's workspace.
+[workspace]
+
+[dependencies]
+vello = "0.12"
+pollster = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }

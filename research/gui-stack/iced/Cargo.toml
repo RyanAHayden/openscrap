@@ -1,0 +1,13 @@
+[package]
+name = "proto-iced"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone: not part of the openscrap crate's workspace.
+[workspace]
+
+[dependencies]
+iced = { version = "0.14", features = ["image", "tiny-skia"] }
+iced_test = "0.14"
+image = { version = "0.25", default-features = false, features = ["png"] }
