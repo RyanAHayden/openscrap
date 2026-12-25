@@ -59,8 +59,11 @@ Result: done. `cargo test --test page_render` passes (13 tests). `cargo test --w
     page or its size changes.
   - Tests for a paper found in an install folder (after the project's own copy) and for empty photo frames.
 - The real window: `openscrap --editor` on the crafty template, on this desktop's Wayland session for 8 seconds
-  (closed by `timeout`). The window mapped and the page renderer attached with no error printed. Not looked at:
-  it opened on a workspace that was not on screen, so a screenshot of the screen would not show it.
+  (closed by `timeout`). The window mapped and the page renderer attached with no error printed. It opened on
+  a workspace that was not on screen, so it was then run inside a headless sway (`WLR_BACKENDS=headless sway`
+  with a config that starts the editor, its own `XDG_RUNTIME_DIR` in the session scratchpad) and screenshot
+  with `grim`. Looked at: the template's papers, embellishments, cup and oval drawn by the page renderer in the
+  real eframe window, five page tabs above. The picture is not kept in git (it holds the original's content).
 - Follow-ups filed: F17 (text through vello, in layer order, wrapped) and F16 (empty photo frames drawn as the
   original draws them).
 
@@ -73,8 +76,8 @@ Result: done. `cargo test --test page_render` passes (13 tests). `cargo test --w
   does not hold them yet (kept aside by `project_model`), so they are not drawn.
 - Picture quality setting (the original's Display Quality: bilinear zoomed out, lanczos zoomed in): vello's
   medium (bilinear) quality is used for all pictures.
-- The real window's pixels: it opened and attached the renderer (above), but was not seen. The same code path
-  runs headless through egui_kittest's wgpu renderer, and those screenshots were looked at. A machine with no GPU and no software Vulkan shows the stand-ins. Tested
-  only on this machine (radv).
+- Other machines: a machine with no GPU and no software Vulkan shows the stand-ins. Tested only on this
+  machine (radv), and on HiDPI only through the code (one texture pixel per screen pixel), not on a HiDPI
+  screen.
 - Pictures from the user's install named by template or Gallery paths: the install root is added as a lookup
   folder, but no project naming an install picture was tried.
