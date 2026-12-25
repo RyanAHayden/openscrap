@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **C2** (follow-up, critical) (alone) Split `src/page_render.rs` by area: 4 ready tasks waited for it (T26, T27, T28, B4) while slots were free. Move its areas and its test, if it has one, into files of their own, by what the open tasks change, with no behaviour change. Then narrow the open tasks' files: `plan edit <ID> --files …` on each that names it, to the new files it needs. Check: the gate passes. (filed 2026-12-25) | files: src/page_render.rs
 ### Follow-ups
 
 - [ ] **F25** (follow-up, normal) Measure text for new captions and ribbon text: the original writes a caption's Baseheight and yFontAdjustment from its font (BuilderMarker gives 104 and 25, the default font 96 and 23) and sizes a new ribbon text's box to the words in that font (495 px wide in BuilderMarker against 527 in the default font); openscrap writes the default font's values for every font (found by F18, sample context/dumps/t21/original-turned/f18-turned-font.sbm). Check: the test a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_present in tests/editor.rs passes with no difference left | files: src/project_model.rs, src/editor/add.rs, tests/editor.rs, tests/project_model.rs
