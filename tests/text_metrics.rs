@@ -10,7 +10,8 @@ const RIBBON: &str = "This is ribbon text";
 
 /// The original's fonts, from the Wine prefix it was installed in (git-ignored `context/`).
 fn add_the_originals_fonts() -> bool {
-    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/wine-full/drive_c/windows/Fonts");
+    let fonts =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("context/wine-full/drive_c/windows/Fonts");
     text_metrics::add_font_folder(&fonts);
     fonts.is_dir()
 }

@@ -153,8 +153,8 @@ What the original wrote:
 
 What openscrap writes for a new caption or ribbon text, from its box in the page model:
 
-- Caption: the top line is the box's top edge, the bottom line its bottom edge. `TextWidth` is the box width in whole pixels. `Baseheight` 96 and `yFontAdjustment` 23 are scaled by font height / 100. `AspectRatio` comes from the corners.
-- Ribbon text: the arch as above, through the box's corners.
+- Caption: the top line is the box's top edge, the bottom line its bottom edge. `TextWidth` is the box width in whole pixels. `Baseheight` and `yFontAdjustment` are measured in the caption's font at 100 px, then scaled by font height / 100 (since F25; 96 and 23 for the default font). `AspectRatio` comes from the corners.
+- Ribbon text: the arch as above, through the box's corners. Since F25 the box is sized to the words in the ribbon's font (`new_ribbon_box_in`). See `research/text-metrics.md`.
 - `TextItem::caption(text)` gives 36 pt (height 100 at 200 dpi, the only caption size the original has). `TextItem::ribbon(text)` gives 24 pt.
 
 Result: the same two items added in openscrap, in the boxes the original gave them, save byte for byte what the original saved. The one difference is the page's `Thumbnail`, which a plain Save writes as a full path (see T12).
@@ -177,8 +177,8 @@ Checked in Scrapbook MAX! 2.0.7 under Wine (headless sway, Xwayland `:61`, prefi
 
 Other font (caption and ribbon text both set to BuilderMarker in the original's dialog):
 
-- Caption: the box stays 954 x 96 (`TextWidth` 954). The original writes `yFontAdjustment="25"` and `Baseheight="104"`. The default font gives 23 and 96. openscrap writes 23 and 96 for every font, since it does not measure text. Filed as F25.
-- Ribbon text: its box follows the words in that font. It is 495 x 92 px in BuilderMarker, against 527 wide in the default font. openscrap's `new_ribbon_box` is the default-font box. Also F25.
+- Caption: the box stays 954 x 96 (`TextWidth` 954). The original writes `yFontAdjustment="25"` and `Baseheight="104"`. The default font gives 23 and 96. Since F25 openscrap measures the caption's words in its font and writes 104 and 25 for BuilderMarker. See `research/text-metrics.md`.
+- Ribbon text: its box follows the words in that font. Since F25 openscrap sizes a new ribbon text's box to the words in its font (`new_ribbon_box_in`). The arch is 480.67 px long in BuilderMarker, against 527.33 in the default font. See `research/text-metrics.md`.
 
 Turned (one angle each, dragged just outside the bottom-right corner, the same BuilderMarker items):
 
@@ -200,9 +200,9 @@ Tests in `tests/editor.rs` (compare against the original's files when present, s
 - Whether the app accepts 17-digit numbers. This only happens for values the app would not write.
 - Whether the original refits a group's box itself when a member is moved in its own UI (only checked that it keeps the box openscrap wrote).
 - New captions and ribbon text (F15): only the original's defaults were compared (default words, default font, a 200 dpi page).
-  - openscrap does not measure text. A caption's `TextWidth` and a ribbon's curve come from the box given in the page model, not from the words.
-  - `Baseheight` 96 and `yFontAdjustment` 23 are for the default font under Wine. In BuilderMarker the original writes 104 and 25 (F18). openscrap does not write those yet (F25).
+  - A caption's `TextWidth` and a ribbon's curve come from the box given in the page model. Since F25 openscrap measures the words for a caption's `Baseheight` and `yFontAdjustment` and for a new ribbon's box (`research/text-metrics.md`).
+  - `Baseheight` 96 and `yFontAdjustment` 23 are for the default font under Wine. In BuilderMarker the original writes 104 and 25 (F18). Since F25 openscrap writes those too, measured in the caption's font.
   - The original did not open openscrap's file for this check. Its bytes are the original's own save, apart from `Thumbnail`.
   - Turned new captions and ribbon text were checked only at one angle, in one font (BuilderMarker), with the default words (F18). The ribbon's turn centre (its right end) differs from openscrap's (the centre). Not changed.
 - New photos' other defaults were compared only through the original's re-save of openscrap's object (it kept them), not against a photo added in the original's own UI (its photo dialog was not driven).
-- Fonts other than the default: only BuilderMarker was tried (F18). Its caption metrics (104 and 25) and ribbon box are not in openscrap (F25). Other font sizes and sizes other than 12 pt for the height formula; pages at other resolutions.
+- Fonts other than the default: only BuilderMarker was tried (F18). Since F25 openscrap writes the caption metrics (104 and 25 in BuilderMarker) and sizes the ribbon box to the words in the font (see `research/text-metrics.md`). Only BuilderMarker and the default font have been checked against the original. Other font sizes and sizes other than 12 pt for the height formula; pages at other resolutions.

@@ -691,3 +691,18 @@ fn the_originals_turned_ribbon_text_loads_turned_and_saves_back_when_present() {
     assert!((ribbon.placement.size.height - chord / 10.0).abs() < 1e-3, "{:?}", ribbon.placement);
     assert_eq!(pages.save().unwrap().to_bytes(), theirs);
 }
+
+/// A new caption in a font that is not on this machine gets the default font's line height
+/// and baseline shift, as measured in the original (96 and 23 for its height of 100).
+#[test]
+fn a_new_caption_in_a_font_not_on_this_machine_gets_the_default_fonts_metrics() {
+    let mut pages = load("blank");
+    let mut caption = TextItem::caption("This is Caption Text");
+    caption.font = "No Such Font At All 12345".into();
+    pages.pages[0]
+        .page
+        .add(ItemKind::Text(caption), Placement::new(0.0, 0.0, 954.0 / 200.0, 96.0 / 200.0));
+    let doc = pages.save().unwrap();
+    let ObjectBody::Caption(c) = &doc.pages[0].objects[0].body else { panic!() };
+    assert_eq!((c.baseheight, c.y_font_adjustment), (96.0, 23.0));
+}

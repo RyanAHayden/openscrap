@@ -70,7 +70,9 @@ impl Editor {
     /// the page and select it. Undo takes it off again.
     pub fn add_ribbon_text(&mut self) -> ItemId {
         self.use_install_fonts();
-        self.add_item(ItemKind::Text(TextItem::ribbon(RIBBON_WORDS)), new_ribbon_box())
+        let ribbon = TextItem::ribbon(RIBBON_WORDS);
+        let placement = new_ribbon_box_in(&ribbon.font);
+        self.add_item(ItemKind::Text(ribbon), placement)
     }
 
     /// Use the fonts of the folders pictures are found in (the user's install) for measuring

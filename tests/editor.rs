@@ -428,7 +428,10 @@ fn a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_p
     };
     // In the original (F18): Caption, font BuilderMarker, OK, moved and turned; Ribbon Text,
     // font BuilderMarker, OK, turned; Save.
-    assert!(use_the_originals_fonts(), "the original's fonts are in context/wine-full");
+    if !use_the_originals_fonts() {
+        eprintln!("context/wine-full not present: skipped");
+        return;
+    }
     let mut ed = editor_on(&blank);
     let caption = ed.add_caption();
     let ribbon = ed.add_ribbon_text();
@@ -476,7 +479,10 @@ fn new_ribbon_text_in_another_font_gets_the_box_the_original_gives_it_when_prese
         eprintln!("context/dumps not present: skipped");
         return;
     };
-    assert!(use_the_originals_fonts(), "the original's fonts are in context/wine-full");
+    if !use_the_originals_fonts() {
+        eprintln!("context/wine-full not present: skipped");
+        return;
+    }
     // The original turned its BuilderMarker ribbon text about the curve's right end, so that
     // end is where it was put, and the curve's length is the box's width.
     let doc = Document::parse(&theirs).unwrap();
