@@ -69,3 +69,10 @@ _Said_: page tabs
 _On screen_: Page 1, Page 2 (the tabs above the page)
 _In code_: Editor::page_tabs, Editor::show_page, Editor::next_page, Editor::previous_page
 _Avoid_: page switcher
+
+**Page renderer**:
+What draws a page with its real papers, photos and embellishments, on the graphics card, for the editor to show.
+_Said_: page renderer
+_On screen_: the page with its pictures, as the editor shows it
+_In code_: page_render, page_render::scene, page_render::Gpu, Editor::attach_gpu
+_Avoid_: canvas, compositor
