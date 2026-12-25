@@ -48,3 +48,10 @@ _Said_: the page, the layout
 _On screen_: the page in the editor
 _In code_: model::Page, project_model::ProjectPages, LoadedPage
 _Avoid_: canvas, scene
+
+**Page editor**:
+The window where the person lays out one page: it shows the page on the grey stage, selects an item by clicking it and moves it by dragging
+_Said_: the editor
+_On screen_: openscrap editor (window title)
+_In code_: editor::Editor, src/editor.rs, openscrap --editor
+_Avoid_: canvas, scene view
