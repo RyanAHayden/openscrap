@@ -20,3 +20,5 @@ pollster = "0.4"
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
 egui-wgpu = "0.38"
+# A font file that is no system font, for the page renderer's font folder test (egui's own).
+epaint_default_fonts = "0.38"

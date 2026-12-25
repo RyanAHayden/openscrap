@@ -13,6 +13,8 @@
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
 //! inside its box; a caption is one line stretched to fill its box; ribbon text stands
 //! along its curve ([`ribbon_path`]), centred on it. An empty photo frame shows the original's prompt.
+//! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
+//! drawn in the font it names.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -25,6 +27,7 @@ use vello::peniko::{
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
 
+use parley::fontique::FontInfoOverride;
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight,
     GenericFamily, Layout, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
@@ -246,6 +249,85 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
 pub struct TextLayouts {
     fonts: FontContext,
     layouts: LayoutContext<()>,
+    /// Font folders already added.
+    folders: Vec<PathBuf>,
+    /// Picture folders whose fonts were already looked for.
+    roots: Vec<PathBuf>,
+}
+
+/// The Windows family names (name 1 of the Windows platform's names, as Windows programs name
+/// fonts) of each font in a TrueType or OpenType file or collection, English first. Empty when
+/// the file cannot be read as one.
+pub fn windows_family_names(data: &[u8]) -> Vec<String> {
+    let u16_at = |at: usize| data.get(at..at + 2).map(|b| u16::from_be_bytes([b[0], b[1]]));
+    let u32_at =
+        |at: usize| data.get(at..at + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+    // A collection lists where each font starts; a single font starts at 0.
+    let fonts: Vec<usize> = if data.starts_with(b"ttcf") {
+        let count = u32_at(8).unwrap_or(0) as usize;
+        (0..count.min(256)).filter_map(|i| u32_at(12 + 4 * i).map(|o| o as usize)).collect()
+    } else {
+        vec![0]
+    };
+    let mut out: Vec<String> = Vec::new();
+    for font in fonts {
+        let Some(tables) = u16_at(font + 4) else { continue };
+        let name_table = (0..tables as usize).find_map(|i| {
+            let record = font + 12 + 16 * i;
+            (data.get(record..record + 4)? == b"name").then(|| u32_at(record + 8))?
+        });
+        let Some(table) = name_table.map(|o| o as usize) else { continue };
+        let (Some(count), Some(strings)) = (u16_at(table + 2), u16_at(table + 4)) else { continue };
+        let mut found: Vec<(bool, String)> = Vec::new();
+        for i in 0..count as usize {
+            let r = table + 6 + 12 * i;
+            let fields: Option<Vec<u16>> = (0..6).map(|k| u16_at(r + 2 * k)).collect();
+            let Some([platform, encoding, language, name, len, offset]) =
+                fields.and_then(|f| <[u16; 6]>::try_from(f).ok())
+            else {
+                break;
+            };
+            if platform != 3 || encoding > 1 || name != 1 {
+                continue;
+            }
+            let start = table + strings as usize + offset as usize;
+            let Some(bytes) = data.get(start..start + len as usize) else { continue };
+            let units: Vec<u16> =
+                bytes.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect();
+            let text = String::from_utf16_lossy(&units).trim().to_string();
+            if !text.is_empty() {
+                found.push((language != 0x409, text));
+            }
+        }
+        found.sort_by_key(|(other, _)| *other);
+        for (_, text) in found {
+            if !out.contains(&text) {
+                out.push(text);
+            }
+        }
+    }
+    out
+}
+
+/// Whether a file's name says it is a font file the page renderer reads.
+fn is_font_file(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    ["ttf", "otf", "ttc"].iter().any(|f| ext.eq_ignore_ascii_case(f))
+}
+
+/// The font folders that go with a folder pictures are looked up in: its own `Fonts` folder, and
+/// for an install inside a Wine prefix, the prefix's `windows/Fonts` folder, where the original's
+/// installer puts its fonts (`research/install-layout.md`). Only folders that are there.
+pub fn font_folders_for(root: &Path) -> Vec<PathBuf> {
+    let mut out = vec![root.join("Fonts")];
+    // An install at <prefix>/drive_c/Program Files (x86)/Scrapbook MAX! 2.0: up to drive_c.
+    if let Some(drive) = root.ancestors().find(|a| {
+        a.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("drive_c"))
+    }) {
+        out.push(drive.join("windows").join("Fonts"));
+    }
+    out.retain(|f| f.is_dir());
+    out
 }
 
 impl std::fmt::Debug for TextLayouts {
@@ -263,11 +345,88 @@ impl Default for TextLayouts {
 impl TextLayouts {
     /// Find the fonts on this machine (the system's font folders).
     pub fn new() -> TextLayouts {
-        TextLayouts { fonts: FontContext::new(), layouts: LayoutContext::new() }
+        TextLayouts {
+            fonts: FontContext::new(),
+            layouts: LayoutContext::new(),
+            folders: Vec::new(),
+            roots: Vec::new(),
+        }
+    }
+
+    /// Use the fonts in this file too (TrueType or OpenType, one font or a collection): its
+    /// family names, as text items name them. An error when it cannot be read or holds no font.
+    pub fn add_font_file(&mut self, path: &Path) -> Result<Vec<String>, String> {
+        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let windows_names = windows_family_names(&data);
+        let blob = Blob::from(data);
+        let families = self.fonts.collection.register_fonts(blob.clone(), None);
+        let mut names: Vec<String> = Vec::new();
+        for (id, _) in families {
+            if let Some(name) = self.fonts.collection.family_name(id)
+                && !names.iter().any(|n| n == name)
+            {
+                names.push(name.to_string());
+            }
+        }
+        // The original names a font by its Windows family name (`Ubuntu Light`), which can
+        // differ from the family the font calls itself (`Ubuntu`): register it under that too.
+        if !names.is_empty() {
+            for windows in windows_names {
+                if names.iter().any(|n| n.eq_ignore_ascii_case(&windows)) {
+                    continue;
+                }
+                let info = FontInfoOverride { family_name: Some(&windows), ..Default::default() };
+                self.fonts.collection.register_fonts(blob.clone(), Some(info));
+                names.push(windows);
+            }
+        }
+        if names.is_empty() {
+            return Err(format!("{}: no font in it", path.display()));
+        }
+        Ok(names)
+    }
+
+    /// Use the fonts in this folder too (its `.ttf`, `.otf` and `.ttc` files, not its
+    /// subfolders), once: the family names found, in file name order. A folder already added, or
+    /// not there, adds none; a file that is not a font is passed over.
+    pub fn add_font_folder(&mut self, folder: &Path) -> Vec<String> {
+        if self.folders.iter().any(|f| f == folder) {
+            return Vec::new();
+        }
+        self.folders.push(folder.to_path_buf());
+        let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.is_file() && is_font_file(p))
+            .collect();
+        files.sort();
+        let mut names = Vec::new();
+        for file in files {
+            for name in self.add_font_file(&file).unwrap_or_default() {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        names
+    }
+
+    /// Use the fonts that go with a folder pictures are looked up in ([`Images::add_root`]): the
+    /// font folders [`font_folders_for`] finds for it, once per folder.
+    pub fn add_fonts_for_root(&mut self, root: &Path) -> Vec<String> {
+        if self.roots.iter().any(|r| r == root) {
+            return Vec::new();
+        }
+        self.roots.push(root.to_path_buf());
+        let mut names = Vec::new();
+        for folder in font_folders_for(root) {
+            names.extend(self.add_font_folder(&folder));
+        }
+        names
     }
 
     /// Lay `text` out in points: in the font family `font` (or the default sans-serif font when it
-    /// is empty or not on this machine), `points` big, broken into lines no wider than `wrap`
+    /// is empty, or neither on this machine nor in a font file or folder added), `points` big, broken into lines no wider than `wrap`
     /// points (`None`: only at line breaks in the text), each line aligned as asked.
     #[allow(clippy::too_many_arguments)]
     pub fn layout(
@@ -521,6 +680,10 @@ pub fn scene_with(
     text_layouts: &mut TextLayouts,
     pixels_per_inch: f64,
 ) -> Scene {
+    // The fonts of the user's install (found where its pictures are) as well as the system's.
+    for root in images.roots() {
+        text_layouts.add_fonts_for_root(root);
+    }
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);

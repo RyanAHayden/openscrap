@@ -1905,6 +1905,7 @@ dependencies = [
  "egui",
  "egui-wgpu",
  "egui_kittest",
+ "epaint_default_fonts",
  "image",
  "parley",
  "pollster 0.4.0",
