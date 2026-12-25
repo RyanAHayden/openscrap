@@ -56,20 +56,28 @@ pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
 /// Sans, its metric twin, where Arial is not installed; the default sans-serif when neither is).
 pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial, Liberation Sans";
 
-/// The prompt's size in points, the same in every frame: the running original's prompt at 100%
-/// zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200 pixels per
-/// inch page.
+/// The prompt's size in points in a frame of the crafty template's size: the running original's
+/// prompt at 100% zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200
+/// pixels per inch page. In a frame of another size it is scaled ([`EMPTY_FRAME_PROMPT_BOX`]).
 pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
+
+/// The box (inches, width and height) the prompt at [`EMPTY_FRAME_PROMPT_POINTS`] fills: the
+/// prompt is scaled with its frame, as if it were a 4:3 picture fitted inside it, keeping its
+/// shape. The crafty template's 1038.4-pixel (5.192-inch) square frames give it full size; in the
+/// running original (T27) a 727-pixel square frame draws it at 0.70, a 519-pixel one at 0.50, a
+/// frame 1038 wide and 519 tall at 0.665 and one 519 wide and 1038 tall at 0.50.
+pub const EMPTY_FRAME_PROMPT_BOX: (f64, f64) = (5.192, 5.192 * 0.75);
 
 /// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
 /// running original, which is 0.942 of the 71.1 page pixels of 25.6 pt at 200 per inch: less than
 /// the font's own line height.
 pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
 
-/// How far above the frame's centre the point midway between the prompt's two baselines sits, a
-/// multiple of its size: in the running original the first baseline is 43 page pixels above the
-/// centre and the second 24 below, in both of the crafty template's frames.
-pub const EMPTY_FRAME_PROMPT_RAISE: f64 = 0.134;
+/// How far below the frame's centre the point midway between the prompt's two baselines sits, a
+/// multiple of its size: in the running original at full size the first baseline is 16 page
+/// pixels above the centre and the second 51 below (T27 found F24's reading 27 pixels too high),
+/// and the scaled prompts of smaller frames sit 0.21 to 0.23 of their size below.
+pub const EMPTY_FRAME_PROMPT_DROP: f64 = 0.24;
 
 /// Journal text's line spacing, a multiple of the font size: the original's default
 /// (`<Spacing LineSpacing="1.2"/>`).
@@ -697,9 +705,22 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
     }
 }
 
+/// How much an empty frame `w` by `h` inches scales its prompt: the largest that fits
+/// [`EMPTY_FRAME_PROMPT_BOX`] inside it, keeping its shape.
+pub fn empty_frame_prompt_scale(w: f64, h: f64) -> f64 {
+    let (bw, bh) = EMPTY_FRAME_PROMPT_BOX;
+    (w.abs() / bw).min(h.abs() / bh)
+}
+
 /// Draw an empty photo frame's prompt, level and centred on the frame's centre (`centre`, in
-/// inches on the page).
-fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut TextLayouts) {
+/// inches on the page), scaled by `scale` ([`empty_frame_prompt_scale`]).
+fn draw_prompt(
+    s: &mut Scene,
+    centre: (f64, f64),
+    scale: f64,
+    pixels_per_inch: f64,
+    tl: &mut TextLayouts,
+) {
     let l = tl.layout(
         EMPTY_FRAME_PROMPT,
         EMPTY_FRAME_PROMPT_FONT,
@@ -709,18 +730,18 @@ fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut
         None,
         Alignment::Center,
     );
-    // Placed by its baselines: their midpoint a little above the frame's centre.
+    // Placed by its baselines: their midpoint a little below the frame's centre.
     let baselines: Vec<f64> = l.lines().map(|line| f64::from(line.metrics().baseline)).collect();
     let middle = match (baselines.first(), baselines.last()) {
         (Some(a), Some(b)) => (a + b) / 2.0,
         _ => 0.0,
     };
-    let raise = EMPTY_FRAME_PROMPT_RAISE * f64::from(EMPTY_FRAME_PROMPT_POINTS);
+    let drop = EMPTY_FRAME_PROMPT_DROP * f64::from(EMPTY_FRAME_PROMPT_POINTS);
     let lw = f64::from(l.width());
     let t = Affine::scale(pixels_per_inch)
         * Affine::translate(centre)
-        * Affine::scale(1.0 / POINTS_PER_INCH)
-        * Affine::translate((-lw / 2.0, -middle - raise));
+        * Affine::scale(scale / POINTS_PER_INCH)
+        * Affine::translate((-lw / 2.0, -middle + drop));
     let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;
     draw_layout(s, t, &l, Color::from_rgba8(r, g, b, a));
 }
@@ -766,7 +787,8 @@ pub fn scene_with(
                 let fill = Color::from_rgba8(r, g, b, a);
                 s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
                 let centre = (p.x + w / 2.0, p.y + h / 2.0);
-                draw_prompt(&mut s, centre, pixels_per_inch, text_layouts);
+                let scale = empty_frame_prompt_scale(w, h);
+                draw_prompt(&mut s, centre, scale, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
                 let pic = images.get(source);

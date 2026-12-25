@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use image::RgbaImage;
-use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size};
+use openscrap::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size};
 use openscrap::page_render::{
     EMPTY_FRAME, EMPTY_FRAME_PROMPT_COLOUR, Gpu, Images, PLACEHOLDER, render_page,
 };
@@ -115,10 +115,11 @@ fn the_crafty_templates_empty_frames_match_the_originals_page_image() {
 /// The prompt in the crafty template's upper-right empty frame, measured in the running original
 /// at 100% zoom (page pixels, 200 per inch; `research/empty-frame-prompt.md`): the ink of its
 /// first line, "Double-click to", spans columns 1560 to 2016, from the top of its tall letters
-/// (row 518) to its baseline (row 568); the second line's baseline is row 635 and its ink spans
-/// columns 1569 to 2004; its colour is 128 grey.
-const ORIGINAL_PROMPT_LINE_1: (u32, u32, u32, u32) = (1560, 518, 2016, 568);
-const ORIGINAL_PROMPT_LINE_2_BASELINE: u32 = 635;
+/// (row 544) to its baseline (row 595); the second line's baseline is row 662 and its ink spans
+/// columns 1569 to 2004; its colour is 128 grey. (F24 read the rows 27 pixels too high; T27
+/// measured them again against a frame's edge.)
+const ORIGINAL_PROMPT_LINE_1: (u32, u32, u32, u32) = (1560, 544, 2016, 595);
+const ORIGINAL_PROMPT_LINE_2_BASELINE: u32 = 662;
 const ORIGINAL_PROMPT_LINE_2_COLUMNS: (u32, u32) = (1569, 2004);
 
 /// The prompt's ink lines in a box of a page drawn at 200 pixels per inch: for each line (rows
@@ -160,7 +161,7 @@ fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
     let out = render_page(&mut gpu, page, &mut images, 200.0).unwrap();
     save(&out, "crafty-prompt-full-size");
     // Inside the frame, clear of the embellishment's grey button above it.
-    let lines = prompt_lines(&out, 1450, 510, 2130, 720);
+    let lines = prompt_lines(&out, 1450, 520, 2130, 720);
     eprintln!("prompt lines: {lines:?}");
     // The first line has no descenders, so its last ink row is its baseline.
     let (l1, l2) = match lines.as_slice() {
@@ -195,7 +196,7 @@ fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
     assert_eq!(grey, [128, 128, 128], "the original's prompt grey");
     // The lower-left frame's prompt sits the same way on its frame's centre, as the original's
     // does (its 48% screenshot): its centre is 1195 page pixels left of and below the other's.
-    let lower = prompt_lines(&out, 1450 - 1195, 510 + 1195, 2130 - 1195, 720 + 1195);
+    let lower = prompt_lines(&out, 1450 - 1195, 520 + 1195, 2130 - 1195, 720 + 1195);
     let shifted: Vec<_> =
         lines.iter().map(|l| (l.0 - 1195, l.1 + 1195, l.2 - 1195, l.3 + 1195)).collect();
     assert_eq!(lower.len(), 2, "two lines of prompt in the lower-left frame: {lower:?}");
@@ -205,5 +206,123 @@ fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
             near(theirs.0, ours.0) && near(theirs.1, ours.1) && near(theirs.2, ours.2),
             "lower-left prompt {ours:?}, expected near {theirs:?}"
         );
+    }
+}
+
+/// An empty frame of another size than the crafty template's, and its prompt as the running
+/// original draws it at 100% zoom (T27, `research/empty-frame-prompt.md`), in page pixels at 200
+/// per inch: the frame's corners, the first line's ink (first and last column, top row and
+/// baseline), the second line's baseline and its first and last column.
+struct SizedFrame {
+    frame: (f64, f64, f64, f64),
+    line_1: (u32, u32, u32, u32),
+    line_2_baseline: u32,
+    line_2_columns: (u32, u32),
+}
+
+/// The crafty page with its upper-right and lower-left frames moved and resized: each frame
+/// paired with the original's prompt in it. Saved in the original's file as the same template
+/// with only the frames' corner points changed.
+const SIZED_FRAMES: [(SizedFrame, SizedFrame); 2] = [
+    // Square frames of 0.7 and 0.5 of the template's size.
+    (
+        SizedFrame {
+            frame: (1424.59, 247.53, 2151.47, 974.41),
+            line_1: (1628, 563, 1947, 599),
+            line_2_baseline: 646,
+            line_2_columns: (1634, 1938),
+        },
+        SizedFrame {
+            frame: (333.44, 1546.41, 852.64, 2065.61),
+            line_1: (479, 1772, 707, 1797),
+            line_2_baseline: 1830,
+            line_2_columns: (484, 701),
+        },
+    ),
+    // A frame as wide as the template's and half as tall, and one half as wide and as tall.
+    (
+        SizedFrame {
+            frame: (1268.83, 351.37, 2307.23, 870.57),
+            line_1: (1636, 566, 1939, 600),
+            line_2_baseline: 644,
+            line_2_columns: (1642, 1931),
+        },
+        SizedFrame {
+            frame: (333.44, 1286.81, 852.64, 2325.21),
+            line_1: (479, 1772, 707, 1797),
+            line_2_baseline: 1830,
+            line_2_columns: (484, 701),
+        },
+    ),
+];
+
+/// The prompt is scaled with its frame, as a 4:3 picture fitted inside it, and sits where the
+/// running original puts it in frames of four other sizes.
+#[test]
+fn the_prompt_in_frames_of_other_sizes_matches_the_original() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/r3/crafty");
+    let file = base.join("_sbm_template.sbm");
+    if !file.exists() {
+        eprintln!("skipped: {} is not on this machine", file.display());
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let mut images = Images::new();
+    images.add_project(&base);
+    let ppi = 200.0;
+    for (n, (upper, lower)) in SIZED_FRAMES.iter().enumerate() {
+        let mut page = pages.pages[0].page.clone();
+        let mut frames: Vec<(ItemId, f64)> = page
+            .items()
+            .iter()
+            .filter(|it| matches!(&it.kind, ItemKind::Photo { source } if source.is_empty()))
+            .map(|it| (it.id, it.placement.y))
+            .collect();
+        assert_eq!(frames.len(), 2, "crafty page 1 has two empty photo frames");
+        frames.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for ((id, _), sized) in frames.iter().zip([upper, lower]) {
+            let (x0, y0, x1, y1) = sized.frame;
+            page.move_to(*id, x0 / ppi, y0 / ppi).unwrap();
+            page.resize(*id, Size::new((x1 - x0) / ppi, (y1 - y0) / ppi)).unwrap();
+        }
+        let out = render_page(&mut gpu, &page, &mut images, ppi).unwrap();
+        save(&out, &format!("prompt-sizes-{n}"));
+        for sized in [upper, lower] {
+            let (a, top, b, base_1) = sized.line_1;
+            let below = sized.line_2_baseline + (sized.line_2_baseline - base_1) / 2;
+            let lines = prompt_lines(&out, a - 30, top - 15, b + 30, below);
+            eprintln!("frame {:?}: prompt lines {lines:?}", sized.frame);
+            let (l1, l2) = match lines.as_slice() {
+                [l1, l2] => (*l1, *l2),
+                other => panic!("two lines of prompt in {:?}, found {other:?}", sized.frame),
+            };
+            for (what, theirs, ours) in [
+                ("line 1 left", a, l1.0),
+                ("line 1 top", top, l1.1),
+                ("line 1 right", b, l1.2),
+                ("line 1 baseline", base_1, l1.3),
+                ("line 2 left", sized.line_2_columns.0, l2.0),
+                ("line 2 right", sized.line_2_columns.1, l2.2),
+            ] {
+                assert!(
+                    theirs.abs_diff(ours) <= 3,
+                    "{what} in {:?}: original {theirs}, ours {ours}",
+                    sized.frame
+                );
+            }
+            // The second line's baseline: the last ink row of "select a", which has no
+            // descenders (its first third).
+            let third = (l2.2 - l2.0) / 3;
+            let base_2 = prompt_lines(&out, l2.0, l2.1, l2.0 + third, l2.3 + 1)[0].3;
+            assert!(
+                base_2.abs_diff(sized.line_2_baseline) <= 3,
+                "line 2 baseline in {:?}: original {}, ours {base_2}",
+                sized.frame,
+                sized.line_2_baseline
+            );
+        }
     }
 }
