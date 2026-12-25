@@ -62,7 +62,7 @@ python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `c
 - **Both page-limit messages are one string pair (T10).** The title comes from the string "Cannot %s Page" and the
   text from "Scrapbook MAX! is limited to %d pages." (the string table's length prefix is 38, the exact length of that
   text, so nothing follows "pages."). Page > Duplicate at 250 pages gives the same box titled **"Cannot Duplicate
-  Page"**, same text. So the title's verb is the action: Add, Duplicate. Page > Import was not tried at the limit.
+  Page"**, same text. So the title's verb is the action: Add, Duplicate. Page > Import uses other messages (T24, below).
   The next string in the table, "This trial edition of Scrapbook MAX! is limited to %d pages. Please visit
   www.scrapbookmax.com to purchase the full version.", was not shown by either path.
 - **Save As PNG works.** Right-click an embellishment object: the menu is Properties, Cut, Copy, Delete, Align >,
@@ -71,13 +71,37 @@ python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `c
   PNG (8-bit RGBA, interlaced, 400x398 for an apple embellishment that shows about 290 px wide on screen at the
   default zoom). No "not available in this version" message, no watermark, no other prompt. So the limit text in the
   exe is dead, as the static search said.
+- **Opening a project of more than 250 pages (T24).** A project with 251 blank pages (R2's `s-blank.sbm` with its
+  `<Page>` copied, named Page 1 to Page 251), opened from the command line. After the pages load, a message box titled
+  **"Page Limit Reached"**, text **"This edition of Scrapbook MAX! is limited to 250 pages."** then on a second line
+  **"1 pages were not loaded."** (sic, "1 pages"), information icon, one OK. The project opens with the first 250
+  pages; the tab bar ends at "Page 250". So the load path keeps the first 250 `<Page>` elements and drops the rest. The
+  window title is `p251.sbm - Scrapbook MAX!`; nothing else is asked.
+- **Page > Import at 250 pages (T24).** The Import Page dialog ("Select Page(s)": projects on the left, their pages on
+  the right) opens with no check. Pick one page and press OK: a box titled **"Warning"**, text **"Warning the maximum
+  number of pages has been reached"** (no comma, no full stop), warning icon, one OK. After OK the dialog closes and a
+  second box follows, titled **"Notice"**, text **"An error occured when importing the page."** (sic, "occured"),
+  warning icon, one OK. No page is added; the tab bar still ends at "Page 250".
+- **Page > Import of 2 pages at 249 pages (T24).** Same "Warning ... maximum number of pages has been reached" box
+  first; then, instead of the error notice, a box titled **"Warning"**, text **"Warning, not all pages could be added
+  to your scrapbook."**, warning icon, one OK. The first chosen page was added as the last tab, named
+  **"Copy of My Scrapbook Page 1"** (the source project's name, a space, the page's name); the second was dropped. Undo
+  became enabled. So import adds pages one by one until 250, and the closing message says whether any got in.
+- So the page limit has four messages, one per path: Add and Duplicate ("Cannot %s Page"), load ("Page Limit Reached"),
+  and import (the "maximum number" warning, then "error occured" when none got in or "not all pages" when some did).
+  Screenshots: `context/screenshots/t24-load-251.png`, `t24-load-251-last-tab.png`, `t24-import-at-250.png` (the
+  dialog), `t24-import-ok.png` (the warning), `t24-import-error.png`, `t24-after-import.png`, `t24-import-2-at-249.png`,
+  `t24-import-partial.png`, `t24-after-partial.png` (git-ignored). Projects in `context/dumps/t24/`.
 - A new scrapbook defaults to the name "My Scrapbook" and asks "Confirm Overwrite" if one with that name exists. The
   welcome dialog's close button asks "Do you really want to close this program?".
 
 ## Not verified
 
-- Page > Import at 250 pages, and opening a project of more than 250 pages (the load-path message "This edition ...
-  %d pages were not loaded"): not tried; T10 checked only Add and Duplicate.
+- Load and import messages (T24): only one size each was tried (251 pages on load, so "1 pages"; 1 page at 250 and 2
+  at 249 on import). A project of 300 pages, or an import of pages with objects, was not tried. Whether the strings
+  for the import messages come from the string table or are hard-coded was not looked up in the exe. The page dropped
+  on load was not checked to be the last one by content (all 251 pages were blank; only the tab names show it).
+  Wine only, not Windows.
 - Whether the save runs through the same PNG path for text, photos or groups: only an embellishment was tried.
 - The PNG's size rule (400x398 against about 290 px on screen) was not explained; not compared with the object's
   stored size.
