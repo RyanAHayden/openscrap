@@ -83,3 +83,10 @@ _Said_: page renderer
 _On screen_: the page with its pictures, as the editor shows it
 _In code_: page_render, page_render::scene, page_render::Gpu, Editor::attach_gpu
 _Avoid_: canvas, compositor
+
+**Empty photo frame**:
+A template's photo slot with no photo chosen yet, shown as a light grey box with a prompt to pick a photo
+_Said_: empty frame
+_On screen_: Double-click to select a photo
+_In code_: EMPTY_FRAME, ItemKind::Photo with an empty source
+_Avoid_: placeholder, empty slot

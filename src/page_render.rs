@@ -27,6 +27,11 @@ use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
 /// blue-grey selected outline.
 pub const PLACEHOLDER: [u8; 4] = [214, 200, 176, 255];
 
+/// The fill of an empty photo frame (a template's photo slot with no file chosen yet): the
+/// original's light grey, read from its own page images (the crafty template's `_pgImage_0.jpg`
+/// shows 201,201,201 inside both frames).
+pub const EMPTY_FRAME: [u8; 4] = [201, 201, 201, 255];
+
 /// The longest side a picture is kept at, in pixels. Bigger photos are scaled down when read, to
 /// stay inside the GPU's image limits and memory; the page never shows more than this.
 pub const MAX_SIDE: u32 = 4096;
@@ -230,6 +235,11 @@ pub fn scene(page: &Page, images: &mut Images, pixels_per_inch: f64) -> Scene {
         match &item.kind {
             ItemKind::Paper { paper: Paper::Solid(c) } => {
                 s.fill(Fill::NonZero, t, color(*c), None, &KRect::new(0.0, 0.0, w, h));
+            }
+            ItemKind::Photo { source } if source.is_empty() => {
+                let [r, g, b, a] = EMPTY_FRAME;
+                let fill = Color::from_rgba8(r, g, b, a);
+                s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
             }
             ItemKind::Paper { paper: Paper::Image(source) }
             | ItemKind::Photo { source }
