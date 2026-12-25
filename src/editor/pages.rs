@@ -111,16 +111,18 @@ impl Editor {
         }
     }
 
-    /// An Undo or Redo put `restored` in place of `replaced` on page `index`. When that page is
-    /// not the one shown, the item it put back becomes the page's selection, shown when the page
-    /// is shown again, as the original does.
+    /// An Undo or Redo put `restored` in place of `replaced` on page `index`. The item it put
+    /// back becomes that page's selection, as the original does: selected at once on the page
+    /// shown (or a lone page), and when the page is shown again on any other page.
     pub(super) fn note_restored(&mut self, index: usize, restored: &Page, replaced: &Page) {
-        let Some(open) = self.project.as_mut() else { return };
-        if index == open.current {
-            return;
-        }
-        if let Some(state) = open.kept.get_mut(index) {
-            state.selected = restored_item(restored, replaced).or(state.selected);
+        let item = restored_item(restored, replaced);
+        match self.project.as_mut() {
+            Some(open) if index != open.current => {
+                if let Some(state) = open.kept.get_mut(index) {
+                    state.selected = item.or(state.selected);
+                }
+            }
+            _ => self.selected = item.or(self.selected),
         }
     }
 

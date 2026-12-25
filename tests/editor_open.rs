@@ -172,6 +172,101 @@ fn each_page_keeps_its_selection_and_a_redo_elsewhere_selects_its_item() {
     assert_eq!(ed.selected, Some(one), "the item the Redo moved is selected");
 }
 
+/// As the original does it (research/page-tabs.md, Selection across pages; checked on Windows in
+/// T33): a frame moved, the stage clicked so nothing is selected, Undo puts the frame back on the
+/// page shown and selects it; Redo after another deselect moves it again and selects it.
+#[test]
+fn undo_and_redo_on_the_page_shown_select_the_item_they_put_back() {
+    let (mut ed, _) = two_pages();
+    let first = ed.page.clone();
+    let id = first.items()[0].id;
+    let before = ed.page.clone();
+    ed.move_by(id, 1.0, 0.0);
+    ed.remember(before);
+    let moved = ed.page.clone();
+
+    ed.selected = None;
+    assert!(ed.undo());
+    assert_eq!(ed.page, first);
+    assert_eq!(ed.selected, Some(id), "the item the Undo put back is selected");
+
+    ed.selected = None;
+    assert!(ed.redo());
+    assert_eq!(ed.page, moved);
+    assert_eq!(ed.selected, Some(id), "the item the Redo moved is selected");
+}
+
+/// The same on a lone page, with no project open.
+#[test]
+fn undo_and_redo_on_a_lone_page_select_the_item_they_put_back() {
+    let mut page = Page::new(Size::new(8.0, 8.0));
+    let id =
+        page.add(ItemKind::Photo { source: "one.jpg".into() }, Placement::new(1.0, 1.0, 2.0, 2.0));
+    let mut ed = Editor::new(page, Extras::none());
+    let before = ed.page.clone();
+    ed.move_by(id, 1.0, 0.0);
+    ed.remember(before);
+    ed.selected = None;
+    assert!(ed.undo());
+    assert_eq!(ed.selected, Some(id), "the item the Undo put back is selected");
+    ed.selected = None;
+    assert!(ed.redo());
+    assert_eq!(ed.selected, Some(id), "the item the Redo moved is selected");
+}
+
+/// The same on screen, as T33 did it in the original: drag a frame, click the stage so nothing
+/// is selected, Ctrl+Z; click the stage again, Ctrl+Y.
+#[test]
+fn ctrl_z_and_ctrl_y_on_screen_select_the_item_they_put_back() {
+    let mut page = Page::new(Size::new(8.0, 8.0));
+    let id =
+        page.add(ItemKind::Photo { source: "one.jpg".into() }, Placement::new(1.0, 1.0, 2.0, 2.0));
+    let start = page.clone();
+    let ed = RefCell::new(Editor::new(page, Extras::none()));
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 560.0))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+    let click = |h: &mut egui_kittest::Harness<'_>, at: egui::Pos2| {
+        h.hover_at(at);
+        h.run();
+        h.drag_at(at);
+        h.run();
+        h.drop_at(at);
+        h.run();
+    };
+
+    // Drag the photo by one inch.
+    let (from, to, stage) = {
+        let e = ed.borrow();
+        (e.to_screen((2.0, 2.0)), e.to_screen((3.0, 2.0)), e.to_screen((6.0, 6.0)))
+    };
+    h.hover_at(from);
+    h.run();
+    h.drag_at(from);
+    h.run();
+    h.hover_at(to);
+    h.run();
+    h.drop_at(to);
+    h.run();
+    let moved = ed.borrow().page.clone();
+    assert_ne!(moved, start, "the drag moved the photo");
+
+    click(&mut h, stage);
+    assert_eq!(ed.borrow().selected, None, "a click on the empty page selects nothing");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    h.run();
+    assert_eq!(ed.borrow().page, start);
+    assert_eq!(ed.borrow().selected, Some(id), "Ctrl+Z selects the photo it put back");
+
+    click(&mut h, stage);
+    assert_eq!(ed.borrow().selected, None);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Y);
+    h.run();
+    assert_eq!(ed.borrow().page, moved);
+    assert_eq!(ed.borrow().selected, Some(id), "Ctrl+Y selects the photo it moved");
+}
+
 /// As the original does it (research/page-tabs.md, T22): Undo on Page 2 takes back a move made on
 /// Page 1 without switching pages; Redo puts it back; later edits on both pages undo in reverse
 /// order from either page.
