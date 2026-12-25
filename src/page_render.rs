@@ -11,8 +11,8 @@
 //!
 //! Text items are drawn here too, in their layer order among the pictures: parley lays the words
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
-//! inside its box; a caption is one line stretched to fill its box; ribbon text is one line
-//! centred in its box (not yet along its curve). An empty photo frame shows the original's prompt.
+//! inside its box; a caption is one line stretched to fill its box; ribbon text stands
+//! along its curve ([`ribbon_path`]), centred on it. An empty photo frame shows the original's prompt.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -341,7 +341,7 @@ fn draw_lines(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, bott
 /// Draw a text item over its w x h box (inches) placed by `t`: journal text wrapped inside the
 /// box from its top, only the lines whose baseline is inside the box (the original's page images
 /// show whole lines, the words that do not fit left out), a caption
-/// stretched to fill the box, ribbon text centred in it.
+/// stretched to fill the box, ribbon text along its curve.
 fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut TextLayouts) {
     if text.text.trim().is_empty() {
         return;
@@ -377,12 +377,113 @@ fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut
         }
         TextKind::Ribbon => {
             let l = tl.layout(&text.text, &text.font, points, false, None, None, Alignment::Start);
-            let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
-            let centre = Affine::translate((
-                (w - lw / POINTS_PER_INCH) / 2.0,
-                (h - lh / POINTS_PER_INCH) / 2.0,
+            let path = ribbon_path(&text.curve, w, h);
+            draw_on_path(s, t, &l, colour, &path);
+        }
+    }
+}
+
+/// How many straight pieces each piece of a ribbon curve between two control points is drawn
+/// with.
+const RIBBON_STEPS: usize = 32;
+
+/// A ribbon's curve in its item's frame (inches, 0..w and 0..h), as a line of many short
+/// straight pieces: the smooth curve through its control points (`curve`, fractions of the box;
+/// empty: the default arch from the bottom-left corner over the top middle to the bottom-right
+/// corner, as the original gives new ribbon text).
+pub fn ribbon_path(curve: &[(f64, f64)], w: f64, h: f64) -> Vec<(f64, f64)> {
+    let arch = [(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)];
+    let control: Vec<(f64, f64)> = if curve.len() >= 2 { curve.to_vec() } else { arch.to_vec() }
+        .into_iter()
+        .map(|(fx, fy)| (fx * w, fy * h))
+        .collect();
+    smooth_through(&control)
+}
+
+/// The smooth curve through these points (a Catmull-Rom spline, the original's smoothness 1),
+/// as a line of short straight pieces.
+fn smooth_through(p: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let n = p.len();
+    if n < 3 {
+        return p.to_vec();
+    }
+    // The direction the curve leaves each point in: along the line from the point before it to
+    // the point after it (at the ends, towards the next or from the last).
+    let tangent = |i: usize| {
+        let (a, b) = (p[i.saturating_sub(1)], p[(i + 1).min(n - 1)]);
+        let k = if i == 0 || i == n - 1 { 1.0 } else { 0.5 };
+        ((b.0 - a.0) * k, (b.1 - a.1) * k)
+    };
+    let mut out = vec![p[0]];
+    for i in 0..n - 1 {
+        let (p0, p1, m0, m1) = (p[i], p[i + 1], tangent(i), tangent(i + 1));
+        for step in 1..=RIBBON_STEPS {
+            let u = step as f64 / RIBBON_STEPS as f64;
+            let (u2, u3) = (u * u, u * u * u);
+            let h00 = 2.0 * u3 - 3.0 * u2 + 1.0;
+            let h10 = u3 - 2.0 * u2 + u;
+            let h01 = -2.0 * u3 + 3.0 * u2;
+            let h11 = u3 - u2;
+            out.push((
+                h00 * p0.0 + h10 * m0.0 + h01 * p1.0 + h11 * m1.0,
+                h00 * p0.1 + h10 * m0.1 + h01 * p1.1 + h11 * m1.1,
             ));
-            draw_layout(s, t * centre * to_inches, &l, colour);
+        }
+    }
+    out
+}
+
+/// The point at distance `d` along a line of straight pieces, and the angle of the piece it is on
+/// (radians). Before the start or past the end, the line goes on straight.
+fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
+    let mut left = d;
+    let pieces = path.len().saturating_sub(1);
+    for i in 0..pieces {
+        let (a, b) = (path[i], path[i + 1]);
+        let len = (b.0 - a.0).hypot(b.1 - a.1);
+        if len <= 0.0 {
+            continue;
+        }
+        if left <= len || i + 1 == pieces {
+            let f = left / len;
+            let at = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+            return (at, (b.1 - a.1).atan2(b.0 - a.0));
+        }
+        left -= len;
+    }
+    (path.first().copied().unwrap_or((0.0, 0.0)), 0.0)
+}
+
+/// Draw a one-line layout along a path in an item's frame (inches), placed on the page by `t`:
+/// each glyph stands on the path, turned with it where its middle is, and the words are centred
+/// along the path.
+fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, path: &[(f64, f64)]) {
+    let length: f64 =
+        path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
+    let start = (length - f64::from(layout.width()) / POINTS_PER_INCH) / 2.0;
+    let Some(line) = layout.lines().next() else { return };
+    let baseline = line.metrics().baseline;
+    for item in line.items() {
+        let PositionedLayoutItem::GlyphRun(run) = item else { continue };
+        let font_run = run.run();
+        let coords: Vec<i16> = font_run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+        for g in run.positioned_glyphs() {
+            let half = f64::from(g.advance) / 2.0;
+            let middle = start + (f64::from(g.x) + half) / POINTS_PER_INCH;
+            let (at, angle) = point_along(path, middle);
+            let place = t
+                * Affine::translate(at)
+                * Affine::rotate(angle)
+                * Affine::scale(1.0 / POINTS_PER_INCH);
+            s.draw_glyphs(font_run.font())
+                .font_size(font_run.font_size())
+                .transform(place)
+                .normalized_coords(&coords)
+                .brush(colour)
+                .draw(
+                    Fill::NonZero,
+                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline }),
+                );
         }
     }
 }

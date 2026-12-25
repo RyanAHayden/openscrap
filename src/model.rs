@@ -133,6 +133,10 @@ pub struct TextItem {
     pub colour: Rgba,
     /// Caption, journal text or ribbon text.
     pub kind: TextKind,
+    /// Ribbon text's curve: its control points, as fractions of the box's width and height
+    /// (0,0 the top-left corner). Empty: the default arch, from the bottom-left corner over the
+    /// top middle to the bottom-right corner. Other kinds of text leave it empty.
+    pub curve: Vec<(f64, f64)>,
 }
 
 impl TextItem {
@@ -144,6 +148,7 @@ impl TextItem {
             point_size,
             colour: Rgba::BLACK,
             kind: TextKind::Journal,
+            curve: Vec::new(),
         }
     }
 

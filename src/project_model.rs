@@ -372,7 +372,10 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&j.rectangle.points, dpi)))
         }
         ObjectBody::RibbonText(r) => {
-            let kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
+            let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
+            if let ItemKind::Text(t) = &mut kind {
+                t.curve = curve_in_box(&r.curve.points);
+            }
             Some((kind, bounds_placement(&r.curve.points, dpi)))
         }
         ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
@@ -386,7 +389,21 @@ fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> 
         point_size: font.height.abs() / dpi * POINTS_PER_INCH,
         colour: fill.color_one.rgba().unwrap_or(Rgba::BLACK),
         kind,
+        curve: Vec::new(),
     })
+}
+
+/// A ribbon curve's control points as fractions of their bounds (a flat side counts as 0.5).
+fn curve_in_box(points: &[Point]) -> Vec<(f64, f64)> {
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in points {
+        x0 = x0.min(p.x);
+        y0 = y0.min(p.y);
+        x1 = x1.max(p.x);
+        y1 = y1.max(p.y);
+    }
+    let frac = |v: f64, lo: f64, hi: f64| if hi - lo > 1e-9 { (v - lo) / (hi - lo) } else { 0.5 };
+    points.iter().map(|p| (frac(p.x, x0, x1), frac(p.y, y0, y1))).collect()
 }
 
 /// A caption's box: the ends of its top line, then of its bottom line.
