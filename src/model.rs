@@ -172,7 +172,13 @@ impl Page {
         self.items.iter().find(|i| i.id == id)
     }
 
-    pub fn get_mut(&mut self, id: ItemId) -> Option<&mut Item> {
+    /// What the item shows, to change it (a text box's words, a photo's file).
+    /// Its id and placement change only through the page's ops.
+    pub fn kind_mut(&mut self, id: ItemId) -> Option<&mut ItemKind> {
+        self.get_mut(id).map(|i| &mut i.kind)
+    }
+
+    fn get_mut(&mut self, id: ItemId) -> Option<&mut Item> {
         self.items.iter_mut().find(|i| i.id == id)
     }
 

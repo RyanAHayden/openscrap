@@ -140,6 +140,20 @@ fn resize_and_rotate() {
 }
 
 #[test]
+fn kind_mut_edits_text_without_touching_layers() {
+    let (mut page, photo, mat, title) = page_with_three();
+    if let Some(ItemKind::Text(t)) = page.kind_mut(title) {
+        t.text = "Summer 2026".into();
+    }
+    match &page.get(title).unwrap().kind {
+        ItemKind::Text(t) => assert_eq!(t.text, "Summer 2026"),
+        other => panic!("not text: {other:?}"),
+    }
+    assert_eq!(page.ids(), vec![photo, mat, title]);
+    assert!(page.kind_mut(ItemId(999)).is_none());
+}
+
+#[test]
 fn add_normalises_rotation() {
     let mut page = Page::new(Size::new(12.0, 12.0));
     let id = page.add(

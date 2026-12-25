@@ -13,7 +13,12 @@
   - Moving off the page is allowed (items can bleed past the edge).
 - `tests/model.rs`: 12 tests, covering reorder (one step, to front/back, exact layer, ends, unknown id) and
   move (to, by, off the page, unknown id), plus add/remove, resize and rotate.
-- `cargo test --workspace` passes.
+- `cargo test --workspace` passes (13 model tests).
+- Spec review found that a public `get_mut` let callers change an item's id (breaking unique ids) or set
+  rotation without normalising it. Fixed: `get_mut` is private now; `kind_mut` edits only what an item shows.
+- The review also flagged extras beyond "add/remove/reorder/move": `resize` and `rotate_*`, text font and
+  colour, `Rgba`. Kept: the brief gives items a size and rotation, and text and solid papers need them.
+- A NaN or infinite position or rotation is not rejected yet.
 
 ## Not verified
 
