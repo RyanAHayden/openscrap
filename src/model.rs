@@ -1,0 +1,278 @@
+//! The page model: a scrapbook page and the items laid out on it.
+//!
+//! Pure data, no GUI. A [`Page`] has a size, a background paper and a stack of
+//! items (photos, papers, embellishments, text). Each item is one layer: the
+//! stack's order is the z-order, the first item at the bottom and the last on top.
+//!
+//! Lengths are in inches, as the original sizes its pages (12 x 12, 8.5 x 11).
+//! Positions are the item's top-left corner, measured from the page's top-left
+//! corner; rotation is in degrees, clockwise, about the item's centre.
+
+use std::fmt;
+
+/// A page's or item's width and height, in inches.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Size {
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Size {
+    pub const fn new(width: f64, height: f64) -> Self {
+        Self { width, height }
+    }
+}
+
+/// Where an item sits on the page: top-left corner, size and rotation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Placement {
+    /// Left edge, in inches from the page's left edge.
+    pub x: f64,
+    /// Top edge, in inches from the page's top edge.
+    pub y: f64,
+    pub size: Size,
+    /// Degrees clockwise about the item's centre, kept in `0.0..360.0`.
+    pub rotation: f64,
+}
+
+impl Placement {
+    pub const fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self { x, y, size: Size::new(width, height), rotation: 0.0 }
+    }
+
+    /// The same placement, turned to `degrees` (normalised to `0.0..360.0`).
+    pub fn rotated(mut self, degrees: f64) -> Self {
+        self.rotation = normalise_degrees(degrees);
+        self
+    }
+}
+
+fn normalise_degrees(degrees: f64) -> f64 {
+    let d = degrees.rem_euclid(360.0);
+    // rem_euclid can round up to exactly 360.0 for tiny negative inputs.
+    if d >= 360.0 { 0.0 } else { d }
+}
+
+/// A colour as red, green, blue and alpha, 0-255 each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rgba {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+impl Rgba {
+    pub const BLACK: Rgba = Rgba { r: 0, g: 0, b: 0, a: 255 };
+    pub const WHITE: Rgba = Rgba { r: 255, g: 255, b: 255, a: 255 };
+}
+
+/// A paper: an image from the user's install (or their own), or a plain colour.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Paper {
+    /// A plain colour fill.
+    Solid(Rgba),
+    /// An image, named by its path (in the user's install or their own files).
+    Image(String),
+}
+
+/// What an item is, and what it shows.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ItemKind {
+    /// A photo, named by its image file's path.
+    Photo { source: String },
+    /// A piece of paper laid on the page (a mat, a strip).
+    Paper { paper: Paper },
+    /// An embellishment, named by its image file's path.
+    Embellishment { source: String },
+    /// A text box.
+    Text(TextItem),
+}
+
+/// A text box's words and how they look.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextItem {
+    pub text: String,
+    /// Font family name.
+    pub font: String,
+    /// Font size, in points.
+    pub point_size: f64,
+    pub colour: Rgba,
+}
+
+impl TextItem {
+    pub fn new(text: impl Into<String>, font: impl Into<String>, point_size: f64) -> Self {
+        Self { text: text.into(), font: font.into(), point_size, colour: Rgba::BLACK }
+    }
+}
+
+/// An item's id: unique on its page, never reused once removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ItemId(pub u64);
+
+/// One item on a page: one layer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub id: ItemId,
+    pub kind: ItemKind,
+    pub placement: Placement,
+}
+
+/// What can go wrong when changing a page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelError {
+    /// No item on the page has this id.
+    NoSuchItem(ItemId),
+}
+
+impl fmt::Display for ModelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ModelError::NoSuchItem(id) => write!(f, "no item {} on this page", id.0),
+        }
+    }
+}
+
+impl std::error::Error for ModelError {}
+
+/// A scrapbook page: size, background paper and its items, bottom to top.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Page {
+    pub size: Size,
+    pub background: Paper,
+    items: Vec<Item>,
+    next_id: u64,
+}
+
+impl Page {
+    /// An empty page of this size, on plain white.
+    pub fn new(size: Size) -> Self {
+        Self { size, background: Paper::Solid(Rgba::WHITE), items: Vec::new(), next_id: 1 }
+    }
+
+    /// The items, bottom layer first.
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+
+    /// The item ids, bottom layer first.
+    pub fn ids(&self) -> Vec<ItemId> {
+        self.items.iter().map(|i| i.id).collect()
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    pub fn get(&self, id: ItemId) -> Option<&Item> {
+        self.items.iter().find(|i| i.id == id)
+    }
+
+    pub fn get_mut(&mut self, id: ItemId) -> Option<&mut Item> {
+        self.items.iter_mut().find(|i| i.id == id)
+    }
+
+    /// The item's layer: 0 is the bottom.
+    pub fn z_index(&self, id: ItemId) -> Option<usize> {
+        self.items.iter().position(|i| i.id == id)
+    }
+
+    fn index(&self, id: ItemId) -> Result<usize, ModelError> {
+        self.z_index(id).ok_or(ModelError::NoSuchItem(id))
+    }
+
+    fn item_mut(&mut self, id: ItemId) -> Result<&mut Item, ModelError> {
+        self.get_mut(id).ok_or(ModelError::NoSuchItem(id))
+    }
+
+    /// Adds an item on top of the others and returns its new id.
+    pub fn add(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
+        let id = ItemId(self.next_id);
+        self.next_id += 1;
+        let placement = placement.rotated(placement.rotation);
+        self.items.push(Item { id, kind, placement });
+        id
+    }
+
+    /// Takes the item off the page and gives it back.
+    pub fn remove(&mut self, id: ItemId) -> Result<Item, ModelError> {
+        let at = self.index(id)?;
+        Ok(self.items.remove(at))
+    }
+
+    /// Puts the item at this layer (0 is the bottom; past the top means the top).
+    pub fn set_z_index(&mut self, id: ItemId, z: usize) -> Result<(), ModelError> {
+        let at = self.index(id)?;
+        let item = self.items.remove(at);
+        let z = z.min(self.items.len());
+        self.items.insert(z, item);
+        Ok(())
+    }
+
+    /// Moves the item up one layer. Already on top: no change.
+    pub fn bring_forward(&mut self, id: ItemId) -> Result<(), ModelError> {
+        let at = self.index(id)?;
+        if at + 1 < self.items.len() {
+            self.items.swap(at, at + 1);
+        }
+        Ok(())
+    }
+
+    /// Moves the item down one layer. Already at the bottom: no change.
+    pub fn send_backward(&mut self, id: ItemId) -> Result<(), ModelError> {
+        let at = self.index(id)?;
+        if at > 0 {
+            self.items.swap(at, at - 1);
+        }
+        Ok(())
+    }
+
+    /// Puts the item above all the others.
+    pub fn bring_to_front(&mut self, id: ItemId) -> Result<(), ModelError> {
+        self.set_z_index(id, usize::MAX)
+    }
+
+    /// Puts the item below all the others.
+    pub fn send_to_back(&mut self, id: ItemId) -> Result<(), ModelError> {
+        self.set_z_index(id, 0)
+    }
+
+    /// Puts the item's top-left corner at (x, y).
+    pub fn move_to(&mut self, id: ItemId, x: f64, y: f64) -> Result<(), ModelError> {
+        let p = &mut self.item_mut(id)?.placement;
+        p.x = x;
+        p.y = y;
+        Ok(())
+    }
+
+    /// Shifts the item by (dx, dy).
+    pub fn move_by(&mut self, id: ItemId, dx: f64, dy: f64) -> Result<(), ModelError> {
+        let p = &mut self.item_mut(id)?.placement;
+        p.x += dx;
+        p.y += dy;
+        Ok(())
+    }
+
+    /// Gives the item a new size; its top-left corner stays put.
+    pub fn resize(&mut self, id: ItemId, size: Size) -> Result<(), ModelError> {
+        self.item_mut(id)?.placement.size = size;
+        Ok(())
+    }
+
+    /// Turns the item to `degrees` clockwise (normalised to `0.0..360.0`).
+    pub fn rotate_to(&mut self, id: ItemId, degrees: f64) -> Result<(), ModelError> {
+        self.item_mut(id)?.placement.rotation = normalise_degrees(degrees);
+        Ok(())
+    }
+
+    /// Turns the item by `degrees` more, clockwise.
+    pub fn rotate_by(&mut self, id: ItemId, degrees: f64) -> Result<(), ModelError> {
+        let p = &mut self.item_mut(id)?.placement;
+        p.rotation = normalise_degrees(p.rotation + degrees);
+        Ok(())
+    }
+}

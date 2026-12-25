@@ -1,5 +1,7 @@
 //! openscrap: a Rust remake of Scrapbook MAX! 2.
 
+pub mod model;
+
 /// The program's name, as shown to the user.
 pub const NAME: &str = "openscrap";
 
