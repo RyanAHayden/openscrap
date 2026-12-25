@@ -152,6 +152,10 @@ const BLANK: &str = r#"<DocumentData>
 <TemplateName>C:\Templates\Blank.sm2t</TemplateName>
 <tags/>
 </ProjectInfo>
+<PublishLocations>
+<Location Type="0" Path="C:\Users\Someone\Pictures"/>
+</PublishLocations>
+<MasterPipelineSettings MiterLimit="4" StrokeWidth="1"/>
 <Page Name="Page 1" Width="1600" Height="1600" Thumbnail="">
 <PageSizeData>
 <Height>8.000000</Height>
