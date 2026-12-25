@@ -106,6 +106,85 @@ fn a_paper_scrap_repeats_its_picture_at_its_own_pixel_size() {
     assert_eq!(once, 1, "embellishment: stretched once");
 }
 
+/// One of T28's hand-made projects as the original showed it (in the git-ignored `context/`):
+/// the page rendered by openscrap at the original's 64% zoom, and the original's window cropped to
+/// the page. `None` (skipped) where the files or a GPU are missing.
+fn t28_page(name: &str, shot: &str) -> Option<(RgbaImage, image::RgbImage)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let project = root.join("context/dumps/t28").join(name);
+    let file = project.join(format!("{name}.sbm"));
+    let shot = root.join("context/screenshots/t28").join(shot);
+    if !file.exists() || !shot.exists() {
+        eprintln!("skipped: T28's project or screenshot is not on this machine");
+        return None;
+    }
+    let mut gpu = gpu()?;
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let loaded = &pages.pages[0];
+    let mut images = Images::new();
+    images.add_project(&project);
+    let out = render_page(&mut gpu, &loaded.page, &mut images, loaded.dpi() * 0.64).unwrap();
+    let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("page-render-shots");
+    std::fs::create_dir_all(&shots).unwrap();
+    out.save(shots.join(format!("tiles-{name}.png"))).unwrap();
+    Some((out, image::open(&shot).unwrap().to_rgb8()))
+}
+
+/// The mean colour difference (0 to 255) between ours, moved `shift` pixels right, and the
+/// original's, over the pixels of `region` (screen pixels at 64%) that `inside` keeps.
+fn mean_difference(
+    ours: &RgbaImage,
+    theirs: &image::RgbImage,
+    region: (u32, u32, u32, u32),
+    shift: u32,
+    inside: impl Fn(u32, u32) -> bool,
+) -> f64 {
+    let (x0, y0, x1, y1) = region;
+    let (mut sum, mut n) = (0u64, 0u64);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            if !inside(x, y) {
+                continue;
+            }
+            let o = ours.get_pixel(x + shift, y).0;
+            let t = theirs.get_pixel(x, y).0;
+            sum += (0..3).map(|i| u64::from(o[i].abs_diff(t[i]))).sum::<u64>();
+            n += 3;
+        }
+    }
+    sum as f64 / n as f64
+}
+
+/// T28: a brick paper scrap turned 30 degrees clockwise (`t28-check`), and the same brick under
+/// a flipped arrow shape (`t28-extra`), in the running original at 64% zoom. Ours tiles both
+/// as the original does: the tiles turn with the scrap and start at its corner, and a flipped
+/// scrap's tiles are mirrored in its frame. Moving ours by half a brick (32 screen pixels at
+/// 64%) makes it differ far more, so the match is not luck.
+#[test]
+fn turned_and_flipped_paper_scraps_tile_as_in_the_original() {
+    // The turned scrap's centre at 64%, and a circle well inside it.
+    let Some((ours, theirs)) = t28_page("t28-check", "01-page.png") else { return };
+    let (cx, cy) = (450.0 * 0.64, 450.0 * 0.64);
+    let in_turned = |x: u32, y: u32| (f64::from(x) - cx).hypot(f64::from(y) - cy) < 140.0;
+    let region = (100, 100, 480, 480);
+    let same = mean_difference(&ours, &theirs, region, 0, in_turned);
+    let moved = mean_difference(&ours, &theirs, region, 32, in_turned);
+    eprintln!("turned scrap: {same:.1} as drawn, {moved:.1} moved half a brick");
+    assert!(same < 20.0, "turned scrap differs from the original by {same:.1}");
+    assert!(moved > same * 2.0, "half a brick off ({moved:.1}) should differ more than {same:.1}");
+
+    // The flipped scrap: 150..750 x 150..600 page pixels; its arrow's shaft, kept by the shape.
+    let Some((ours, theirs)) = t28_page("t28-extra", "02-page.png") else { return };
+    let region = (300, 205, 470, 250);
+    let same = mean_difference(&ours, &theirs, region, 0, |_, _| true);
+    let moved = mean_difference(&ours, &theirs, region, 32, |_, _| true);
+    eprintln!("flipped scrap: {same:.1} as drawn, {moved:.1} moved half a brick");
+    assert!(same < 20.0, "flipped scrap differs from the original by {same:.1}");
+    assert!(moved > same * 2.0, "half a brick off ({moved:.1}) should differ more than {same:.1}");
+}
+
 #[test]
 fn a_turned_paper_scrap_tiles_from_its_own_corner() {
     let Some(mut gpu) = gpu() else { return };

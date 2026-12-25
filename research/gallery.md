@@ -64,7 +64,19 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
   `draw_with_look` in `src/page_render.rs`): the masks are turned into grey by brightness times opacity, stretched over
   the frame, and used as luminance masks. On T18's `5-flipxy` save (both flips, inverted arrow shape, one eraser stroke)
   ours keeps and cuts the photo where the original's 145% screenshot (`15-crop.png`) does at 99.6% of the pixels
-  (`tests/page_render_masks.rs`). Paper scraps and embellishments get the same look.
+  (`tests/page_render_masks.rs`). Paper scraps get the same look.
+- **Paper scraps and embellishments in the original (T28, T31):** two hand-made projects opened in the original at 64%
+  (`context/dumps/t28/`, screenshots `context/screenshots/t28/`, git-ignored).
+  - A shaped paper scrap (Objects > `photoshape-apple`) is cut to the shape, the bricks tiled level inside it.
+  - An embellishment is **never cut by a shape**: one saved with `ApplyShape="1"` (plain or inverted) is drawn whole,
+    as Embellishment Properties has no Custom shape. openscrap now draws embellishments without their shape too,
+    and keeps the shape in the page model so saving writes it back.
+  - An embellishment's eraser and Flip Horizontal are drawn, as on a photo.
+  - A flipped paper scrap mirrors its tiles in its frame, and its shape is not mirrored (as on a photo).
+  - A paper scrap turned 30 degrees tiles from its own corner, the tiles turned with it (B3's guess was right).
+  - openscrap matches each of these: mean colour difference 2.3 (turned) and 2.7 (flipped) of 255 against 50 and 32
+    when moved half a brick; the shaped scrap and both embellishments are drawn and cut alike at 99.4% or more of
+    their pixels (`tests/page_render_tiles.rs`, `tests/page_render_masks.rs`).
 
 ## Object types
 
@@ -84,9 +96,8 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
 
 - Whether brightness, red or alpha of an RGB shape file is used: only white, black and grey masks were tried (T7).
 - The exact grey-to-alpha curve (linear or not): judged by eye from the dialog preview, not measured.
-- Shapes on embellishments: T7 tried a paper scrap, T18 a photo; no embellishment yet.
-- openscrap's shape rendering (F26) was compared with one save of the original (a photo); a shaped paper scrap or
-  embellishment was not compared, and neither was the grey-to-alpha curve (ours is linear in the mask's brightness).
+- The grey-to-alpha curve of openscrap's shape rendering (ours is linear in the mask's brightness) was not measured
+  against the original; the shapes compared (T18, T31) are white and black with soft edges only.
 - Gallery sort order: the reader sorts sets and pictures by name ignoring case; the order the original's gallery
   shows was not checked. `_sbmax.jpg` as the folder icon is still inferred from its name and size.
 - Object types 0, 4 and 5, if they exist, were not seen.

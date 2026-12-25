@@ -48,7 +48,7 @@ pub use ribbon::*;
 pub use text::*;
 
 use frames::draw_prompt;
-use pictures::{draw_picture, draw_tiled, draw_with_look};
+use pictures::{draw_picture, draw_tiled, draw_with_look, embellishment_look};
 use text::draw_text;
 
 /// Points per inch: text sizes are in points.
@@ -122,9 +122,16 @@ pub fn scene_with(
                     draw_tiled(s, t, w, h, pic.as_ref())
                 });
             }
-            ItemKind::Photo { source } | ItemKind::Embellishment { source } => {
+            ItemKind::Photo { source } => {
                 let pic = images.get(source);
                 draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
+                    draw_picture(s, t, w, h, pic.as_ref())
+                });
+            }
+            ItemKind::Embellishment { source } => {
+                let pic = images.get(source);
+                let look = embellishment_look(&item.look);
+                draw_with_look(&mut s, t, w, h, &look, images, |s, t| {
                     draw_picture(s, t, w, h, pic.as_ref())
                 });
             }

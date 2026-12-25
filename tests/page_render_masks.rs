@@ -256,3 +256,86 @@ fn t18s_flipped_photo_is_kept_and_cut_where_the_original_keeps_and_cuts_it() {
     assert!(kept > 20_000 && cut > 20_000, "the original both keeps and cuts: {kept}, {cut}");
     assert!(share > 0.95, "ours keeps and cuts where the original does at only {share:.3}");
 }
+
+/// T31: the original never cuts an embellishment by a shape (Embellishment Properties has no
+/// Custom shape, and one saved with a shape is drawn whole), but it does mirror and erase one.
+#[test]
+fn an_embellishment_is_flipped_and_erased_but_never_shaped() {
+    let Some(mut gpu) = gpu() else { return };
+    let files = Files::new("embellishment");
+    let draw = |gpu: &mut Gpu, look: PictureLook, name: &str| {
+        let mut page = Page::new(Size::new(4.0, 2.0));
+        let [r, g, b] = BACKGROUND;
+        page.background = Paper::Solid(Rgba { r, g, b, a: 255 });
+        let id = page.add(
+            ItemKind::Embellishment { source: files.path("photo.png") },
+            Placement::new(0.0, 0.0, 4.0, 2.0),
+        );
+        page.set_look(id, look).unwrap();
+        let out = render_page(gpu, &page, &mut Images::new(), 20.0).unwrap();
+        out.save(shots().join(format!("masks-{name}.png"))).unwrap();
+        out
+    };
+    let g = BACKGROUND;
+    let look = PictureLook { shape: files.mask("left.png", false), ..PictureLook::default() };
+    let out = draw(&mut gpu, look, "embellishment-shape");
+    assert_quarters(&out, [RED, GREEN, BLUE, YELLOW], "embellishment with a shape");
+    let look = PictureLook {
+        flip_x: true,
+        shape: files.mask("left.png", true),
+        eraser: files.mask("top.png", false),
+        ..PictureLook::default()
+    };
+    let out = draw(&mut gpu, look, "embellishment-flip-eraser");
+    assert_quarters(&out, [GREEN, RED, g, g], "flipped, erased embellishment");
+}
+
+/// T31's hand-made project in the running original at 64% zoom (`context/dumps/t28/t28-check`,
+/// screenshot `context/screenshots/t28/01-page.png`; skipped where they are missing): a brick
+/// paper scrap under Objects > `photoshape-apple`, a photo used as an embellishment under the
+/// same shape, and Crafty Charm 012 under it inverted. The original cuts the paper scrap to the
+/// apple and draws both embellishments whole; so does ours.
+#[test]
+fn a_shaped_paper_scrap_and_shaped_embellishments_look_as_in_the_original() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let project = root.join("context/dumps/t28/t28-check");
+    let file = project.join("t28-check.sbm");
+    let shot = root.join("context/screenshots/t28/01-page.png");
+    if !file.exists() || !shot.exists() {
+        eprintln!("skipped: T31's project or screenshot is not on this machine");
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let loaded = &pages.pages[0];
+    let shaped = loaded.page.items().iter().filter(|it| it.look.shape.is_some()).count();
+    assert_eq!(shaped, 3, "the scrap and both embellishments keep their shape in the model");
+    let mut images = Images::new();
+    images.add_project(&project);
+    let out = render_page(&mut gpu, &loaded.page, &mut images, loaded.dpi() * 0.64).unwrap();
+    out.save(shots().join("masks-t31-shaped.png")).unwrap();
+    let theirs = image::open(&shot).unwrap().to_rgb8();
+    // Each object's box in page pixels, at 64%: the shaped scrap, the photo, Crafty Charm 012.
+    let boxes = [(900, 150, 1450, 650), (150, 1000, 600, 1300), (900, 950, 1300, 1340)];
+    for (x0, y0, x1, y1) in boxes {
+        let s = |v: u32| v * 64 / 100;
+        let (mut same, mut n) = (0u32, 0u32);
+        for y in s(y0)..s(y1) {
+            for x in s(x0)..s(x1) {
+                let o = out.get_pixel(x, y).0;
+                let t = theirs.get_pixel(x, y).0;
+                // Page white or not: the shape's cut shows the white page.
+                let white = |p: [u8; 3]| p.iter().all(|&c| c > 235);
+                n += 1;
+                if white([o[0], o[1], o[2]]) == white(t) {
+                    same += 1;
+                }
+            }
+        }
+        let share = f64::from(same) / f64::from(n);
+        eprintln!("box {x0},{y0}: drawn and cut alike at {share:.3} of {n} pixels");
+        assert!(share > 0.97, "box {x0},{y0}: drawn and cut alike at only {share:.3}");
+    }
+}
