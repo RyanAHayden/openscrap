@@ -62,3 +62,10 @@ _Said_: handle
 _On screen_: the small squares and the circle round the selected item
 _In code_: editor::Handle, Editor::handles, Editor::handle_at
 _Avoid_: grip, knob
+
+**Page tabs**:
+One tab per page of the open project, named as the project names it; click one to show that page.
+_Said_: page tabs
+_On screen_: Page 1, Page 2 (the tabs above the page)
+_In code_: Editor::page_tabs, Editor::show_page, Editor::next_page, Editor::previous_page
+_Avoid_: page switcher
