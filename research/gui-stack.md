@@ -40,6 +40,13 @@ Two more prototypes, run on 2026-12-25 on the same machine (AMD RX 9070 XT, Mesa
   text item), one vello renderer for it, drawn into a wgpu texture that egui shows, and the same model
   exported to PNG, JPEG and PDF. A scripted egui_kittest session drives it headless. `cargo run --release`
   prints PASS/FAIL per check and writes `shots/*.png`, `export.png`, `export.jpg`, `export.pdf`.
+  `cargo run --release -- window` opens the same editor in a real window and prints the page state after
+  each change.
+- `research/gui-stack/vpointer/`: a virtual mouse for wlroots compositors and the script that drives the
+  window (`drive-editor.txt`), with the headless sway config (`sway-headless.conf`). How to run it:
+  start `WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c sway-headless.conf` with `WAYLAND_DISPLAY`
+  unset, then run `proto-editor window` with `WAYLAND_DISPLAY` set to the new socket, then
+  `vpointer 800 600 < drive-editor.txt`.
 - `research/gui-stack/slint-gpu/`: the R5 slint page (plus a rotated text) in a real window with each
   GPU renderer, read back with `Window::take_snapshot`. It ran inside a private headless sway
   (`WLR_BACKENDS=headless sway -c <config>`, its own `wayland-N` socket), so no window opened on the desktop.
@@ -48,6 +55,7 @@ Two more prototypes, run on 2026-12-25 on the same machine (AMD RX 9070 XT, Mesa
 |---|---|---|
 | egui shows a vello texture | **yes**. egui 0.38.1 and vello 0.12.1 both use wgpu 30.0.2, so one device serves both: vello renders into an `Rgba8Unorm` storage texture, egui gets it through `egui_wgpu::Renderer::register_native_texture`. Screen pixels equal a readback of the same texture (mean diff 0.000 of 255). Catch: register the plain `Rgba8Unorm` view. An `Rgba8UnormSrgb` view darkens the page (paper 240,235,220 shows as 222,212,182; mean diff 28.4) | `editor/shots/0-initial.png`; `PAGE_VIEW=srgb cargo run --release` shows the failure |
 | Interaction | **yes**. Drag the photo body (moves to the pixel), drag the rotate handle (60.02 deg, asked for 60), drag the corner handle of the rotated photo (200x140 in its own frame), click empty paper (deselects), click near a corner of the rotated photo outside its unrotated box (selects it), drag, rotate (20.00 deg) and resize the text (font 22 to 28.6). Hit-testing and handles use the item's rotated frame. Undo: 6 steps recorded, 3 undone with Ctrl+Z and 3 with the Undo button. The page then equals the start, and the frame matches the first one (mean diff 0.065) | `editor/shots/1-moved.png` to `5-undone.png` |
+| Interaction in a real window | **yes**. `proto-editor window` opens the same editor in an eframe window (wgpu, surface `Bgra8Unorm`) inside the headless sway. `research/gui-stack/vpointer/` is a virtual mouse (the wlroots `zwlr_virtual_pointer_v1` protocol) that plays `drive-editor.txt` through the compositor's real input path. Results: photo moved to (190,120), rotated to 59.89 deg (the handle was dragged to whole pixels), resized to 201.0x139.7, deselected by a click on paper, and selected again by a click outside its unrotated box. Three clicks on Undo, and then Ctrl+Z typed with `wtype`, each brought back the start page. Paper colour on screen is exact (240,235,220), so the Unorm view is right on a real surface too | `editor/shots/window-edited.png`, `editor/shots/window-undone.png` |
 | Rotated text | **yes**, three ways. vello draws parley 0.12 glyph runs (Noto Sans, two centred lines, -12 deg, then 20 deg) cleanly. egui's own `TextShape::with_angle` draws rotated text in the side panel. slint's GPU renderers rotate a `Text` too (below) | `editor/shots/4-text-edited.png`, `slint-gpu/out-*.png` |
 | PDF export | **yes**, with krilla 0.8.2. It uses the same model and the same parley layout, with the glyph ids and positions handed to krilla. The PDF is vector, with the photo as an image and real text: Noto Sans is embedded as a subset with a ToUnicode map (`pdffonts`). poppler at 72 dpi matches `export.png` within a mean diff of 1.5 of 255 | `editor/export.pdf`, `editor/shots/pdf-216dpi.png` |
 | PNG and JPEG export | **yes**. A readback of the vello texture, then the `image` crate | `editor/export.png`, `editor/export.jpg` |
@@ -109,10 +117,11 @@ as source; check before choosing it.
 R5's gaps that T4 closed: interaction, egui showing a vello texture, rotated text, PDF/JPEG export,
 large-page speed, and slint's GPU renderers (see "The checks R5 skipped"). Still not tested:
 
-- Interaction with a real mouse in a real window. The egui session is synthetic pointer and key events
-  (egui_kittest), headless. It shows the logic, not the feel (latency, cursor shapes, touchpads, HiDPI scale).
-- egui with vello inside an eframe window that presents to a surface. Only the offscreen egui_wgpu
-  renderer was used. The surface format eframe picks may need the colour check again (Unorm vs sRGB view).
+- The feel of the editor with a physical mouse or touchpad: latency, cursor shapes, HiDPI scale above 1.
+  The real-window run used a virtual mouse in a headless sway at scale 1, and nobody looked at it live.
+- Keyboard: `wtype` sends Ctrl+Z only after an 800 ms pause. Without the pause the keys come before winit has
+  set up the new keyboard and are lost. That is a quirk of a keyboard that only just appeared (headless
+  sway has no input devices), not an egui finding.
 - Interaction in iced or slint. Only egui, the pick, was driven.
 - Text: one font (Noto Sans), Latin only, no wrapping width, no editing or caret. Right-to-left, emoji,
   the original's bundled fonts and parley's text editing were not tried.

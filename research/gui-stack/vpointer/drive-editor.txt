@@ -1,0 +1,44 @@
+# Drives `proto-editor window` in an 800x600 headless sway. The window fills the output and the canvas
+# sits at its top-left (eframe's root Ui has no margin), so output pixels = page coordinates.
+# 1. drag the photo body: page (150,140) -> (190,120)
+move 150 140
+sleep 200
+down
+move 158 136
+move 166 132
+move 174 128
+move 182 124
+move 190 120
+up
+sleep 300
+# 2. drag the rotate handle, page (190,48), to page (290,62): direction about -30 deg from +x -> ~60 deg
+move 190 48
+sleep 200
+down
+move 220 44
+move 250 48
+move 275 55
+move 290 62
+up
+sleep 300
+# 3. drag the corner handle of the rotated photo (angle 59.89 deg from step 2): local (80,50) is page
+#    (187,214); drag to local (100,70), page (180,242) -> size about 200x140
+move 187 214
+sleep 200
+down
+move 185 220
+move 183 228
+move 181 236
+move 180 242
+up
+sleep 300
+# 4. click empty paper: deselects
+move 10 10
+down
+up
+sleep 300
+# 5. click local (-95,-65) of the rotated photo, page (199,5), outside its unrotated box: selects it
+move 199 5
+down
+up
+sleep 300

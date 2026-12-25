@@ -522,13 +522,8 @@ fn save(h: &mut egui_kittest::Harness<'_>, name: &str) -> image::RgbaImage {
     img
 }
 
-fn main() {
-    std::fs::create_dir_all("shots").unwrap();
-    // One wgpu device for egui and vello.
-    let rs = egui_kittest::wgpu::create_render_state(
-        egui_kittest::wgpu::default_wgpu_setup(),
-        egui_wgpu::RendererOptions::PREDICTABLE,
-    );
+/// The editor on egui's wgpu device: vello renders into a texture registered with egui's renderer.
+fn new_editor(rs: &egui_wgpu::RenderState) -> (Editor, Vec<u8>, u32, u32) {
     println!("adapter: {:?}", rs.adapter.get_info().name);
     let gpu = Gpu::new(rs.device.clone(), rs.queue.clone());
     let tex = gpu.page_texture(PAGE_W as u32, PAGE_H as u32);
@@ -567,6 +562,65 @@ fn main() {
         origin: Pos2::ZERO,
     };
     sync_text(&mut ed.page, &mut ed.tcx);
+    (ed, prgba, pw, ph)
+}
+
+/// Window mode (`cargo run --release -- window`): the same editor in a real eframe window. It prints the
+/// page state after each change, so a driver that moves the real pointer (sway's `seat cursor` commands
+/// in a headless sway) can check what the clicks did.
+struct WindowApp {
+    ed: Editor,
+    last: Option<(Page, Option<usize>)>,
+}
+
+impl eframe::App for WindowApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.ed.ui(ui);
+        let now = (self.ed.page.clone(), self.ed.selected);
+        if self.last.as_ref() != Some(&now) {
+            let it = &now.0.items[0];
+            println!(
+                "state: selected {:?} photo centre ({:.1}, {:.1}) angle {:.2} size ({:.1}, {:.1}) undo {} canvas origin ({}, {})",
+                now.1, it.center.0, it.center.1, it.angle.to_degrees(), it.size.0, it.size.1,
+                self.ed.undo.len(), self.ed.origin.x, self.ed.origin.y
+            );
+            self.last = Some(now);
+        }
+    }
+}
+
+fn run_window() {
+    let opts = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(vec2(PAGE_W as f32 + PANEL_W + 24.0, PAGE_H as f32 + 16.0))
+            .with_title("openscrap editor prototype"),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "openscrap editor prototype",
+        opts,
+        Box::new(|cc| {
+            let rs = cc.wgpu_render_state.as_ref().expect("wgpu");
+            println!("surface format: {:?}", rs.target_format);
+            let (ed, ..) = new_editor(rs);
+            Ok(Box::new(WindowApp { ed, last: None }))
+        }),
+    )
+    .unwrap();
+}
+
+fn main() {
+    if std::env::args().nth(1).as_deref() == Some("window") {
+        return run_window();
+    }
+    std::fs::create_dir_all("shots").unwrap();
+    // One wgpu device for egui and vello.
+    let rs = egui_kittest::wgpu::create_render_state(
+        egui_kittest::wgpu::default_wgpu_setup(),
+        egui_wgpu::RendererOptions::PREDICTABLE,
+    );
+    let (ed, prgba, pw, ph) = new_editor(&rs);
     let initial = ed.page.clone();
 
     let ed = std::cell::RefCell::new(ed);

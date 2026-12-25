@@ -13,6 +13,11 @@ evidence are in `research/gui-stack.md`, section "The checks R5 skipped (T4)".
   I ran it in a private headless sway (`WLR_BACKENDS=headless`, its own socket), so nothing opened on the
   desktop, and stopped that sway afterwards. femtovg, femtovg-wgpu and skia-opengl rotate. The software
   renderer does not, under either property name. A grim shot of the headless output matched the snapshot.
+- `done` refused to leave "real mouse in a real window" to a person, so I ran it myself. I added a window
+  mode to the editor (eframe) and wrote `vpointer`, a virtual mouse using the wlroots
+  zwlr_virtual_pointer_v1 protocol. In the headless sway, real compositor input moved, rotated, resized,
+  deselected and reselected the photo. Undo then brought back the start page, three times with the Undo
+  button and once with Ctrl+Z typed by `wtype`.
 - Timed a 3600x3600 page: 26 ms to render and read back.
 
 ## What I tried that failed
@@ -23,12 +28,17 @@ evidence are in `research/gui-stack.md`, section "The checks R5 skipped (T4)".
 - The first scripted drags missed: the canvas sits 8 px inside the panel margin. The script now reads
   the canvas origin from the editor. A text corner handle below the canvas got no events; I moved the text
   up first.
+- `swaymsg seat seat0 cursor press`: does nothing, because the headless seat has no pointer device. `wlrctl`
+  can only click, not drag, which is why I wrote vpointer.
+- `wtype` Ctrl+Z right away was lost: the virtual keyboard was gone before winit bound it. With
+  `wtype -s 800 …` it works.
+- In eframe the canvas is at (0,0), not (8,8) as in egui_kittest. The first window script missed the
+  rotate handle until I fixed the offsets.
 - `SLINT_BACKEND=winit-skia-vulkan` is not a renderer name winit knows (it fell back to femtovg).
 
 ## Not verified
-- Real mouse in a real window: the interaction ran as synthetic events in egui_kittest, headless. It shows the
-  logic, not the feel.
-- egui and vello in an eframe window presenting to a surface: only the offscreen egui_wgpu renderer was used.
+- The feel with a physical mouse or touchpad, and HiDPI: the window run used a virtual mouse in a headless
+  sway at scale 1, and nobody watched it live.
 - Interaction in iced or slint: only egui (the pick) was driven.
 - Text beyond one Latin font with no wrapping (RTL, emoji, the original's fonts, editing).
 - PDF in viewers other than poppler; no ICC or print settings.
