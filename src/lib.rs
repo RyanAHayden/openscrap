@@ -1,0 +1,12 @@
+//! openscrap: a Rust remake of Scrapbook MAX! 2.
+
+/// The program's name, as shown to the user.
+pub const NAME: &str = "openscrap";
+
+/// The crate version, from Cargo.toml.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// One line that names the program and its version.
+pub fn version_line() -> String {
+    format!("{NAME} {VERSION}")
+}
