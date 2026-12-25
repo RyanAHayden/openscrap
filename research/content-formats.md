@@ -17,7 +17,7 @@ archives are ZIP, documents are XML text. Only the extensions are renamed.
 | Music | `.ogg` | standard Ogg Vorbis | `Gallery/Audio/Music/` |
 | Template | `.sm2t` | **ZIP** (not encrypted; `_sbm_template.sbm` stored deflated) | `Templates/` |
 | Project | `.sbm` | **XML text**, ISO-8859-1, CRLF | user's Projects folder |
-| Project thumbnail | `thumbnail.dat` | JPEG 136x136 | beside the `.sbm`, inside a `.sm2t` |
+| Project thumbnail | `thumbnail.dat` | JPEG or PNG 136x136 (sniff) | beside the `.sbm`, inside a `.sm2t` |
 | Dialog artwork | `.izp` | **ZIP** of PNG/JPG button states | `Data/` |
 | Splash / error art | `.jpi` | JPEG (`splash.jpi`, 750x550) or PNG (`err_dlg.jpi`, 485x54): the extension does not say which | `Data/` |
 | Small icon art | `_blank.dat`, `wmproj.dat` | PNG 136x136 (RGB / RGBA) | `Data/` |
@@ -50,10 +50,12 @@ Opened with `unzip`. Entries, for "Crafty Charm" (12.5 MB, 5 pages) and "Hints O
 | `_pgImage_N.jpg` | page thumbnails, JPEG 136x136 |
 | `_filemap.xml` | `<FileMapItem FileToInclude="AutoPlay\Images\Crafty Charm 020.png"/>` per resource the pages use |
 | `_sbm_author_info` | `<AuthorInfo Copyright=".." Designer=".." Email="" Website=".."/>` (Crafty Charm: designer credited, (c) 2009 Indigo Rose) |
-| `thumbnail.dat` | JPEG 136x136 (the template's picture in the New dialog) |
+| `thumbnail.dat` | 136x136 picture (the template's picture in the New dialog): JPEG in Crafty Charm and Hints Of Autumn, **PNG** in Blank Scrapbook; sniff it |
 | `Resources/AutoPlay/Images/*` | the pictures the template pages use (PNG/JPG, copied from the gallery) |
 
 - "Blank Scrapbook" (6.7 KB) has the same layout with an empty `<FileMap/>`, one page of 1600x1600 (8 in at 200 dpi) and no `_pagemap.xml`.
+- `_pagemap.xml`'s root element is `<FileMap>` too (not `<PageMap>`); read the `<PageTemplate>` children. Blank Scrapbook's `_filemap.xml`
+  and `_sbm_author_info` have no `<?xml?>` line. Reader: `src/template.rs`.
 - The first entries are stored, the rest deflated. No encryption, no password, standard ZIP (works with `unzip`, 7-Zip).
 - "Layouts": the build has no separate layout format. A layout is a template page: a `<Page>` whose pictures are empty frames
   (`Object Type="3" Name="Photo1"`, `File=""`) and fixed embellishments.
