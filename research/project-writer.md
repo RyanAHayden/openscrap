@@ -184,7 +184,7 @@ Turned (one angle each, dragged just outside the bottom-right corner, the same B
 
 - Caption: given the same turned placement, openscrap writes the same file apart from float rounding in the last digits of the corner points and `AspectRatio` (for example `25.98175047808138` against `25.98175047808149`, and `9.937499999999982` against `9.937500000000011`). Not byte for byte.
 - Ribbon text: the original turned it about the curve's right end. That point stayed at (496.69, 115.4). The curve is still an arch a tenth of the chord high. openscrap writes the same curve when given the turned box built from the curve's ends (chord as width, chord / 10 as height, the chord's angle as the turn).
-- openscrap's loader reads a turned ribbon text as an unturned box round the curve (rotation 0). Filed as B2.
+- Since B2 the loader reads the turn from the curve's ends (the chord's angle), and the box as the turned bounds round the curve: a tenth of the chord high for the original's arch. Before B2 it read a turned ribbon text as an unturned box round the curve (rotation 0).
 
 Tests in `tests/editor.rs` (compare against the original's files when present, skipped otherwise):
 
