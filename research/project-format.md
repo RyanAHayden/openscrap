@@ -8,7 +8,7 @@ copied pictures. No container, no compression, no encryption, no binary records.
 
 ## Samples
 
-Each sample adds one thing to the one before (so the diff of two neighbours is that thing). Each was saved with Save As, then Ctrl+S.
+Each sample adds one thing to the one before (so the diff of two neighbours is that thing). The blank one was written by the New dialog; each later one was made with Save As (new name), then Ctrl+S. Sizes are from the first full save of each; a later Ctrl+S only filled `Thumbnail` and, in `s-text`/`s-embel`, the caption's `Typeface` (see Caption).
 
 | Sample | Size | What was added |
 |---|---|---|
@@ -64,8 +64,8 @@ template and from the exe.
 | 101 | 63 | 3 | `<ProductID>{464A3546-6B47-4F3D-B18D-259B29D19F30}</ProductID>` (same GUID as every template; see "Load checks") |
 | 164 | 51 | 4 | `<IRProductName>Scrapbook MAX! 2.0</IRProductName>` |
 | 215 | 39 | 5 | `<ProductType>Commercial</ProductType>` |
-| 254 | 201 | 6-13 | `<ProjectInfo>`: `<AudioBGMusic>` (`<ShuffleMode>0`, `<Tracks/>`), `<TemplateName>` absolute path of the `.sm2t` used, `<Tags/>` |
-| 455+16 | 158 | 14-21 | `<PublishLocations>`: six empty path elements, in order `SSEXE_Filename, PDF_Filename, Images_Folder, SCNSAVER_Filename, HTML_OutputFolder, Video_Filename` |
+| 254 | 217 | 6-13 | `<ProjectInfo>`: `<AudioBGMusic>` (`<ShuffleMode>0`, `<Tracks/>`), `<TemplateName>` absolute path of the `.sm2t` used, `<Tags/>` |
+| 471 | 158 | 14-21 | `<PublishLocations>`: six empty path elements, in order `SSEXE_Filename, PDF_Filename, Images_Folder, SCNSAVER_Filename, HTML_OutputFolder, Video_Filename` |
 | 629 | 221 | 22 | `<MasterPipelineSettings .../>` (11 attributes, all constant in every sample) |
 | 850 | 62 | 23 | `<Page Name Width Height Thumbnail>` start tag |
 | 912 | 196 | 24-30 | `<PageSizeData>`: Height, Width (inches, `%f`), Resolution (dpi), ResolutionUnit, HeightWidthUnit |
@@ -115,7 +115,7 @@ DocumentData
 Order of attributes is fixed (from the save code: Type, Name, Locked, Pinned, GlobalShadowEnabled). `Name` is the default name plus a
 counter: `Paper Scrap1`, `Photo1`, `Caption1`, `Embellishment1`, `Journal Text1`, `Ribbon Text1`.
 
-`Type` is the object class id (read from the constructors in the exe, which name the classes):
+`Type` is the object class id (1, 2, 6 and 30 read from the constructors in the exe, which name the classes; 3 inferred from the samples):
 
 | Type | Class (from the exe) | Meaning | Seen in |
 |---|---|---|---|
