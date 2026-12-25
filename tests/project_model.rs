@@ -309,3 +309,162 @@ fn page_size_background_and_new_pages_save() {
     assert_eq!(names(&doc.pages[1].objects), vec!["Embellishment1"]);
     assert_eq!(again.pages[1].page.size, Size::new(8.5, 11.0));
 }
+
+/// A project folder in the temp dir with one picture file, removed on drop.
+struct ProjectFolder(std::path::PathBuf);
+
+impl ProjectFolder {
+    /// A folder whose `Resources\AutoPlay\Images\pic.png` is `width` x `height`.
+    fn with_picture(name: &str, width: u32, height: u32) -> ProjectFolder {
+        let dir = std::env::temp_dir()
+            .join(format!("openscrap-project-model-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let images = dir.join("Resources/AutoPlay/Images");
+        std::fs::create_dir_all(&images).unwrap();
+        image::RgbImage::new(width, height).save(images.join("pic.png")).unwrap();
+        ProjectFolder(dir)
+    }
+}
+
+impl Drop for ProjectFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn source_size(o: &Object) -> (Option<f64>, Option<f64>) {
+    let ObjectBody::Picture(p) = &o.body else { panic!("not a picture: {o:?}") };
+    (p.image.transforms.source_width, p.image.transforms.source_height)
+}
+
+#[test]
+fn new_journal_text_and_pictures_get_the_defaults_the_original_writes() {
+    // T12: journal text added in the original itself saves line spacing 1.2,
+    // CharSet 1 and a 12 pt height of 33.33333333333334 at 200 dpi; a picture
+    // saves its file's pixel size.
+    let folder = ProjectFolder::with_picture("defaults", 30, 20);
+    let mut pages = load("photo");
+    let page = &mut pages.pages[0].page;
+    page.add(
+        ItemKind::Photo { source: r"AutoPlay\Images\pic.png".into() },
+        Placement::new(4.0, 4.0, 1.5, 1.0),
+    );
+    page.add(
+        ItemKind::Text(TextItem::new("New journal text", "Arial", 12.0)),
+        Placement::new(1.0, 5.0, 3.0, 1.0),
+    );
+    let doc = pages.save_in(&folder.0).unwrap();
+    let objects = &doc.pages[0].objects;
+    assert_eq!(names(objects), vec!["Paper Scrap1", "Photo1", "Photo2", "Journal Text1"]);
+    assert_eq!(source_size(&objects[2]), (Some(30.0), Some(20.0)));
+    let ObjectBody::JournalText(j) = &objects[3].body else { panic!() };
+    assert_eq!(j.line_spacing, 1.2);
+    assert_eq!(j.font.charset, Some(1));
+    let text = String::from_utf8_lossy(&doc.to_bytes()).into_owned();
+    assert!(
+        text.contains(
+            r#"<Font Typeface="Arial" Height="33.33333333333334" Width="0" Weight="400" CharSet="1"/>"#
+        ),
+        "{text}"
+    );
+
+    // Without the project folder the size is left for the original to fill in.
+    assert_eq!(source_size(&pages.save().unwrap().pages[0].objects[2]), (Some(0.0), Some(0.0)));
+}
+
+/// Significant digits of each number written in attribute values.
+fn longest_number(text: &str) -> usize {
+    text.split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|v| v.parse::<f64>().is_ok() && v.chars().any(|c| c.is_ascii_digit()))
+        .map(|v| {
+            let mantissa = v.split(['e', 'E']).next().unwrap();
+            mantissa
+                .chars()
+                .filter(char::is_ascii_digit)
+                .collect::<String>()
+                .trim_start_matches('0')
+                .len()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn numbers_worked_out_on_save_have_16_digits_as_the_original_writes() {
+    // The original always prints 16 significant digits, so a value needing 17
+    // came back changed in its save (a refitted group's AspectRatio, in T12).
+    let mut pages = load("template");
+    let page = &mut pages.pages[0];
+    let ids = page.page.ids();
+    page.page.rotate_to(ids[0], 33.3).unwrap();
+    page.page.resize(ids[0], Size::new(1.234567, 0.7654321)).unwrap();
+    page.page.move_by(ids[2], 0.1234567, 0.3).unwrap();
+    let member = page.groups()[0].items[0];
+    page.page.rotate_to(member, 17.0).unwrap();
+    page.page.add(
+        ItemKind::Photo { source: "x.jpg".into() },
+        Placement::new(1.1, 2.2, 1.0 / 3.0, 0.7).rotated(12.5),
+    );
+    let text = String::from_utf8_lossy(&pages.save().unwrap().to_bytes()).into_owned();
+    assert!(longest_number(&text) <= 16, "{text}");
+}
+
+/// T12's samples: projects saved by openscrap, then opened in the original and
+/// saved again with File > Save As (git-ignored, in `context/dumps/t12`; see
+/// `research/project-writer.md`). Each edit made here again must give the bytes
+/// of the original's save, apart from the empty font names it fills in with
+/// `Arial`. Skipped when the files are not on this machine.
+#[test]
+fn edits_save_as_the_original_saves_them_again_when_present() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/t12");
+    let orig = |name: &str| {
+        let bytes = std::fs::read(root.join(format!("orig/{name}/{name}.sbm"))).ok()?;
+        Some(ProjectPages::load(&Document::parse(&bytes).unwrap()))
+    };
+    let resaved = |name: &str| std::fs::read(root.join(format!("resaved/{name}/{name}.sbm"))).ok();
+    let (Some(_), Some(_)) = (orig("s-photo"), resaved("Copy of t12-move")) else {
+        eprintln!("context/dumps/t12 not present: skipped");
+        return;
+    };
+
+    // A moved photo.
+    let mut p = orig("s-photo").unwrap();
+    let page = &mut p.pages[0].page;
+    let photo = page.ids()[1];
+    page.move_by(photo, 1.0, 0.5).unwrap();
+    assert!(p.save().unwrap().to_bytes() == resaved("Copy of t12-move").unwrap(), "move");
+
+    // Edited caption text. The original writes `Typeface="Arial"` for the
+    // empty font name of every text object, even in its own untouched file.
+    let mut p = orig("r12-text").unwrap();
+    let caption = p.pages[0].page.ids()[0];
+    if let Some(ItemKind::Text(t)) = p.pages[0].page.kind_mut(caption) {
+        t.text = "Edited caption".into();
+    }
+    let ours = String::from_utf8_lossy(&p.save().unwrap().to_bytes())
+        .replace(r#"Typeface="""#, r#"Typeface="Arial""#);
+    let theirs = resaved("Copy of t12-caption").unwrap();
+    assert!(ours.as_bytes() == String::from_utf8_lossy(&theirs).as_bytes(), "caption");
+
+    // A new photo and new journal text.
+    let mut p = orig("s-photo").unwrap();
+    let page = &mut p.pages[0].page;
+    page.add(
+        ItemKind::Photo { source: r"AutoPlay\Images\test-photo.jpg".into() },
+        Placement::new(4.0, 4.0, 1.5, 1.0),
+    );
+    page.add(
+        ItemKind::Text(TextItem::new("New journal text", "Arial", 12.0)),
+        Placement::new(1.0, 5.0, 3.0, 1.0),
+    );
+    let ours = p.save_in(&root.join("orig/s-photo")).unwrap().to_bytes();
+    assert!(ours == resaved("Copy of t12-new fixed").unwrap(), "new");
+
+    // A refitted group: one member moved.
+    let mut p = orig("r12-pic").unwrap();
+    let member = p.pages[0].groups()[0].items[0];
+    p.pages[0].page.move_by(member, 0.5, 0.5).unwrap();
+    assert!(p.save().unwrap().to_bytes() == resaved("Copy of t12-group").unwrap(), "group");
+}

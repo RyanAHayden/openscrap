@@ -36,6 +36,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::path::Path;
 
 use crate::model::{self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem};
 use crate::project::{
@@ -153,10 +154,25 @@ impl ProjectPages {
 
     /// The project file with these page models in it. Untouched pages and items
     /// are written as they were read.
+    ///
+    /// New pictures get no source size (`SourceWidth="0"`): the original fills
+    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it.
     pub fn save(&self) -> Result<Document, SaveError> {
+        self.save_with(None)
+    }
+
+    /// Like [`ProjectPages::save`], for a project kept in `folder` (the folder
+    /// that holds the `.sbm` file and `Resources`): a new picture gets its
+    /// file's pixel size as its source size, as the original writes. A picture
+    /// file that cannot be read (or is not PNG or JPEG) gets none.
+    pub fn save_in(&self, folder: &Path) -> Result<Document, SaveError> {
+        self.save_with(Some(folder))
+    }
+
+    fn save_with(&self, folder: Option<&Path>) -> Result<Document, SaveError> {
         let mut doc = self.document.clone();
         for (i, page) in self.pages.iter().enumerate() {
-            doc.pages.push(page.save(i)?);
+            doc.pages.push(page.save(i, folder)?);
         }
         Ok(doc)
     }
@@ -224,7 +240,7 @@ impl LoadedPage {
         }
     }
 
-    fn save(&self, index: usize) -> Result<crate::project::Page, SaveError> {
+    fn save(&self, index: usize, folder: Option<&Path>) -> Result<crate::project::Page, SaveError> {
         let mut out = self.source.clone();
         let dpi = self.dpi;
 
@@ -263,7 +279,7 @@ impl LoadedPage {
             }
         }
 
-        let saver = Saver { page: self, z: &z, dpi, index };
+        let saver = Saver { page: self, z: &z, dpi, index, folder };
         out.objects = saver.objects(&top, &mut names)?.into_iter().map(|(_, o)| o).collect();
         Ok(out)
     }
@@ -410,6 +426,8 @@ struct Saver<'a> {
     z: &'a BTreeMap<ItemId, usize>,
     dpi: f64,
     index: usize,
+    /// The project's folder, to read picture sizes from.
+    folder: Option<&'a Path>,
 }
 
 /// A saved object and its place in the page model's stack (`None`: no item of
@@ -524,7 +542,7 @@ impl Saver<'_> {
             }
             return Ok(object);
         }
-        new_object(item, self.dpi, names)
+        new_object(item, self.dpi, self.folder, names)
             .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
     }
 }
@@ -569,7 +587,7 @@ fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64) {
             if t.point_size != was.point_size {
                 // Keep the sign: a negative height is a Windows font's character height.
                 let sign = if font.height < 0.0 { -1.0 } else { 1.0 };
-                font.height = sign * t.point_size / POINTS_PER_INCH * dpi;
+                font.height = sign * font_height(t.point_size, dpi);
             }
             if t.colour != was.colour {
                 fill.color_one = HexColour::from_rgba(t.colour);
@@ -607,14 +625,14 @@ impl Mapping {
 
     fn point(&self, p: &mut Point) {
         if let Some((dx, dy)) = self.shift {
-            p.x += dx;
-            p.y += dy;
+            p.x = as_written(p.x + dx);
+            p.y = as_written(p.y + dy);
             return;
         }
         let (x, y) = turn(p.x - self.from_centre.0, p.y - self.from_centre.1, -self.from_rotation);
         let (x, y) = turn(x * self.scale.0, y * self.scale.1, self.to_rotation);
-        p.x = self.to_centre.0 + x;
-        p.y = self.to_centre.1 + y;
+        p.x = as_written(self.to_centre.0 + x);
+        p.y = as_written(self.to_centre.1 + y);
     }
 
     fn points(&self, points: &mut [Point]) {
@@ -660,7 +678,7 @@ fn placement_corners(p: Placement, dpi: f64) -> Vec<Point> {
         .into_iter()
         .map(|(x, y)| {
             let (x, y) = turn(x, y, angle);
-            Point { x: cx + x, y: cy + y }
+            Point { x: as_written(cx + x), y: as_written(cy + y) }
         })
         .collect()
 }
@@ -680,7 +698,7 @@ fn box_round(points: &[Point], degrees: f64) -> Vec<Point> {
         .into_iter()
         .map(|(x, y)| {
             let (x, y) = turn(x, y, angle);
-            Point { x, y }
+            Point { x: as_written(x), y: as_written(y) }
         })
         .collect()
 }
@@ -691,8 +709,54 @@ fn set_aspect(settings: &mut RectangleSettings, points: &[Point]) {
         let width = (b.x - a.x).hypot(b.y - a.y);
         let height = (c.x - b.x).hypot(c.y - b.y);
         if height > 0.0 {
-            settings.aspect_ratio = width / height;
+            settings.aspect_ratio = as_written(width / height);
         }
+    }
+}
+
+/// The value the original reads back after writing `v`. Its writer always
+/// prints 16 significant digits (`%.16g`, rounded from 17 digits, half up; see
+/// [`crate::project::number`]), so a value that needs 17 digits changes when
+/// it saves the file again. Numbers this module works out are rounded the
+/// same way, so the original's save of our file matches ours (seen in T12: a
+/// refitted group's `AspectRatio` came back one digit shorter).
+fn as_written(v: f64) -> f64 {
+    if !v.is_finite() || v == 0.0 {
+        return v;
+    }
+    // 17 correctly rounded digits, then half up to 16.
+    let e_form = format!("{:.16e}", v);
+    let Some((mantissa, exp)) = e_form.split_once('e') else { return v };
+    let Ok(exp) = exp.parse::<i32>() else { return v };
+    let negative = mantissa.starts_with('-');
+    let digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
+    let Some((&last, first)) = digits.split_last() else { return v };
+    let mut n: u64 = first.iter().fold(0, |n, d| n * 10 + u64::from(d - b'0'));
+    if last >= b'5' {
+        n += 1;
+    }
+    let sign = if negative { "-" } else { "" };
+    format!("{sign}{n}e{}", exp - 15).parse().unwrap_or(v)
+}
+
+/// A font's height in page pixels, worked out as the original does (its own
+/// 12 pt journal text at 200 dpi is `33.33333333333334`, not `...33`).
+fn font_height(point_size: f64, dpi: f64) -> f64 {
+    as_written(point_size * dpi / POINTS_PER_INCH)
+}
+
+/// A picture's pixel size, read from its file under the project folder's
+/// `Resources` (`File` is relative to it, with backslashes). `(0, 0)` when there
+/// is no folder or the file cannot be read.
+fn source_size(folder: Option<&Path>, file: &str) -> (f64, f64) {
+    let Some(folder) = folder else { return (0.0, 0.0) };
+    let mut path = folder.join("Resources");
+    for part in file.split(['\\', '/']).filter(|p| !p.is_empty()) {
+        path.push(part);
+    }
+    match image::image_dimensions(&path) {
+        Ok((w, h)) => (f64::from(w), f64::from(h)),
+        Err(_) => (0.0, 0.0),
     }
 }
 
@@ -744,10 +808,13 @@ fn unused_transforms() -> Transforms {
 
 /// A new object for an item that was not read from the file. `None` for a
 /// paper scrap of plain colour.
-fn new_object(item: &Item, dpi: f64, names: &mut Names) -> Option<Object> {
+///
+/// The defaults are what the original writes for an object it adds itself
+/// (checked in T12 by adding journal text in the original and saving).
+fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -> Option<Object> {
     let points = placement_corners(item.placement, dpi);
     let aspect = if item.placement.size.height > 0.0 {
-        item.placement.size.width / item.placement.size.height
+        as_written(item.placement.size.width / item.placement.size.height)
     } else {
         1.0
     };
@@ -776,14 +843,14 @@ fn new_object(item: &Item, dpi: f64, names: &mut Names) -> Option<Object> {
                 },
                 align: 0.0,
                 character_spacing: 1.0,
-                line_spacing: 1.0,
+                line_spacing: 1.2,
                 rectangle,
                 font: Font {
                     typeface: t.font.clone(),
-                    height: t.point_size / POINTS_PER_INCH * dpi,
+                    height: font_height(t.point_size, dpi),
                     width: 0.0,
                     weight: 400,
-                    charset: None,
+                    charset: Some(1),
                 },
             });
             ("Journal Text", body)
@@ -818,7 +885,10 @@ fn new_object(item: &Item, dpi: f64, names: &mut Names) -> Option<Object> {
                     invert_shape: false,
                     shape_file: String::new(),
                     eraser: Some(Eraser { apply: false, invert: false, file: String::new() }),
-                    transforms: Transforms::identity("00000000", 0.0, 0.0),
+                    transforms: {
+                        let (w, h) = source_size(folder, file);
+                        Transforms::identity("00000000", w, h)
+                    },
                     transforms_spelled_short: false,
                     eraser_transforms: Some(unused_transforms()),
                     shape_transforms: Some(unused_transforms()),
