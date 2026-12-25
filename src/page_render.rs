@@ -48,14 +48,27 @@ pub const EMPTY_FRAME: [u8; 4] = [201, 201, 201, 255];
 /// as the original's page images show it.
 pub const EMPTY_FRAME_PROMPT: &str = "Double-click to\nselect a photo";
 
-/// The prompt's colour: a mid grey (the original's 136-pixel page image blurs it to 160 at its
-/// darkest, so the true grey is darker).
+/// The prompt's colour: 128 grey, as the running original draws it at 100% zoom
+/// (`research/empty-frame-prompt.md`).
 pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
 
-/// The prompt's size in points, the same in every frame: in the original's page images of the
-/// crafty template (12 inch pages), its first line is about 2.3 inch wide, and the two lines
-/// about 0.7 inch tall.
-pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 26.0;
+/// The prompt's font: the running original's prompt has Arial's shapes and widths (Liberation
+/// Sans, its metric twin, where Arial is not installed; the default sans-serif when neither is).
+pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial";
+
+/// The prompt's size in points, the same in every frame: the running original's prompt at 100%
+/// zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200 pixels per
+/// inch page.
+pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
+
+/// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
+/// running original, less than the font's own line height.
+pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
+
+/// How far above the frame's centre the point midway between the prompt's two baselines sits, a
+/// multiple of its size: in the running original the first baseline is 43 page pixels above the
+/// centre and the second 24 below, in both of the crafty template's frames.
+pub const EMPTY_FRAME_PROMPT_RAISE: f64 = 0.134;
 
 /// Journal text's line spacing, a multiple of the font size: the original's default
 /// (`<Spacing LineSpacing="1.2"/>`).
@@ -655,18 +668,25 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
 fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut TextLayouts) {
     let l = tl.layout(
         EMPTY_FRAME_PROMPT,
-        "",
+        EMPTY_FRAME_PROMPT_FONT,
         EMPTY_FRAME_PROMPT_POINTS,
         false,
-        None,
+        Some(EMPTY_FRAME_PROMPT_LINE_SPACING),
         None,
         Alignment::Center,
     );
-    let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
+    // Placed by its baselines: their midpoint a little above the frame's centre.
+    let baselines: Vec<f64> = l.lines().map(|line| f64::from(line.metrics().baseline)).collect();
+    let middle = match (baselines.first(), baselines.last()) {
+        (Some(a), Some(b)) => (a + b) / 2.0,
+        _ => 0.0,
+    };
+    let raise = EMPTY_FRAME_PROMPT_RAISE * f64::from(EMPTY_FRAME_PROMPT_POINTS);
+    let lw = f64::from(l.width());
     let t = Affine::scale(pixels_per_inch)
         * Affine::translate(centre)
         * Affine::scale(1.0 / POINTS_PER_INCH)
-        * Affine::translate((-lw / 2.0, -lh / 2.0));
+        * Affine::translate((-lw / 2.0, -middle - raise));
     let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;
     draw_layout(s, t, &l, Color::from_rgba8(r, g, b, a));
 }
