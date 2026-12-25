@@ -107,11 +107,65 @@
 </Object>
 <Object Type="30" Name="Group1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
 <Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<InteractiveRectangle>
+<Points>
+<Point x="40" y="30"/>
+<Point x="140" y="30"/>
+<Point x="140" y="230"/>
+<Point x="40" y="230"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+<Children>
+<Object Type="3" Name="Embellishment1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<Image Type="2" File="AutoPlay\Images\leaf.png" Alpha="255" ApplyShape="0" InvertShape="0" ShapeFile="">
+<Transforms FlipX="0" FlipY="0" BGColor="00000000" SourceWidth="100" SourceHeight="100">
+<Preadjust Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1">
+<Matrix sx="1" shy="0" shx="0" sy="1" tx="0" ty="0"/>
+</Preadjust>
+<CropTransform ScaleX="1" ScaleY="1">
+<Matrix sx="-1" shy="-0" shx="0" sy="1" tx="100" ty="0"/>
+</CropTransform>
+</Transforms>
+</Image>
+<AdjustColor Enabled="0" Hue="0" RelativeHue="1" Saturation="0" RelativeSaturation="1" Lightness="0"/>
+<InteractiveRectangle>
+<Points>
+<Point x="40" y="30"/>
+<Point x="140" y="30"/>
+<Point x="140" y="130"/>
+<Point x="40" y="130"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+</Object>
+<Object Type="30" Name="Group2" Locked="0" Pinned="0" GlobalShadowEnabled="1">
+<Shadow Enabled="0" Angle="7.06858347057703" Distance="10" BlurRadius="8" Color="000000bf"/>
+<InteractiveRectangle>
+<Points>
+<Point x="40" y="130"/>
+<Point x="140" y="130"/>
+<Point x="140" y="230"/>
+<Point x="40" y="230"/>
+</Points>
+<Handles/>
+<Segments Closed="1"/>
+<RectangleSettings AspectRatio="1" MaintainAspectRatio="1"/>
+</InteractiveRectangle>
+<Children/>
+</Object>
+</Children>
+</Object>
+<Object Type="99" Name="Mystery1" Locked="0" Pinned="0" GlobalShadowEnabled="1">
 <Members Count="2">
 <Member Ref="Photo1"/>
-<Member Ref="Journal Text1"/>
 </Members>
-<Note>made-up group shape for the reader test</Note>
+<Note>made-up kind, to test that unknown objects are kept</Note>
 </Object>
 </Page>
 </DocumentData>

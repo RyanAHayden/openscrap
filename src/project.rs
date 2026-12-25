@@ -9,8 +9,8 @@
 //! points, colours as hex text. It is not the inch-based page model of
 //! [`crate::model`]; it is what that model is loaded from and saved to.
 //!
-//! Object kinds this reader does not know (a group, type 30, has no sample yet)
-//! are kept as plain elements and written back as they were read.
+//! Object kinds this reader does not know, and unknown child elements of the
+//! kinds it does, are kept as plain elements and written back as they were read.
 
 use std::fmt;
 use std::path::Path;
@@ -285,7 +285,9 @@ pub enum ObjectBody {
     Picture(Picture),
     /// Type 6: ribbon text (text along a curve).
     RibbonText(RibbonText),
-    /// Any other type (a group is 30), with its child elements as read.
+    /// Type 30: a group of objects.
+    Group(Group),
+    /// Any other type, with its child elements as read.
     Other { type_code: i32, children: Vec<Element> },
 }
 
@@ -297,6 +299,7 @@ impl ObjectBody {
             ObjectBody::JournalText(_) => 2,
             ObjectBody::Picture(_) => 3,
             ObjectBody::RibbonText(_) => 6,
+            ObjectBody::Group(_) => 30,
             ObjectBody::Other { type_code, .. } => *type_code,
         }
     }
@@ -561,6 +564,15 @@ pub struct JournalText {
     pub line_spacing: f64,
     pub rectangle: InteractiveRectangle,
     pub font: Font,
+}
+
+/// Type 30: a group. Its rectangle is the group's box in page pixels; its
+/// objects are written whole inside it, back to front, with their own points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub shadow: Shadow,
+    pub rectangle: InteractiveRectangle,
+    pub objects: Vec<Object>,
 }
 
 /// Type 6: ribbon text.
@@ -1000,6 +1012,14 @@ fn read_object(node: Node<'_, '_>) -> Result<Object, ProjectError> {
                 curve: read_line(child(t, "InteractiveSmoothedPolyline")?)?,
             })
         }
+        30 => ObjectBody::Group(Group {
+            shadow: shadow()?,
+            rectangle: read_rectangle(child(node, "InteractiveRectangle")?)?,
+            objects: elements(child(node, "Children")?)
+                .filter(|n| n.has_tag_name("Object"))
+                .map(read_object)
+                .collect::<Result<_, _>>()?,
+        }),
         n => ObjectBody::Other { type_code: n, children: raw_children(node) },
     };
     let known: &[&str] = match type_code {
@@ -1016,6 +1036,7 @@ fn read_object(node: Node<'_, '_>) -> Result<Object, ProjectError> {
         ],
         3 => &["Shadow", "Image", "AdjustColor", "InteractiveRectangle"],
         6 => &["Shadow", "Fill", "Outline", "InteractiveBendableText"],
+        30 => &["Shadow", "InteractiveRectangle", "Children"],
         _ => &[],
     };
     let extra = if known.is_empty() {
@@ -1489,6 +1510,19 @@ fn write_object(w: &mut Writer, o: &Object) {
             write_font(w, &r.font);
             write_line(w, "InteractiveSmoothedPolyline", &r.curve);
             w.close("InteractiveBendableText");
+        }
+        ObjectBody::Group(g) => {
+            write_shadow(w, "Shadow", &g.shadow);
+            write_rectangle(w, &g.rectangle);
+            if g.objects.is_empty() {
+                w.empty("Children", &[]);
+            } else {
+                w.open("Children", &[]);
+                for o in &g.objects {
+                    write_object(w, o);
+                }
+                w.close("Children");
+            }
         }
         ObjectBody::Other { children, .. } => {
             for c in children {

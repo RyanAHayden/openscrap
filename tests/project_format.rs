@@ -186,12 +186,24 @@ fn the_template_spelling_is_read_and_kept() {
         "the oldest templates have no SourceWidth"
     );
 
-    let ObjectBody::Other { type_code, children } = &page.objects[3].body else { panic!("other") };
-    assert_eq!(*type_code, 30);
+    let group = &page.objects[3];
+    assert_eq!(group.body.type_code(), 30);
+    let ObjectBody::Group(g) = &group.body else { panic!("group") };
+    assert_eq!(g.rectangle.points[2], Point { x: 140.0, y: 230.0 });
+    let names: Vec<&str> = g.objects.iter().map(|o| o.name.as_str()).collect();
+    assert_eq!(names, ["Embellishment1", "Group2"], "objects in a group, back to front");
+    let leaf = picture(&g.objects[0]);
+    assert_eq!(leaf.image.transforms.crop_matrix.sx, -1.0);
+    assert!(leaf.image.transforms.crop_matrix.shy.is_sign_negative(), "-0 is kept");
+    let ObjectBody::Group(inner) = &g.objects[1].body else { panic!("group in a group") };
+    assert!(inner.objects.is_empty());
+
+    let ObjectBody::Other { type_code, children } = &page.objects[4].body else { panic!("other") };
+    assert_eq!(*type_code, 99);
     let names: Vec<&str> = children.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["Shadow", "Members", "Note"]);
-    assert_eq!(children[1].children.len(), 2);
-    assert_eq!(children[2].text, "made-up group shape for the reader test");
+    assert_eq!(names, ["Members", "Note"]);
+    assert_eq!(children[0].attributes, [("Count".to_string(), "2".to_string())]);
+    assert_eq!(children[1].text, "made-up kind, to test that unknown objects are kept");
 }
 
 #[test]
@@ -299,6 +311,29 @@ fn the_originals_saved_samples_when_present() {
             let fresh = Document::new_blank(&d.project_info.template_name);
             assert_eq!(fresh.to_bytes(), bytes);
         }
+    }
+}
+
+/// Projects saved by the original in R12 (caption, journal text and ribbon text
+/// with markup characters; a group with a shaped, flipped and cropped photo;
+/// several pages), copied to git-ignored `context/dumps/f8/` when present:
+/// each reads and writes back byte for byte.
+#[test]
+fn the_originals_text_group_and_pages_samples_when_present() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/f8");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        eprintln!("skipped: {} is not on this machine", dir.display());
+        return;
+    };
+    for entry in entries {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("sbm") {
+            continue;
+        }
+        let bytes = std::fs::read(&path).unwrap();
+        let d = Document::parse(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let latin1 = |b: &[u8]| b.iter().map(|&c| c as char).collect::<String>();
+        assert_same_lines(&latin1(&d.to_bytes()), &latin1(&bytes), &path.display().to_string());
     }
 }
 
