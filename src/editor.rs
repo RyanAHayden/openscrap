@@ -166,8 +166,10 @@ pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: b
             (_, true) => nw / w,
             _ => (nw / w).max(nh / h),
         };
-        nw = (w * scale).max(MIN_SIDE);
-        nh = (h * scale).max(MIN_SIDE);
+        // The smallest scale that leaves both sides at least MIN_SIDE, so the shape is kept.
+        let scale = scale.max(MIN_SIDE / w).max(MIN_SIDE / h);
+        nw = w * scale;
+        nh = h * scale;
     }
     // The new centre in the item's frame: the fixed point plus half the new size towards the
     // handle (a side handle keeps the centre line).
@@ -529,6 +531,10 @@ impl Editor {
 
     /// Ctrl+Z undoes, Ctrl+Y (or Ctrl+Shift+Z) redoes, as in the original's Edit menu.
     fn handle_keys(&mut self, ctx: &egui::Context) {
+        // A focused widget (a text field) keeps its own undo.
+        if ctx.memory(|m| m.focused().is_some()) {
+            return;
+        }
         let (undo, redo) = ctx.input_mut(|i| {
             let redo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
                 || i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);

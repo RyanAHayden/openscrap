@@ -76,6 +76,9 @@ fn a_resize_past_the_fixed_corner_stops_at_the_smallest_size() {
     let p = resized(&start, Handle::Corner(2), (-3.0, -3.0), false);
     assert!(near(p.size.width, MIN_SIDE) && near(p.size.height, MIN_SIDE), "{p:?}");
     assert!(near_pt((p.x, p.y), (1.0, 1.0)), "{p:?}");
+    // Keeping the aspect, the shorter side stops at the smallest size and the shape is kept.
+    let p = resized(&start, Handle::Corner(2), (-3.0, -3.0), true);
+    assert!(near(p.size.height, MIN_SIDE) && near(p.size.width, 2.0 * MIN_SIDE), "{p:?}");
 }
 
 #[test]
@@ -224,6 +227,7 @@ fn the_handles_resize_and_turn_and_undo_goes_back_to_the_start_page() {
     let after_turn = ed.borrow().page.get(id).unwrap().placement;
     assert!((after_turn.rotation - 90.0).abs() < 1.0, "{after_turn:?}");
     assert!((after_turn.size.width - after_corner.size.width).abs() < 1e-9);
+    assert_eq!(ed.borrow().selected, Some(id), "dragging a handle keeps the selection");
 
     // A move of the body, then Ctrl+Z four times: back to the start page.
     let body = {
@@ -234,7 +238,7 @@ fn the_handles_resize_and_turn_and_undo_goes_back_to_the_start_page() {
     drag(&mut h, body, body + vec2(30.0, 30.0));
     let moved = ed.borrow().page.clone();
     assert_ne!(moved.get(id).unwrap().placement.x, after_turn.x);
-    assert_eq!(ed.borrow().selected, Some(id), "dragging a handle keeps the selection");
+    assert_eq!(ed.borrow().selected, Some(id));
 
     for _ in 0..4 {
         press_key(&mut h, egui::Key::Z, egui::Modifiers::COMMAND);
