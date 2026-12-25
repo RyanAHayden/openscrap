@@ -10,8 +10,10 @@
 //! one place the look is decided.
 
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::fmt;
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 /// The environment variable that turns extras on for testing: a comma-separated list of names.
 pub const FEATURES_ENV: &str = "OPENSCRAP_FEATURES";
@@ -119,7 +121,8 @@ pub struct Highlight {
     pub badge_fill: [u8; 4],
 }
 
-/// The accent colour of extras: a magenta that the original's UI never uses.
+/// The accent colour of extras: a magenta, picked to stand apart from the original's UI (not yet
+/// checked against its screens).
 pub const ACCENT: [u8; 4] = [0xd0, 0x2f, 0xc8, 0xff];
 
 /// The extras turned on for this user. Empty (all off) by default.
@@ -127,6 +130,7 @@ pub const ACCENT: [u8; 4] = [0xd0, 0x2f, 0xc8, 0xff];
 pub struct Extras {
     on: BTreeSet<Extra>,
     unknown: Vec<UnknownExtra>,
+    problems: Vec<String>,
 }
 
 impl Extras {
@@ -136,7 +140,8 @@ impl Extras {
     }
 
     /// Read the settings file's text and the `OPENSCRAP_FEATURES` value (either may be absent).
-    /// Names from both are turned on; unknown names are kept in [`Extras::unknown`].
+    /// Names from both are turned on, and several `extras =` lines add up; unknown names are kept in
+    /// [`Extras::unknown`].
     pub fn from_sources(settings: Option<&str>, env: Option<&str>) -> Extras {
         let mut out = Extras::none();
         if let Some(text) = settings {
@@ -155,11 +160,43 @@ impl Extras {
     }
 
     /// The extras for the running process: the user's settings file (see [`settings_path`]) and
-    /// `OPENSCRAP_FEATURES`. A missing settings file means no extras from it.
+    /// `OPENSCRAP_FEATURES`. See [`Extras::from_file_and_env`].
     pub fn for_user() -> Extras {
-        let settings = settings_path().and_then(|p| std::fs::read_to_string(p).ok());
-        let env = std::env::var(FEATURES_ENV).ok();
-        Extras::from_sources(settings.as_deref(), env.as_deref())
+        Extras::from_file_and_env(settings_path().as_deref(), std::env::var_os(FEATURES_ENV))
+    }
+
+    /// Read a settings file and an `OPENSCRAP_FEATURES` value. A missing file means no extras from
+    /// it; a file that exists but cannot be read, or a value that is not UTF-8, is reported in
+    /// [`Extras::problems`], never ignored.
+    pub fn from_file_and_env(settings: Option<&Path>, env: Option<OsString>) -> Extras {
+        let mut problems = Vec::new();
+        let text = match settings.map(|p| (p, std::fs::read_to_string(p))) {
+            Some((_, Ok(text))) => Some(text),
+            Some((_, Err(e))) if e.kind() == ErrorKind::NotFound => None,
+            Some((p, Err(e))) => {
+                problems.push(format!("cannot read settings file {}: {e}", p.display()));
+                None
+            }
+            None => None,
+        };
+        let env = match env.map(OsString::into_string) {
+            Some(Ok(v)) => Some(v),
+            Some(Err(raw)) => {
+                problems
+                    .push(format!("{FEATURES_ENV} is not valid UTF-8: {}", raw.to_string_lossy()));
+                None
+            }
+            None => None,
+        };
+        let mut out = Extras::from_sources(text.as_deref(), env.as_deref());
+        out.problems = problems;
+        out
+    }
+
+    /// Settings that could not be read (an unreadable file, a garbled environment variable). The
+    /// app shows these to the user, beside [`Extras::unknown`].
+    pub fn problems(&self) -> &[String] {
+        &self.problems
     }
 
     fn add_list(&mut self, list: &str, source: Source) {
@@ -212,10 +249,13 @@ pub fn settings_path() -> Option<PathBuf> {
     let base = if cfg!(windows) {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).or_else(
+            || {
+                std::env::var_os("HOME")
+                    .filter(|v| !v.is_empty())
+                    .map(|h| PathBuf::from(h).join(".config"))
+            },
+        )
     };
     base.map(|b| b.join("openscrap").join("settings"))
 }

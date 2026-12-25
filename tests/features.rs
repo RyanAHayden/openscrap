@@ -88,3 +88,46 @@ fn highlight_only_when_on() {
     assert!(!h.badge.is_empty());
     assert_eq!(extras.highlight(Extra::ClipartSearch), None);
 }
+
+fn scratch_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("features").join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn settings_file_on_disk_turns_one_on() {
+    let file = scratch_dir("on_disk").join("settings");
+    std::fs::write(&file, "extras = clipart-search\n").unwrap();
+    let extras = Extras::from_file_and_env(Some(&file), None);
+    assert_eq!(extras.on(), [Extra::ClipartSearch]);
+    assert!(extras.problems().is_empty());
+}
+
+#[test]
+fn env_value_turns_one_on_with_file() {
+    let missing = scratch_dir("missing").join("no-such-settings");
+    let extras = Extras::from_file_and_env(Some(&missing), Some("remove-background".into()));
+    assert_eq!(extras.on(), [Extra::RemoveBackground]);
+    assert!(extras.problems().is_empty(), "a missing file is not a problem");
+}
+
+#[test]
+fn unreadable_settings_file_is_reported() {
+    // A folder where the file should be: it exists but cannot be read as text.
+    let dir = scratch_dir("unreadable");
+    let extras = Extras::from_file_and_env(Some(&dir), None);
+    assert!(extras.on().is_empty());
+    assert_eq!(extras.problems().len(), 1, "{:?}", extras.problems());
+}
+
+#[cfg(unix)]
+#[test]
+fn non_utf8_env_is_reported() {
+    use std::os::unix::ffi::OsStringExt;
+    let raw = std::ffi::OsString::from_vec(vec![b'c', 0xff, b'x']);
+    let extras = Extras::from_file_and_env(None, Some(raw));
+    assert!(extras.on().is_empty());
+    assert_eq!(extras.problems().len(), 1);
+    assert!(extras.problems()[0].contains("OPENSCRAP_FEATURES"));
+}
