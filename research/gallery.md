@@ -28,6 +28,23 @@ original drew it. In "Hints Of Autumn":
 - The shipped gallery shapes follow the same rule: of 118, 100 have a black corner pixel (white shape on black);
   13 are black both at the corner and the centre (rings and outlines) and 6 are white at the corner.
 
+### Checked in the running app (T7)
+
+Full install under Wine (headless sway + Xwayland + Wine desktop, the R11 recipe in `research/activation.md`).
+New blank scrapbook, toolbar Paper, Cloth > `cloth-aqua`, then in the **Paper Scrap Properties** dialog
+(Settings tab, Options box): tick **Custom shape**, **Select...**, Objects > `photoshape-apple`.
+
+- **Custom shape, Invert shape off:** the preview shows an aqua apple on the transparent checkerboard. White keeps,
+  black is cut away. Same as the template previews.
+- **Invert shape on:** the preview shows an aqua square with an apple-shaped hole. **Black keeps, white is cut
+  away.** The page shows the same after OK.
+- Saved project: `ApplyShape="1" InvertShape="1" ShapeFile="AutoPlay\Images\photoshape-apple.png"`; the shape
+  file is copied into the project's `Resources/AutoPlay/Images/` next to the paper.
+- **Grey is partly see-through:** Fancy > `photoshape-0040` (white square with blurred wavy edges) gives soft,
+  half-transparent edges, so the mask is a graded alpha, not a black/white threshold.
+- Invert shape is greyed out until Custom shape is ticked.
+- Screenshots: `context/screenshots/t7/` (git-ignored); saved project: `context/dumps/t7/T7shape/`.
+
 ## Object types
 
 `<Object Type>` values seen in the two templates:
@@ -44,10 +61,9 @@ original drew it. In "Hints Of Autumn":
 
 ## Not verified
 
-- `InvertShape="1"` was not seen in any template, so the inverted case is inferred (black keeps), not checked.
-- Polarity was read from the original's saved page previews, not by applying a shape in the running app (activation
-  is not done yet; the previews are the original's own output, so the result should match).
-- Whether brightness, red or alpha of an RGB shape file is used: only white/black masks were seen.
+- Whether brightness, red or alpha of an RGB shape file is used: only white, black and grey masks were tried (T7).
+- The exact grey-to-alpha curve (linear or not): judged by eye from the dialog preview, not measured.
+- Shapes on photos and embellishments: T7 tried a paper scrap only.
 - Gallery sort order: the reader sorts sets and pictures by name ignoring case; the order the original's gallery
   shows was not checked. `_sbmax.jpg` as the folder icon is still inferred from its name and size.
 - Object types 0, 4 and 5, if they exist, were not seen.
