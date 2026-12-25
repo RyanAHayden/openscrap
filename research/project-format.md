@@ -44,8 +44,9 @@ R12 added three more projects, saved by the original (dumps in `context/dumps/r1
   `Crafty Charm 012.png`; the file's own date is kept). Gallery shapes (`photoshape-0005.png`) and page backgrounds
   (`Crafty Charm Bkgd 01.jpg`) are copied the same way.
 - **Name clash** (R12): a second, different file with the same name (`clash\test-photo.jpg` after `Documents\test-photo.jpg`) is stored as
-  `test-photo_1.jpg` and the object's `File` says `AutoPlay\Images\test-photo_1.jpg`. The first copy is untouched. (A third clash would
-  presumably be `_2`; not tried.) Importing the very same file twice was not tried either.
+  `test-photo_1.jpg` and the object's `File` says `AutoPlay\Images\test-photo_1.jpg`. The first copy is untouched. (R15, one sample: a third
+  clash is `test-photo_2.jpg`, so the suffix counts up.) Importing the same file path twice gives one copy; a file with the same bytes from
+  another folder also reuses the copy (see R15 findings).
 - A picture whose file name has a non-ASCII letter (`café.jpg`) is copied under that name (UTF-8 on disk under Wine). In the `.sbm` the name is
   the single Latin-1 byte `E9`, not UTF-8 and not an entity: `AutoPlay\Images\caf<E9>.jpg`.
 - Clearing a page's "Background image" tick keeps `ImageFile` and `ImageAlpha` in the XML and keeps the copied file in `Resources`; nothing was
@@ -312,21 +313,105 @@ journal and ribbon text as saved by the app.
 
 Answered by R13 (sections below, one sample each unless said): `InvertShape="1"` (white is removed from the mask); an Objects-category shape saved like a Fancy shape; `Alpha` from the Transparency box; non-neutral `AdjustColor` (hue in degrees / 360, saturation and lightness in percent / 100); Grayscale and Sepia values; the eraser (`ApplyEraser`, `EraserFile`, a grayscale PNG); `FillStyle` 2 (image or pattern); rotation sign, now from two samples with opposite turns (R12 counter-clockwise, R13 clockwise); `"`, `'`, `<`, `>` in element text; the page names from Page > Duplicate and Page > Add, and the thumbnails `page.ptn`, `page_1.ptn`, `page_2.ptn`; the size of a template page (2400 x 2400); a pinned group; a Bendable caption. Resources cleanup: partly answered (unused files went after a later Duplicate, Add and save; see below).
 
-Answered in part: crop (what is stored is known, the meaning of the offset `tx` is not); font height to point
-size (exact at 200 dpi, a guess on the cm page); accented letter (file name only, see below).
+Answered in part: crop (`tx` answered by R15, `ty` of a top crop not tested); font height to point
+size (exact at 200 dpi, a guess on the cm page); accented letter (typed and saved in R15, see below).
+
+Answered by R15 (sections below, one sample each): the meaning of the crop `tx` (pixels cut off the left edge); a third name clash (`_2`) and
+the same file imported twice (one copy); Save As as the step that drops unused `Resources` files; typed `é`, `€` and `ő` and their saved bytes
+(Windows-1252); Flip Vertical as `FlipY` plus a Preadjust matrix; Blur as a new file; Pixels as a page unit.
 
 Still open, with what was tried:
 
-- Blur on a photo, and Flip Vertical: not tried. (R13 ran Blur on an embellishment only; it writes a new file.)
+- ~~Blur on a photo, and Flip Vertical: not tried.~~ Answered by R15: Blur writes a new `_1` file that `File` points to; Flip Vertical is `FlipY="1"`
+  with a Preadjust matrix.
 - Nested groups, and locked or pinned members of a group: not done. R13 could not put a group into a second group (Group stayed greyed).
-- Which step removes unused `Resources` files (Save, Duplicate or Add): not isolated in R13.
-- `é` (U+00E9) and characters above U+00FF typed into text: **not typed**. R12 could not type them through XTEST, and Alt-code entry was not tried.
-  Only a file name with `é` was saved (raw `E9`).
-- Crop: the meaning of the `CropTransform` offset (`tx`). A crop-with-offset sample is needed.
+  R15 did not retry.
+- ~~Which step removes unused `Resources` files (Save, Duplicate or Add): not isolated in R13.~~ Answered by R15: Save As drops them; Save,
+  Add page and delete do not. Whether Duplicate does too is not compared.
+- ~~`é` (U+00E9) and characters above U+00FF typed into text: **not typed**.~~ Answered by R15: `é`, `€` and `ő` typed by remapping a real key
+  (Alt codes and spare keycodes did not work). Characters with no Windows-1252 code, other than `ő`, were not tried.
+- ~~Crop: the meaning of the `CropTransform` offset (`tx`).~~ Answered by R15 for the left edge. Still open: `ty` of a top crop (R15 had `ty` 0
+  and did not test a top cut).
 - `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
-- A third name clash (`_2`?), and the same file imported twice: not tried.
-- `HeightWidthUnit` and `ResolutionUnit` of the Size tab's other presets: not saved. R13's 12 x 12 in page came from a template, not from the Size tab.
-- Zoom and Offset in `Preadjust`: not changed in any sample.
+- ~~A third name clash (`_2`?), and the same file imported twice: not tried.~~ Answered by R15 (one sample each, see above).
+- `HeightWidthUnit` and `ResolutionUnit` of the Size tab's other presets: Pixels is answered by R15 (`HeightWidthUnit` 0, `ResolutionUnit` 0, 1600 x 1600).
+  Still open: the Pixels/cm resolution unit and the other presets, not saved. R13's 12 x 12 in page came from a template, not from the Size tab.
+- Zoom and Offset in `Preadjust`: not changed in any sample. R15 found no UI control for them in the photo dialog.
+- Blur strength variants: not tried (R15 ran one Blur only).
+- Whether R13's Duplicate cleanup differs from Save As: not compared.
+
+## R15 findings: gaps closed by more saved projects
+
+R15 drove the original (2.0.7.0, under Wine) and saved two small projects, `r15-main.sbm` and `r15-copy.sbm`. Dumps are in git-ignored `context/dumps/r15/`.
+**Each fact below is from one sample**, unless the line says otherwise.
+
+### Photo crop with an offset (Type 3)
+
+- A 640 x 512 photo, left handle dragged right by 80 of 279 preview pixels (Keep aspect on). Saved `CropTransform` with ScaleX and ScaleY
+  0.7136. Matrix sx = sy = 0.7136, tx = 183.27, ty = 0. Object size 456.73 x 365.39 (= 640 x 512 x 0.7136).
+- So `tx` is the pixels cut off the left edge, in source pixels (80 / 279 x 640 = 183.5). The scale is the kept fraction (199 / 279 = 0.713).
+- The crop box in source pixels runs from `tx` to `tx + SourceWidth x scale` (183.27 + 456.73 = 640, the right edge).
+- `ty` should be the top cut. It was 0 here, and a top cut was not tested.
+
+### Picture files and name clashes
+
+- Three different files named `test-photo.jpg`, from folders a, b and c: the copies are `test-photo.jpg`, `test-photo_1.jpg` and
+  `test-photo_2.jpg`. The suffix counts up.
+- The same file path imported twice gave **one** copy in `Resources`. Both objects point at it.
+- A fourth file, from folder d, with bytes identical to the existing `test-photo.jpg`, reused that copy (no new file). So the check is by
+  content, not only by path. One pair of files only.
+- The gallery photo `bunny.jpg`, imported 3 times: one `bunny.jpg` copy.
+- An empty folder `Resources\AutoPlay\Images\Resized\` was created.
+- Files are copied when the object is added, not only on Save (in one run, before the next Save wrote the .sbm).
+
+### Resources cleanup
+
+- Delete key, then Save: the object left the XML and its file stayed in `Resources` (`test-photo_2.jpg` stayed).
+- Page > Add, and a further Save: the file still stayed.
+- **File > Save As** (the copy "Copy of My Scrapbook") copied only the files still in use: `bunny.jpg`, `test-photo.jpg` and
+  `test-photo_1.jpg`. `test-photo_2.jpg` was dropped. The original project folder still had it.
+- So Save As is the step that drops unused files. Save, Page > Add and delete do not. R13 saw cleanup after Duplicate, Add and a save;
+  R15 did not re-check that case.
+- Save As wrote the `Pages\` thumbnails later, not at the time of the copy.
+
+### Pages
+
+- Page > Add twice (Blank Page theme) gave Page 1, Page 2 and Page 3, with thumbnails `Pages\page.ptn`, `page_1.ptn` and `page_2.ptn`.
+  The `Thumbnail` attribute holds the full Windows path of the file.
+
+### Typing accents and symbols
+
+- XTEST keys that were mapped on the fly to a spare keycode (247) were dropped. Alt+numpad codes (Alt+0233) typed nothing.
+- What worked: remap a **real** key's keycode (here the `;` key, keycode 47) to the wanted keysym with `XChangeKeyboardMapping`, wait
+  about 1.5 s so Wine reads the mapping change, press the key, then restore it. This typed `é` (U+00E9), `€` (U+20AC) and `ő` (U+0151).
+- Saved text bytes in the .sbm (declared iso-8859-1):
+  - `é` is the raw byte `E9`.
+  - `€` is the raw byte `80`. That is the Windows-1252 byte, not valid Latin-1.
+  - `ő` is a plain `o` (best-fit conversion). Characters outside the ANSI code page are lost.
+- The text preview font showed `€` as an empty box (the glyph is missing in the caption font). The text field showed it.
+- So a loader must read the file as Windows-1252, and a writer must write cp1252 with best-fit fallback, not UTF-8.
+
+### Flip and Blur on a photo
+
+- **Flip Vertical**: `ImageTransforms FlipY="1"`. The Preadjust matrix is sx = 1, shy = 0, shx = "-0", sy = -1, tx = 0, ty = 512 (= SourceHeight).
+  FlipX stayed 0.
+- **Effects > Blur** wrote a **new** file, `bunny_1.jpg`, into `Resources` (640 x 512, 384,667 bytes). The data is a PNG even though the
+  name ends `.jpg`. The original `bunny.jpg` was kept. The object's `File` points at `AutoPlay\Images\bunny_1.jpg`.
+- The flip stayed in `ImageTransforms`. So effects are baked into a file, and a flip stays a transform.
+- The new file name uses the same `_1` clash rule.
+
+### Page size (Page > Settings > Size tab)
+
+- The presets list starts with "Regular Scrapbook - Square (8 x 8)". The unit combo has Pixels, Inches and Centimeters.
+- Choosing Pixels switched the preset to "Custom" and saved `Width` = `Height` = 1600.000000, `HeightWidthUnit` 0 (Inches is 1) and
+  `ResolutionUnit` 0 (Pixels/Inch, 200).
+- Changing the size showed the box "Would you like Scrapbook MAX! to change the layout of your objects to fit the new page size?" with
+  Yes, No and Cancel.
+- Not saved: the other presets, and the Pixels/cm resolution unit.
+
+### Already answered in R13, not re-run
+
+Eraser, invert shape, picture Transparency, Adjust Color and pattern fill (`FillStyle` 2) were answered by R13 and were not run again in R15.
 
 ## R13 findings: a rich project saved by the original
 
