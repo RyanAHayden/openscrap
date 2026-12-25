@@ -659,12 +659,16 @@ fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
     (path.first().copied().unwrap_or((0.0, 0.0)), 0.0)
 }
 
+/// How far below a ribbon's curve its letters' baseline sits, in ems of its font: 15 page pixels
+/// for the crafty template's 166.7-pixel kawoszeh, measured in the running original at 100% zoom
+/// (T26, `research/ribbon-text.md`).
+pub const RIBBON_BASELINE_BELOW: f32 = 0.09;
+
 /// Draw a one-line layout along a path in an item's frame (inches), placed on the page by `t`:
-/// each glyph stands on the path, turned with it where its middle is, and the words are centred
-/// along the path.
+/// each glyph stands just below the path ([`RIBBON_BASELINE_BELOW`]), turned with it where its
+/// middle is, and the words start at the path's start, as the original draws them.
 fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, path: &[(f64, f64)]) {
-    let length: f64 = path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
-    let start = (length - f64::from(layout.width()) / POINTS_PER_INCH) / 2.0;
+    let start = 0.0;
     let Some(line) = layout.lines().next() else { return };
     let baseline = line.metrics().baseline;
     for item in line.items() {
@@ -675,6 +679,7 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
             let half = f64::from(g.advance) / 2.0;
             let middle = start + (f64::from(g.x) + half) / POINTS_PER_INCH;
             let (at, angle) = point_along(path, middle);
+            let below = RIBBON_BASELINE_BELOW * font_run.font_size();
             let place = t
                 * Affine::translate(at)
                 * Affine::rotate(angle)
@@ -686,7 +691,7 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
                 .brush(colour)
                 .draw(
                     Fill::NonZero,
-                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline }),
+                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline + below }),
                 );
         }
     }
