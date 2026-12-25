@@ -56,9 +56,15 @@ python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `c
 
 - **Page limit: confirmed at 250.** New Scrapbook, Blank Scrapbook, then Add Page (toolbar) with Blank Page, 249
   times. The tab bar ends at "Page 250". The next Add Page gives a message box titled **"Cannot Add Page"**, text
-  "Scrapbook MAX! is limited to 250 ..." (the box was cut off by the screen edge; the static strings give the rest as
-  "pages"). It has one OK button. This is the add-page path, so the second page-limit string is the add-page one.
-  Adding 250 pages took no noticeable delay.
+  **"Scrapbook MAX! is limited to 250 pages."** (full text read on screen by T10, on a 1600x1000 desktop where the
+  box fits). It has an information icon and one OK button. This is the add-page path, so the second page-limit
+  string is the add-page one. Adding 250 pages took no noticeable delay.
+- **Both page-limit messages are one string pair (T10).** The title comes from the string "Cannot %s Page" and the
+  text from "Scrapbook MAX! is limited to %d pages." (the string table's length prefix is 38, the exact length of that
+  text, so nothing follows "pages."). Page > Duplicate at 250 pages gives the same box titled **"Cannot Duplicate
+  Page"**, same text. So the title's verb is the action: Add, Duplicate. Page > Import was not tried at the limit.
+  The next string in the table, "This trial edition of Scrapbook MAX! is limited to %d pages. Please visit
+  www.scrapbookmax.com to purchase the full version.", was not shown by either path.
 - **Save As PNG works.** Right-click an embellishment object: the menu is Properties, Cut, Copy, Delete, Align >,
   Arrange >, Effects >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, **Save As PNG...** (last item, enabled).
   It opens a Save dialog (title "Save", file type "PNG Image (*.png)", default name `*.png`). Saving wrote a valid
@@ -70,7 +76,8 @@ python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `c
 
 ## Not verified
 
-- The 250-page message's full text (clipped by the screen edge in the capture; only "limited to 250" was read).
+- Page > Import at 250 pages, and opening a project of more than 250 pages (the load-path message "This edition ...
+  %d pages were not loaded"): not tried; T10 checked only Add and Duplicate.
 - Whether the save runs through the same PNG path for text, photos or groups: only an embellishment was tried.
 - The PNG's size rule (400x398 against about 290 px on screen) was not explained; not compared with the object's
   stored size.
