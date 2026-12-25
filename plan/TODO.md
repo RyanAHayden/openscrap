@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **T33** (follow-up, high) Work through the Try these by hand list (Needs you, outcome-by-hand) as agent work: run every check an agent can do itself, here or on any machine it can reach (~/.claude/ACCESS.md, ~/.ssh/config, agent-runner hosts, simulators, VMs, shared tools), including rerunning skipped checks, finding installs and reading files; queue a fix task for any that fails. Drop each done check from the list. Keep only checks that truly need a person's hands or eyes on a real device, each with why. Why: the owner wants to run the app and report what looks off, not tick agent checks. Check: the list holds only real-device checks, and each removed one has its result in the journal.
 ### Follow-ups
 
 ### Parked
