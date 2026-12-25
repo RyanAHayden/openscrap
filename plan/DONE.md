@@ -8,3 +8,4 @@
 
 ### Follow-ups
 - [x] **T2** (follow-up, low) GitHub Actions CI: cargo fmt --check, cargo clippy -D warnings, cargo test --workspace on push and PR. Check: workflow passes on a push. | files: .github/workflows/ci.yml | after: T1
+- [x] **T3** (follow-up, low) Run the check F1 (Page model in Rust) skipped: Units (inches), origin and rotation direction against the original's save files: no file-format research exists yet. Check: Units (inches), origin and rotation direction against the original's save files: no file-format research exists yet | files: src/model.rs, src/lib.rs, tests/model.rs | after: F1
