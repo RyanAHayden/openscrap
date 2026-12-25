@@ -55,3 +55,10 @@ _Said_: the editor
 _On screen_: openscrap editor (window title)
 _In code_: editor::Editor, src/editor.rs, openscrap --editor
 _Avoid_: canvas, scene view
+
+**Handle**:
+A spot on the selected item's outline you drag to resize it (corners and sides) or turn it (the rotate handle).
+_Said_: handle
+_On screen_: the small squares and the circle round the selected item
+_In code_: editor::Handle, Editor::handles, Editor::handle_at
+_Avoid_: grip, knob
