@@ -1,13 +1,15 @@
 # Scrapbook MAX! 2: UI inventory (checklist for openscrap)
 
 Source: the full installer's build (2.0.7.0, the same exe family as the trial; R1 saw the same trial strings in it) running under Wine, plus its own help (`Docs/sbmax20.chm`, `Docs/User Guide.pdf`)
-and the exe's string table. Screenshots are in git-ignored `context/screenshots/R4/` (never in git).
-Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine;
-**[help]** from the original's help only; **[exe]** only a string/command name found in the exe (not seen on screen).
+and the exe's string table. R4 took its screenshots in git-ignored `context/screenshots/R4/` (never in git).
+On 2026-12-25 R8 opened almost every dialog under Wine. Tooltips now work (mouse moved in small steps, about 2.5 s dwell).
+R8's screenshots are in git-ignored `context/screenshots/R8/`.
+Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine (R4, or R1 for print preview);
+**[seen R8]** confirmed on screen under Wine by R8; **[help]** from the original's help only; **[exe]** only a string/command name found in the exe (not seen on screen).
 No product key or login appears here.
 
 The UI is built on the Codejock Xtreme Toolkit (menus with icons and a customizable toolbar/shortcut system,
-see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up to 250 pages.
+see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project has up to 250 pages.
 
 ## 1. Window layout [seen]
 
@@ -15,24 +17,24 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
 - [ ] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default).
 - [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
 - [ ] Design area: grey stage around one white page; scrollbars when the page is bigger than the view.
-- [ ] Status bar (on by default) with a clickable zoom level that opens the zoom list. [help]
-- [ ] Rulers (View > Ruler, off by default). [help]
+- [ ] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8]
+- [ ] Rulers (View > Ruler, off by default). [seen R8]
 - [ ] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog).
 - [ ] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help]
 - [ ] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen]
 - [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1]
 
-## 2. Menus (all [seen] unless marked; shortcut in brackets)
+## 2. Menus (all [seen] unless marked; shortcut in brackets; the dialogs behind the items are in section 5)
 
 ### File
-- [ ] New (Ctrl+N): opens Create New Scrapbook; prompts to save unsaved changes.
-- [ ] Open... (Ctrl+O): Open Scrapbook dialog (thumbnails of `.sbm` projects; right-click a thumbnail: Delete). [help]
-- [ ] Save (Ctrl+S)
-- [ ] Save As...: new folder, copies project files, new `.sbm`. [help]
-- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help]
-- [ ] Publish To >
+- [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8]
+- [ ] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help]
+- [ ] Save (Ctrl+S): greyed while nothing has changed. [seen R8]
+- [ ] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8]
+- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
+- [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
   - [ ] Print... (no shortcut shown)
-  - [ ] Order Prints Online... (opens a web page)
+  - [ ] Order Prints Online... (opens a web page; not opened)
   - [ ] Images...
   - [ ] Movie...
   - [ ] Slideshow...
@@ -41,12 +43,12 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
   - [ ] PDF...
   - [ ] HTML...
   - [ ] Screensaver...
-- [ ] Print Setup...
-- [ ] Print Preview
+- [ ] Print Setup... (section 5) [seen R8]
+- [ ] Print Preview (full-window preview, not a dialog) [seen R8]
 - [ ] Print...
 - [ ] Order Prints Online...
-- [ ] Export Template...
-- [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list)
+- [ ] Export Template... (section 5) [seen R8]
+- [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
 - [ ] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; the list length was not tested)
 - [ ] Exit (Ctrl+Q)
 
@@ -69,7 +71,7 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
 - [ ] Unlock All (Ctrl+Shift+L)
 - [ ] Pin (Ctrl+P): cannot move/resize/rotate, still selectable for properties.
 - [ ] Unpin (Ctrl+Shift+P)
-- [ ] Preferences... (see section 5)
+- [ ] Preferences... (see section 5) [seen R8]
 
 ### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box)
 - [ ] Left (Ctrl+Alt+1)
@@ -84,13 +86,13 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
 - [ ] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object.
 
 ### Page
-- [ ] Add (Ins): Add Page dialog (blank page or a template page).
+- [ ] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified).
 - [ ] Remove (Ctrl+Del)
-- [ ] Rename...
-- [ ] Import...: pages from another scrapbook (Ctrl-click for several). [help]
+- [ ] Rename... (section 5) [seen R8]
+- [ ] Import...: pages from another scrapbook (Ctrl-click for several). [help] Dialog in section 5. [seen R8]
 - [ ] Duplicate (Ctrl+Shift+D)
-- [ ] Organize...: list of pages with Move Up / Move Down. [help]
-- [ ] Save As Image...: current page to JPG/PNG/TIF. [help]
+- [ ] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8]
+- [ ] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8]
 - [ ] Settings...
 
 ### Object
@@ -100,17 +102,19 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
 - [ ] Caption (Ctrl+4)
 - [ ] Ribbon Text (Ctrl+5)
 - [ ] Journal Text (Ctrl+6)
-- [ ] Properties (Ctrl+Enter): greyed out with no selection.
+- [ ] Properties (Ctrl+Enter): greyed out with no selection. [seen R8]
+
+Photo and Paper Scrap first open the Select dialog, then that object's Properties dialog (section 5). [seen R8] Embellishment did the same in the help; the Select Embellishment dialog itself was not opened by R8.
 
 ### Effects (greyed out unless a photo or embellishment is selected; effects work only on those two)
-- [ ] Red Eye Removal...
+- [ ] Red Eye Removal... (section 5) [seen R8]
 - [ ] Remove Scratches
-- [ ] Eraser (E): toggles an eraser tool; also on the toolbar.
+- [ ] Eraser (E): opens the Eraser dialog (section 5) [seen R8]. Also the toolbar button.
 - [ ] Flip Horizontal, Flip Vertical
-- [ ] Adjust Color, Grayscale, Sepia
+- [ ] Adjust Color (= Advanced tab of Photo Properties, section 5) [seen R8], Grayscale, Sepia
 - [ ] Blur, Sharpen
 - [ ] Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize, Watercolor
-- [ ] Advanced...: Image Effects dialog (section 4).
+- [ ] Advanced...: Image Effects dialog (section 5) [seen R8]
 
 ### View
 - [ ] Zoom In, Zoom Out (also Ctrl + mouse wheel)
@@ -122,102 +126,179 @@ see "Customize" below). Page size default 8 x 8 in at 200 dpi; a project has up 
 - [ ] Previous Page (Page Up), Next Page (Page Down): greyed on a one-page project.
 
 ### Help
-- [ ] Scrapbook MAX! Help (CHM help file)
+- [ ] Scrapbook MAX! Help (CHM help file), F1 [seen R8]
 - [ ] Scrapbook MAX! User's Guide (PDF)
 - [ ] Ordering Information (help topic)
 - [ ] Buy Online, Home Page, Online Community (open a web browser)
-- [ ] Check for Update... (separate updater program, needs the vendor's server)
-- [ ] About Scrapbook MAX! (version and copyright)
-- Help had a shortcut column cut off in the screenshot; F1 is the usual one (**not verified**).
+- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8]
+- [ ] About Scrapbook MAX! (version and copyright), F12 [seen R8]
 
-## 3. Toolbars [seen: icons; names from the exe's tooltip text]
+## 3. Toolbars [seen R8: tooltips and shortcuts; icons seen by R4]
 
-Tooltips did not draw under Xwayland, so each name below comes from the matching exe string, matched by the icon.
-Order, left to right:
+Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (see "Add or Remove Buttons" below).
 
-Standard toolbar
-- [ ] New (magic wand icon), Open, Save, Print (printer icon)
-- [ ] Undo, Redo
-- [ ] Arrange group: Bring to Front, Bring Forward, Send Backward, Send to Back (a small drop-down arrow follows the group; I take it for the toolbar's overflow list, **not verified**)
+### Standard toolbar, left to right [seen R8]
+- [ ] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S)
+- [ ] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To.
+- [ ] Undo (Ctrl+Z), Redo (Ctrl+Y)
+- [ ] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow)
+- [ ] Chevron at the end: the overflow menu (below)
 
-Common toolbar
-- [ ] Add Photo, Add Embellishment, Add Paper Scrap
-- [ ] Add Caption (T), Add Ribbon Text (ABC wave), Add Journal Text (notepad)
-- [ ] Properties (magnifier/hand icon; greyed with no selection, blue when an object is selected)
-- [ ] Eraser
-- [ ] Add Page, Remove Page, Page Settings (page icon with pencil; exact name of this third icon **not verified**)
-- [ ] Help (blue ?) with a drop-down arrow
+### Common toolbar, left to right [seen R8]
+- [ ] "Add a Photo to the page" (Ctrl+1)
+- [ ] "Add an Embellishment to the page" (Ctrl+2)
+- [ ] "Add a Paper Scrap to the page" (Ctrl+3)
+- [ ] "Add a Caption to the page" (Ctrl+4)
+- [ ] "Add Ribbon Text to the page" (Ctrl+5)
+- [ ] "Add Journal Text to the page" (Ctrl+6)
+- [ ] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection)
+- [ ] "Erase portions of the selected object's image" (Eraser, E)
+- [ ] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow)
+- [ ] Chevron at the end: the overflow menu (below)
 
-Align toolbar (off by default; not shown): the Align menu's commands as icons. [exe: strings for Align Left, Center Horizontal, Align Right, Top, Center Vertical, Bottom, Distribute, Make Same, To Page]
+### Align toolbar [seen R8]
+- [ ] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row.
+- [ ] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too)
 
-Other toolbar behaviour
-- [ ] Right-click the toolbar area: Standard / Common / Align toggles, then Customize...
-- [ ] Customize dialog (Codejock): lets the user add commands to toolbars, change menus, change keyboard shortcuts, "Show screen tips on toolbars", reset menus. [exe strings; dialog not opened]
+### Overflow chevrons [seen R8]
+- [ ] Both chevrons (the end of the Standard row and the end of the Common row) are the toolbar overflow. Tooltip: "Add or Remove Buttons".
+- [ ] Menu: Standard (a list with ticks and a shortcut column, ending with Reset Toolbar), Common (the same kind of list, ending with Reset Toolbar), Customize...
+
+### Other toolbar behaviour
+- [ ] Right-click the toolbar area: menu Standard (ticked), Common (ticked), Align (unticked), separator, Customize... [seen R8]
+- [ ] Customize dialog [seen R8]. Opened from the chevron > Customize... or right-click > Customize.... It is a small dialog with four tabs and a Close button.
+  - [ ] Toolbars tab: list with ticks: Menu Bar (ticked), Standard, Common, Align (unticked). Buttons New..., Rename..., Delete, Reset... Rename and Delete are greyed for the built-in bars.
+  - [ ] Commands tab: text "To add a command to a toolbar: select a category and drag the command out of this dialog box to a toolbar." Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus, New Menu. A commands list with icons.
+  - [ ] Keyboard tab: Category drop-down, Commands list, "Key assignments:" box, buttons Assign / Remove / Reset All, "Press new shortcut key:" box, Description text (for New: "Create a new scrapbook"; other descriptions not seen).
+  - [ ] Options tab:
+    - group "Personalized Menus and Toolbars": "Always show full menus" (unticked); "Show full menus after a short delay" (ticked; a sub-option of the first); button "Reset menu and toolbar usage data".
+    - group "Other": "Large icons" (unticked); "Show ScreenTips on toolbars" (ticked); "Show shortcut keys in ScreenTips" (unticked); "Menu" animation drop-down: (System default), Random, Unfold, Slide, Fade, None.
+  - [ ] All Commands list (alphabetical; read by scrolling; complete as far as seen): About Scrapbook MAX!, Add, Adjust Color, Advanced..., Arrange, Blur, Bottom, Buy Online, Caption, Center Horizontal, Center Vertical, Check for Update..., Copy, Crackle, Cut, Delete, Distribute Horizontal, Distribute Vertical, Duplicate, Email..., Embellishment, Emboss, Eraser, Exit, Export Template..., Flip Horizontal, Flip Vertical, Gauze, Grayscale, Group, Home Page, Import Template..., Import..., Journal Text, Left, Lock, Make Same Height, Make Same Size, Make Same Width, Mosaic, New, Next Page, Oil Painting, Online Community, Open..., Order Prints Online..., Ordering Information, Organize..., Paper Scrap, Paste, Photo, Pin, Preferences..., Previous Page, Print Preview, Print Setup..., Print..., Properties, Publish To, Recent File, Red Eye Removal..., Redo, Remove, Remove Scratches, Rename..., Reset Menu, Ribbon Text, Right, Ruler, Save, Save As Image..., Save As..., Scrapbook MAX! Help, Scrapbook MAX! User's Guide, Select, Sepia, Settings..., Sharpen, Solarize, Status Bar, To Page, Toolbars, Top, Undo, Ungroup, Unlock All, Unpin, Watercolor, Zoom In, Zoom Level, Zoom Out.
+  - [ ] None of the exe-only commands of section 7 is in this list, except Duplicate. "Popup" (the Publish button, F7) is on the Standard toolbar list but not in All Commands.
 
 ## 4. Context menus [seen]
 
 - [ ] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings...
 - [ ] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown).
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
-- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help]
+- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5]
 
 ## 5. Dialogs
 
-Ones opened and seen are marked [seen]. Fields come from the help text unless noted.
+Ones opened and seen are marked [seen] (R4) or [seen R8] (R8). Fields come from the help text unless noted.
+Two dialog styles: artwork dialogs (lilac frame with a tab-shaped caption: New, Open, Add Page, Import Page, Select Paper Scrap / Shape) and plain Windows-style dialogs (everything else).
+The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferences default to 8 x 8 in at 200 dpi.
 
 ### Object properties (all have OK, Cancel, Help; Settings tab then Advanced tab)
 - [ ] Caption Properties [seen]. Settings: Preview (checkerboard), Text box, Spelling button, Font drop-down with Bold/Italic/Underline/Strikethrough toggles, Options (Shadow + Settings..., Bendable), Fill (Style: Solid Color / Color Blend / Image/Pattern; two color pickers; Select Image...; Transparency slider + number). Advanced [seen]: Outline (Show outline, Color, Thickness 5.0, Transparency), Spacing (Character 1.0), Character Set (Script: Default), Curve Settings (Bendable, Smoothness 1.00).
-- [ ] Ribbon Text Properties: as Caption, with Size, and curve settings: Smoothness, Connect endpoints, Prevent overlapping characters (Mode: between adjacent characters, within each word, between adjacent words, throughout entire text).
-- [ ] Journal Text Properties: as Caption, with multi-line Text, Left/Center/Right align, Font Size, Spacing (Character and Line).
-- [ ] Photo Properties: Settings (Preview, Crop + Keep aspect, Change Picture..., Transparency, Custom shape + Select... + Invert shape, Shadow + Settings...), Advanced (Color/Tint: Adjust color, Hue, Saturation, Lightness, each with Relative; eyedropper).
-- [ ] Embellishment Properties: as Photo (no custom shape in the help).
-- [ ] Paper Scrap Properties: Preview, Change Picture..., Transparency, Custom shape (+ Select..., Invert), Shadow, Advanced (Color/Tint).
-- [ ] Shadow Settings (from each Shadow "Settings...").
-- [ ] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it.
-- [ ] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills).
+- [ ] Ribbon Text Properties [seen R8]. Settings: Preview (wide strip); group "Text": single-line box + Spelling; Font group with a font drop-down that previews each font in its own face, B/I/U/S toggles, Size 60; Options: Shadow (ticked in the Crafty Charm sample) + Settings...; Fill as Journal Text. Advanced: Outline as Journal Text; Spacing: Character 1.0 only; Character Set: Script; group "Curve Settings": "Smoothness:" slider + 1.00, "Connect endpoints", "Prevent overlapping characters" (enables "Mode:" drop-down: Between adjacent characters (Default) / Within each word / Between adjacent words / Throughout entire text).
+- [ ] Journal Text Properties [seen R8]. Settings: Preview (checkerboard); group "Text": multi-line box + three alignment toggle buttons (left, centre, right) + Spelling button; group "Font": font drop-down (empty in the sample), toggle buttons Bold / Italic / Underline / Strikethrough, "Size:" 25; group "Options": Shadow + Settings...; group "Fill": "Style:" drop-down (Solid Color), colour drop-down, second colour drop-down (greyed), "Select Image..." (greyed), "Transparency:" slider + number 0. Advanced: group Outline: "Show outline", Color, Thickness 5.0, Transparency 0 (greyed until ticked); group Spacing: Character 1.0, Line 1.2; group "Character Set": "Script:" Default. No curve settings.
+- [ ] Photo Properties [seen R8]. Settings: Preview; "Crop" toggle button (tooltip "Crop the image"; when on, Transparency is greyed and a "Keep aspect" checkbox, ticked, appears; the box can be dragged in the preview); "Change Picture..."; group Transparency: slider + number 0; group Options: "Custom shape" + "Select...", "Invert shape" (needs Custom shape), "Shadow" + "Settings...". Advanced: Preview; group "Color/Tint": "Adjust color" checkbox, then Hue (slider, number 0, "Relative" ticked), Saturation (same), Lightness (slider, number 0).
+- [ ] Embellishment Properties [seen R8]: as Photo Properties (with the Crop button), but Options has only Shadow + Settings... (no Custom shape or Invert shape).
+- [ ] Paper Scrap Properties [seen R8]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
+- [ ] Shadow Settings [seen R8] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
+- [ ] Select dialogs [seen R8]:
+  - [ ] Paper Scrap: artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help.
+  - [ ] Shape (Custom shape > Select...): same layout; categories Fancy and Objects; files "photoshape-NNNN".
+  - [ ] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder.
+  - [ ] Embellishment: not seen (presumably as Paper Scrap).
+- [ ] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8]
+- [ ] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills). [help]
+- [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
+
+### File and project dialogs [seen R8]
+- [ ] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel.
+- [ ] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed.
+- [ ] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel.
+- [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help.
+  - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
+  - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help.
+  - [ ] The send form was not reached (see Not verified). From the help only [help]: Send Email has From, To, CC, Subject, Attach and Body; there is also an SMTP Login box (username, password, remember).
+- [ ] Export Template...: "Template name:" (default the project name); checkboxes "Remove photos" (ticked), "Optimize embellishment sizes" (unticked), "Ungroup/unpin/unlock objects" (ticked); group "Optional Details": Designer, Tags (prefilled sample "Feminine, Anniversary, Home"), Website, Email, Copyright; OK, Cancel, Help.
+- [ ] Import Template...: Wine-style file Open dialog (back/forward/up, folder tree, file list, "File name:", "Files of type:" drop-down: "Template Files (*.sm2t, *.smt)" / "Gallery Packs (*.smb)" / "All files (*.*)"; Open, Cancel). The importer window ("Details" button lists where files went) [help].
 
 ### Page and project
 - [ ] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm).
-- [ ] Add Page (blank page or template page, theme choice). [help]
-- [ ] Rename Page, Import Page, Organize Pages (Move Up, Move Down). [help]
-- [ ] Save As Image: Output filename + Browse, Preset (Full Size, Standard 1024, Web/Email 650, Custom), Image type (JPG, PNG, TIF), "Make background transparent (save as embellishment)" for PNG, JPEG quality (70-100), Width, Height (0 = full size). [help]
-- [ ] Export Template: Template name, Remove photos, Optimize embellishment sizes, Ungroup/unpin/unlock objects, Optional details (Designer, Tags, Website, Email, Copyright). [help]
-- [ ] Import Template and the importer window ("Details" button lists where files went). [help]
+- [ ] Add Page [seen R8]: artwork dialog "Select a Theme:" with a scrolling thumbnail grid, 4 per row: Blank Page, Crafty Charm Page 1..5, Hints of Autumn Page 1..5 (11 entries); "Give Your Page A Name:" box, default "Page N" (the next number); OK, Cancel.
+- [ ] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel.
+- [ ] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel.
+- [ ] Organize Pages [seen R8]: list of page names, Move Up (greyed on the first page), Move Down; OK, Cancel, Help.
+- [ ] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help.
 
 ### Print and publish
-- [ ] Print (page range with "Selection" = current page, copies), Print Setup (printer Name, Properties, Paper Size/Source, Orientation, Page Scaling: Shrink large pages / Fit to paper / Scale to size, Network...), Print Preview window. [help; print preview seen by R1]
-- [ ] Publish to Images: Output folder, Preset, Image type, JPEG quality, Width, Height. [help]
-- [ ] Publish to Movie: Filename, Page time, Transitions (None, Crossfade, Random and more), Transition time, Preset (Computer Video, NTSC, PAL, Smallest File Size, Custom), Video type (MPEG1 or AVI), AVI codec, Width, Height, Frames per second, Music... [help]
-- [ ] Publish to Slideshow: Filename, Page time, Background, Auto-start, Loop, Preset, JPEG quality, Width, Height, Music... [help]
-- [ ] Publish to Photo CD: CD writer drive, image settings. [help]
-- [ ] Publish to Slideshow CD: CD writer drive, Page time, Background, Auto-start, Loop, Music... [help]
-- [ ] Publish to PDF: Filename, Print resolution or Screen resolution. [help]
-- [ ] Publish to HTML: Output folder, Preset, JPEG quality, Width, Height. [help]
-- [ ] Publish to Screensaver: Filename (`.scr`), Page time, Background, Preset, JPEG quality, Width, Height, Music..., mute and full-screen options. [help]
-- [ ] Background Music dialog (Music... button; edit the project's background music). [help]
-- [ ] Email: Email Method (MAPI client, Gmail, Other/SMTP; "Always use this method"), Send Email (From, To, CC, Subject, Attach, Body), Gmail Login and SMTP Login (username, password, remember), Email Settings (SMTP server, port + Use Default, SSL, authentication and its method: CRAM-MD5, AUTH LOGIN, AUTH PLAIN, NTLM). [help]
+- [ ] Print... [seen R8]: standard Windows Print dialog (Printer Name + Properties; Status, Type, Where, Comment, Print to file; Print range: All / Pages from..to (1 to page count) / Current Page; Copies: Number of copies, Collate; OK, Cancel).
+- [ ] Print Setup... [seen R8]: Printer group (Name, Properties; Status, Type, Where, Comment); group Paper (Size, Source "Automatically Select"); group Orientation (Portrait / Landscape); group "Page Scaling": radios "Shrink large pages" (default), "Fit to paper", "Scale to size:" (enables Height / Width and unit drop-downs, default Inches); OK, Cancel, Help. No Network button.
+- [ ] Print Preview [seen R8]: a full-window preview, not a dialog. Top button row: Print..., Next Page, Prev Page, Two Page, Zoom In, Zoom Out, Close. Status line "Page 1"; grey area with a white sheet.
+- [ ] Publish to Images [seen R8]: group "Image": "Output folder:" (default under `<Documents>\Scrapbook MAX! 2.0\Published Files\<project>\Images`) + Browse; "Preset:" (Full Size); group Advanced: Image type JPG, JPEG quality 90, Width x Height 0 x 0 (greyed for Full Size); OK, Cancel, Help.
+- [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help.
+- [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable.
+- [ ] Publish to Slideshow [seen R8]: group "Slideshow": Filename (default `<project>.exe`, a self-running exe) + Browse; Page time 5 seconds; Background colour drop-down (black); "Auto-start slideshow" (ticked); "Loop slideshow" (ticked); Preset (Standard); Advanced: JPEG quality 80, Width x Height 1024 x 1024; Music...; OK, Cancel, Help.
+- [ ] Publish to Photo CD and Publish to Slideshow CD [seen R8 as a message only]: under Wine both stop at "You cannot use this publishing option because Scrapbook MAX! could not find any CD or DVD burner drives on your system." (OK). The real dialogs were not seen; they need a burner. From the help only [help]: Photo CD has a CD writer drive and image settings; Slideshow CD has a CD writer drive, Page time, Background, Auto-start, Loop and Music....
+- [ ] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help.
+- [ ] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help.
+- [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes.
+- [ ] Order Prints Online: opens a web page; not opened.
 
 ### Effects dialogs
-- [ ] Red Eye Removal. [help]
-- [ ] Eraser dialog (and the E tool). [help]
-- [ ] Image Effects (Effects > Advanced, or right-click): Effect list (Blur, Brightness/Contrast, Crackle, Edge Detector, Elliptical, Emboss, Gaussian Noise, Gauze, Grayscale, Halftone, Lens, Mosaic, Motion Blur, Negative, Noise, Offset, Oil Painting, Perlin, Pinch, Random, Remove Scratches, Scribble, Sepia, Sharpen, Solarize, Spin, Spin Wave, Stipple, Tint, Uniform Noise, Watercolor, Wow), per-effect Settings, Apply, Default, Preview, Undo, OK, Cancel, Help; resizable; F1 opens help for the focused effect. [help]
-- [ ] Adjust Color (Color/Tint: Hue, Saturation, Lightness). [help]
-
-### Preferences (Edit > Preferences...) [seen: Document page; the left tree lists all eight]
-- [ ] Document [seen]: Auto-Save Enabled, Interval (30 min), Purge level (5 documents); File Associations "Reset".
-- [ ] Environment: Selected / Grouped / Pinned object colors, Stage background color, Drag and Drop (assistant, auto-create object, auto-create photo).
-- [ ] Content: show project files, templates, gallery content from previous versions; exclude duplicate categories; "Show only template-safe fonts".
-- [ ] Spell Checker: check as you type, auto-correct, always suggest, main-dictionaries-only, ignore UPPERCASE / words with numbers / Internet and file addresses, capitalize sentences, fix two initial capitals, custom dictionary (`.dic`), main dictionary list (New, Delete, Move Up/Down).
-- [ ] Performance: Memory usage (Automatic, Use lots of memory, Conserve memory), Page cache size, Thumbnail provider (Windows shell or Scrapbook MAX!).
-- [ ] Email: choose each time / MAPI / Gmail (user, password, ask each time) / Other + Configure SMTP Settings.
-- [ ] Blank Project Defaults: page size presets, width, height, units, resolution.
-- [ ] Display Quality: resampling when zoomed out / zoomed in / for temporary images (nearest, bilinear, bicubic, Mitchell, Lanczos).
+- [ ] Effects menu items [seen R8]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (cause not found).
+- [ ] Image Effects [seen R8] (Effects > Advanced..., or right-click): group "Effect:" (scrolling list, 31 entries); group "Settings:" (per effect); buttons Apply and Default (Default greyed when an effect has no settings); group "Preview:" (checkerboard with the picture); bottom Undo, OK, Cancel, Help. Resizable; F1 opens help for the focused effect [help]. The list in order, with each effect's settings at their default values:
+  - [ ] Blur: Filter size 8, Intensity 57 %
+  - [ ] Brightness/Contrast: Brightness slider, Contrast slider
+  - [ ] Crackle: Depth 50, Mode 2
+  - [ ] Edge Detector: Detail 3, Low 50 %, High 80 %
+  - [ ] Elliptical: X Radius 100, Y Radius 100, X Offset 0, Y Offset 0, Mode Horizontal
+  - [ ] Emboss: Light angle 45 degrees, Light height 35 degrees, Depth 7
+  - [ ] Gaussian Noise: Intensity 2000, Monochromatic ticked
+  - [ ] Gauze: Blur 50 %, Sharpen 60 %, Clarity 50 %, Mode Full Color
+  - [ ] Grayscale: no settings ("There are no settings for this effect.")
+  - [ ] Halftone: Dot size 3, Smooth dots ticked
+  - [ ] Lens: Max radius 100, X Center offset 0, Y Center offset 0
+  - [ ] Mosaic: Square size 15
+  - [ ] Motion Blur: Style Linear, Angle 45, Distance 5, Blur steps 5
+  - [ ] Negative Noise: Intensity 1000, Monochromatic ticked
+  - [ ] Offset: X Offset 50, Y Offset 50, Mode Wrap Both
+  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges unticked
+  - [ ] Perlin: Amount 10, X Scale 15, Y Scale 15
+  - [ ] Pinch: Max radius 100, Intensity 10, X Center offset 0, Y Center offset 0
+  - [ ] Random: Amount 5
+  - [ ] Remove Scratches: Filter size 7, Detail 50, Blend percent 100 %
+  - [ ] Scribble: Mode 0, Line darkness 90, Filter first unticked
+  - [ ] Sepia: Tint color swatch, brown
+  - [ ] Sharpen: Filter size 3, Intensity 20 %
+  - [ ] Solarize: no settings
+  - [ ] Spin: Max radius 150, Angle offset 45, X Center offset 0, Y Center offset 0
+  - [ ] Spin Wave: Max radius 350, Angle offset 45, Waves 3, X Center offset 0, Y Center offset 0
+  - [ ] Stipple: Spot size 50, Filter 0, Noise first ticked
+  - [ ] Tint: a Red to Green slider
+  - [ ] Uniform Noise: Intensity 500, Monochromatic ticked
+  - [ ] Watercolor: Blur 50 %, Increase contrast and Lighten image unticked
+  - [ ] Wow: Style Wow, Max radius 500
+  - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
+  - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. Not reproduced.
+- [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
+- [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
+- [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 
 ### Other dialogs
 - [ ] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help]
-- [ ] Update wizard (Check for Update). [R1]
-- [ ] About. [not opened]
+- [ ] Update wizard (Check for Update) [seen R8, first page only]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
+- [ ] About [seen R8]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
 - [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
+
+### Status bar and ruler [seen R8]
+- [ ] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page.
+- [ ] Status bar (View > Status Bar): bottom bar with "Press F1 for Help" (or the help text of the command under the mouse). Right-aligned cells: zoom % with a chevron (list: Fit All Ctrl+0 ticked, 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%); cursor position in page pixels; selected object position; selected object size (2400x2400 for the background). The cells have no tooltips.
+
+### Preferences (Edit > Preferences...) [seen R8: all eight pages]
+The left tree lists all eight pages. OK, Cancel and Help sit at the left under the tree. Each page's title is drawn in a black-to-grey bar.
+- [ ] Document [seen R8]: group Auto-Save: "Enabled" (ticked); "Interval:" 30 Minutes; "Purge level:" 5 Documents. Group "File Associations": "Reset Scrapbook MAX! file associations:" button Reset.
+- [ ] Environment [seen R8]: group "Selected Object Colors": Selected (light blue-grey), Grouped (green), Pinned (maroon) colour drop-downs. Group "Stage Colors": Background (light grey). Group "Drag and Drop": "Automatically create object (don't ask)" (unticked). The earlier help-based list also named "assistant" and "auto-create photo" options; only this one checkbox is on screen in 2.0.7.0.
+- [ ] Content [seen R8]: group "Content From Previous Versions": Show project files, Show templates, Show gallery content (all ticked); sub-option "Exclude duplicate categories" (ticked). Group Fonts: "Show only template-safe fonts" (unticked).
+- [ ] Spell Checker [seen R8]: ticked: "Check spelling as you type", "Auto-correct text as you type", "Always suggest corrections", "Ignore words in UPPERCASE", "Ignore words with numbers", "Ignore Internet and file addresses", "Correct two initial capitals". Unticked: "Suggest from main dictionaries only", "Capitalize sentences". "Custom dictionary:" path box + Browse (default in the user's roaming app-data folder). "Main Dictionaries" list with toolbar icons (new, delete, move up, move down); the first entry is the install's SpellUS lexicon.
+- [ ] Performance [seen R8]: group "Memory Usage": Automatic (recommended) [default], Use lots of memory, Conserve memory. Group "Page Cache": "Page cache size:" 5. Group "Thumbnail Provider": "Windows shell" [default], "Scrapbook MAX! program".
+- [ ] Email [seen R8]: group "Email Program": "Let me choose each time I send a scrapbook" [default], "Microsoft Outlook / Outlook Express / MAPI client", "Gmail" (enables Username, Password, and "Ask me for my password each time", ticked), "Other" (enables "Configure SMTP Settings").
+- [ ] Blank Project Defaults [seen R8]: group "Page Size": "Presets:" drop-down (default "Regular Scrapbook - Square (8 x 8)"); Width 8; Height 8; "Size units:" Inches; "Resolution:" 200; "Resolution units:" Pixels/Inch. The preset list has 14 entries: Large Scrapbook - Square (12 x 12); Regular Scrapbook - Square (8 x 8); Brag Book - Square (6 x 6); Letter - Tall (8.5 x 11); Letter - Wide (11 x 8.5); Large Photo - Tall (8 x 10); Large Photo - Wide (10 x 8 inches); Medium Photo - Tall (5 x 7); Medium Photo - Wide (7 x 5); Small Photo - Tall (4 x 6); Small Photo - Wide (6 x 4); Photo Card - Tall (4 x 8); Photo Card - Wide (8 x 4); Custom.
+- [ ] Display Quality [seen R8]: group "Display Quality": "When zoomed out:" (default "bilinear (default)"); "When zoomed in:" (default "lanczos (highest quality - default)"); "For temporary images:" (default "area average (default)"). The "When zoomed out" list: nearest neighbour (fastest), bilinear (default), bicubic, mitchell, lanczos (highest quality).
 
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
@@ -234,7 +315,8 @@ Ones opened and seen are marked [seen]. Fields come from the help text unless no
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
-These have a status-bar help string, so the app defines them; the Customize dialog may expose them. Decide per item whether openscrap needs it.
+These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.
+[seen R8] The Customize dialog does not expose them: Customize > All Commands has none of the names below. Some are the same thing as a visible item under another name (Restore aspect and Bendable are in the object right-click menu, section 4; Toggle Rulers is View > Ruler; Duplicate Object may be the same command as Page > Duplicate, not checked). The rest have no UI path that R8 found.
 
 - [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image; Keep Aspect and Restore aspect; Bendable toggle
 - [ ] Toggle Grid, Snap to Grid, Edit Grid; Toggle Rulers
@@ -248,11 +330,16 @@ These have a status-bar help string, so the app defines them; the Customize dial
 
 ## Not verified
 
-- Tooltips: they never drew under Xwayland, so toolbar names come from the exe's command strings, matched by icon and position, not from a tooltip on screen. The third page icon and the Align toolbar contents are the least certain.
-- Not opened under Wine: Add Page, Rename, Organize, Import Page, Print/Print Setup, every Publish dialog, Export/Import Template, Email dialogs, Image Effects, Red Eye, Eraser, Photo/Embellishment/Paper Scrap/Ribbon/Journal properties, Shadow Settings, Customize, About, and seven of eight Preferences pages. Their fields come from the original's help (accurate for 2.0, could differ from 2.0.7.0 in small ways).
-- Insert key did not open Add Page in one try (the event may not have reached the app under Xtest); the Ins shortcut is as shown in the menu.
-- Help menu shortcut column was cut off by the small window; F1 not confirmed.
-- Menu items enabled only with a selection (Effects, Object > Properties, Group, etc.) were seen greyed; their behaviour with a selection is from help.
-- Items in section 7 exist only as strings; whether the app reaches them in any way was not tested.
-- Trial vs full: R1 found the full install still carries trial strings. Whether any menu item is limited here (PNG save, page count) was not tested.
-- Zoom list: there is no 125%/500% entry; the list was read once.
+Not seen by R8:
+- Order Prints Online, Ordering Information, the send-mail form, the Drag and Drop Assistant, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the Select Embellishment dialog (presumably as Paper Scrap), the crop box behaviour itself.
+- Caption properties and Page Settings were seen by R4, not R8.
+- The real Photo CD and Slideshow CD dialogs. They need a CD or DVD burner; under Wine they stop at the no-burner message.
+
+Behaviour that did not come out as expected:
+- Image Effects: one run stepped through the list quickly with the Down key and the whole app exited silently (no dialog). A second run with a 1.5 s pause did not. Not reproduced.
+- Effects > Advanced... and Effects > Red Eye Removal... showed no dialog with some embellishments selected. Cause not found.
+- Under XTEST, the Ins and Ctrl+0 key events did not reach the page. The menus show these shortcuts; the keys themselves are not confirmed.
+
+Other gaps:
+- Trial vs full: R1 found that the full install still carries trial strings. Whether any menu item is limited here (PNG save, page count) was not tested.
+- F-key behaviour beyond what was seen: F1, F7 and F12 are listed as shortcuts in the menus and tooltips; what each key does in other windows was not tested.
