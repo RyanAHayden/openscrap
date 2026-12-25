@@ -193,4 +193,17 @@ fn the_crafty_templates_prompt_matches_the_original_at_full_size() {
         [EMPTY_FRAME_PROMPT_COLOUR[0], EMPTY_FRAME_PROMPT_COLOUR[1], EMPTY_FRAME_PROMPT_COLOUR[2]];
     assert!(max_diff([ink[0], ink[1], ink[2]], grey) <= 2, "the prompt's ink is {ink:?}");
     assert_eq!(grey, [128, 128, 128], "the original's prompt grey");
+    // The lower-left frame's prompt sits the same way on its frame's centre, as the original's
+    // does (its 48% screenshot): its centre is 1195 page pixels left of and below the other's.
+    let lower = prompt_lines(&out, 1450 - 1195, 510 + 1195, 2130 - 1195, 720 + 1195);
+    let shifted: Vec<_> =
+        lines.iter().map(|l| (l.0 - 1195, l.1 + 1195, l.2 - 1195, l.3 + 1195)).collect();
+    assert_eq!(lower.len(), 2, "two lines of prompt in the lower-left frame: {lower:?}");
+    for (theirs, ours) in shifted.iter().zip(&lower) {
+        let near = |a: u32, b: u32| a.abs_diff(b) <= 2;
+        assert!(
+            near(theirs.0, ours.0) && near(theirs.1, ours.1) && near(theirs.2, ours.2),
+            "lower-left prompt {ours:?}, expected near {theirs:?}"
+        );
+    }
 }

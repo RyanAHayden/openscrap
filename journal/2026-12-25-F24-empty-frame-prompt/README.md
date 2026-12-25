@@ -17,6 +17,11 @@ F16 and F17 drew empty photo frames grey with the "Double-click to / select a ph
   - Our render and the original's screenshot, cropped side by side, look the same.
 - The older 136 px page-image test sampled one point at the edge of the prompt's "s", which the moved prompt now touches. I moved that point beside the prompt, clear of it.
 
+- After the spec review:
+  - The prompt names "Arial, Liberation Sans", so it does not depend on fontconfig mapping Arial to Liberation Sans. `TextLayouts::layout` now tries a comma-separated list of font names in order.
+  - The test checks the lower-left frame's prompt too: it sits the same way on its frame's centre.
+  - Fixed the line-spacing comment so its numbers give 0.942.
+
 ## What failed along the way
 - Clicking menus (View) and the status-bar zoom list opened nothing in the screenshots. The window had been resized through X, which may have upset Wine's idea of where it is. Ctrl + wheel and the keyboard worked, so I used those.
 

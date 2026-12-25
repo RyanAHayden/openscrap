@@ -54,7 +54,7 @@ pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
 
 /// The prompt's font: the running original's prompt has Arial's shapes and widths (Liberation
 /// Sans, its metric twin, where Arial is not installed; the default sans-serif when neither is).
-pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial";
+pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial, Liberation Sans";
 
 /// The prompt's size in points, the same in every frame: the running original's prompt at 100%
 /// zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200 pixels per
@@ -62,7 +62,8 @@ pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial";
 pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
 
 /// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
-/// running original, less than the font's own line height.
+/// running original, which is 0.942 of the 71.1 page pixels of 25.6 pt at 200 per inch: less than
+/// the font's own line height.
 pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
 
 /// How far above the frame's centre the point midway between the prompt's two baselines sits, a
@@ -442,8 +443,9 @@ impl TextLayouts {
         names
     }
 
-    /// Lay `text` out in points: in the font family `font` (or the default sans-serif font when it
-    /// is empty, or neither on this machine nor in a font file or folder added), `points` big, broken into lines no wider than `wrap`
+    /// Lay `text` out in points: in the font family `font` (several names separated by commas are
+    /// tried in order; the default sans-serif font when it is empty, or neither on this machine
+    /// nor in a font file or folder added), `points` big, broken into lines no wider than `wrap`
     /// points (`None`: only at line breaks in the text), each line aligned as asked.
     #[allow(clippy::too_many_arguments)]
     pub fn layout(
@@ -461,7 +463,15 @@ impl TextLayouts {
         let family = if font.trim().is_empty() {
             FontFamily::Single(sans)
         } else {
-            FontFamily::List(vec![FontFamilyName::named(font.trim()), sans].into())
+            // A list of names, separated by commas, is tried in order.
+            let mut names: Vec<FontFamilyName> = font
+                .split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(FontFamilyName::named)
+                .collect();
+            names.push(sans);
+            FontFamily::List(names.into())
         };
         b.push_default(StyleProperty::FontFamily(family));
         b.push_default(StyleProperty::FontSize(points));
