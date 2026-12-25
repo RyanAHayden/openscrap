@@ -18,8 +18,8 @@ pub(super) struct OpenProject {
     folder: Option<PathBuf>,
     /// The index of the page shown.
     current: usize,
-    /// Each page's extras marks, kept while another page is shown. Undo and Redo are not kept
-    /// here: they are one history for the whole project ([`Editor::undo`]).
+    /// Each page's extras marks and selection, kept while another page is shown. Undo and Redo
+    /// are not kept here: they are one history for the whole project ([`Editor::undo`]).
     kept: Vec<PageState>,
 }
 
@@ -27,13 +27,14 @@ pub(super) struct OpenProject {
 #[derive(Debug, Clone, Default)]
 pub(super) struct PageState {
     uses: Vec<(ItemId, Extra)>,
-    /// The item an Undo put back while the page was not shown: it is selected when the page is
-    /// shown again, as the original does (research/page-tabs.md, Undo across pages).
-    restored: Option<ItemId>,
+    /// The page's selected item, selected again when the page is shown, as the original keeps
+    /// it. An Undo or Redo made while the page was not shown selects the item it put back
+    /// (research/page-tabs.md, Undo across pages).
+    selected: Option<ItemId>,
 }
 
-/// The item an Undo put back: the first item of the restored page that is not the same on the
-/// page it replaced (moved, resized, turned or changed), or one the replaced page lacks.
+/// The item an Undo or Redo put back: the first item of the restored page that is not the same
+/// on the page it replaced (moved, resized, turned or changed), or one the replaced page lacks.
 fn restored_item(restored: &Page, replaced: &Page) -> Option<ItemId> {
     restored.items().iter().find(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id)
 }
@@ -110,22 +111,22 @@ impl Editor {
         }
     }
 
-    /// An Undo put `restored` in place of `replaced` on page `index`. When that page is not the
-    /// one shown, remember the item it put back, to select it when the page is shown again.
-    pub(super) fn note_undo(&mut self, index: usize, restored: &Page, replaced: &Page) {
+    /// An Undo or Redo put `restored` in place of `replaced` on page `index`. When that page is
+    /// not the one shown, the item it put back becomes the page's selection, shown when the page
+    /// is shown again, as the original does.
+    pub(super) fn note_restored(&mut self, index: usize, restored: &Page, replaced: &Page) {
         let Some(open) = self.project.as_mut() else { return };
         if index == open.current {
             return;
         }
         if let Some(state) = open.kept.get_mut(index) {
-            state.restored = restored_item(restored, replaced).or(state.restored);
+            state.selected = restored_item(restored, replaced).or(state.selected);
         }
     }
 
-    /// Show another page of the project. The shown page's edits are kept for when it is shown
-    /// again; Undo and Redo go on across pages. The selection is cleared, unless an Undo put an
-    /// item back on the page while another was shown: then that item is selected, as the
-    /// original does. Returns false when there is no such page.
+    /// Show another page of the project. The shown page's edits and selection are kept for when
+    /// it is shown again, and the page shown gets back its own selection, as the original keeps
+    /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
         let Some(open) = self.project.as_mut() else { return index == 0 };
         if index >= open.pages.pages.len() {
@@ -137,11 +138,12 @@ impl Editor {
         let leaving = open.current;
         open.pages.pages[leaving].page =
             std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] = PageState { uses: std::mem::take(&mut self.uses), restored: None };
+        open.kept[leaving] =
+            PageState { uses: std::mem::take(&mut self.uses), selected: self.selected.take() };
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
-        self.selected = state.restored.filter(|id| self.page.get(*id).is_some());
+        self.selected = state.selected.filter(|id| self.page.get(*id).is_some());
         self.gesture = None;
         self.before_gesture = None;
         true

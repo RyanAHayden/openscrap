@@ -43,7 +43,7 @@ Each page has a paper scrap and a 300x200 photo at the top left.
 ## Switching pages
 
 - Clicking a tab shows that page.
-- The selection is not carried to the other page.
+- The selection is not carried to the other page. Each page keeps its own (T25, below).
 
 ## Undo across pages
 
@@ -65,7 +65,25 @@ Each page has a paper scrap and a 300x200 photo at the top left.
 - Undo is one history for the whole project since F19: each entry records its page's index,
   and Undo or Redo changes that page without switching to it (src/editor.rs `Editor::undo`).
 - Since F27, going back to the page an Undo changed selects the item it put back, as the
-  original does (`Editor::note_undo`). Any other page switch clears the selection.
+  original does. Since T25 a Redo does the same, and each page keeps its own selection while
+  another is shown (`Editor::note_restored`, `Editor::show_page`).
+
+## Selection across pages (T25)
+
+Checked live on 2026-12-25 on the full install (2.0.7) under Wine, same setup and project
+(copy in context/dumps/t25/).
+
+- Each page keeps its own selection while another page is shown:
+  - Photo selected on Page 1, Page 2 shown (nothing selected there), Page 1 shown again: the
+    photo is still selected.
+  - Nothing selected on Page 1: still nothing after going to Page 2 and back.
+  - (T22's "the selection is not carried to the other page" holds: Page 2 shows its own.)
+- Undo from Page 2 selects the item it put back on Page 1, even when nothing was selected on
+  Page 1 before leaving it. It stays selected after leaving Page 1 and coming back again.
+- Redo from Page 2 does the same: back on Page 1, the item the Redo moved is selected.
+- Two moves on Page 1 (photo, then the brick paper), nothing selected, two Ctrl+Z on Page 2:
+  back on Page 1 the photo, put back by the last Undo, is selected.
+- Screenshots: context/screenshots/t25/ (02 to 13).
 
 ## Screenshots
 

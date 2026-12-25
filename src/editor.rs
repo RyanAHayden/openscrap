@@ -280,7 +280,7 @@ impl Editor {
         let Some((index, page)) = self.undo.pop() else { return false };
         let restored = page.clone();
         let now = self.swap_page(index, page);
-        self.note_undo(index, &restored, &now);
+        self.note_restored(index, &restored, &now);
         self.redo.push((index, now));
         self.after_history();
         true
@@ -290,7 +290,9 @@ impl Editor {
     /// is none.
     pub fn redo(&mut self) -> bool {
         let Some((index, page)) = self.redo.pop() else { return false };
+        let restored = page.clone();
         let now = self.swap_page(index, page);
+        self.note_restored(index, &restored, &now);
         self.undo.push((index, now));
         self.after_history();
         true
