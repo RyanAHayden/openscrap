@@ -321,6 +321,8 @@ Answered by R15 (sections below, one sample each): the meaning of the crop `tx` 
 the same file imported twice (one copy); Save As as the step that drops unused `Resources` files; typed `é`, `€` and `ő` and their saved bytes
 (Windows-1252); Flip Vertical as `FlipY` plus a Preadjust matrix; Blur as a new file; Pixels as a page unit.
 
+Answered by R19 (sections below, one sample each): top crop `ty`; `PublishLocations` after a real Images and PDF publish; the page size presets and the Pixels/cm resolution unit; Preadjust Zoom/Offset (no UI, always default). Nested groups were already answered by R18 and F14 and were not re-run.
+
 Still open, with what was tried:
 
 - ~~Blur on a photo, and Flip Vertical: not tried.~~ Answered by R15: Blur writes a new `_1` file that `File` points to; Flip Vertical is `FlipY="1"`
@@ -334,16 +336,88 @@ Still open, with what was tried:
 - ~~`é` (U+00E9) and characters above U+00FF typed into text: **not typed**.~~ Answered by R15: `é`, `€` and `ő` typed by remapping a real key
   (Alt codes and spare keycodes did not work). Characters with no Windows-1252 code, other than `ő`, were not tried. F14 tried
   `Ж`, `Ω`, `中` and `✓` in a caption and a journal box: `Ω` became `O`, the others `?` (see "F14 findings").
-- ~~Crop: the meaning of the `CropTransform` offset (`tx`).~~ Answered by R15 for the left edge. Still open: `ty` of a top crop (R15 had `ty` 0
-  and did not test a top cut).
-- `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
+- ~~Crop: the meaning of the `CropTransform` offset (`tx`).~~ Answered by R15 for the left edge. ~~Still open: `ty` of a top crop (R15 had `ty` 0
+  and did not test a top cut).~~ Answered by R19: `ty` is the source pixels cut off the top (one sample).
+- ~~`PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.~~ Answered by R19 for Images and PDF; Slideshow, HTML, Screensaver, Movie, Photo CD, Slideshow CD not run.
 - ~~A third name clash (`_2`?), and the same file imported twice: not tried.~~ Answered by R15 (one sample each, see above).
 - `HeightWidthUnit` and `ResolutionUnit` of the Size tab's other presets: Pixels is answered by R15 (`HeightWidthUnit` 0, `ResolutionUnit` 0, 1600 x 1600).
-  Still open: the Pixels/cm resolution unit and the other presets, not saved. R13's 12 x 12 in page came from a template, not from the Size tab.
-- Zoom and Offset in `Preadjust`: not changed in any sample. R15 found no UI control for them in the photo dialog.
+  ~~Still open: the Pixels/cm resolution unit and the other presets, not saved. R13's 12 x 12 in page came from a template, not from the Size tab.~~ Answered by R19: the 13 presets from Data/_page_size.xml, and Pixels/cm saved once.
+- ~~Zoom and Offset in `Preadjust`: not changed in any sample. R15 found no UI control for them in the photo dialog.~~ Answered as "no UI control found; default in every sample" by R19 (still unknown how a non-default value gets written).
 - Blur strength variants: not tried (R15 ran one Blur only).
 - ~~Whether R13's Duplicate cleanup differs from Save As: not compared.~~ Answered by R18 (one sample): Duplicate with a Save kept an unused
   picture, while Save As drops it (R15), so they differ.
+
+## R19 findings: publish locations, crop, size presets, Preadjust
+
+R19 drove the original (2.0.7.0, under Wine) with a copy of R15's "Copy of My Scrapbook" (3 pages, 6 photos on page 1), published it,
+cropped a photo and changed a page size. Dumps are in git-ignored `context/dumps/r19/` (`pub-1.sbm`, `pub-2.sbm`, `crop-top.sbm`,
+`crop-left.sbm`, `pxcm.sbm`). **Each fact is from one sample**, unless the line says otherwise.
+
+### PublishLocations
+
+- File > Publish To > Images (default folder `Documents\Scrapbook MAX! 2.0\Published Files\<project>\Images`, Preset Full Size, JPG,
+  quality 90) wrote one JPG per page: `<project>-000-Page-1.jpg`, `-001-Page-2.jpg`, `-002-Page-3.jpg`. Then a box "Publish completed
+  successfully!" with "Open output folder" checked.
+- Save stayed greyed out right after the publish dialog. After the completion box was closed, File > Save was enabled: publishing
+  marks the project changed.
+- After Save, `Images_Folder` held `C:\users\<user>\Documents\Scrapbook MAX! 2.0\Published Files\r19-work\Images` (Windows path, no
+  trailing backslash). The other five elements stayed empty (`pub-1.sbm`).
+- Publish To > PDF (default file `...\Published Files\<project>\<project>.pdf`, Print resolution default) wrote the pdf; its box also
+  has "Open PDF file". After Save, `PDF_Filename` held the full path of the pdf and `Images_Folder` was kept (`pub-2.sbm`). So each
+  publish type sets its own element and keeps the others.
+- The value is written only on Save after the publish. The path is the one in the dialog at OK.
+- Not run: Slideshow (`SSEXE_Filename`), Screensaver (`SCNSAVER_Filename`), HTML (`HTML_OutputFolder`), Movie (`Video_Filename`),
+  Photo CD, Slideshow CD. Expected to fill the element with the same name (by element name only); not seen.
+
+### Top crop (`ty`)
+
+- Photo 640 x 512, Object > Properties > Settings > Crop (Keep aspect on), top-middle handle dragged down 56 of 224 preview pixels.
+  Saved `CropTransform` `ScaleX` = `ScaleY` = 0.74944, Matrix `sx` = `sy` = 0.74944, `tx` = 0, `ty` = 128.286 (0.25056 x 512).
+  So `ty` is the source pixels cut off the top, and the scale is the kept fraction (1 - 128.286 / 512 = 0.74944). The preview scale is
+  approximate (168 / 224 would give 0.75).
+- The box also shrank from the right (Keep aspect); the left edge stayed. The kept edges are opposite the dragged handle: bottom and
+  left for the top crop, right and top for the left crop.
+- Check in source pixels: the top crop covers x 0 to 479.6 (0.74944 x 640) and y 128.29 to 512 (128.29 + 0.74944 x 512 = 512).
+  So the matrix maps object coordinates to source pixels: source = scale x object + (`tx`, `ty`).
+- On the same project, the left-handle crop (80 of 279 preview pixels) gave `sx` = `sy` = 0.71365, `tx` = 183.266, `ty` = 0 (same as
+  R15). Check: 183.266 + 0.71365 x 640 = 640, the right edge.
+- **Correction to R15**: in both new samples the object's `InteractiveRectangle` stayed 640 x 512, the full source size. The cropped
+  region is enlarged to fill the object frame. So R15's object size of 456.73 x 365.39 for the left crop is not reproduced. R15's size
+  was probably changed after the crop (not known).
+- A writer should store the crop as scale plus (`tx`, `ty`) in source pixels, and keep the object frame at the user's object size.
+- Right-edge and bottom-edge crops were not run (inferred: `tx` = `ty` = 0, scale only).
+- Dragging the top handle on the page (not in the dialog) does not crop: it squashes the photo (resize with changed aspect).
+  Ctrl+Z restores it.
+
+### Page size presets and Pixels/cm
+
+- `Data/_page_size.xml` of the install lists 13 presets. All have `Resolution` 200, `ResolutionUnit` 0 (Pixels/Inch) and
+  `HeightWidthUnit` 1 (Inches): Large Scrapbook - Square (12 x 12), Regular Scrapbook - Square (8 x 8), Brag Book - Square (6 x 6),
+  Letter - Tall (8.5 x 11), Letter - Wide (11 x 8.5), Large Photo - Tall (8 x 10), Large Photo - Wide (10 x 8 inches), Medium Photo -
+  Tall (5 x 7), Medium Photo - Wide (7 x 5), Small Photo - Tall (4 x 6), Small Photo - Wide (6 x 4), Photo Card - Tall (4 x 8), Photo
+  Card - Wide (8 x 4). So no preset uses Pixels/cm or a non-inch size; a preset only sets width, height and the name.
+- Read from the file, not saved from the UI one by one. The Size tab list was seen only for the first entry.
+- Size tab, Resolution unit combo: items "Pixels/Inch" and "Pixels/Centimeter". Choosing Pixels/Centimeter turned 200 into 78.74
+  (= 200 / 2.54) and the preset into "Custom". After OK (No to "change the layout of your objects"), Save wrote for that page
+  `<Resolution>78.740000</Resolution>`, `<ResolutionUnit>1</ResolutionUnit>`, `HeightWidthUnit` 1 and Height/Width 8.000000. The
+  `<Page Width Height>` attributes stayed 1600 (the pixel size did not change). Other pages stayed 200 / 0.
+- So `ResolutionUnit`: 0 = Pixels/Inch, 1 = Pixels/Centimeter. A reader treats `Resolution` as pixels per unit, and the `Page`
+  Width/Height attributes as pixels.
+- Not saved: Size unit Centimeters together with Pixels/cm (R12 already has a metric page); a size change with Yes to relayout.
+
+### Preadjust Zoom and Offset
+
+- `Zoom="1" OffsetX="0" OffsetY="0" PatternScaleX="1" PatternScaleY="1"` in every Preadjust of all about 50 saved projects in
+  `context/dumps` (R2 to R19, including R13's pattern fill and flips). No sample has a non-default value.
+- No control for them was found. The photo dialog has Settings (Crop, Keep aspect, Change Picture, Transparency, Custom shape,
+  Invert shape, Shadow) and Advanced (Adjust color only). The Effects menu (and the Advanced... dialog, Blur etc.) bakes effects into
+  a new file instead. The exe has no UI string called Preadjust.
+- Status: unknown how a non-default value is produced. A reader should accept any value and apply zoom and offset to the fill
+  (a guess, untested). A writer writes the defaults.
+
+### Nested groups
+
+- Already answered by R18 and F14, not re-run.
 
 ## F14 findings: locked members, characters with no Windows-1252 code
 
@@ -433,6 +507,8 @@ R15 drove the original (2.0.7.0, under Wine) and saved two small projects, `r15-
 
 - A 640 x 512 photo, left handle dragged right by 80 of 279 preview pixels (Keep aspect on). Saved `CropTransform` with ScaleX and ScaleY
   0.7136. Matrix sx = sy = 0.7136, tx = 183.27, ty = 0. Object size 456.73 x 365.39 (= 640 x 512 x 0.7136).
+- (R19 note: two later samples kept the object at 640 x 512 after a crop, so the object size above was probably changed after the crop;
+  see "R19 findings".)
 - So `tx` is the pixels cut off the left edge, in source pixels (80 / 279 x 640 = 183.5). The scale is the kept fraction (199 / 279 = 0.713).
 - The crop box in source pixels runs from `tx` to `tx + SourceWidth x scale` (183.27 + 456.73 = 640, the right edge).
 - `ty` should be the top cut. It was 0 here, and a top cut was not tested.
