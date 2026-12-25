@@ -257,8 +257,9 @@ struct PageView {
     egui: Arc<RwLock<egui_wgpu::Renderer>>,
     /// The page texture and its id in egui.
     texture: Option<(wgpu::Texture, egui::TextureId)>,
-    /// What the texture holds: the page and its size in pixels, to render again only on a change.
-    rendered: Option<(Page, (u32, u32))>,
+    /// What the texture holds: the page, its size in pixels and the pictures' generation
+    /// ([`Images::generation`]), to render again only on a change.
+    rendered: Option<(Page, (u32, u32), u64)>,
 }
 
 impl std::fmt::Debug for PageView {
@@ -757,7 +758,11 @@ impl Editor {
             view.texture = Some((texture, id));
             view.rendered = None;
         }
-        let fresh = view.rendered.as_ref().is_some_and(|(p, s)| *p == self.page && *s == size);
+        let generation = self.images.generation();
+        let fresh = view
+            .rendered
+            .as_ref()
+            .is_some_and(|(p, s, g)| *p == self.page && *s == size && *g == generation);
         if !fresh {
             let scene = page_render::scene(&self.page, &mut self.images, pixels_per_inch);
             let PageView { gpu, texture, .. } = &mut *view;
@@ -766,7 +771,7 @@ impl Editor {
                 eprintln!("page render: {e}");
                 return false;
             }
-            view.rendered = Some((self.page.clone(), size));
+            view.rendered = Some((self.page.clone(), size, generation));
         }
         let Some((_, id)) = view.texture.as_ref() else { return false };
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));

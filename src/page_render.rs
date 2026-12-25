@@ -47,6 +47,9 @@ pub struct Images {
     roots: Vec<PathBuf>,
     /// Each source as named, and the picture read for it (`None`: not found or not readable).
     cache: HashMap<String, Option<Picture>>,
+    /// Counts the changes to where pictures are looked for, so a page drawn before one can be
+    /// drawn again.
+    generation: u64,
 }
 
 impl Images {
@@ -70,7 +73,14 @@ impl Images {
             self.roots.push(root);
             // A source not found before may be found now.
             self.cache.retain(|_, found| found.is_some());
+            self.generation += 1;
         }
+    }
+
+    /// A number that changes whenever a folder is added, so pictures found may differ: a page
+    /// drawn at another generation should be drawn again.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// The folders relative paths are looked up in, in order.

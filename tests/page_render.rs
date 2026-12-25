@@ -385,3 +385,43 @@ fn the_editor_opens_a_template_from_the_original_with_its_pictures() {
     assert!(ed.on_gpu());
     assert!(ed.images.missing(&ed.page).is_empty());
 }
+
+#[test]
+fn a_paper_from_the_install_is_found_after_the_projects_own_copy() {
+    // An install folder holds a paper; a project holds its own copy of a photo of the same name.
+    let install = temp_dir("install");
+    fs::create_dir_all(install.join("Papers/Crafty")).unwrap();
+    RgbaImage::from_pixel(4, 4, Px([10, 20, 30, 255]))
+        .save(install.join("Papers/Crafty/blue.png"))
+        .unwrap();
+    let dir =
+        project_with("own-copy", "blue.png", &RgbaImage::from_pixel(4, 4, Px([1, 2, 3, 255])));
+    let mut images = Images::new();
+    images.add_project(&dir);
+    let before = images.generation();
+    images.add_root(install.clone());
+    assert_ne!(images.generation(), before, "a new folder changes the generation");
+    images.add_root(install.clone());
+    let same = images.generation();
+    images.add_root(install.clone());
+    assert_eq!(images.generation(), same, "a folder added twice changes nothing");
+
+    assert_eq!(
+        images.resolve(r"Papers\Crafty\blue.png"),
+        Some(install.join("Papers/Crafty/blue.png"))
+    );
+    // The project's own copy comes first.
+    assert_eq!(
+        images.resolve(r"AutoPlay\Images\blue.png"),
+        Some(dir.join("Resources/AutoPlay/Images/blue.png"))
+    );
+}
+
+#[test]
+fn an_empty_photo_frame_names_no_picture() {
+    let mut page = Page::new(Size::new(4.0, 4.0));
+    page.add(ItemKind::Photo { source: String::new() }, Placement::new(0.0, 0.0, 1.0, 1.0));
+    page.background = Paper::Image(String::new());
+    assert!(sources(&page).is_empty());
+    assert!(Images::new().missing(&page).is_empty());
+}
