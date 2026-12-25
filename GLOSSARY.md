@@ -41,3 +41,10 @@ _Said_: saved scrapbook, .sbm
 _On screen_: Save / Open (the scrapbook's name)
 _In code_: project::Document, src/project.rs
 _Avoid_: document file, save file
+
+**Page model**:
+A page as the editor works on it: its size in inches, background and the items on it, each with a place, size and turn
+_Said_: the page, the layout
+_On screen_: the page in the editor
+_In code_: model::Page, project_model::ProjectPages, LoadedPage
+_Avoid_: canvas, scene

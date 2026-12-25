@@ -1,0 +1,840 @@
+//! Load the page model from a project file and save it back.
+//!
+//! The project file ([`crate::project::Document`]) keeps page pixels and corner
+//! points; the page model ([`crate::model::Page`]) keeps inches, a top-left
+//! placement and a clockwise rotation. [`ProjectPages::load`] turns each project
+//! page into a page model; [`ProjectPages::save`] turns the page models back into
+//! a project file.
+//!
+//! The file holds much more than the page model does (shadows, crops, fills,
+//! outlines, object names, kinds of text, groups, objects this reader does not
+//! know). Those are kept aside at load, keyed by item id, and written back as they
+//! were. An item whose placement and content did not change is written exactly as
+//! read, so loading and saving an untouched project gives the same bytes.
+//!
+//! What the page model has, and how it maps:
+//! - Photos, paper scraps and embellishments (object type 3) become
+//!   [`ItemKind::Photo`], [`ItemKind::Paper`] (with [`Paper::Image`]) and
+//!   [`ItemKind::Embellishment`].
+//! - Captions, journal text and ribbon text become [`ItemKind::Text`]: the words,
+//!   the font family, the size in points (the file's font height is in page
+//!   pixels) and the fill's first colour. Which of the three it was is kept aside.
+//! - A caption's box runs from the ends of its top line to the ends of its bottom
+//!   line; ribbon text's box is the unrotated bounds of its curve.
+//! - Groups are not page-model items: their members are laid out flat on the page,
+//!   in order, and the group is kept in [`LoadedPage::groups`] with its own
+//!   placement. On save the members are put back inside it, at the layer of its
+//!   lowest member (members moved apart in the stack come back together). When
+//!   a member moved and the group's box did not, the box is refitted round its
+//!   members, keeping the box's turn. A group whose items were all removed is
+//!   dropped; one that had no items to begin with is kept.
+//! - Objects of a kind this reader does not know are kept aside, and saved just
+//!   above the item that was below them.
+//!
+//! When an item's placement changed, all of its points (corners, caption lines,
+//! ribbon curve) are moved, scaled and turned from the old box to the new one.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use crate::model::{self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem};
+use crate::project::{
+    AdjustColor, Document, Eraser, Fill, Font, HexColour, Image, InteractiveRectangle, JournalText,
+    Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings, Segments, Shadow,
+    Transforms,
+};
+
+/// Points per inch, for font sizes.
+const POINTS_PER_INCH: f64 = 72.0;
+
+/// The resolution a page gets when its file gives none.
+const DEFAULT_DPI: f64 = 200.0;
+
+/// What can stop a page model from being saved to a project file.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SaveError {
+    /// A paper scrap of plain colour: the project file only knows paper scraps
+    /// that are pictures.
+    SolidPaperScrap { page: usize, item: ItemId },
+}
+
+impl fmt::Display for SaveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SaveError::SolidPaperScrap { page, item } => write!(
+                f,
+                "page {}: item {} is a paper scrap of plain colour, which a project file cannot hold",
+                page + 1,
+                item.0
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SaveError {}
+
+/// A group as the page model sees it: a box round some items, moved as one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    /// The group's object name ("Group1").
+    pub name: String,
+    /// The group's box. Change it to move, scale or turn the box itself; the
+    /// members keep their own placements.
+    pub placement: Placement,
+    /// The items inside it (in groups inside it too), bottom first.
+    pub items: Vec<ItemId>,
+}
+
+/// One project page as a page model, with what the page model does not hold.
+#[derive(Debug, Clone)]
+pub struct LoadedPage {
+    /// The page model: size in inches, background and items.
+    pub page: model::Page,
+    /// The groups on the page, outer ones before the groups inside them.
+    groups: Vec<Group>,
+    /// The page as read (or a new blank one), for what the page model lacks.
+    source: crate::project::Page,
+    /// The page's pixels per inch.
+    dpi: f64,
+    /// The page model as loaded, to tell what changed.
+    loaded_size: Size,
+    loaded_background: Paper,
+    /// Each loaded item's object as read, and its kind and placement at load.
+    sources: BTreeMap<ItemId, Source>,
+    /// Each loaded group as read, by index in `groups`.
+    group_sources: Vec<GroupSource>,
+    /// The page's objects as a tree, in file order.
+    layout: Vec<Node>,
+}
+
+#[derive(Debug, Clone)]
+struct Source {
+    object: Object,
+    kind: ItemKind,
+    placement: Placement,
+}
+
+/// A group's object as read (without its members), and its placement and items at load.
+#[derive(Debug, Clone)]
+struct GroupSource {
+    shell: Object,
+    placement: Placement,
+    items: Vec<ItemId>,
+}
+
+#[derive(Debug, Clone)]
+enum Node {
+    /// A page-model item.
+    Item(ItemId),
+    /// A group (index in `groups`) and what is inside it.
+    Group(usize, Vec<Node>),
+    /// An object the page model does not show, kept as read.
+    Kept(Box<Object>),
+}
+
+/// A whole project as page models.
+#[derive(Debug, Clone)]
+pub struct ProjectPages {
+    /// The project's pages, in order. Push [`LoadedPage::new`] to add a page;
+    /// remove one to drop it.
+    pub pages: Vec<LoadedPage>,
+    /// The file as read, for everything outside the pages.
+    document: Document,
+}
+
+impl ProjectPages {
+    /// The page models of a project file.
+    pub fn load(document: &Document) -> ProjectPages {
+        let pages = document.pages.iter().map(LoadedPage::load).collect();
+        let mut document = document.clone();
+        document.pages.clear();
+        ProjectPages { pages, document }
+    }
+
+    /// The project file with these page models in it. Untouched pages and items
+    /// are written as they were read.
+    pub fn save(&self) -> Result<Document, SaveError> {
+        let mut doc = self.document.clone();
+        for (i, page) in self.pages.iter().enumerate() {
+            doc.pages.push(page.save(i)?);
+        }
+        Ok(doc)
+    }
+}
+
+impl LoadedPage {
+    /// A new page for a project, from a page model, at 200 pixels per inch.
+    pub fn new(name: &str, page: model::Page) -> LoadedPage {
+        let source =
+            crate::project::Page::new(name, page.size.width, page.size.height, DEFAULT_DPI);
+        let mut loaded = LoadedPage::load(&source);
+        loaded.page = page;
+        loaded
+    }
+
+    /// The groups on the page, outer ones before the groups inside them. A group
+    /// whose items were all removed from the page is left out on save.
+    pub fn groups(&self) -> &[Group] {
+        &self.groups
+    }
+
+    /// Moves, scales or turns a group's box (the `index`th of [`LoadedPage::groups`]).
+    /// The items inside keep their own placements: move them through the page model.
+    pub fn place_group(&mut self, index: usize, placement: Placement) {
+        if let Some(g) = self.groups.get_mut(index) {
+            g.placement = placement.rotated(placement.rotation);
+        }
+    }
+
+    /// The page's pixels per inch.
+    pub fn dpi(&self) -> f64 {
+        self.dpi
+    }
+
+    /// The page's tab text ("Page 1").
+    pub fn name(&self) -> &str {
+        &self.source.name
+    }
+
+    fn load(source: &crate::project::Page) -> LoadedPage {
+        let dpi = if source.size.resolution > 0.0 { source.size.resolution } else { DEFAULT_DPI };
+        let size = Size::new(source.width / dpi, source.height / dpi);
+        let mut page = model::Page::new(size);
+        page.background = background_paper(&source.background);
+        let mut loader = Loader {
+            page,
+            dpi,
+            groups: Vec::new(),
+            group_sources: Vec::new(),
+            sources: BTreeMap::new(),
+        };
+        let layout = loader.nodes(&source.objects);
+        let mut source = source.clone();
+        source.objects.clear();
+        LoadedPage {
+            loaded_size: size,
+            loaded_background: loader.page.background.clone(),
+            page: loader.page,
+            groups: loader.groups,
+            source,
+            dpi,
+            sources: loader.sources,
+            group_sources: loader.group_sources,
+            layout,
+        }
+    }
+
+    fn save(&self, index: usize) -> Result<crate::project::Page, SaveError> {
+        let mut out = self.source.clone();
+        let dpi = self.dpi;
+
+        if self.page.size != self.loaded_size {
+            out.width = self.page.size.width * dpi;
+            out.height = self.page.size.height * dpi;
+            out.size.width = self.page.size.width;
+            out.size.height = self.page.size.height;
+            out.size.height_width_unit = 1;
+        }
+        if self.page.background != self.loaded_background {
+            match &self.page.background {
+                Paper::Solid(c) => {
+                    out.background.color = HexColour::from_rgba(*c);
+                    out.background.show_image = false;
+                }
+                Paper::Image(file) => {
+                    out.background.image_file = file.clone();
+                    out.background.show_image = true;
+                }
+            }
+        }
+
+        let z: BTreeMap<ItemId, usize> =
+            self.page.items().iter().enumerate().map(|(i, item)| (item.id, i)).collect();
+        let mut names = Names::default();
+        collect_names(&self.layout, self, &mut names);
+
+        // Items the layout does not hold (new ones, or ones whose kind changed
+        // family) go on the page's top level as new objects.
+        let in_layout: BTreeSet<ItemId> = self.sources.keys().copied().collect();
+        let mut top = self.layout.clone();
+        for item in self.page.items() {
+            if !in_layout.contains(&item.id) {
+                top.push(Node::Item(item.id));
+            }
+        }
+
+        let saver = Saver { page: self, z: &z, dpi, index };
+        out.objects = saver.objects(&top, &mut names)?.into_iter().map(|(_, o)| o).collect();
+        Ok(out)
+    }
+}
+
+// ---------------------------------------------------------------- loading
+
+struct Loader {
+    page: model::Page,
+    dpi: f64,
+    groups: Vec<Group>,
+    group_sources: Vec<GroupSource>,
+    sources: BTreeMap<ItemId, Source>,
+}
+
+impl Loader {
+    fn nodes(&mut self, objects: &[Object]) -> Vec<Node> {
+        objects.iter().map(|o| self.node(o)).collect()
+    }
+
+    fn node(&mut self, object: &Object) -> Node {
+        if let ObjectBody::Group(g) = &object.body {
+            let placement = corners_placement(&g.rectangle.points, self.dpi);
+            let at = self.groups.len();
+            self.groups.push(Group { name: object.name.clone(), placement, items: Vec::new() });
+            let mut shell = object.clone();
+            if let ObjectBody::Group(g) = &mut shell.body {
+                g.objects.clear();
+            }
+            self.group_sources.push(GroupSource { shell, placement, items: Vec::new() });
+            let children = self.nodes(&g.objects);
+            let mut items = Vec::new();
+            leaf_items(&children, &mut items);
+            self.groups[at].items = items.clone();
+            self.group_sources[at].items = items;
+            return Node::Group(at, children);
+        }
+        let Some((kind, placement)) = item_of(object, self.dpi) else {
+            return Node::Kept(Box::new(object.clone()));
+        };
+        let id = self.page.add(kind.clone(), placement);
+        let placement = self.page.get(id).map(|i| i.placement).unwrap_or(placement);
+        self.sources.insert(id, Source { object: object.clone(), kind, placement });
+        Node::Item(id)
+    }
+}
+
+fn leaf_items(nodes: &[Node], out: &mut Vec<ItemId>) {
+    for n in nodes {
+        match n {
+            Node::Item(id) => out.push(*id),
+            Node::Group(_, children) => leaf_items(children, out),
+            Node::Kept(_) => {}
+        }
+    }
+}
+
+fn background_paper(b: &crate::project::Background) -> Paper {
+    if b.show_image && !b.image_file.is_empty() {
+        Paper::Image(b.image_file.clone())
+    } else {
+        Paper::Solid(b.color.rgba().unwrap_or(Rgba::WHITE))
+    }
+}
+
+/// The page-model kind and placement of an object, or `None` for a kind the
+/// page model does not show (groups are handled by the caller).
+fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
+    match &object.body {
+        ObjectBody::Picture(p) => {
+            let file = p.image.file.clone();
+            let kind = match p.image.kind {
+                PictureKind::Photo => ItemKind::Photo { source: file },
+                PictureKind::PaperScrap => ItemKind::Paper { paper: Paper::Image(file) },
+                PictureKind::Embellishment => ItemKind::Embellishment { source: file },
+                PictureKind::Other(_) => return None,
+            };
+            Some((kind, corners_placement(&p.rectangle.points, dpi)))
+        }
+        ObjectBody::Caption(c) => {
+            let kind = text_kind(&c.text, &c.font, &c.fill, dpi);
+            Some((kind, corners_placement(&caption_corners(c), dpi)))
+        }
+        ObjectBody::JournalText(j) => {
+            let kind = text_kind(&j.text, &j.font, &j.fill, dpi);
+            Some((kind, corners_placement(&j.rectangle.points, dpi)))
+        }
+        ObjectBody::RibbonText(r) => {
+            let kind = text_kind(&r.text, &r.font, &r.fill, dpi);
+            Some((kind, bounds_placement(&r.curve.points, dpi)))
+        }
+        ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
+    }
+}
+
+fn text_kind(text: &str, font: &Font, fill: &Fill, dpi: f64) -> ItemKind {
+    ItemKind::Text(TextItem {
+        text: text.to_string(),
+        font: font.typeface.clone(),
+        point_size: font.height.abs() / dpi * POINTS_PER_INCH,
+        colour: fill.color_one.rgba().unwrap_or(Rgba::BLACK),
+    })
+}
+
+/// A caption's box: the ends of its top line, then of its bottom line.
+fn caption_corners(c: &crate::project::Caption) -> Vec<Point> {
+    let (top, bottom) = (&c.top.points, &c.bottom.points);
+    match (top.first(), top.last(), bottom.last(), bottom.first()) {
+        (Some(a), Some(b), Some(c), Some(d)) => vec![*a, *b, *c, *d],
+        _ => top.iter().chain(bottom).copied().collect(),
+    }
+}
+
+/// The placement of four corners (top-left first, clockwise); any other count
+/// gives the unrotated bounds.
+fn corners_placement(points: &[Point], dpi: f64) -> Placement {
+    match points {
+        [a, b, c, d] => {
+            Placement::from_corners([(a.x, a.y), (b.x, b.y), (c.x, c.y), (d.x, d.y)], dpi)
+        }
+        _ => bounds_placement(points, dpi),
+    }
+}
+
+/// The unrotated bounds of some points.
+fn bounds_placement(points: &[Point], dpi: f64) -> Placement {
+    if points.is_empty() {
+        return Placement::new(0.0, 0.0, 0.0, 0.0);
+    }
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in points {
+        x0 = x0.min(p.x);
+        y0 = y0.min(p.y);
+        x1 = x1.max(p.x);
+        y1 = y1.max(p.y);
+    }
+    Placement::new(x0 / dpi, y0 / dpi, (x1 - x0) / dpi, (y1 - y0) / dpi)
+}
+
+// ---------------------------------------------------------------- saving
+
+struct Saver<'a> {
+    page: &'a LoadedPage,
+    z: &'a BTreeMap<ItemId, usize>,
+    dpi: f64,
+    index: usize,
+}
+
+/// A saved object and its place in the page model's stack (`None`: no item of
+/// its own, it rides above the one before it).
+type Placed = (Option<usize>, Object);
+
+impl Saver<'_> {
+    /// The objects for some sibling nodes, ordered by the page model's stack.
+    fn objects(&self, nodes: &[Node], names: &mut Names) -> Result<Vec<Placed>, SaveError> {
+        // Runs: an object with a stack place, and the kept objects above it.
+        let mut runs: Vec<(Option<usize>, Vec<Object>)> = Vec::new();
+        for node in nodes {
+            let Some((key, object)) = self.object(node, names)? else { continue };
+            match (key, runs.last_mut()) {
+                (None, Some(run)) => run.1.push(object),
+                _ => runs.push((key, vec![object])),
+            }
+        }
+        // Stable sort keeps leading kept objects (no key) at the bottom.
+        runs.sort_by_key(|(key, _)| key.map_or(0, |k| k + 1));
+        Ok(runs
+            .into_iter()
+            .flat_map(|(key, objects)| {
+                let mut first = Some(key);
+                objects.into_iter().map(move |o| (first.take().flatten(), o))
+            })
+            .collect())
+    }
+
+    fn object(&self, node: &Node, names: &mut Names) -> Result<Option<Placed>, SaveError> {
+        match node {
+            Node::Kept(o) => Ok(Some((None, (**o).clone()))),
+            Node::Item(id) => {
+                let (Some(item), Some(&z)) = (self.page.page.get(*id), self.z.get(id)) else {
+                    return Ok(None); // removed from the page
+                };
+                Ok(Some((Some(z), self.item_object(item, names)?)))
+            }
+            Node::Group(at, children) => {
+                let inner = self.objects(children, names)?;
+                let key = inner.iter().filter_map(|(k, _)| *k).min();
+                let source = &self.page.group_sources[*at];
+                if key.is_none() && !source.items.is_empty() {
+                    return Ok(None); // every item in it was removed
+                }
+                let changed = self.group_changed(children);
+                let loaded = &source.placement;
+                let placement = self.page.groups[*at].placement;
+                let mut object = source.shell.clone();
+                if let ObjectBody::Group(g) = &mut object.body {
+                    if placement != *loaded {
+                        let map = Mapping::new(*loaded, placement, self.dpi);
+                        map.points(&mut g.rectangle.points);
+                    } else if changed {
+                        let corners = self.member_corners(children);
+                        if !corners.is_empty() {
+                            g.rectangle.points = box_round(&corners, placement.rotation);
+                        }
+                    }
+                    if placement != *loaded || changed {
+                        set_aspect(&mut g.rectangle.settings, &g.rectangle.points);
+                    }
+                    g.objects = inner.into_iter().map(|(_, o)| o).collect();
+                }
+                Ok(Some((key, object)))
+            }
+        }
+    }
+
+    /// Whether any item in the group (or a group inside it) was moved, removed,
+    /// added or changed its layer order.
+    fn group_changed(&self, children: &[Node]) -> bool {
+        let mut items = Vec::new();
+        leaf_items(children, &mut items);
+        let mut last = None;
+        for id in items {
+            let (Some(item), Some(src), Some(&z)) =
+                (self.page.page.get(id), self.page.sources.get(&id), self.z.get(&id))
+            else {
+                return true;
+            };
+            if item.placement != src.placement || last.is_some_and(|l| l > z) {
+                return true;
+            }
+            last = Some(z);
+        }
+        false
+    }
+
+    /// The corners, in page pixels, of the items still in a group.
+    fn member_corners(&self, children: &[Node]) -> Vec<Point> {
+        let mut items = Vec::new();
+        leaf_items(children, &mut items);
+        items
+            .iter()
+            .filter_map(|id| self.page.page.get(*id))
+            .flat_map(|item| placement_corners(item.placement, self.dpi))
+            .collect()
+    }
+
+    fn item_object(&self, item: &Item, names: &mut Names) -> Result<Object, SaveError> {
+        if let Some(src) = self.page.sources.get(&item.id)
+            && same_family(&src.kind, &item.kind)
+        {
+            let mut object = src.object.clone();
+            if item.kind != src.kind {
+                set_content(&mut object, &src.kind, &item.kind, self.dpi);
+            }
+            if item.placement != src.placement {
+                let map = Mapping::new(src.placement, item.placement, self.dpi);
+                map.object(&mut object);
+            }
+            return Ok(object);
+        }
+        new_object(item, self.dpi, names)
+            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
+    }
+}
+
+/// Whether two kinds save as the same kind of object (a picture, or text).
+fn same_family(a: &ItemKind, b: &ItemKind) -> bool {
+    let picture = |k: &ItemKind| match k {
+        ItemKind::Text(_) => Some(false),
+        ItemKind::Paper { paper: Paper::Solid(_) } => None,
+        _ => Some(true),
+    };
+    picture(a).is_some() && picture(a) == picture(b)
+}
+
+/// Write what changed in the item's content into its object.
+fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64) {
+    match (&mut object.body, new) {
+        (ObjectBody::Picture(p), kind) => {
+            let (pk, file) = match kind {
+                ItemKind::Photo { source } => (PictureKind::Photo, source),
+                ItemKind::Embellishment { source } => (PictureKind::Embellishment, source),
+                ItemKind::Paper { paper: Paper::Image(file) } => (PictureKind::PaperScrap, file),
+                _ => return,
+            };
+            p.image.kind = pk;
+            p.image.file = file.clone();
+        }
+        (body, ItemKind::Text(t)) => {
+            let ItemKind::Text(was) = old else { return };
+            let (text, font, fill) = match body {
+                ObjectBody::Caption(c) => (&mut c.text, &mut c.font, &mut c.fill),
+                ObjectBody::JournalText(j) => (&mut j.text, &mut j.font, &mut j.fill),
+                ObjectBody::RibbonText(r) => (&mut r.text, &mut r.font, &mut r.fill),
+                _ => return,
+            };
+            if t.text != was.text {
+                *text = t.text.clone();
+            }
+            if t.font != was.font {
+                font.typeface = t.font.clone();
+            }
+            if t.point_size != was.point_size {
+                // Keep the sign: a negative height is a Windows font's character height.
+                let sign = if font.height < 0.0 { -1.0 } else { 1.0 };
+                font.height = sign * t.point_size / POINTS_PER_INCH * dpi;
+            }
+            if t.colour != was.colour {
+                fill.color_one = HexColour::from_rgba(t.colour);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Moves, scales and turns points from one box to another, in page pixels.
+struct Mapping {
+    from_centre: (f64, f64),
+    from_rotation: f64,
+    to_centre: (f64, f64),
+    to_rotation: f64,
+    scale: (f64, f64),
+    /// Same size and turn: only a shift, in pixels (keeps whole-pixel moves whole).
+    shift: Option<(f64, f64)>,
+}
+
+impl Mapping {
+    fn new(from: Placement, to: Placement, dpi: f64) -> Mapping {
+        let ratio = |new: f64, old: f64| if old.abs() > 1e-12 { new / old } else { 1.0 };
+        let shift = (from.size == to.size && from.rotation == to.rotation)
+            .then_some(((to.x - from.x) * dpi, (to.y - from.y) * dpi));
+        Mapping {
+            from_centre: centre(from, dpi),
+            from_rotation: from.rotation.to_radians(),
+            to_centre: centre(to, dpi),
+            to_rotation: to.rotation.to_radians(),
+            scale: (ratio(to.size.width, from.size.width), ratio(to.size.height, from.size.height)),
+            shift,
+        }
+    }
+
+    fn point(&self, p: &mut Point) {
+        if let Some((dx, dy)) = self.shift {
+            p.x += dx;
+            p.y += dy;
+            return;
+        }
+        let (x, y) = turn(p.x - self.from_centre.0, p.y - self.from_centre.1, -self.from_rotation);
+        let (x, y) = turn(x * self.scale.0, y * self.scale.1, self.to_rotation);
+        p.x = self.to_centre.0 + x;
+        p.y = self.to_centre.1 + y;
+    }
+
+    fn points(&self, points: &mut [Point]) {
+        points.iter_mut().for_each(|p| self.point(p));
+    }
+
+    fn object(&self, object: &mut Object) {
+        match &mut object.body {
+            ObjectBody::Picture(p) => {
+                self.points(&mut p.rectangle.points);
+                set_aspect(&mut p.rectangle.settings, &p.rectangle.points);
+            }
+            ObjectBody::JournalText(j) => {
+                self.points(&mut j.rectangle.points);
+                set_aspect(&mut j.rectangle.settings, &j.rectangle.points);
+            }
+            ObjectBody::Caption(c) => {
+                self.points(&mut c.top.points);
+                self.points(&mut c.bottom.points);
+            }
+            ObjectBody::RibbonText(r) => self.points(&mut r.curve.points),
+            ObjectBody::Group(_) | ObjectBody::Other { .. } => {}
+        }
+    }
+}
+
+/// Turn (x, y) by `angle` radians, clockwise on a page whose y grows downwards.
+fn turn(x: f64, y: f64, angle: f64) -> (f64, f64) {
+    let (s, c) = angle.sin_cos();
+    (x * c - y * s, x * s + y * c)
+}
+
+fn centre(p: Placement, dpi: f64) -> (f64, f64) {
+    ((p.x + p.size.width / 2.0) * dpi, (p.y + p.size.height / 2.0) * dpi)
+}
+
+/// A placement's four corners in page pixels: top-left first, then clockwise.
+fn placement_corners(p: Placement, dpi: f64) -> Vec<Point> {
+    let (cx, cy) = centre(p, dpi);
+    let (hw, hh) = (p.size.width * dpi / 2.0, p.size.height * dpi / 2.0);
+    let angle = p.rotation.to_radians();
+    [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+        .into_iter()
+        .map(|(x, y)| {
+            let (x, y) = turn(x, y, angle);
+            Point { x: cx + x, y: cy + y }
+        })
+        .collect()
+}
+
+/// The smallest box turned `degrees` clockwise round some points, as four corners.
+fn box_round(points: &[Point], degrees: f64) -> Vec<Point> {
+    let angle = degrees.to_radians();
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in points {
+        let (x, y) = turn(p.x, p.y, -angle);
+        x0 = x0.min(x);
+        y0 = y0.min(y);
+        x1 = x1.max(x);
+        y1 = y1.max(y);
+    }
+    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        .into_iter()
+        .map(|(x, y)| {
+            let (x, y) = turn(x, y, angle);
+            Point { x, y }
+        })
+        .collect()
+}
+
+/// Width over height of four corners, into a rectangle's settings.
+fn set_aspect(settings: &mut RectangleSettings, points: &[Point]) {
+    if let [a, b, c, _] = points {
+        let width = (b.x - a.x).hypot(b.y - a.y);
+        let height = (c.x - b.x).hypot(c.y - b.y);
+        if height > 0.0 {
+            settings.aspect_ratio = width / height;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- new objects
+
+/// The counters already used in object names on a page, by name prefix.
+#[derive(Default)]
+struct Names(BTreeMap<String, u64>);
+
+impl Names {
+    fn note(&mut self, name: &str) {
+        let digits = name.len() - name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        let (prefix, n) = name.split_at(name.len() - digits);
+        if let Ok(n) = n.parse::<u64>() {
+            let top = self.0.entry(prefix.to_string()).or_insert(0);
+            *top = (*top).max(n);
+        }
+    }
+
+    /// The next free name with this prefix ("Photo3").
+    fn next(&mut self, prefix: &str) -> String {
+        let top = self.0.entry(prefix.to_string()).or_insert(0);
+        *top += 1;
+        format!("{prefix}{top}")
+    }
+}
+
+fn collect_names(nodes: &[Node], page: &LoadedPage, names: &mut Names) {
+    for node in nodes {
+        match node {
+            Node::Item(id) => {
+                if let Some(src) = page.sources.get(id) {
+                    names.note(&src.object.name);
+                }
+            }
+            Node::Group(at, children) => {
+                names.note(&page.group_sources[*at].shell.name);
+                collect_names(children, page, names);
+            }
+            Node::Kept(o) => names.note(&o.name),
+        }
+    }
+}
+
+/// An empty transform, as the original writes for unused erasers and shapes.
+fn unused_transforms() -> Transforms {
+    Transforms::identity("0000", 0.0, 0.0)
+}
+
+/// A new object for an item that was not read from the file. `None` for a
+/// paper scrap of plain colour.
+fn new_object(item: &Item, dpi: f64, names: &mut Names) -> Option<Object> {
+    let points = placement_corners(item.placement, dpi);
+    let aspect = if item.placement.size.height > 0.0 {
+        item.placement.size.width / item.placement.size.height
+    } else {
+        1.0
+    };
+    let (prefix, body) = match &item.kind {
+        ItemKind::Text(t) => {
+            let rectangle = InteractiveRectangle {
+                points,
+                handles: Vec::new(),
+                segments: Segments { closed: Some(true), children: Vec::new() },
+                settings: RectangleSettings { aspect_ratio: aspect, maintain_aspect_ratio: None },
+            };
+            let body = ObjectBody::JournalText(JournalText {
+                shadow: Shadow::default_with(false),
+                text: t.text.clone(),
+                fill: Fill {
+                    color_one: HexColour::from_rgba(t.colour),
+                    color_two: HexColour("0000ffff".into()),
+                    fill_style: 0,
+                    pattern_image: String::new(),
+                    transforms: Transforms::identity("00000000", 0.0, 0.0),
+                },
+                outline: Outline {
+                    color: HexColour("ff99ccff".into()),
+                    thickness: 0.05,
+                    visible: false,
+                },
+                align: 0.0,
+                character_spacing: 1.0,
+                line_spacing: 1.0,
+                rectangle,
+                font: Font {
+                    typeface: t.font.clone(),
+                    height: t.point_size / POINTS_PER_INCH * dpi,
+                    width: 0.0,
+                    weight: 400,
+                    charset: None,
+                },
+            });
+            ("Journal Text", body)
+        }
+        kind => {
+            let (prefix, pk, file) = match kind {
+                ItemKind::Photo { source } => ("Photo", PictureKind::Photo, source),
+                ItemKind::Embellishment { source } => {
+                    ("Embellishment", PictureKind::Embellishment, source)
+                }
+                ItemKind::Paper { paper: Paper::Image(file) } => {
+                    ("Paper Scrap", PictureKind::PaperScrap, file)
+                }
+                _ => return None,
+            };
+            let rectangle = InteractiveRectangle {
+                points,
+                handles: Vec::new(),
+                segments: Segments { closed: Some(true), children: Vec::new() },
+                settings: RectangleSettings {
+                    aspect_ratio: aspect,
+                    maintain_aspect_ratio: Some(true),
+                },
+            };
+            let body = ObjectBody::Picture(Picture {
+                shadow: Shadow::default_with(false),
+                image: Image {
+                    kind: pk,
+                    file: file.clone(),
+                    alpha: 255.0,
+                    apply_shape: false,
+                    invert_shape: false,
+                    shape_file: String::new(),
+                    eraser: Some(Eraser { apply: false, invert: false, file: String::new() }),
+                    transforms: Transforms::identity("00000000", 0.0, 0.0),
+                    transforms_spelled_short: false,
+                    eraser_transforms: Some(unused_transforms()),
+                    shape_transforms: Some(unused_transforms()),
+                },
+                adjust_color: AdjustColor::default(),
+                rectangle,
+            });
+            (prefix, body)
+        }
+    };
+    Some(Object {
+        name: names.next(prefix),
+        locked: false,
+        pinned: false,
+        global_shadow_enabled: true,
+        body,
+        extra: Vec::new(),
+    })
+}

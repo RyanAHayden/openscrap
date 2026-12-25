@@ -131,3 +131,76 @@ fn non_utf8_env_is_reported() {
     assert_eq!(extras.problems().len(), 1);
     assert!(extras.problems()[0].contains("OPENSCRAP_FEATURES"));
 }
+
+// T6: the accent colour against the colours of the original's editor screens (sampled from its
+// Preferences > Environment defaults and its dialogs; see research/ui-colours.md).
+
+const ORIGINAL_SELECTED: [u8; 3] = [152, 176, 192];
+const ORIGINAL_GROUPED: [u8; 3] = [76, 137, 22];
+const ORIGINAL_PINNED: [u8; 3] = [130, 57, 71];
+const ORIGINAL_STAGE: [u8; 3] = [220, 220, 220];
+const WINDOWS_HIGHLIGHT: [u8; 3] = [48, 150, 250];
+const PAGE_WHITE: [u8; 3] = [255, 255, 255];
+
+fn hue(c: [u8; 3]) -> f64 {
+    let [r, g, b] = c.map(|v| v as f64 / 255.0);
+    let max = r.max(g).max(b);
+    let d = max - r.min(g).min(b);
+    let h = if max == r {
+        (g - b) / d
+    } else if max == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    };
+    (h * 60.0).rem_euclid(360.0)
+}
+
+fn hue_gap(a: [u8; 3], b: [u8; 3]) -> f64 {
+    let d = (hue(a) - hue(b)).abs();
+    d.min(360.0 - d)
+}
+
+fn luminance(c: [u8; 3]) -> f64 {
+    let lin = |v: u8| {
+        let v = v as f64 / 255.0;
+        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+}
+
+fn contrast(a: [u8; 3], b: [u8; 3]) -> f64 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+fn accent_rgb() -> [u8; 3] {
+    [ACCENT[0], ACCENT[1], ACCENT[2]]
+}
+
+#[test]
+fn accent_hue_differs_from_the_originals_outline_colours() {
+    for (name, c) in [
+        ("selected", ORIGINAL_SELECTED),
+        ("grouped", ORIGINAL_GROUPED),
+        ("pinned", ORIGINAL_PINNED),
+        ("windows highlight", WINDOWS_HIGHLIGHT),
+    ] {
+        let gap = hue_gap(accent_rgb(), c);
+        assert!(gap >= 40.0, "accent hue is only {gap:.1} degrees from the original's {name} colour");
+    }
+}
+
+#[test]
+fn accent_outline_stands_out_on_page_and_stage() {
+    for (name, c) in [("white page", PAGE_WHITE), ("grey stage", ORIGINAL_STAGE)] {
+        let k = contrast(accent_rgb(), c);
+        assert!(k >= 3.0, "accent outline contrast on the {name} is {k:.2}, under 3:1");
+    }
+}
+
+#[test]
+fn badge_text_is_readable_on_the_accent() {
+    let k = contrast(accent_rgb(), PAGE_WHITE);
+    assert!(k >= 4.5, "white badge text on the accent has contrast {k:.2}, under 4.5:1");
+}
