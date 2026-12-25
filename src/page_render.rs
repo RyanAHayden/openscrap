@@ -114,7 +114,7 @@ pub fn scene_with(
                 s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
                 let centre = (p.x + w / 2.0, p.y + h / 2.0);
                 let scale = empty_frame_prompt_scale(w, h);
-                draw_prompt(&mut s, centre, scale, pixels_per_inch, text_layouts);
+                draw_prompt(&mut s, centre, scale, p.rotation, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
                 let pic = images.get(source);
