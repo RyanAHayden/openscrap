@@ -845,7 +845,7 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
     };
     let (prefix, body) = match &item.kind {
         ItemKind::Text(t) if t.kind == TextKind::Caption => {
-            ("Caption", new_caption(t, item.placement, points, aspect, dpi))
+            ("Caption", new_caption(t, item.placement, points, dpi))
         }
         ItemKind::Text(t) if t.kind == TextKind::Ribbon => {
             ("Ribbon Text", new_ribbon_text(t, &points, dpi))
@@ -976,18 +976,12 @@ fn new_line(points: Vec<Point>) -> SmoothedLine {
 /// does not, so it writes the box's width in whole pixels (what the original's
 /// own new caption has, as its box is the measured text) and the default font's
 /// line height, scaled with the font height.
-fn new_caption(
-    t: &TextItem,
-    placement: Placement,
-    corners: Vec<Point>,
-    aspect: f64,
-    dpi: f64,
-) -> ObjectBody {
+fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64) -> ObjectBody {
     let font = new_text_font(t, 700, dpi);
     let scale = font.height / CAPTION_FONT_HEIGHT;
     // The original's caption aspect is that of its written corners
     // (953.9999999999999 / 96 gave 9.937499999999998, not 9.9375).
-    let mut settings = RectangleSettings { aspect_ratio: aspect, maintain_aspect_ratio: None };
+    let mut settings = RectangleSettings { aspect_ratio: 1.0, maintain_aspect_ratio: None };
     set_aspect(&mut settings, &corners);
     let (top, bottom) = match corners.as_slice() {
         [a, b, c, d] => (vec![*a, *b], vec![*d, *c]),

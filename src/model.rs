@@ -158,12 +158,6 @@ impl TextItem {
     pub fn ribbon(text: impl Into<String>) -> Self {
         Self { kind: TextKind::Ribbon, ..Self::new(text, "", 24.0) }
     }
-
-    /// The same text box as another kind of text.
-    pub fn with_kind(mut self, kind: TextKind) -> Self {
-        self.kind = kind;
-        self
-    }
 }
 
 /// An item's id: unique on its page, never reused once removed.

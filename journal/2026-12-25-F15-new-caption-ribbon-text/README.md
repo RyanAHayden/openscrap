@@ -7,7 +7,7 @@ Made new captions (object type 1) and ribbon text (type 6). Checked the saved by
 - Added a text kind to the page model.
   - `TextKind` (Caption, Journal, Ribbon) in `src/model.rs`, stored as `TextItem::kind`.
   - `TextItem::new` still makes journal text.
-  - New `TextItem::caption(text)` (36 pt, default font) and `TextItem::ribbon(text)` (24 pt), plus `with_kind`.
+  - New `TextItem::caption(text)` (36 pt, default font) and `TextItem::ribbon(text)` (24 pt).
 - Changed `src/project_model.rs`.
   - Loading sets the kind from the object type.
   - `new_object` makes a Caption or Ribbon Text object for those kinds (helpers `new_caption` and `new_ribbon_text`).
@@ -53,4 +53,5 @@ Made new captions (object type 1) and ribbon text (type 6). Checked the saved by
 - Only the default words, default font and a 200 dpi page were compared.
 - The original did not open openscrap's file in this task. Its bytes equal the original's own save, apart from `Thumbnail`.
 - A turned new caption or ribbon text was not compared.
+- Text whose kind changes (say a caption made ribbon text) is saved as a new object with new-object defaults and a new name; its old shadow, outline and fill are not kept. The original has no way to change a text's kind, so there is nothing to compare. The kind had to count in `same_family`, or a kind change would be dropped on save.
 - The GUI editor (`src/editor.rs`) cannot add a caption or ribbon text yet. Only the page model can.

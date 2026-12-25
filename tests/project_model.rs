@@ -536,8 +536,29 @@ fn new_captions_and_ribbon_text_get_the_defaults_the_original_writes() {
     let doc = pages.save().unwrap();
     let objects = &doc.pages[0].objects;
     assert_eq!(names(objects), vec!["Caption1", "Ribbon Text1"]);
-    assert!(matches!(objects[0].body, ObjectBody::Caption(_)));
-    assert!(matches!(objects[1].body, ObjectBody::RibbonText(_)));
+    let ObjectBody::Caption(c) = &objects[0].body else { panic!("{:?}", objects[0].body) };
+    let line = |l: &openscrap::project::SmoothedLine| -> Vec<(f64, f64)> {
+        assert!(!l.closed);
+        assert_eq!(l.smoothness, 1.0);
+        l.points.iter().map(|p| (p.x, p.y)).collect()
+    };
+    assert_eq!(line(&c.top), vec![(0.0, 0.0), (953.9999999999999, 0.0)]);
+    assert_eq!(line(&c.bottom), vec![(0.0, 96.0), (953.9999999999999, 96.0)]);
+    let ObjectBody::RibbonText(r) = &objects[1].body else { panic!("{:?}", objects[1].body) };
+    for (shadow, fill, outline) in
+        [(&c.shadow, &c.fill, &c.outline), (&r.shadow, &r.fill, &r.outline)]
+    {
+        assert!(!shadow.enabled);
+        assert_eq!(
+            (fill.color_one.0.as_str(), fill.color_two.0.as_str()),
+            ("000000ff", "0000ffff")
+        );
+        assert_eq!(fill.fill_style, 0);
+        assert_eq!(
+            (outline.color.0.as_str(), outline.thickness, outline.visible),
+            ("ff99ccff", 0.05, false)
+        );
+    }
     let text = String::from_utf8_lossy(&doc.to_bytes()).into_owned();
     for want in [
         r#"<InteractiveStretchableText Text="This is Caption Text" Spacing="1" DistBelowPath="0" yFontAdjustment="23" Baseheight="96" TextWidth="954" RectangleMode="1" StretchTextToFit="1" PreserveXScale="1">"#,
