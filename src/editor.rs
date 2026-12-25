@@ -5,8 +5,12 @@
 //! frame, so a click on a turned item's corner selects it) and moves it by dragging. The selected
 //! item's corner and side handles resize it ([`resized`]), its rotate handle turns it
 //! ([`rotated`]); Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up
-//! to [`UNDO_LEVELS`] of them. Photos and
-//! embellishments are drawn as placeholders until the page renderer loads their images.
+//! to [`UNDO_LEVELS`] of them. [`Editor::open`] shows a project file's pages, one page tab each.
+//!
+//! With a GPU ([`Editor::attach_gpu`], done by [`run`]) the page, its papers, photos and
+//! embellishments are drawn by the page renderer ([`crate::page_render`], vello) into a texture
+//! egui shows; text, outlines and handles are drawn by egui on top. Without one (tests with no
+//! renderer), papers are plain colours and pictures warm stand-ins with their file names.
 //!
 //! What is drawn around items is worked out by [`Editor::outlines`], apart from the drawing, so it
 //! can be tested without a GPU:
@@ -21,9 +25,13 @@ use egui::{
 
 use crate::features::{Extra, Extras, Highlight};
 use crate::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
+use crate::page_render::{self, Images};
 use crate::project::Document;
 use crate::project_model::ProjectPages;
+use eframe::egui_wgpu::{self, wgpu};
+use egui::mutex::RwLock;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 /// The original's default selected-object outline (Preferences > Environment, "Selected"), RGBA.
 /// See `research/ui-colours.md`.
@@ -235,6 +243,28 @@ pub struct Editor {
     origin: Pos2,
     /// The project file open in the editor, when one is.
     project: Option<OpenProject>,
+    /// The pictures the pages name, found on disk and read once.
+    pub images: Images,
+    /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
+    view: Option<Arc<Mutex<PageView>>>,
+}
+
+/// The page renderer's state in the editor: vello on egui's GPU, rendering into a texture egui
+/// shows.
+struct PageView {
+    gpu: page_render::Gpu,
+    /// egui's renderer, to show the page texture through.
+    egui: Arc<RwLock<egui_wgpu::Renderer>>,
+    /// The page texture and its id in egui.
+    texture: Option<(wgpu::Texture, egui::TextureId)>,
+    /// What the texture holds: the page and its size in pixels, to render again only on a change.
+    rendered: Option<(Page, (u32, u32))>,
+}
+
+impl std::fmt::Debug for PageView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PageView").field("rendered", &self.rendered.is_some()).finish()
+    }
 }
 
 /// A project file open in the editor: its pages, the folder it is kept in, and which page is shown.
@@ -280,6 +310,9 @@ impl Editor {
             return Err("the project has no pages".to_string());
         };
         let mut editor = Editor::new(first.page.clone(), extras);
+        if let Some(folder) = &folder {
+            editor.images.add_project(folder);
+        }
         let kept = vec![PageState::default(); pages.pages.len()];
         editor.project = Some(OpenProject { pages, folder, current: 0, kept });
         Ok(editor)
@@ -369,6 +402,8 @@ impl Editor {
             redo: Vec::new(),
             origin: Pos2::ZERO,
             project: None,
+            images: Images::new(),
+            view: None,
         }
     }
 
@@ -572,26 +607,41 @@ impl Editor {
         );
         self.origin = left_top;
         let page_rect = Rect::from_min_size(left_top, page_size);
-        painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
 
         self.handle_keys(ui.ctx());
         self.handle_pointer(&response);
+
+        // The page with its pictures, through vello, when the editor has a GPU; else egui's
+        // painter draws plain stand-ins.
+        let on_gpu = self.paint_page_texture(ui.ctx(), &painter, page_rect);
+        if !on_gpu {
+            painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
+        }
+        let missing = self.images.missing(&self.page);
 
         for item in self.page.items() {
             let pts = self.screen_corners(&item.placement);
             match &item.kind {
                 ItemKind::Paper { paper } => {
-                    painter.add(Shape::convex_polygon(
-                        pts.to_vec(),
-                        paper_colour(paper),
-                        Stroke::NONE,
-                    ));
+                    if !on_gpu {
+                        painter.add(Shape::convex_polygon(
+                            pts.to_vec(),
+                            paper_colour(paper),
+                            Stroke::NONE,
+                        ));
+                    }
                 }
                 ItemKind::Photo { source } | ItemKind::Embellishment { source } => {
-                    // A warm placeholder, far from the blue-grey selected outline.
-                    let fill = Color32::from_rgb(214, 200, 176);
-                    let edge = Stroke::new(1.0, Color32::from_rgb(160, 144, 120));
-                    painter.add(Shape::convex_polygon(pts.to_vec(), fill, edge));
+                    if on_gpu && !missing.contains(source) {
+                        continue;
+                    }
+                    if !on_gpu {
+                        // A warm placeholder, far from the blue-grey selected outline.
+                        let fill = colour(page_render::PLACEHOLDER);
+                        let edge = Stroke::new(1.0, Color32::from_rgb(160, 144, 120));
+                        painter.add(Shape::convex_polygon(pts.to_vec(), fill, edge));
+                    }
+                    // The picture is not shown: its file name says what goes there.
                     let centre = self.to_screen(centre(&item.placement));
                     painter.text(
                         centre,
@@ -653,6 +703,75 @@ impl Editor {
 
     fn screen_corners(&self, p: &Placement) -> [Pos2; 4] {
         corners(p).map(|c| self.to_screen(c))
+    }
+
+    /// Draw the page with its pictures through vello on egui's GPU, from then on (see
+    /// [`page_render`]). Without it the editor draws plain stand-ins for pictures. An error when
+    /// vello cannot start on that device.
+    pub fn attach_gpu(&mut self, render_state: &egui_wgpu::RenderState) -> Result<(), String> {
+        let gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
+        let view =
+            PageView { gpu, egui: render_state.renderer.clone(), texture: None, rendered: None };
+        self.view = Some(Arc::new(Mutex::new(view)));
+        Ok(())
+    }
+
+    /// Whether the page is drawn through vello (a GPU was attached).
+    pub fn on_gpu(&self) -> bool {
+        self.view.is_some()
+    }
+
+    /// Render the page into the page texture when it changed, and paint the texture over
+    /// `page_rect`. Returns false when there is no GPU, or the render failed (then egui's painter
+    /// draws the page instead).
+    fn paint_page_texture(
+        &mut self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        page_rect: Rect,
+    ) -> bool {
+        let Some(view) = self.view.clone() else { return false };
+        let Ok(mut view) = view.lock() else { return false };
+        // One texture pixel per screen pixel.
+        let ppp = ctx.pixels_per_point();
+        let pixels_per_inch = f64::from(self.points_per_inch * ppp);
+        let size = page_render::pixel_size(&self.page, pixels_per_inch);
+        let stale_size = view.texture.as_ref().is_none_or(|(t, _)| {
+            let s = t.size();
+            (s.width, s.height) != size
+        });
+        if stale_size {
+            let texture = view.gpu.texture(size.0, size.1);
+            let tex_view = texture.create_view(&Default::default());
+            let device = view.gpu.device.clone();
+            let filter = wgpu::FilterMode::Linear;
+            let id = match view.texture.take() {
+                Some((_, id)) => {
+                    view.egui
+                        .write()
+                        .update_egui_texture_from_wgpu_texture(&device, &tex_view, filter, id);
+                    id
+                }
+                None => view.egui.write().register_native_texture(&device, &tex_view, filter),
+            };
+            view.texture = Some((texture, id));
+            view.rendered = None;
+        }
+        let fresh = view.rendered.as_ref().is_some_and(|(p, s)| *p == self.page && *s == size);
+        if !fresh {
+            let scene = page_render::scene(&self.page, &mut self.images, pixels_per_inch);
+            let PageView { gpu, texture, .. } = &mut *view;
+            let Some((texture, _)) = texture.as_ref() else { return false };
+            if let Err(e) = gpu.render(&scene, texture) {
+                eprintln!("page render: {e}");
+                return false;
+            }
+            view.rendered = Some((self.page.clone(), size));
+        }
+        let Some((_, id)) = view.texture.as_ref() else { return false };
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        painter.image(*id, page_rect, uv, Color32::WHITE);
+        true
     }
 
     /// The page tabs above the page, one per page of the project, named as the project names
@@ -814,7 +933,23 @@ pub fn run(editor: Editor) -> Result<(), String> {
         ..Default::default()
     };
     let mut editor = editor;
-    eframe::run_ui_native(&format!("{} editor", crate::NAME), options, move |ui, _frame| {
+    // Papers and embellishments named from the user's install are found there.
+    if let Ok(install) = crate::install::find_user_install(None) {
+        editor.images.add_root(install.root);
+    }
+    let mut tried_gpu = false;
+    eframe::run_ui_native(&format!("{} editor", crate::NAME), options, move |ui, frame| {
+        if !tried_gpu {
+            tried_gpu = true;
+            match frame.wgpu_render_state() {
+                Some(rs) => {
+                    if let Err(e) = editor.attach_gpu(rs) {
+                        eprintln!("the page renderer cannot start, pictures are not shown: {e}");
+                    }
+                }
+                None => eprintln!("no GPU renderer: pictures are not shown"),
+            }
+        }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| editor.ui(ui));
     })
     .map_err(|e| e.to_string())

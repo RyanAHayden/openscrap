@@ -5,6 +5,7 @@ pub mod features;
 pub mod gallery;
 pub mod install;
 pub mod model;
+pub mod page_render;
 pub mod project;
 pub mod project_model;
 pub mod sbm;
