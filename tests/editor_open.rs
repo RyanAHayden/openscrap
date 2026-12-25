@@ -81,7 +81,7 @@ fn two_pages() -> (Editor, Page) {
 }
 
 #[test]
-fn switching_pages_keeps_each_pages_edits_and_undo() {
+fn switching_pages_keeps_each_pages_edits_and_one_undo_for_the_project() {
     let (mut ed, second) = two_pages();
     let first = ed.page.clone();
     assert_eq!(ed.page_count(), 2);
@@ -98,7 +98,7 @@ fn switching_pages_keeps_each_pages_edits_and_undo() {
     assert_eq!(ed.page_index(), 1);
     assert_eq!(ed.page, second);
     assert_eq!(ed.selected, None, "the selection belongs to the page left");
-    assert!(!ed.can_undo(), "the second page has nothing to undo");
+    assert!(ed.can_undo(), "Undo is one history for the project: the first page's move is on it");
     assert!(!ed.next_page(), "no page after the last");
 
     // The project has the first page's edit in it.
@@ -113,6 +113,58 @@ fn switching_pages_keeps_each_pages_edits_and_undo() {
     assert_eq!(ed.page, first);
     assert!(!ed.previous_page(), "no page before the first");
     assert!(!ed.show_page(5));
+}
+
+/// As the original does it (research/page-tabs.md, T22): Undo on Page 2 takes back a move made on
+/// Page 1 without switching pages; Redo puts it back; later edits on both pages undo in reverse
+/// order from either page.
+#[test]
+fn undo_on_page_2_takes_back_a_move_made_on_page_1() {
+    let (mut ed, second) = two_pages();
+    let first = ed.page.clone();
+
+    // Move an item on Page 1, then show Page 2 and undo there.
+    let one = first.items()[0].id;
+    let before = ed.page.clone();
+    ed.move_by(one, 1.0, 0.0);
+    ed.remember(before);
+    let moved_one = ed.page.clone();
+    assert!(ed.show_page(1));
+    assert!(ed.undo());
+    assert_eq!(ed.page_index(), 1, "Undo does not switch pages");
+    assert_eq!(ed.page, second, "Page 2 is unchanged");
+    assert!(!ed.can_undo());
+    assert!(ed.can_redo());
+    assert_eq!(ed.project().unwrap().pages[0].page, first, "Page 1 is restored");
+
+    // Back on Page 1 the item is back in place; Redo there moves it again.
+    assert!(ed.show_page(0));
+    assert_eq!(ed.page, first);
+    assert!(ed.redo());
+    assert_eq!(ed.page, moved_one);
+
+    // A move on Page 2, then two Undos on Page 2 take back both moves, the last first.
+    assert!(ed.show_page(1));
+    let two = second.items()[0].id;
+    let before = ed.page.clone();
+    ed.move_by(two, 0.0, 1.0);
+    ed.remember(before);
+    let moved_two = ed.page.clone();
+    assert!(ed.undo());
+    assert_eq!(ed.page, second);
+    assert_eq!(ed.project().unwrap().pages[0].page, moved_one, "only the last edit is undone");
+    assert!(ed.undo());
+    assert_eq!(ed.page_index(), 1);
+    assert_eq!(ed.project().unwrap().pages[0].page, first);
+    assert!(!ed.undo());
+
+    // Redo from Page 1 puts back both, in order, each on its own page.
+    assert!(ed.show_page(0));
+    assert!(ed.redo());
+    assert_eq!(ed.page, moved_one);
+    assert!(ed.redo());
+    assert_eq!(ed.page, moved_one, "the second Redo is Page 2's move");
+    assert_eq!(ed.project().unwrap().pages[1].page, moved_two);
 }
 
 #[test]

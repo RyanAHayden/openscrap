@@ -18,15 +18,14 @@ pub(super) struct OpenProject {
     folder: Option<PathBuf>,
     /// The index of the page shown.
     current: usize,
-    /// Each page's Undo, Redo and extras marks, kept while another page is shown.
+    /// Each page's extras marks, kept while another page is shown. Undo and Redo are not kept
+    /// here: they are one history for the whole project ([`Editor::undo`]).
     kept: Vec<PageState>,
 }
 
 /// What the editor keeps for a page that is not shown.
 #[derive(Debug, Clone, Default)]
 pub(super) struct PageState {
-    undo: Vec<Page>,
-    redo: Vec<Page>,
     uses: Vec<(ItemId, Extra)>,
 }
 
@@ -90,8 +89,21 @@ impl Editor {
         }
     }
 
-    /// Show another page of the project. The shown page's edits, Undo and Redo are kept for when
-    /// it is shown again; the selection is cleared. Returns false when there is no such page.
+    /// Put this page in place of page `index` of the project (the shown page, or one kept while
+    /// another is shown) and give back the page that was there. Undo and Redo use it to change a
+    /// page without showing it. On a lone page, every index is the page shown.
+    pub(super) fn swap_page(&mut self, index: usize, page: Page) -> Page {
+        match self.project.as_mut() {
+            Some(open) if index != open.current && index < open.pages.pages.len() => {
+                std::mem::replace(&mut open.pages.pages[index].page, page)
+            }
+            _ => std::mem::replace(&mut self.page, page),
+        }
+    }
+
+    /// Show another page of the project. The shown page's edits are kept for when it is shown
+    /// again; Undo and Redo go on across pages; the selection is cleared. Returns false when there
+    /// is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
         let Some(open) = self.project.as_mut() else { return index == 0 };
         if index >= open.pages.pages.len() {
@@ -103,13 +115,8 @@ impl Editor {
         let leaving = open.current;
         open.pages.pages[leaving].page =
             std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] = PageState {
-            undo: std::mem::take(&mut self.undo),
-            redo: std::mem::take(&mut self.redo),
-            uses: std::mem::take(&mut self.uses),
-        };
-        let shown = std::mem::take(&mut open.kept[index]);
-        (self.undo, self.redo, self.uses) = (shown.undo, shown.redo, shown.uses);
+        open.kept[leaving] = PageState { uses: std::mem::take(&mut self.uses) };
+        self.uses = std::mem::take(&mut open.kept[index]).uses;
         open.current = index;
         self.selected = None;
         self.gesture = None;

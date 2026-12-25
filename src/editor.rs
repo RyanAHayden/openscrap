@@ -114,10 +114,11 @@ pub struct Editor {
     gesture: Option<Gesture>,
     /// The page as it was when the drag in progress started, to undo it.
     before_gesture: Option<Page>,
-    /// Pages to go back to, oldest first, at most [`UNDO_LEVELS`].
-    undo: Vec<Page>,
-    /// Pages undone, to go forward to again, the last undone last.
-    redo: Vec<Page>,
+    /// Pages to go back to, oldest first, at most [`UNDO_LEVELS`], each with the index of the
+    /// project page it belongs to: one history for the whole project, as the original keeps it.
+    undo: Vec<(usize, Page)>,
+    /// Pages undone, to go forward to again, the last undone last, each with its page index.
+    redo: Vec<(usize, Page)>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
@@ -273,18 +274,22 @@ impl Editor {
         !self.redo.is_empty()
     }
 
-    /// Take back the last move, resize or rotation. Returns false when there is none.
+    /// Take back the last move, resize or rotation, on whichever page of the project it was made.
+    /// The page shown stays shown. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
-        let Some(page) = self.undo.pop() else { return false };
-        self.redo.push(std::mem::replace(&mut self.page, page));
+        let Some((index, page)) = self.undo.pop() else { return false };
+        let now = self.swap_page(index, page);
+        self.redo.push((index, now));
         self.after_history();
         true
     }
 
-    /// Do again the last change undone. Returns false when there is none.
+    /// Do again the last change undone, on whichever page it was made. Returns false when there
+    /// is none.
     pub fn redo(&mut self) -> bool {
-        let Some(page) = self.redo.pop() else { return false };
-        self.undo.push(std::mem::replace(&mut self.page, page));
+        let Some((index, page)) = self.redo.pop() else { return false };
+        let now = self.swap_page(index, page);
+        self.undo.push((index, now));
         self.after_history();
         true
     }
@@ -294,7 +299,7 @@ impl Editor {
         if before == self.page {
             return;
         }
-        self.undo.push(before);
+        self.undo.push((self.page_index(), before));
         if self.undo.len() > UNDO_LEVELS {
             self.undo.remove(0);
         }

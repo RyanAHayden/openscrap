@@ -62,8 +62,10 @@ Each page has a paper scrap and a 300x200 photo at the top left.
 - Differences:
   - The font is egui's default, not the system font.
   - The icon has no gradient.
-- Undo is still kept per page (src/editor/pages.rs PageState).
-- Follow-up F19 is filed to make Undo one project-wide history.
+- Undo is one history for the whole project since F19: each entry records its page's index,
+  and Undo or Redo changes that page without switching to it (src/editor.rs `Editor::undo`).
+- Not matched yet: the original selects the restored item when you go back to its page;
+  openscrap clears the selection on every page switch.
 
 ## Screenshots
 
