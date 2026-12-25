@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use vello::kurbo::{Affine, Rect as KRect};
 use vello::peniko::{
-    Blob, Color, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
+    Blob, Color, Extend, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
 };
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
@@ -257,6 +257,25 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
             );
         }
     }
+}
+
+/// The page resolution a paper scrap's picture is tiled at: one picture pixel is one page pixel,
+/// and the page model keeps inches, so the original's default 200 pixels per inch is used.
+pub const PAPER_TILE_DPI: f64 = 200.0;
+
+/// Fill a paper scrap's w x h box (inches) placed by `t` with its picture repeated at its own
+/// pixel size ([`PAPER_TILE_DPI`]) from the scrap's top-left corner, turned with the scrap, as the
+/// original tiles paper scraps; or the placeholder.
+fn draw_tiled(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Picture>) {
+    let Some(pic) = picture else {
+        draw_picture(s, t, w, h, None);
+        return;
+    };
+    let brush = ImageBrush::new(pic.data.clone())
+        .with_quality(ImageQuality::Medium)
+        .with_extend(Extend::Repeat);
+    let tile = Affine::scale(1.0 / PAPER_TILE_DPI);
+    s.fill(Fill::NonZero, t, &brush, Some(tile), &KRect::new(0.0, 0.0, w, h));
 }
 
 /// Lays text out with parley: the fonts on this machine, found once, and parley's scratch space.
@@ -744,8 +763,11 @@ pub fn scene_with(
                 let centre = (p.x + w / 2.0, p.y + h / 2.0);
                 draw_prompt(&mut s, centre, pixels_per_inch, text_layouts);
             }
-            ItemKind::Paper { paper: Paper::Image(source) }
-            | ItemKind::Photo { source }
+            ItemKind::Paper { paper: Paper::Image(source) } => {
+                let pic = images.get(source);
+                draw_tiled(&mut s, t, w, h, pic.as_ref());
+            }
+            ItemKind::Photo { source }
             | ItemKind::Embellishment { source } => {
                 let pic = images.get(source);
                 draw_picture(&mut s, t, w, h, pic.as_ref());
