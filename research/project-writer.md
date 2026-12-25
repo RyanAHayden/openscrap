@@ -98,7 +98,7 @@ Fixed in `src/project_model.rs`. These differed before the fix:
   - openscrap wrote 0. The original filled in the size on open.
   - New API: `ProjectPages::save_in(folder)` reads the size from `<folder>\Resources\<File>`. `save()` still writes 0.
   - Only PNG and JPEG sizes are read; other picture files get 0.
-  - A picture whose file is changed keeps its old size. What the original does with a wrong size was not checked.
+  - A picture whose file is changed: see "Changed picture file (F10)" below.
 - Numbers:
   - The original always prints 16 significant digits.
   - A refitted group's `AspectRatio` that openscrap wrote with 17 digits (`1.1396430683421526`) came back as `1.139643068342153`.
@@ -111,8 +111,25 @@ Tests in `tests/project_model.rs`:
 - `numbers_worked_out_on_save_have_16_digits_as_the_original_writes`
 - `edits_save_as_the_original_saves_them_again_when_present`: re-makes the four edits and compares them with the original's saves in `context/dumps/t12`. Skipped when absent.
 
+## Changed picture file (F10)
+
+Checked in Scrapbook MAX! 2.0.7 under Wine (same headless setup as T12, prefix copy `context/wine-f10`). Files in the git-ignored `context/dumps/f10/`.
+
+- Stale size:
+  - Copy of R2 `s-photo`, with `test-photo.jpg` (300x200) replaced by a 150x400 JPEG of the same name. The file still says `SourceWidth="300" SourceHeight="200"`.
+  - The original opened it without an error. It drew the new picture stretched to fill the old 3:2 box.
+  - File > Save As wrote `SourceWidth="150" SourceHeight="400"`. Nothing else in the file changed (box, crop matrices and zoom kept).
+  - So the original reads the size from the picture file and does not trust the saved one.
+- openscrap now does the same on save:
+  - When a picture's file changes in the page model, `save_in(folder)` writes the new file's pixel size.
+  - `save()` (no folder) writes 0. The original fills that in on open (T12).
+  - A file without the size fields (oldest templates) stays without them.
+- openscrap's save (Photo1's file changed to a 150x400 `swap.jpg`) re-saved by the original with Save As is byte for byte ours.
+- Test: `a_changed_picture_file_saves_as_the_original_saves_it_again_when_present` (skipped when the files are absent), and `a_picture_whose_file_changed_saves_the_new_files_size`.
+
 ## Not verified
 
+- Changing a picture's file in the original's own UI (its photo dialog was not driven). Only the original's open and re-save of a swapped file was checked.
 - Newline, tab and non-ASCII escaping in attributes and text (see Escaping).
 - The meaning of `Align` 0.5 and 1.
 - The meaning of the 4-digit `BGColor`.

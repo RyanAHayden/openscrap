@@ -534,7 +534,7 @@ impl Saver<'_> {
         {
             let mut object = src.object.clone();
             if item.kind != src.kind {
-                set_content(&mut object, &src.kind, &item.kind, self.dpi);
+                set_content(&mut object, &src.kind, &item.kind, self.dpi, self.folder);
             }
             if item.placement != src.placement {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
@@ -558,7 +558,18 @@ fn same_family(a: &ItemKind, b: &ItemKind) -> bool {
 }
 
 /// Write what changed in the item's content into its object.
-fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64) {
+///
+/// A picture whose file changed gets the new file's pixel size as its source
+/// size, read under `folder` as for a new picture (0 when it cannot be read,
+/// which the original fills in on open). A file without the size fields (the
+/// oldest templates) stays without them.
+fn set_content(
+    object: &mut Object,
+    old: &ItemKind,
+    new: &ItemKind,
+    dpi: f64,
+    folder: Option<&Path>,
+) {
     match (&mut object.body, new) {
         (ObjectBody::Picture(p), kind) => {
             let (pk, file) = match kind {
@@ -568,7 +579,15 @@ fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64) {
                 _ => return,
             };
             p.image.kind = pk;
-            p.image.file = file.clone();
+            if p.image.file != *file {
+                p.image.file = file.clone();
+                let t = &mut p.image.transforms;
+                if t.source_width.is_some() || t.source_height.is_some() {
+                    let (w, h) = source_size(folder, file);
+                    t.source_width = Some(w);
+                    t.source_height = Some(h);
+                }
+            }
         }
         (body, ItemKind::Text(t)) => {
             let ItemKind::Text(was) = old else { return };
