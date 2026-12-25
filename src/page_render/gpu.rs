@@ -1,0 +1,118 @@
+//! The GPU: a vello renderer on a device, rendering a scene into a texture and reading it back.
+
+use vello::peniko::Color;
+use vello::wgpu;
+use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
+
+/// A GPU device with a vello renderer on it.
+pub struct Gpu {
+    pub device: wgpu::Device,
+    pub queue: wgpu::Queue,
+    renderer: Renderer,
+}
+
+impl std::fmt::Debug for Gpu {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Gpu")
+    }
+}
+
+impl Gpu {
+    /// A vello renderer on this device (the editor passes egui's, so both share it).
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
+        let options =
+            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
+        let renderer = Renderer::new(&device, options).map_err(|e| e.to_string())?;
+        Ok(Gpu { device, queue, renderer })
+    }
+
+    /// A device of its own, with no window: for export and tests. An error when this machine has
+    /// no GPU adapter (nor a software one).
+    pub fn headless() -> Result<Gpu, String> {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let adapter =
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+                .map_err(|e| format!("no GPU adapter: {e}"))?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("openscrap page renderer"),
+            ..Default::default()
+        }))
+        .map_err(|e| format!("no GPU device: {e}"))?;
+        Gpu::new(device, queue)
+    }
+
+    /// A texture vello can render a page into and egui can show: `Rgba8Unorm`, so egui samples
+    /// the colours as written (an sRGB view would darken the page, see `research/gui-stack.md`).
+    pub fn texture(&self, width: u32, height: u32) -> wgpu::Texture {
+        self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("page"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::STORAGE_BINDING
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    /// Render a scene into a texture made by [`Gpu::texture`], over white.
+    pub fn render(&mut self, scene: &Scene, texture: &wgpu::Texture) -> Result<(), String> {
+        let view = texture.create_view(&Default::default());
+        let size = texture.size();
+        let params = RenderParams {
+            base_color: Color::WHITE,
+            width: size.width,
+            height: size.height,
+            antialiasing_method: AaConfig::Area,
+        };
+        self.renderer
+            .render_to_texture(&self.device, &self.queue, scene, &view, &params)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The texture's pixels, read back from the GPU.
+    pub fn read_back(&self, texture: &wgpu::Texture) -> Result<image::RgbaImage, String> {
+        let wgpu::Extent3d { width: w, height: h, .. } = texture.size();
+        let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("page readback"),
+            size: u64::from(row) * u64::from(h),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row),
+                    rows_per_image: Some(h),
+                },
+            },
+            texture.size(),
+        );
+        self.queue.submit([encoder.finish()]);
+        let slice = buffer.slice(..);
+        slice.map_async(wgpu::MapMode::Read, |r| {
+            if let Err(e) = r {
+                eprintln!("page readback: {e}");
+            }
+        });
+        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        let data = slice.get_mapped_range().map_err(|e| format!("page readback: {e}"))?;
+        let mut out = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h as usize {
+            let start = y * row as usize;
+            out.extend_from_slice(&data[start..start + (w * 4) as usize]);
+        }
+        drop(data);
+        buffer.unmap();
+        image::RgbaImage::from_raw(w, h, out).ok_or_else(|| "page readback: short".to_string())
+    }
+}
