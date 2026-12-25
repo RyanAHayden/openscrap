@@ -28,12 +28,20 @@ pub fn contains(p: &Placement, point: (f64, f64)) -> bool {
     lx.abs() <= w / 2.0 && ly.abs() <= h / 2.0
 }
 
-/// Distance of the rotate handle out from the selected item's top-right corner, along its
-/// diagonal, in screen points.
-pub const ROTATE_OFFSET: f32 = 18.0;
+/// Radius of a drawn resize handle (a white circle), in screen points. The original's handles
+/// are circles about 9 pixels across (`research/ui-inventory.md`, "Selection handles").
+pub const HANDLE_RADIUS: f32 = 4.5;
 
-/// Radius of the rotate handle's circle, in screen points.
-pub const ROTATE_RADIUS: f32 = 5.0;
+/// How far from a resize handle's centre the pointer still grabs it, in screen points.
+pub const HANDLE_REACH: f32 = 6.0;
+
+/// How far either side of the selected item's outline the pointer grabs that side, in screen
+/// points: in the original the whole side resizes, not only its middle handle.
+pub const EDGE_REACH: f32 = 4.0;
+
+/// How far out from a corner the pointer turns the item, in screen points. The original has no
+/// rotate knob: just outside each corner, beyond both sides, the pointer turns the item.
+pub const ROTATE_REACH: f32 = 16.0;
 
 /// How many moves, resizes and rotations Undo can take back: the original's default undo levels
 /// (Preferences, 10). See `research/ui-inventory.md`.
@@ -50,12 +58,12 @@ pub enum Handle {
     Corner(usize),
     /// The middle of a side: 0 top, 1 right, 2 bottom, 3 left. Resizes from the opposite side.
     Side(usize),
-    /// The rotate handle: turns the item about its centre.
+    /// Just outside a corner: turns the item about its centre. Not drawn.
     Rotate,
 }
 
 impl Handle {
-    /// The eight resize handles and the rotate handle.
+    /// The eight resize handles and the rotate zone.
     pub const ALL: [Handle; 9] = [
         Handle::Corner(0),
         Handle::Corner(1),
@@ -83,6 +91,70 @@ impl Handle {
             Handle::Rotate => (1.0, -1.0),
         }
     }
+}
+
+/// The handle under the screen point `p` of an item whose turned corners are drawn at `c`
+/// (top-left, top-right, bottom-right, bottom-left), as the original's selection answers the
+/// pointer: a corner or side handle within [`HANDLE_REACH`] of its centre, else a side within
+/// [`EDGE_REACH`] of the outline, else [`Handle::Rotate`] just outside a corner, beyond both of
+/// its sides and within [`ROTATE_REACH`] of it.
+pub fn handle_under(c: [egui::Pos2; 4], p: egui::Pos2) -> Option<Handle> {
+    let mid = |a: egui::Pos2, b: egui::Pos2| a + (b - a) / 2.0;
+    if let Some(i) = c.iter().position(|corner| (p - *corner).length() <= HANDLE_REACH) {
+        return Some(Handle::Corner(i));
+    }
+    for i in 0..4 {
+        if (p - mid(c[i], c[(i + 1) % 4])).length() <= HANDLE_REACH {
+            return Some(Handle::Side(i));
+        }
+    }
+    // The point in the item's own frame, from its top-left corner, in screen points.
+    let (across, down) = (c[1] - c[0], c[3] - c[0]);
+    let (w, h) = (across.length(), down.length());
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let d = p - c[0];
+    let (a, b) = (d.dot(across / w), d.dot(down / h));
+    let along_w = (0.0..=w).contains(&a);
+    let along_h = (0.0..=h).contains(&b);
+    if along_w && b.abs() <= EDGE_REACH {
+        return Some(Handle::Side(0));
+    }
+    if along_h && (a - w).abs() <= EDGE_REACH {
+        return Some(Handle::Side(1));
+    }
+    if along_w && (b - h).abs() <= EDGE_REACH {
+        return Some(Handle::Side(2));
+    }
+    if along_h && a.abs() <= EDGE_REACH {
+        return Some(Handle::Side(3));
+    }
+    let outside = !(0.0..=w).contains(&a) && !(0.0..=h).contains(&b);
+    if outside && c.iter().any(|corner| (p - *corner).length() <= ROTATE_REACH) {
+        return Some(Handle::Rotate);
+    }
+    None
+}
+
+/// The pointer the original shows over a resize handle of an item turned by `rotation` degrees:
+/// a two-way arrow along the way the handle pulls (up-down, left-right or a diagonal), turned
+/// with the item to the nearest of the four. [`Handle::Rotate`] has no system pointer (the editor
+/// draws its curved arrow) and gets `None`.
+pub fn resize_cursor(handle: Handle, rotation: f64) -> Option<egui::CursorIcon> {
+    let (sx, sy) = match handle {
+        Handle::Rotate => return None,
+        h => h.signs(),
+    };
+    // The handle's direction on the screen (y down), in degrees, folded to 0..180.
+    let angle = sy.atan2(sx).to_degrees() + rotation;
+    let step = ((angle.rem_euclid(180.0) / 45.0).round() as i64) % 4;
+    Some(match step {
+        0 => egui::CursorIcon::ResizeHorizontal,
+        1 => egui::CursorIcon::ResizeNwSe,
+        2 => egui::CursorIcon::ResizeVertical,
+        _ => egui::CursorIcon::ResizeNeSw,
+    })
 }
 
 /// Whether a resize by this handle keeps the item's aspect: corner handles keep it for pictures

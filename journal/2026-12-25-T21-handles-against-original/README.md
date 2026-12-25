@@ -1,0 +1,84 @@
+# T21: Handles checked against the original's screen
+
+Result: done. The check F12 skipped was run. The handles now match the original's look, grab zones
+and cursors, as far as one unturned photo shows. `tests/editor` (9) and `tests/editor_handles` (16) pass.
+
+- Why it was skipped: F12 said the original under Wine was not activated yet.
+  - That was out of date. `research/activation.md` (R6, R11) found this build has nothing to activate.
+  - It runs fully, so the check could be run.
+- Ran the original (2.0.7.0) under Wine:
+  - Private headless sway (`WLR_BACKENDS=headless`, pixman) at 1600x1000, Xwayland on :61.
+  - `wine explorer /desktop=sb,1580x980`, with prefix copy `context/wine-t21`.
+  - T12's s-photo project, copied to `context/dumps/t21/s-photo`.
+  - Input by python-xlib XTEST.
+  - Pointer shapes read with XFixes `GetCursorImage`.
+  - Zones mapped by scanning the pointer pixel by pixel and recording the cursor serial.
+  - Screenshots and cursor images in `context/screenshots/t21/` (git-ignored).
+- What the original does (also in `research/ui-inventory.md`, section "Selection handles [seen T21]"):
+  - Outline: 1 px, colour (152,176,192).
+  - Handles: 8 white round handles, about 9 px across. Fill (247,250,246), edge about (193,208,215).
+  - No rotate knob.
+  - Grab: a handle within about 6 px of its centre.
+  - Side: the whole side within about 4 px of the outline resizes.
+  - Rotate zone: just outside each corner, beyond both sides, out to about 16 px (a quarter ring).
+    - A drag there turns the item. The handles turn with it. Confirmed by dragging.
+  - Edge drag resizes. Confirmed.
+  - Pointers:
+    - Corners: NW-SE and NE-SW diagonals.
+    - Sides: up-down and left-right.
+    - Inside the selected item: four-way move arrow.
+    - Rotate zone: curved double-headed arrow, one per corner.
+    - Unselected items, page and stage: plain arrow.
+  - Ctrl, Alt or Shift over a corner does not change the pointer.
+- What openscrap had before (F12):
+  - 7-pt square handles and a 2-pt outline.
+  - A rotate knob 18 pt out from the top-right corner.
+  - No pointer shapes.
+  - Only the handle squares grabbed.
+- Changed to match:
+  - `src/editor/geometry.rs`:
+    - New `handle_under`: hit test for handle circles, side bands and the rotate zone, in the item's turned frame.
+    - New `resize_cursor`: two-way pointer by handle direction, turned with the item, snapped to the nearest of four.
+    - Constants: `HANDLE_RADIUS` 4.5, `HANDLE_REACH` 6, `EDGE_REACH` 4, `ROTATE_REACH` 16.
+    - Removed `ROTATE_OFFSET` and `ROTATE_RADIUS`.
+  - `src/editor.rs`:
+    - `SELECTED_WIDTH` 1, drawn on pixel centres so the line is crisp.
+    - `HANDLE_FILL` and `HANDLE_EDGE`. Round handles. No knob.
+    - New `Pointer` enum and `Editor::pointer_at`.
+    - Sets egui's system cursors: Move, ResizeNwSe, ResizeNeSw, ResizeVertical, ResizeHorizontal.
+    - egui has no curved-arrow cursor. So in the rotate zone the system pointer is hidden, and the editor draws a curved arrow itself.
+- Tests:
+  - `tests/editor_handles.rs`:
+    - The turn test now grabs the rotate zone outside the top-right corner.
+    - New: `the_pointer_finds_handles_sides_and_the_rotate_zone_as_in_the_original`.
+    - New: `the_zones_turn_with_the_item`.
+    - New: `resize_pointers_follow_the_handle_and_the_turn`.
+    - New: `the_editor_shows_the_original_pointers`.
+  - `tests/editor.rs`:
+    - The selected-outline pixel count now allows near colours, because a 1-px line on a turned item is smoothed.
+    - New headless screenshot test: `screenshot_shows_the_rotate_pointer_outside_a_corner`.
+    - Looked at `target/tmp/editor-shots/rotate-pointer.png`: round handles, thin outline, and the curved arrow at the pointer.
+- Glossary (`GLOSSARY.md`):
+  - "Handle" entry updated: round.
+  - New term: "Rotate zone".
+- What failed first:
+  - python-xlib raised an XFixes error. Fixed by calling `xfixes_query_version` first.
+  - The screenshot test's exact-colour count fell to 2 pixels, then 30, after the 1-px outline. Fixed with pixel-centre snapping and a colour tolerance.
+  - `cargo fmt` reformatted unrelated files. Restored them. Formatted only the touched files.
+- Left behind, all git-ignored:
+  - `context/wine-t21` (about 1 GB prefix copy).
+  - `context/dumps/t21`.
+  - `context/screenshots/t21`.
+  - sway, Xwayland and wine are still running for F18. They stop at the end of that session.
+
+## Not verified
+
+- Pointer shapes and zones on a turned item in the original. Only an unturned photo was scanned.
+  - Our turned-item pointer choice (nearest of four, by the turned handle direction) is a guess.
+- Sizes at other zooms. Only 52% was tried.
+  - The original's sizes are taken as screen pixels. Our constants are screen points.
+- The exact look of the original's rotate cursor. We draw our own curved arrow, not a copy of the Windows cursor image.
+  - The original's rotate cursor differs per corner. Ours is one shape.
+- Captions and embellishments' zones. Handles look the same on them in screenshots (F15, R11), but zones were scanned on a photo only.
+- The drawn rotate pointer in a real window. It was seen only in the headless test render, where the harness also draws its own arrow.
+  - Whether `CursorIcon::None` hides the pointer on every platform was not checked.

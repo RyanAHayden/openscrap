@@ -2,7 +2,7 @@
 //! item that uses an extra. The last test renders the editor headless and checks the screenshot.
 
 use egui::{Pos2, vec2};
-use openscrap::editor::{Editor, OutlineKind, SELECTED_OUTLINE, STAGE, contains, corners};
+use openscrap::editor::{Editor, OutlineKind, Pointer, SELECTED_OUTLINE, STAGE, contains, corners};
 use openscrap::features::{ACCENT, Extra, Extras};
 use openscrap::model::{ItemKind, Page, Placement, Size};
 
@@ -158,6 +158,19 @@ fn count_near(
     rgb: [u8; 3],
     pad: f32,
 ) -> usize {
+    count_like(img, ed, item, rgb, pad, 0)
+}
+
+/// Pixels within `tolerance` of this colour on each channel, within `pad` points of an item's
+/// turned frame (a one-pixel line on a turned item is smoothed into its neighbours).
+fn count_like(
+    img: &image::RgbaImage,
+    ed: &Editor,
+    item: openscrap::model::ItemId,
+    rgb: [u8; 3],
+    pad: f32,
+    tolerance: u8,
+) -> usize {
     let corners: Vec<Pos2> =
         corners(&ed.page.get(item).unwrap().placement).iter().map(|c| ed.to_screen(*c)).collect();
     let min = corners.iter().fold(Pos2::new(f32::MAX, f32::MAX), |m, p| m.min(*p)) - vec2(pad, pad);
@@ -166,7 +179,7 @@ fn count_near(
     for y in (min.y.max(0.0) as u32)..(max.y.min(img.height() as f32) as u32) {
         for x in (min.x.max(0.0) as u32)..(max.x.min(img.width() as f32) as u32) {
             let p = img.get_pixel(x, y);
-            if p[0] == rgb[0] && p[1] == rgb[1] && p[2] == rgb[2] {
+            if (0..3).all(|i| p[i].abs_diff(rgb[i]) <= tolerance) {
                 n += 1;
             }
         }
@@ -214,7 +227,7 @@ fn screenshot_shows_the_extra_outline_beside_the_selected_one() {
         // The accent outline and badge round the item using the extra, the original's selected
         // outline and handles round the selected one, each drawn in its own exact colour.
         let accent = count_near(&img, &ed, marked, rgb(ACCENT), 24.0);
-        let sel = count_near(&img, &ed, selected, rgb(SELECTED_OUTLINE), 6.0);
+        let sel = count_like(&img, &ed, selected, rgb(SELECTED_OUTLINE), 6.0, 24);
         assert!(accent > 300, "accent pixels round the marked photo: {accent}");
         assert!(sel > 300, "selected-outline pixels: {sel}");
         // The accent stays off the selected item: the two looks stay apart.
@@ -231,7 +244,37 @@ fn screenshot_shows_the_extra_outline_beside_the_selected_one() {
     assert_eq!(count_all(&off, rgb(ACCENT)), 0);
     let ed_ref = ed.borrow();
     assert_eq!(
-        count_near(&off, &ed_ref, selected, rgb(SELECTED_OUTLINE), 6.0),
+        count_like(&off, &ed_ref, selected, rgb(SELECTED_OUTLINE), 6.0, 24),
         selected_near_selected
     );
+}
+
+#[test]
+fn screenshot_shows_the_rotate_pointer_outside_a_corner() {
+    let Some(rs) = render_state() else { return };
+    let ed = std::cell::RefCell::new(Editor::sample(Extras::none()));
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(560.0, 520.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui(|ui| ed.borrow_mut().ui(ui));
+    h.run();
+    // Just outside the selected item's bottom-right corner, out along its diagonal.
+    let at = {
+        let ed = ed.borrow();
+        let p = ed.page.get(ed.selected.unwrap()).unwrap().placement;
+        let c = corners(&p).map(|c| ed.to_screen(c));
+        let centre = c[0] + (c[2] - c[0]) / 2.0;
+        c[2] + (c[2] - centre).normalized() * 10.0
+    };
+    assert_eq!(ed.borrow().pointer_at(at), Pointer::Rotate);
+    h.hover_at(at);
+    h.run();
+    let img = h.render().expect("render");
+    save(&img, "rotate-pointer");
+    // The drawn curved arrow: black pixels round the pointer, none there before.
+    let black = (at.y as u32 - 12..at.y as u32 + 12)
+        .flat_map(|y| (at.x as u32 - 12..at.x as u32 + 12).map(move |x| (x, y)))
+        .filter(|&(x, y)| img.get_pixel(x, y).0[..3] == [0, 0, 0])
+        .count();
+    assert!(black > 10, "black pixels of the rotate pointer: {black}");
 }

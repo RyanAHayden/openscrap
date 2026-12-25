@@ -6,7 +6,8 @@ use std::cell::RefCell;
 
 use egui::{Pos2, vec2};
 use openscrap::editor::{
-    Editor, Handle, MIN_SIDE, UNDO_LEVELS, corners, keeps_aspect, resized, rotated,
+    EDGE_REACH, Editor, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, Pointer, ROTATE_REACH,
+    UNDO_LEVELS, corners, handle_under, keeps_aspect, resize_cursor, resized, rotated,
 };
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Placement, Size, TextItem};
@@ -212,15 +213,16 @@ fn the_handles_resize_and_turn_and_undo_goes_back_to_the_start_page() {
     assert!(after_corner.size.height > 2.4, "{after_corner:?}");
     assert!((after_corner.x - 3.0).abs() < 1e-6 && (after_corner.y - 3.0).abs() < 1e-6);
 
-    // The rotate handle, swept a quarter turn clockwise about the centre.
+    // Just outside the top-right corner (the rotate zone), swept a quarter turn clockwise
+    // about the centre.
     let (centre, from) = {
         let e = ed.borrow();
         let p = after_corner;
-        (
-            e.to_screen((p.x + p.size.width / 2.0, p.y + p.size.height / 2.0)),
-            handle_pos(&e, Handle::Rotate),
-        )
+        let centre = e.to_screen((p.x + p.size.width / 2.0, p.y + p.size.height / 2.0));
+        let corner = handle_pos(&e, Handle::Corner(1));
+        (centre, corner + (corner - centre).normalized() * 10.0)
     };
+    assert_eq!(ed.borrow().handle_at(from), Some(Handle::Rotate));
     let r = from - centre;
     let to = centre + vec2(-r.y, r.x);
     drag(&mut h, from, to);
@@ -282,4 +284,86 @@ fn a_handle_grabbed_off_its_centre_does_not_jump() {
     drag(&mut h, from, from + vec2(40.0, 0.0));
     let p = ed.borrow().page.get(id).unwrap().placement;
     assert!((p.size.width - 5.0).abs() < 1e-3, "{p:?}");
+}
+
+/// A 100 x 60 point box with its top-left at (100, 100), unturned, as screen corners.
+fn screen_box() -> [Pos2; 4] {
+    [
+        Pos2::new(100.0, 100.0),
+        Pos2::new(200.0, 100.0),
+        Pos2::new(200.0, 160.0),
+        Pos2::new(100.0, 160.0),
+    ]
+}
+
+#[test]
+fn the_pointer_finds_handles_sides_and_the_rotate_zone_as_in_the_original() {
+    let c = screen_box();
+    // Round handles: a corner and a side middle grab within their reach.
+    assert_eq!(handle_under(c, Pos2::new(200.0, 160.0)), Some(Handle::Corner(2)));
+    assert_eq!(handle_under(c, Pos2::new(204.0, 164.0)), Some(Handle::Corner(2)));
+    assert_eq!(handle_under(c, Pos2::new(150.0, 104.0)), Some(Handle::Side(0)));
+    // The whole side grabs, not only its middle handle.
+    assert_eq!(handle_under(c, Pos2::new(120.0, 100.0 + EDGE_REACH)), Some(Handle::Side(0)));
+    assert_eq!(handle_under(c, Pos2::new(203.0, 130.0)), Some(Handle::Side(1)));
+    assert_eq!(handle_under(c, Pos2::new(120.0, 157.0)), Some(Handle::Side(2)));
+    assert_eq!(handle_under(c, Pos2::new(97.0, 140.0)), Some(Handle::Side(3)));
+    // Just outside a corner, beyond both sides: the rotate zone, out to ROTATE_REACH.
+    assert_eq!(handle_under(c, Pos2::new(208.0, 168.0)), Some(Handle::Rotate));
+    assert_eq!(handle_under(c, Pos2::new(92.0, 92.0)), Some(Handle::Rotate));
+    assert_eq!(handle_under(c, Pos2::new(200.0 + ROTATE_REACH - 1.0, 161.0)), Some(Handle::Rotate));
+    assert_eq!(handle_under(c, Pos2::new(214.0, 174.0)), None, "past the reach");
+    // Beside a side but outside its band, or inside the box: no handle.
+    assert_eq!(handle_under(c, Pos2::new(150.0, 90.0)), None);
+    assert_eq!(handle_under(c, Pos2::new(150.0, 130.0)), None);
+    // A handle grabs a little beyond its drawn circle.
+    let just_past_drawn = Pos2::new(200.0 + HANDLE_REACH - 0.5, 130.0);
+    assert!(just_past_drawn.x - 200.0 > HANDLE_RADIUS);
+    assert!(just_past_drawn.x - 200.0 > EDGE_REACH, "outside the side's band");
+    assert_eq!(handle_under(c, just_past_drawn), Some(Handle::Side(1)));
+}
+
+#[test]
+fn the_zones_turn_with_the_item() {
+    let p = Placement::new(2.0, 2.0, 4.0, 2.0).rotated(30.0);
+    let c = corners(&p).map(|(x, y)| Pos2::new(x as f32 * 40.0, y as f32 * 40.0));
+    let centre = c[0] + (c[2] - c[0]) / 2.0;
+    let out = (c[1] - centre).normalized();
+    assert_eq!(handle_under(c, c[1] + out * 10.0), Some(Handle::Rotate));
+    let side = c[1] + (c[2] - c[1]) / 3.0;
+    assert_eq!(handle_under(c, side), Some(Handle::Side(1)));
+}
+
+#[test]
+fn resize_pointers_follow_the_handle_and_the_turn() {
+    use egui::CursorIcon::{ResizeHorizontal, ResizeNeSw, ResizeNwSe, ResizeVertical};
+    assert_eq!(resize_cursor(Handle::Corner(0), 0.0), Some(ResizeNwSe));
+    assert_eq!(resize_cursor(Handle::Corner(2), 0.0), Some(ResizeNwSe));
+    assert_eq!(resize_cursor(Handle::Corner(1), 0.0), Some(ResizeNeSw));
+    assert_eq!(resize_cursor(Handle::Corner(3), 0.0), Some(ResizeNeSw));
+    assert_eq!(resize_cursor(Handle::Side(0), 0.0), Some(ResizeVertical));
+    assert_eq!(resize_cursor(Handle::Side(3), 0.0), Some(ResizeHorizontal));
+    assert_eq!(resize_cursor(Handle::Side(1), 90.0), Some(ResizeVertical));
+    assert_eq!(resize_cursor(Handle::Corner(2), 45.0), Some(ResizeVertical));
+    assert_eq!(resize_cursor(Handle::Rotate, 0.0), None);
+}
+
+#[test]
+fn the_editor_shows_the_original_pointers() {
+    let mut page = Page::new(Size::new(12.0, 12.0));
+    let id = page.add(photo(), Placement::new(3.0, 3.0, 4.0, 2.0));
+    let other = page.add(photo(), Placement::new(3.0, 8.0, 2.0, 2.0));
+    let mut ed = Editor::new(page, Extras::none());
+    let at = |ed: &Editor, x: f64, y: f64| ed.pointer_at(ed.to_screen((x, y)));
+    // Nothing selected: the arrow, even over an item.
+    assert_eq!(at(&ed, 4.0, 4.0), Pointer::Arrow);
+    ed.selected = Some(id);
+    assert_eq!(at(&ed, 4.0, 4.0), Pointer::Move);
+    assert_eq!(at(&ed, 4.0, 9.0), Pointer::Arrow, "another item: {other:?}");
+    assert_eq!(at(&ed, 7.0, 5.0), Pointer::Resize(egui::CursorIcon::ResizeNwSe));
+    assert_eq!(at(&ed, 7.0, 4.0), Pointer::Resize(egui::CursorIcon::ResizeHorizontal));
+    let corner = ed.to_screen((7.0, 5.0));
+    assert_eq!(ed.pointer_at(corner + vec2(9.0, 9.0)), Pointer::Rotate);
+    // Eight round handles, no rotate knob.
+    assert_eq!(ed.handles().len(), 8);
 }

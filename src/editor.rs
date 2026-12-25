@@ -3,9 +3,10 @@
 //! First slice of the editor on the picked GUI stack (egui for the app shell, see
 //! `research/gui-stack.md`). It shows one [`Page`], selects the item under a click (by its turned
 //! frame, so a click on a turned item's corner selects it) and moves it by dragging. The selected
-//! item's corner and side handles resize it ([`resized`]), its rotate handle turns it
-//! ([`rotated`]); Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up
-//! to [`UNDO_LEVELS`] of them. [`Editor::open`] shows a project file's pages, one page tab each.
+//! item's corner and side handles (and its sides) resize it ([`resized`]), a drag in the rotate
+//! zone just outside a corner turns it ([`rotated`]), with the original's pointers ([`Pointer`]);
+//! Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up to
+//! [`UNDO_LEVELS`] of them. [`Editor::open`] shows a project file's pages, one page tab each.
 //!
 //! With a GPU ([`Editor::attach_gpu`], done by [`run`]) the page, its papers, photos and
 //! embellishments are drawn by the page renderer ([`crate::page_render`], vello) into a texture
@@ -35,11 +36,29 @@ pub const SELECTED_OUTLINE: [u8; 4] = [152, 176, 192, 255];
 /// The original's default stage colour: the area around the page, RGBA.
 pub const STAGE: [u8; 4] = [220, 220, 220, 255];
 
-/// Width of the selected-object outline, in screen points.
-pub const SELECTED_WIDTH: f32 = 2.0;
+/// Width of the selected-object outline, in screen points: one pixel in the original.
+pub const SELECTED_WIDTH: f32 = 1.0;
 
-/// Side of a corner handle of the selected item, in screen points.
-pub const HANDLE_SIDE: f32 = 7.0;
+/// Fill of a resize handle's circle, RGBA, as the original draws it.
+pub const HANDLE_FILL: [u8; 4] = [247, 250, 246, 255];
+
+/// Edge of a resize handle's circle, RGBA, as the original draws it.
+pub const HANDLE_EDGE: [u8; 4] = [193, 208, 215, 255];
+
+/// The pointer the editor shows, as the original does: an arrow off the selected item, the
+/// four-way arrow over it, a two-way arrow over a resize handle or side, and a curved arrow just
+/// outside a corner, where a drag turns the item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pointer {
+    /// The plain arrow.
+    Arrow,
+    /// Over the selected item: a drag moves it.
+    Move,
+    /// Over a resize handle or side: this system pointer.
+    Resize(egui::CursorIcon),
+    /// Just outside a corner of the selected item: a drag turns it (the editor draws this one).
+    Rotate,
+}
 
 /// One outline the editor draws around an item.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,8 +88,8 @@ mod render;
 
 use geometry::handle_point;
 pub use geometry::{
-    Handle, MIN_SIDE, ROTATE_OFFSET, ROTATE_RADIUS, UNDO_LEVELS, contains, corners, keeps_aspect,
-    resized, rotated,
+    EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, UNDO_LEVELS, contains,
+    corners, handle_under, keeps_aspect, resize_cursor, resized, rotated,
 };
 use input::Gesture;
 use pages::OpenProject;
@@ -189,40 +208,56 @@ impl Editor {
         }
     }
 
-    /// The selected item's handles and where each is drawn, in screen points (as drawn last
-    /// frame). Empty when nothing is selected.
+    /// The selected item's eight resize handles and where each is drawn, in screen points (as
+    /// drawn last frame). Empty when nothing is selected. The rotate zone has no handle drawn.
     pub fn handles(&self) -> Vec<(Handle, Pos2)> {
         let Some(item) = self.selected.and_then(|id| self.page.get(id)) else {
             return Vec::new();
         };
         let c = self.screen_corners(&item.placement);
         let mid = |a: Pos2, b: Pos2| a + (b - a) / 2.0;
-        let centre = self.to_screen(centre(&item.placement));
-        let out = (c[1] - centre).normalized() * ROTATE_OFFSET;
-        let mut v = Vec::with_capacity(9);
+        let mut v = Vec::with_capacity(8);
         for (i, p) in c.iter().enumerate() {
             v.push((Handle::Corner(i), *p));
         }
         for i in 0..4 {
             v.push((Handle::Side(i), mid(c[i], c[(i + 1) % 4])));
         }
-        v.push((Handle::Rotate, c[1] + out));
         v
     }
 
-    /// The handle of the selected item under this screen point, if any.
+    /// The handle of the selected item under this screen point, if any: a resize handle, a
+    /// side, or the rotate zone just outside a corner ([`handle_under`]).
     pub fn handle_at(&self, screen: Pos2) -> Option<Handle> {
-        let reach = HANDLE_SIDE / 2.0 + 2.0;
-        self.handles()
-            .into_iter()
-            .find(|(h, p)| {
-                let d = screen - *p;
-                match h {
-                    Handle::Rotate => d.length() <= ROTATE_RADIUS + 2.0,
-                    _ => d.x.abs() <= reach && d.y.abs() <= reach,
-                }
-            })
-            .map(|(h, _)| h)
+        let item = self.selected.and_then(|id| self.page.get(id))?;
+        handle_under(self.screen_corners(&item.placement), screen)
+    }
+
+    /// The pointer to show at this screen point (as drawn last frame), when no drag is going on.
+    pub fn pointer_at(&self, screen: Pos2) -> Pointer {
+        let Some(item) = self.selected.and_then(|id| self.page.get(id)) else {
+            return Pointer::Arrow;
+        };
+        match self.handle_at(screen) {
+            Some(Handle::Rotate) => Pointer::Rotate,
+            Some(h) => {
+                resize_cursor(h, item.placement.rotation).map_or(Pointer::Arrow, Pointer::Resize)
+            }
+            None if contains(&item.placement, self.to_page(screen)) => Pointer::Move,
+            None => Pointer::Arrow,
+        }
+    }
+
+    /// The pointer of the drag in progress, if any: it keeps the look it started with.
+    fn pointer_of_gesture(&self) -> Option<Pointer> {
+        match self.gesture.as_ref()? {
+            Gesture::Move { .. } => Some(Pointer::Move),
+            Gesture::Handle { handle: Handle::Rotate, .. } => Some(Pointer::Rotate),
+            Gesture::Handle { item, handle, .. } => {
+                let rotation = self.page.get(*item)?.placement.rotation;
+                resize_cursor(*handle, rotation).map(Pointer::Resize)
+            }
+        }
     }
 
     /// Whether there is a change to undo.
@@ -329,6 +364,10 @@ impl Editor {
 
         self.handle_keys(ui.ctx());
         self.handle_pointer(&response);
+        let pointer = response
+            .hover_pos()
+            .or(response.interact_pointer_pos())
+            .map(|at| (at, self.pointer_of_gesture().unwrap_or_else(|| self.pointer_at(at))));
 
         // The page with its pictures, through vello, when the editor has a GPU; else egui's
         // painter draws plain stand-ins.
@@ -397,18 +436,14 @@ impl Editor {
             match outline.kind {
                 OutlineKind::Selected => {
                     let stroke = Stroke::new(SELECTED_WIDTH, colour(SELECTED_OUTLINE));
-                    painter.add(Shape::closed_line(pts.clone(), stroke));
-                    let edge = Stroke::new(1.0, colour(SELECTED_OUTLINE));
-                    for (handle, p) in self.handles() {
-                        if handle == Handle::Rotate {
-                            // A circle out from the top-right corner, joined to it by a line.
-                            painter.line_segment([pts[1], p], edge);
-                            painter.circle(p, ROTATE_RADIUS, Color32::WHITE, edge);
-                            continue;
-                        }
-                        let r = Rect::from_center_size(p, Vec2::splat(HANDLE_SIDE));
-                        painter.rect_filled(r, CornerRadius::ZERO, Color32::WHITE);
-                        painter.rect_stroke(r, CornerRadius::ZERO, edge, egui::StrokeKind::Inside);
+                    // On pixel centres, so the one-pixel line is crisp, as the original's is.
+                    let crisp = pts.iter().map(|p| {
+                        pos2(painter.round_to_pixel_center(p.x), painter.round_to_pixel_center(p.y))
+                    });
+                    painter.add(Shape::closed_line(crisp.collect(), stroke));
+                    let edge = Stroke::new(1.0, colour(HANDLE_EDGE));
+                    for (_, p) in self.handles() {
+                        painter.circle(p, HANDLE_RADIUS, colour(HANDLE_FILL), edge);
                     }
                 }
                 OutlineKind::Extra(h) => {
@@ -416,6 +451,17 @@ impl Editor {
                     painter.add(Shape::closed_line(pts.clone(), stroke));
                     draw_badge(&painter, pts[1], h);
                 }
+            }
+        }
+
+        match pointer {
+            Some((_, Pointer::Arrow)) | None => {}
+            Some((_, Pointer::Move)) => ui.ctx().set_cursor_icon(egui::CursorIcon::Move),
+            Some((_, Pointer::Resize(icon))) => ui.ctx().set_cursor_icon(icon),
+            Some((at, Pointer::Rotate)) => {
+                // No system pointer is a curved arrow: hide it and draw one.
+                ui.ctx().set_cursor_icon(egui::CursorIcon::None);
+                draw_rotate_pointer(&painter, at);
             }
         }
     }
@@ -435,6 +481,36 @@ fn draw_badge(painter: &egui::Painter, corner: Pos2, h: Highlight) {
     let rect = Rect::from_min_size(corner + vec2(-size.x, -size.y), size);
     painter.rect_filled(rect, CornerRadius::same(3), colour(h.badge_fill));
     painter.galley(rect.min + pad, galley, Color32::WHITE);
+}
+
+/// The rotate pointer at `at`: a black curved arrow with a white rim, an arrowhead at each end,
+/// like the original's.
+fn draw_rotate_pointer(painter: &egui::Painter, at: Pos2) {
+    let radius = 7.0;
+    let arc: Vec<Pos2> = (0..=12)
+        .map(|k| {
+            let a = (200.0 + 140.0 * k as f32 / 12.0).to_radians();
+            at + vec2(a.cos(), a.sin()) * radius
+        })
+        .collect();
+    let head = |tip: Pos2, along: Vec2| {
+        let along = along.normalized() * 4.0;
+        let side = vec2(-along.y, along.x);
+        vec![tip + along, tip - along * 0.2 + side, tip - along * 0.2 - side]
+    };
+    let (first, last) = (arc[0], arc[arc.len() - 1]);
+    let heads = [head(first, first - arc[1]), head(last, last - arc[arc.len() - 2])];
+    for (width, fill) in [(4.0, Color32::WHITE), (2.0, Color32::BLACK)] {
+        painter.add(Shape::line(arc.clone(), Stroke::new(width, fill)));
+        for h in &heads {
+            let rim = if fill == Color32::WHITE {
+                Stroke::new(1.5, Color32::WHITE)
+            } else {
+                Stroke::NONE
+            };
+            painter.add(Shape::convex_polygon(h.clone(), fill, rim));
+        }
+    }
 }
 
 fn centre(p: &Placement) -> (f64, f64) {

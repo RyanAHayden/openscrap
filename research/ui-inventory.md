@@ -310,11 +310,36 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 - [ ] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help]
 - [ ] Del deletes the selection.
 - [ ] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help]
-- [ ] Rotate handle (curved arrow) on a corner circle. [help]
+- [x] Rotate handle (curved arrow) on a corner circle. [help; seen T21: there is no knob, see "Selection handles" below]
 - [ ] Objects snap to the page edge; a modifier suppresses it (key not identified). [help]
 - [ ] Bendable text: drag control dots; right-click the box edge to add a dot. [help]
 - [ ] Drag a file from Explorer onto the page. [help]
 - [ ] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help]
+
+### Selection handles [seen T21]
+
+Measured on the full install under Wine (2.0.7.0, 52% zoom, 1580x980 Wine desktop). Pointer shapes were read with
+XFixes, and the zones mapped pixel by pixel round a selected photo (T12's `s-photo` project). All sizes are screen pixels.
+They did not change with the zoom tried (one zoom only, so this is not proven).
+
+- Outline: one pixel, colour (152, 176, 192), the Preferences "Selected" default. It is crisp on an unturned item.
+- Handles: 8 white circles (4 corners, 4 side middles), about 9 px across. Fill (247, 250, 246), edge about (193, 208, 215).
+  The same on photos, embellishments and captions. **There is no rotate knob.**
+- What the pointer grabs, first match wins:
+  - a corner or side handle, within about 6 px of its centre;
+  - a side, anywhere along it, within about 4 px either side of the outline (a resize, same as its middle handle);
+  - the **rotate zone**: just outside a corner, beyond both of its sides, out to about 16 px from the corner (a
+    quarter ring). Every corner has one. A drag there turns the item about its centre; the handles turn with it.
+  - inside the selected item: move.
+- Pointer shapes (Windows' own cursors under Wine):
+  - top-left and bottom-right corners: the NW-SE two-way arrow; top-right and bottom-left: NE-SW;
+  - top and bottom sides: up-down; left and right sides: left-right;
+  - inside the selected item: the four-way move arrow;
+  - the rotate zone: a curved arrow with a head at each end, drawn differently for each corner (hot spot towards
+    the item);
+  - an unselected item, the page and the stage: the plain arrow (no move pointer before selecting).
+- Holding Ctrl, Alt or Shift over a corner handle does not change its pointer.
+- Screenshots and cursor images: `context/screenshots/t21/` (git-ignored).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
