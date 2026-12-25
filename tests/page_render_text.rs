@@ -243,3 +243,64 @@ fn the_crafty_ribbon_text_starts_at_its_paths_first_point() {
         "our ribbon ink starts at page x {first}, the original's at 1446"
     );
 }
+
+/// The original's own Save As Image of the crafty template's page 1 (Full Size, PNG, 2400 by
+/// 2400: one pixel per page pixel), made under Wine by T32. Git-ignored, like all of `context/`.
+const CRAFTY_SAVED_IMAGE: &str = "context/screenshots/t32/crafty-page1-full.png";
+
+/// The ribbon's purple ink (800080) on a full-size crafty page 1: its pixels on the wooden tag,
+/// clear of its drop shadow and of the plaid paper's purple threads at its lower right.
+fn crafty_ribbon_ink(img: &image::RgbImage) -> std::collections::HashSet<(u32, u32)> {
+    let purple = |p: [u8; 3]| p[1] < 60 && p[0] > p[1] + 50 && p[2] > p[1] + 30;
+    let mut out = std::collections::HashSet::new();
+    for y in 1840u32..2140 {
+        for x in 1380u32..2300 {
+            if !(x > 2053 && y > 2061) && purple(img.get_pixel(x, y).0) {
+                out.insert((x, y));
+            }
+        }
+    }
+    out
+}
+
+/// The crafty ribbon at full size against the original's Save As Image, pixel for pixel: where
+/// the words start and end, and how much of the original's ink ours covers in place. B4's check
+/// read the start from a 48% screenshot and T26's from a 100% screenshot; this one needs no zoom
+/// or screen offset.
+#[test]
+fn the_crafty_ribbon_matches_the_originals_saved_image() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = root.join("context/dumps/r3/crafty");
+    let file = base.join("_sbm_template.sbm");
+    let saved = root.join(CRAFTY_SAVED_IMAGE);
+    let install = root.join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
+    if !file.exists() || !saved.exists() || !install.exists() {
+        eprintln!("skipped: the crafty template, its saved image or the install is not here");
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let mut images = Images::new();
+    images.add_project(&base);
+    images.add_root(install);
+    let out = render_page(&mut gpu, &pages.pages[0].page, &mut images, 200.0).unwrap();
+    save(&out, "crafty-page1-full");
+    let ours = crafty_ribbon_ink(&image::DynamicImage::ImageRgba8(out).to_rgb8());
+    let theirs_img = image::open(&saved).unwrap().to_rgb8();
+    assert_eq!(theirs_img.dimensions(), (2400, 2400), "the saved image is the page at full size");
+    let theirs = crafty_ribbon_ink(&theirs_img);
+    assert!(theirs.len() > 10_000, "the original's ribbon ink: {} pixels", theirs.len());
+    let span = |ink: &std::collections::HashSet<(u32, u32)>| {
+        (ink.iter().map(|p| p.0).min().unwrap(), ink.iter().map(|p| p.0).max().unwrap())
+    };
+    let ((t0, t1), (o0, o1)) = (span(&theirs), span(&ours));
+    let covered = theirs.intersection(&ours).count() as f64 / theirs.len() as f64;
+    eprintln!(
+        "ribbon ink: theirs x {t0} to {t1}, ours x {o0} to {o1}; ours covers {covered:.2} of theirs"
+    );
+    assert!(o0.abs_diff(t0) <= 8, "our ribbon ink starts at page x {o0}, the original's at {t0}");
+    assert!(o1.abs_diff(t1) <= 16, "our ribbon ink ends at page x {o1}, the original's at {t1}");
+    assert!(covered > 0.5, "ours covers {covered:.2} of the original's ribbon ink");
+}

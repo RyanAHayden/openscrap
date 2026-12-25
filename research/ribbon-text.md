@@ -32,6 +32,17 @@ T26 compared it with Scrapbook MAX! 2.0.7 running under Wine at 100% zoom, on th
 `src/page_render.rs` (`draw_on_path`, `RIBBON_BASELINE_BELOW`) draws from these numbers.
 `tests/page_render_ribbon.rs` compares our full-size page with the screenshot.
 
+## Checked against Save As Image (T32)
+
+Scrapbook MAX! 2.0.7's Save As Image at Full Size, on the Crafty Charm page 1, run under Wine as in T26
+(`context/screenshots/t32/crafty-page1-full.png`, git-ignored).
+
+- The export is 2400 x 2400, 8-bit RGB, no alpha. Full Size is one image pixel per page pixel.
+- Ribbon purple ink (same rule and mask as B4's test): original x 1449 to 2198, rows 1866 to 2119; ours (200 ppi, kawoszeh) x 1443 to 2206, rows 1870 to 2138.
+- Coverage of the original's ink: 0.535 in place, 0.577 at best (ours moved 3 px left and 4 px down).
+- The start rule holds at full size: the first ink column is 6 px apart, within B4's 8 px. R20's 48% reading (1446) agrees within 3 to 4 px.
+- The letters turn a little differently. At the arc's bottom (around page x 1840) ours reach about 19 px lower; at the right end (around x 2160) our "t" reaches about 30 px higher. Not explained.
+
 ## Not found
 
 - What `DistBelowPath` (-3 in every file seen) and `Spacing` (1) mean: one sample cannot tell them apart from the
