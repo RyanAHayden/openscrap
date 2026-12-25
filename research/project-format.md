@@ -124,9 +124,9 @@ DocumentData
   `Width`, `Height`: **pixels** (1600 = 8 in x 200 dpi). `<PageSizeData>` repeats the size in the chosen unit plus `Resolution`.
 - Units (R12, Page > Settings > Size): `HeightWidthUnit` **0 = pixels, 1 = inches, 2 = centimeters**; `ResolutionUnit` **0 = pixels/inch,
   1 = pixels/centimeter**. `Height`/`Width` inside `PageSizeData` are in that unit (`%f`). Samples: 8 x 8 in at 200 (units 1/0, 1600 px);
-  30 x 20 cm at 78.74 px/cm (units 2/1) gave `Width="2362" Height="1575"` (30 x 78.74 = 2362.2, truncated); the same page switched to
+  30 x 20 cm at 78.74 px/cm (units 2/1) gave `Width="2362" Height="1575"` (30 x 78.74 = 2362.2 down, 20 x 78.74 = 1574.8 up: **rounded to nearest**); the same page switched to
   Pixels wrote `Height 1575.000000`, `Width 2362.000000`, `HeightWidthUnit 0` and kept `Resolution 78.74`, `ResolutionUnit 1`.
-  Non-square pages work (30 x 20). Changing the size does not change `Resolution` when only the unit of the size changes.
+  Non-square pages work (30 x 20). Switching only the size's unit to Pixels left `Resolution` as it was (one switch seen).
 - `Thumbnail`: **absolute** path to `Pages\page.ptn`. Empty on the first save of a new project; filled on later saves. After Save As
   it can still name the *old* project's folder (seen: `s-paper` pointed into `s-blank\Pages\`). A reader must ignore it and use
   `<project folder>\Pages\page.ptn`; a writer should write it empty or correct.
@@ -306,28 +306,34 @@ included (see Locked). Where a group sits in the object order, nested groups and
 
 ## Open questions: status after R12
 
-Answered by R12 (sections above): `ResolutionUnit`/`HeightWidthUnit` values and non-square, metric pages; group children; `Locked`/`Pinned`;
-page background picture; shape mask file; flip and crop matrices; rotation (sign and storage); outline and Color Blend fill; alignment
+Answered by R12 (sections above, one sample each): `ResolutionUnit`/`HeightWidthUnit` values and non-square, metric pages; group children; `Locked`/`Pinned`;
+page background picture; shape mask file; flip matrix; rotation storage; outline and Color Blend fill; alignment
 values; music track element; two pages and `.ptn` naming; escaping of `& < > "` in attributes and `&` in element text; name clash in `Resources`;
-journal and ribbon text as saved by the app; font height to point size.
+journal and ribbon text as saved by the app.
+
+Answered in part: crop (what is stored is known, the meaning of the offset `tx` is not); rotation sign (from one sample); font height to point
+size (exact at 200 dpi, a guess on the cm page); accented letter (file name only, see below).
 
 Still open, with what was tried:
 
 - Eraser (`ApplyEraser`, `EraserFile`): not saved. Effects > Eraser is a paint-mode tool; the mouse-drag work needed was not tried.
 - `InvertShape="1"`, shape from the Objects category, `Alpha` below 255 (Transparency slider on a picture), colour adjust (`AdjustColor` non-neutral),
-  Zoom/Offset in `Preadjust`, Grayscale/Sepia/Blur effects: not saved (the effects menu items write somewhere not looked at).
+  Zoom/Offset in `Preadjust`, Grayscale/Sepia/Blur effects: not saved (only Flip Horizontal from the Effects menu was applied; the others were not
+  clicked, so what they write is unknown).
 - `FillStyle` 2 (Image/Pattern) and `PatternImage`: the item exists in the dropdown; selecting an image was not tried.
 - Characters above U+00FF in text, and `é` (U+00E9) inside typed text: **could not be typed** through XTEST (the key had no key code in the private
   Xwayland keymap, and a key code added at run time was ignored by Wine; Alt-code entry was not tried). Only a file name with `é` was saved
   (raw `E9`). `<`, `>`, `"` inside **element** text (journal text) and apostrophes: not typed there.
 - Which files the app deletes from `Resources` when an object that uses one is removed or a page is removed: only the background-picture tick was
   tried (nothing deleted). Object delete, page remove and Save As of a changed project were not tried.
-- Importing the same file twice (same bytes), a third name clash (`_2`?), and a clash on a gallery file name: not tried.
-- Pages beyond two (`page_2.ptn`), Page > Duplicate / Import / Organize, and pixel-exact size rounding for other sizes (30 x 78.74 gave 2362 from 2362.2;
-  rounding versus truncation not told apart: only fractions below .5 were tried): not tried.
+- Importing the same file twice (same bytes), a third name clash (`_2`?), and a clash on a gallery file name: not tried (one clash was made, with a
+  different file of the same name; that was the whole test).
+- Pages beyond two (`page_2.ptn`) and Page > Duplicate / Import / Organize: not tried (the session ran out of its planned list first; only Page > Add
+  and Rename were used).
 - The `HeightWidthUnit` and `ResolutionUnit` of the Size tab's presets other than 8 x 8 in, and of `Pixels/Inch` with centimeter sizes: not saved
   (only the combinations listed above).
-- Nested groups, ungroup and Group of a rotated group; locked or pinned members of a group.
+- Nested groups, ungroup and Group of a rotated group; locked or pinned members of a group: not tried (only one Group of two pictures was made; Group
+  was never run on an existing group).
 - `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
 
 ## Not verified
