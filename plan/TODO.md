@@ -12,6 +12,5 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Follow-ups
 
-- [ ] **T2** (follow-up, low) GitHub Actions CI: cargo fmt --check, cargo clippy -D warnings, cargo test --workspace on push and PR. Check: workflow passes on a push. | files: .github/workflows/ci.yml | after: T1
 - [ ] **D1** (follow-up, low) README: what openscrap is, that it needs the user's own copy of Scrapbook MAX! 2 and where it looks for it, how to build and test, project status. Check: the build steps work on a fresh clone. | files: README.md | after: F2
 - [ ] **T3** (follow-up, low) Run the check F1 (Page model in Rust) skipped: Units (inches), origin and rotation direction against the original's save files: no file-format research exists yet. Check: Units (inches), origin and rotation direction against the original's save files: no file-format research exists yet | files: src/model.rs, src/lib.rs, tests/model.rs | after: F1
