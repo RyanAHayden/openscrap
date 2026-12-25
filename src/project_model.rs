@@ -373,10 +373,11 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
         }
         ObjectBody::RibbonText(r) => {
             let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
+            let (placement, curve) = ribbon_placement(&r.curve.points, dpi);
             if let ItemKind::Text(t) = &mut kind {
-                t.curve = curve_in_box(&r.curve.points);
+                t.curve = curve;
             }
-            Some((kind, bounds_placement(&r.curve.points, dpi)))
+            Some((kind, placement))
         }
         ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
     }
@@ -404,6 +405,35 @@ fn curve_in_box(points: &[Point]) -> Vec<(f64, f64)> {
     }
     let frac = |v: f64, lo: f64, hi: f64| if hi - lo > 1e-9 { (v - lo) / (hi - lo) } else { 0.5 };
     points.iter().map(|p| (frac(p.x, x0, x1), frac(p.y, y0, y1))).collect()
+}
+
+/// A ribbon curve's box and its control points as fractions of it. The original keeps no turn
+/// for ribbon text: a turned one is its curve turned, so the turn is that of the chord from the
+/// first curve point to the last (none for a flat chord, as a new one has), and the box is the
+/// smallest one turned that way round the points (for a new arch, a tenth of the chord high).
+fn ribbon_placement(points: &[Point], dpi: f64) -> (Placement, Vec<(f64, f64)>) {
+    let angle = match (points.first(), points.last()) {
+        (Some(a), Some(b)) if (b.x - a.x).hypot(b.y - a.y) > 1e-9 => (b.y - a.y).atan2(b.x - a.x),
+        _ => 0.0,
+    };
+    if angle == 0.0 {
+        return (bounds_placement(points, dpi), curve_in_box(points));
+    }
+    // The points in the turned box's own frame, where it is unturned.
+    let local: Vec<Point> = points
+        .iter()
+        .map(|p| {
+            let (x, y) = turn(p.x, p.y, -angle);
+            Point { x, y }
+        })
+        .collect();
+    let b = bounds_placement(&local, dpi);
+    // The box's centre back on the page; the placement turns about it.
+    let (cx, cy) = turn(centre(b, dpi).0, centre(b, dpi).1, angle);
+    let (w, h) = (b.size.width, b.size.height);
+    let placement =
+        Placement::new(cx / dpi - w / 2.0, cy / dpi - h / 2.0, w, h).rotated(angle.to_degrees());
+    (placement, curve_in_box(&local))
 }
 
 /// A caption's box: the ends of its top line, then of its bottom line.
