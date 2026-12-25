@@ -1,4 +1,4 @@
-context/
+/context
 target/
 .runner/
 runner.local.toml
