@@ -3,6 +3,7 @@
 pub mod features;
 pub mod install;
 pub mod model;
+pub mod sbm;
 
 /// The program's name, as shown to the user.
 pub const NAME: &str = "openscrap";
