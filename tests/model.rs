@@ -2,10 +2,8 @@ use openscrap::model::*;
 
 fn page_with_three() -> (Page, ItemId, ItemId, ItemId) {
     let mut page = Page::new(Size::new(12.0, 12.0));
-    let photo = page.add(
-        ItemKind::Photo { source: "beach.jpg".into() },
-        Placement::new(1.0, 1.0, 4.0, 3.0),
-    );
+    let photo = page
+        .add(ItemKind::Photo { source: "beach.jpg".into() }, Placement::new(1.0, 1.0, 4.0, 3.0));
     let mat = page.add(
         ItemKind::Paper { paper: Paper::Solid(Rgba { r: 200, g: 30, b: 30, a: 255 }) },
         Placement::new(0.5, 0.5, 5.0, 4.0),
