@@ -11,7 +11,7 @@ No product key or activation code appears in this file.
 - Silent install works: `wine install-scrapbook-max.exe /S`. It needs a display for Wine to start (see "Wine setup").
 - The installer has **no serial-number page** (screens: Welcome, License, Install folder, Shortcut folder, Ready). The serial and activation code are entered inside the app.
 - Prefix: `context/wine-full` (64-bit Wine 11, WoW64; `WINEARCH=win32` is refused). The app is a 32-bit exe and runs fine.
-- `Key.txt` holds a serial (`xxx-xxxx-xxxx-xxxx-xxxx`) and a second 19-character code, under a title line. The app's unlock dialog asks for "Serial number" and "Activation code" (older text also says name and email), so those two are the likely pair. Not confirmed.
+- `Key.txt` holds two codes under a title line (read it there, never copy it). The app's unlock dialog asks for "Serial number" and "Activation code" (older text also says name and email), so those two are the likely pair. Not confirmed.
 
 ## Wine setup that works (headless desk)
 
@@ -77,4 +77,9 @@ No product key or activation code appears in this file.
 
 ## Follow-ups filed
 
-See the journal for the ids.
+- R6: find how to open the Unlock dialog and activate.
+- R7: map the file formats (`.sbm`, `.sm2t`, `.izp`, `.jpi`, gallery pack).
+
+Also: no "layouts" folder exists in this build (only templates). The exe's strings say "Trial Version", so the
+"full" installer may install the same trial-gated build; R6 should settle that.
+Side effects in the prefix: Gecko was installed; Print Preview opened the real printer dialog (cancelled, nothing printed).
