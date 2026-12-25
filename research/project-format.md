@@ -262,7 +262,7 @@ R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ..
 (the axis-aligned bounding box of the members' corner points, with `<Handles/>` and `<Segments Closed="1"/>` as for pictures;
 `AspectRatio="1"` although the box is 278 x 244, so do not trust it) and `<Children>` holding the member `<Object>` blocks in full, in
 the order of the page. Children keep **page coordinates** (not relative to the group). Name counter: `Group1`. A locked object was not
-included (see Locked). Where a group sits in the object order, nested groups and ungrouping were not tried.
+included (see Locked). Nested groups, ungroup depth and pinned or locked members: see "R18 findings".
 
 ## Coordinates and units
 
@@ -324,8 +324,9 @@ Still open, with what was tried:
 
 - ~~Blur on a photo, and Flip Vertical: not tried.~~ Answered by R15: Blur writes a new `_1` file that `File` points to; Flip Vertical is `FlipY="1"`
   with a Preadjust matrix.
-- Nested groups, and locked or pinned members of a group: not done. R13 could not put a group into a second group (Group stayed greyed).
-  R15 did not retry.
+- ~~Nested groups, and locked or pinned members of a group: not done. R13 could not put a group into a second group (Group stayed greyed).
+  R15 did not retry.~~ Answered by R18 (one sample each): a group can hold a group; grouping clears a member's pin; a locked object cannot be
+  picked up by Ctrl+click or rubber-band, so no group with a locked member was made.
 - ~~Which step removes unused `Resources` files (Save, Duplicate or Add): not isolated in R13.~~ Answered by R15: Save As drops them; Save,
   Add page and delete do not. Whether Duplicate does too is not compared.
 - ~~`é` (U+00E9) and characters above U+00FF typed into text: **not typed**.~~ Answered by R15: `é`, `€` and `ő` typed by remapping a real key
@@ -338,7 +339,53 @@ Still open, with what was tried:
   Still open: the Pixels/cm resolution unit and the other presets, not saved. R13's 12 x 12 in page came from a template, not from the Size tab.
 - Zoom and Offset in `Preadjust`: not changed in any sample. R15 found no UI control for them in the photo dialog.
 - Blur strength variants: not tried (R15 ran one Blur only).
-- Whether R13's Duplicate cleanup differs from Save As: not compared.
+- ~~Whether R13's Duplicate cleanup differs from Save As: not compared.~~ Answered by R18 (one sample): Duplicate with a Save kept an unused
+  picture, while Save As drops it (R15), so they differ.
+
+## R18 findings: nested groups, pinned and locked members, Duplicate
+
+R18 drove the original (2.0.7.0, under Wine) and saved one project, `r18-nest`, 4 times. Dumps are in git-ignored `context/dumps/r18/`.
+**Each fact below is from one sample**, unless the line says otherwise.
+
+### Nested groups (Type 30)
+
+- A group selected together with another object (Ctrl+click on the second object while the group is selected) enables Group in the
+  right-click menu (opened by right-clicking on the group). In R13 Group stayed greyed. With only one group selected, Group is greyed.
+- Result saved as `<Object Type="30" Name="Group2">`, whose `<Children>` hold `<Object Type="30" Name="Group1">` (itself with its own
+  `<InteractiveRectangle>` and `<Children>` of Caption1 and Caption4), followed by the other members, all in full, with page coordinates.
+- Group2's `<InteractiveRectangle>` is the bounding box of all descendants (225.855,194.738 to 553.865,545.593 in that sample).
+- Both groups have `Shadow Enabled="0"`, `Locked="0"`, `Pinned="0"`.
+- Name counter: it reuses a free number. After Ungroup the next group was again `Group2` (Group1 still existed). Names within a
+  project: GroupN.
+- Ungroup removes only the outer group level: ungrouping Group2 left Group1 as a group (still ungroupable), and its former members as
+  plain objects.
+- Pin on a group: sets `Pinned="1"` on the group object only; the children's flags are unchanged (all `Pinned="0"`).
+
+### Pinned and locked members
+
+- Pinned member: an object pinned (right-click > Pin, `Pinned="1"`), then grouped by a rubber-band selection (drag from an empty page
+  area around it and a group), was saved inside the group with `Pinned="0"`. After grouping, Unpin is greyed. So grouping clears a
+  member's pin. (One sample.)
+- A Ctrl+click on a pinned or locked object did **not** add it to the selection (Group stayed greyed). A rubber-band selection did add
+  the pinned object, but not the locked one.
+- Locked member: a locked object (`Locked="1"`) is not picked up by Ctrl+click or by rubber-band selection, so it could not be put in a
+  group. It stayed outside as `Locked="1"` (Caption3) at page level. A saved group with a locked member was therefore not produced by
+  this route. The `Locked` attribute of member objects exists in the format, but the UI route to one was not found.
+
+### Duplicate and Resources
+
+- A photo from the gallery was placed and saved. The file `Resources\AutoPlay\Images\bunny.jpg` appeared at the first Save, not on
+  placing.
+- The photo was deleted from the page, then Page > Duplicate, then Save: `bunny.jpg` was still there, and `Pages\page_1.ptn` was added.
+- So Duplicate (with Save) does not drop an unused `Resources` file. With R15 (Save, Page > Add and delete did not drop files; Save As
+  did), only Save As is known to drop. Duplicate was checked once.
+
+### Already answered in R15, not re-run
+
+- Typed `é`, `€` and `ő` (Windows-1252), Flip Vertical (`FlipY="1"` and a Preadjust matrix) and Blur on a photo (a new `_1` file) were
+  answered by R15 and were not run again in R18.
+- Characters above U+00FF that have no Windows-1252 code were not tried (a real-key remap would be needed, as in R15).
+- Typed text in the samples was lowercase, because the helper sent unshifted keys. This is irrelevant to the format.
 
 ## R15 findings: gaps closed by more saved projects
 
