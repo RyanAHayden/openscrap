@@ -9,8 +9,12 @@
 //! [`Images`] finds each one on disk, decodes it once and keeps it. A picture that cannot be found
 //! or read is drawn as a placeholder, as the editor drew every picture before.
 //!
-//! Text items are not drawn here yet: the editor draws them over the page texture.
+//! Text items are drawn here too, in their layer order among the pictures: parley lays the words
+//! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
+//! inside its box; a caption is one line stretched to fill its box; ribbon text is one line
+//! centred in its box (not yet along its curve). An empty photo frame shows the original's prompt.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -19,9 +23,14 @@ use vello::peniko::{
     Blob, Color, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
 };
 use vello::wgpu;
-use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
+use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
 
-use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
+use parley::{
+    Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight,
+    GenericFamily, Layout, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
+};
+
+use crate::model::{ItemKind, Page, Paper, Placement, Rgba, TextItem, TextKind};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
 /// blue-grey selected outline.
@@ -31,6 +40,26 @@ pub const PLACEHOLDER: [u8; 4] = [214, 200, 176, 255];
 /// original's light grey, read from its own page images (the crafty template's `_pgImage_0.jpg`
 /// shows 201,201,201 inside both frames).
 pub const EMPTY_FRAME: [u8; 4] = [201, 201, 201, 255];
+
+/// The prompt an empty photo frame shows, in two centred lines, level whatever the frame's turn,
+/// as the original's page images show it.
+pub const EMPTY_FRAME_PROMPT: &str = "Double-click to\nselect a photo";
+
+/// The prompt's colour: a mid grey (the original's 136-pixel page image blurs it to 160 at its
+/// darkest, so the true grey is darker).
+pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
+
+/// The prompt's size in points, the same in every frame: in the original's page images of the
+/// crafty template (12 inch pages), its first line is about 2.3 inch wide, and the two lines
+/// about 0.7 inch tall.
+pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 26.0;
+
+/// Journal text's line spacing, a multiple of the font size: the original's default
+/// (`<Spacing LineSpacing="1.2"/>`).
+pub const JOURNAL_LINE_SPACING: f32 = 1.2;
+
+/// Points per inch: text sizes are in points.
+const POINTS_PER_INCH: f64 = 72.0;
 
 /// The longest side a picture is kept at, in pixels. Bigger photos are scaled down when read, to
 /// stay inside the GPU's image limits and memory; the page never shows more than this.
@@ -213,10 +242,185 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
     }
 }
 
+/// Lays text out with parley: the fonts on this machine, found once, and parley's scratch space.
+pub struct TextLayouts {
+    fonts: FontContext,
+    layouts: LayoutContext<()>,
+}
+
+impl std::fmt::Debug for TextLayouts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TextLayouts")
+    }
+}
+
+impl Default for TextLayouts {
+    fn default() -> Self {
+        TextLayouts::new()
+    }
+}
+
+impl TextLayouts {
+    /// Find the fonts on this machine (the system's font folders).
+    pub fn new() -> TextLayouts {
+        TextLayouts { fonts: FontContext::new(), layouts: LayoutContext::new() }
+    }
+
+    /// Lay `text` out in points: in the font family `font` (or the default sans-serif font when it
+    /// is empty or not on this machine), `points` big, broken into lines no wider than `wrap`
+    /// points (`None`: only at line breaks in the text), each line aligned as asked.
+    #[allow(clippy::too_many_arguments)]
+    pub fn layout(
+        &mut self,
+        text: &str,
+        font: &str,
+        points: f32,
+        bold: bool,
+        line_spacing: Option<f32>,
+        wrap: Option<f32>,
+        align: Alignment,
+    ) -> Layout<()> {
+        let mut b = self.layouts.ranged_builder(&mut self.fonts, text, 1.0, true);
+        let sans = FontFamilyName::Generic(GenericFamily::SansSerif);
+        let family = if font.trim().is_empty() {
+            FontFamily::Single(sans)
+        } else {
+            FontFamily::List(vec![FontFamilyName::named(font.trim()), sans].into())
+        };
+        b.push_default(StyleProperty::FontFamily(family));
+        b.push_default(StyleProperty::FontSize(points));
+        if bold {
+            b.push_default(StyleProperty::FontWeight(FontWeight::BOLD));
+        }
+        if let Some(spacing) = line_spacing {
+            b.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(spacing)));
+        }
+        let mut l: Layout<()> = b.build(text);
+        l.break_all_lines(wrap);
+        l.align(align, AlignmentOptions::default());
+        l
+    }
+}
+
+thread_local! {
+    /// The text layouts the page renderer uses on this thread: finding the fonts takes a while,
+    /// so it is done once.
+    static TEXT: RefCell<TextLayouts> = RefCell::new(TextLayouts::new());
+}
+
+/// Draw a laid-out text's glyph runs, placed by `t` (from layout points to page pixels).
+fn draw_layout(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color) {
+    draw_lines(s, t, layout, colour, f32::INFINITY);
+}
+
+/// Draw a laid-out text's lines whose baseline is no lower than `bottom` (layout points), and
+/// always the first.
+fn draw_lines(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, bottom: f32) {
+    for (n, line) in layout.lines().enumerate() {
+        if n > 0 && line.metrics().baseline > bottom {
+            break;
+        }
+        for item in line.items() {
+            let PositionedLayoutItem::GlyphRun(run) = item else { continue };
+            let font_run = run.run();
+            let coords: Vec<i16> =
+                font_run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+            s.draw_glyphs(font_run.font())
+                .font_size(font_run.font_size())
+                .transform(t)
+                .normalized_coords(&coords)
+                .brush(colour)
+                .draw(
+                    Fill::NonZero,
+                    run.positioned_glyphs().map(|g| Glyph { id: g.id, x: g.x, y: g.y }),
+                );
+        }
+    }
+}
+
+/// Draw a text item over its w x h box (inches) placed by `t`: journal text wrapped inside the
+/// box from its top, only the lines whose baseline is inside the box (the original's page images
+/// show whole lines, the words that do not fit left out), a caption
+/// stretched to fill the box, ribbon text centred in it.
+fn draw_text(s: &mut Scene, t: Affine, w: f64, h: f64, text: &TextItem, tl: &mut TextLayouts) {
+    if text.text.trim().is_empty() {
+        return;
+    }
+    let points = text.point_size.max(0.1) as f32;
+    let colour = color(text.colour);
+    // From layout points to the item's frame in inches.
+    let to_inches = Affine::scale(1.0 / POINTS_PER_INCH);
+    match text.kind {
+        TextKind::Journal => {
+            let wrap = (w * POINTS_PER_INCH) as f32;
+            let l = tl.layout(
+                &text.text,
+                &text.font,
+                points,
+                false,
+                Some(JOURNAL_LINE_SPACING),
+                Some(wrap),
+                Alignment::Start,
+            );
+            // Lines that end inside the box are drawn whole; the rest of the words are not shown.
+            let bottom = (h * POINTS_PER_INCH) as f32;
+            draw_lines(s, t * to_inches, &l, colour, bottom);
+        }
+        TextKind::Caption => {
+            let l = tl.layout(&text.text, &text.font, points, true, None, None, Alignment::Start);
+            let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
+            if lw <= 0.0 || lh <= 0.0 {
+                return;
+            }
+            let fill = Affine::scale_non_uniform(w / lw, h / lh);
+            draw_layout(s, t * fill, &l, colour);
+        }
+        TextKind::Ribbon => {
+            let l = tl.layout(&text.text, &text.font, points, false, None, None, Alignment::Start);
+            let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
+            let centre = Affine::translate((
+                (w - lw / POINTS_PER_INCH) / 2.0,
+                (h - lh / POINTS_PER_INCH) / 2.0,
+            ));
+            draw_layout(s, t * centre * to_inches, &l, colour);
+        }
+    }
+}
+
+/// Draw an empty photo frame's prompt, level and centred on the frame's centre (`centre`, in
+/// inches on the page).
+fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut TextLayouts) {
+    let l = tl.layout(
+        EMPTY_FRAME_PROMPT,
+        "",
+        EMPTY_FRAME_PROMPT_POINTS,
+        false,
+        None,
+        None,
+        Alignment::Center,
+    );
+    let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
+    let t = Affine::scale(pixels_per_inch)
+        * Affine::translate(centre)
+        * Affine::scale(1.0 / POINTS_PER_INCH)
+        * Affine::translate((-lw / 2.0, -lh / 2.0));
+    let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;
+    draw_layout(s, t, &l, Color::from_rgba8(r, g, b, a));
+}
+
 /// The vello scene of a page at this many pixels per inch: the background paper, then each paper,
-/// photo and embellishment, bottom first, each turned with its item. Text is left out (the editor
-/// draws it).
+/// photo, embellishment and text, bottom first, each turned with its item.
 pub fn scene(page: &Page, images: &mut Images, pixels_per_inch: f64) -> Scene {
+    TEXT.with(|tl| scene_with(page, images, &mut tl.borrow_mut(), pixels_per_inch))
+}
+
+/// [`scene`], laying text out with these text layouts.
+pub fn scene_with(
+    page: &Page,
+    images: &mut Images,
+    text_layouts: &mut TextLayouts,
+    pixels_per_inch: f64,
+) -> Scene {
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);
@@ -240,6 +444,8 @@ pub fn scene(page: &Page, images: &mut Images, pixels_per_inch: f64) -> Scene {
                 let [r, g, b, a] = EMPTY_FRAME;
                 let fill = Color::from_rgba8(r, g, b, a);
                 s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
+                let centre = (p.x + w / 2.0, p.y + h / 2.0);
+                draw_prompt(&mut s, centre, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) }
             | ItemKind::Photo { source }
@@ -247,7 +453,7 @@ pub fn scene(page: &Page, images: &mut Images, pixels_per_inch: f64) -> Scene {
                 let pic = images.get(source);
                 draw_picture(&mut s, t, w, h, pic.as_ref());
             }
-            ItemKind::Text(_) => {}
+            ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
         }
     }
     s

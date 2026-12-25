@@ -1,0 +1,207 @@
+//! Text drawn by the page renderer (vello glyph runs laid out by parley): in its layer order among
+//! pictures, journal text wrapped inside its box, turned with its item, and an empty photo
+//! frame's prompt.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use image::{Rgba as Px, RgbaImage};
+use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size, TextItem, TextKind};
+use openscrap::page_render::{EMPTY_FRAME, Gpu, Images, render_page};
+
+const PPI: f64 = 60.0;
+const RED: [u8; 3] = [220, 30, 30];
+
+fn gpu() -> Option<Gpu> {
+    match Gpu::headless() {
+        Ok(g) => Some(g),
+        Err(e) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none() => {
+            eprintln!("skipped: {e} (set OPENSCRAP_REQUIRE_GPU=1 to fail)");
+            None
+        }
+        Err(e) => panic!("{e}"),
+    }
+}
+
+fn save(img: &RgbaImage, name: &str) {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("page-render-shots");
+    fs::create_dir_all(&dir).unwrap();
+    img.save(dir.join(format!("{name}.png"))).unwrap();
+}
+
+/// A project folder holding a plain red photo where the original keeps pictures.
+fn project_with_red_photo() -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("page-render-text-{}-{n}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let images = dir.join("Resources/AutoPlay/Images");
+    fs::create_dir_all(&images).unwrap();
+    RgbaImage::from_pixel(20, 20, Px([RED[0], RED[1], RED[2], 255]))
+        .save(images.join("red.png"))
+        .unwrap();
+    dir
+}
+
+fn white_page(w: f64, h: f64) -> Page {
+    let mut page = Page::new(Size::new(w, h));
+    page.background = Paper::Solid(Rgba::WHITE);
+    page
+}
+
+fn black_text(words: &str, points: f64, kind: TextKind) -> ItemKind {
+    let mut t = TextItem::new(words, "", points);
+    t.kind = kind;
+    ItemKind::Text(t)
+}
+
+/// Whether a pixel is ink (dark), not white paper nor red photo.
+fn ink(p: &Px<u8>) -> bool {
+    p[0] < 100 && p[1] < 100 && p[2] < 100
+}
+
+/// The pixels inside a box given in inches.
+fn pixels_in(img: &RgbaImage, x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(u32, u32, Px<u8>)> {
+    let (a, b) = ((x0 * PPI) as u32, (y0 * PPI) as u32);
+    let (c, d) = (((x1 * PPI) as u32).min(img.width()), ((y1 * PPI) as u32).min(img.height()));
+    let mut out = Vec::new();
+    for y in b..d {
+        for x in a..c {
+            out.push((x, y, *img.get_pixel(x, y)));
+        }
+    }
+    out
+}
+
+/// The bounding box (pixels) of the ink on the image, if any.
+fn ink_box(img: &RgbaImage) -> Option<(u32, u32, u32, u32)> {
+    let mut bb: Option<(u32, u32, u32, u32)> = None;
+    for (x, y, p) in img.enumerate_pixels() {
+        if ink(p) {
+            bb = Some(match bb {
+                None => (x, y, x, y),
+                Some((a, b, c, d)) => (a.min(x), b.min(y), c.max(x), d.max(y)),
+            });
+        }
+    }
+    bb
+}
+
+#[test]
+fn a_photo_above_a_text_item_covers_its_words() {
+    let Some(mut gpu) = gpu() else { return };
+    let dir = project_with_red_photo();
+    let mut images = Images::new();
+    images.add_project(&dir);
+    let mut page = white_page(6.0, 3.0);
+    // Big black journal text across the page, then a photo above it over its left half.
+    page.add(black_text("MMMMMMMM", 60.0, TextKind::Journal), Placement::new(0.5, 0.5, 5.0, 2.0));
+    page.add(
+        ItemKind::Photo { source: r"AutoPlay\Images\red.png".into() },
+        Placement::new(0.25, 0.25, 2.75, 2.5),
+    );
+    let out = render_page(&mut gpu, &page, &mut images, PPI).unwrap();
+    save(&out, "text-under-photo");
+    // Inside the photo (away from its edges), only the photo's red: no ink shows through.
+    let covered = pixels_in(&out, 0.4, 0.4, 2.85, 2.6);
+    let not_red: Vec<_> = covered
+        .iter()
+        .filter(|(_, _, p)| (0..3).any(|i| p[i].abs_diff(RED[i]) > 3))
+        .take(5)
+        .collect();
+    assert!(not_red.is_empty(), "photo pixels not red over the text: {not_red:?}");
+    // Beside the photo the words show, in black.
+    let beside = pixels_in(&out, 3.1, 0.5, 5.5, 2.5);
+    let inked = beside.iter().filter(|(_, _, p)| ink(p)).count();
+    assert!(inked > 200, "only {inked} ink pixels beside the photo");
+
+    // The same page with the text above the photo: the words show over the red.
+    let mut above = page.clone();
+    let text = above.ids()[0];
+    above.bring_to_front(text).unwrap();
+    let out = render_page(&mut gpu, &above, &mut images, PPI).unwrap();
+    save(&out, "text-over-photo");
+    let over = pixels_in(&out, 0.5, 0.4, 2.85, 2.6);
+    let inked = over.iter().filter(|(_, _, p)| ink(p)).count();
+    assert!(inked > 200, "only {inked} ink pixels over the photo");
+}
+
+#[test]
+fn journal_text_wraps_inside_its_box() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut page = white_page(6.0, 4.0);
+    let words = "the quick brown fox jumps over the lazy dog again and again";
+    page.add(black_text(words, 24.0, TextKind::Journal), Placement::new(1.0, 0.5, 2.0, 3.0));
+    let out = render_page(&mut gpu, &page, &mut Images::new(), PPI).unwrap();
+    save(&out, "journal-wrapped");
+    let (x0, y0, x1, y1) = ink_box(&out).expect("the words are drawn");
+    eprintln!("journal ink box: ({x0}, {y0}) to ({x1}, {y1})");
+    // Within the box's width (a pixel of anti-aliasing either side) ...
+    assert!(x0 + 1 >= (1.0 * PPI) as u32, "ink left of the box at x {x0}");
+    assert!(x1 <= (3.0 * PPI) as u32 + 1, "ink right of the box at x {x1}");
+    // ... on several lines: one 24 pt line is a third of an inch.
+    let tall = f64::from(y1 - y0) / PPI;
+    assert!(tall > 1.0, "the words take {tall:.2} inch: not wrapped");
+    assert!(y0 + 1 >= (0.5 * PPI) as u32, "ink above the box at y {y0}");
+}
+
+#[test]
+fn journal_text_is_cut_off_at_the_bottom_of_its_box() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut page = white_page(6.0, 4.0);
+    let words = "the quick brown fox jumps over the lazy dog again and again and again";
+    page.add(black_text(words, 24.0, TextKind::Journal), Placement::new(1.0, 0.5, 2.0, 1.0));
+    let out = render_page(&mut gpu, &page, &mut Images::new(), PPI).unwrap();
+    save(&out, "journal-cut-off");
+    let (_, _, _, y1) = ink_box(&out).expect("the words are drawn");
+    assert!(y1 <= (1.5 * PPI) as u32 + 1, "ink below the box at y {y1}");
+}
+
+#[test]
+fn text_turns_with_its_item() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut page = white_page(4.0, 4.0);
+    let place = Placement::new(0.5, 1.5, 3.0, 1.0);
+    page.add(black_text("Summer 2026", 30.0, TextKind::Journal), place);
+    let out = render_page(&mut gpu, &page, &mut Images::new(), PPI).unwrap();
+    let (a, b, c, d) = ink_box(&out).expect("level words drawn");
+    assert!(c - a > 2 * (d - b), "level words are wide: {:?}", (a, b, c, d));
+
+    let mut turned = page.clone();
+    turned.rotate_to(turned.ids()[0], 90.0).unwrap();
+    let out = render_page(&mut gpu, &turned, &mut Images::new(), PPI).unwrap();
+    save(&out, "text-turned");
+    let (a, b, c, d) = ink_box(&out).expect("turned words drawn");
+    assert!(d - b > 2 * (c - a), "turned words are tall: {:?}", (a, b, c, d));
+}
+
+#[test]
+fn a_caption_fills_its_box() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut page = white_page(6.0, 3.0);
+    page.add(black_text("Hello", 36.0, TextKind::Caption), Placement::new(1.0, 1.0, 4.0, 1.0));
+    let out = render_page(&mut gpu, &page, &mut Images::new(), PPI).unwrap();
+    save(&out, "caption");
+    let (a, _, c, _) = ink_box(&out).expect("caption drawn");
+    // Stretched across most of the 4 inch box, and not past it.
+    let wide = f64::from(c - a) / PPI;
+    assert!(wide > 3.0 && wide <= 4.05, "caption is {wide:.2} inch wide in a 4 inch box");
+}
+
+#[test]
+fn an_empty_photo_frame_shows_its_prompt() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut page = white_page(4.0, 4.0);
+    let frame = Placement::new(0.5, 0.5, 3.0, 3.0).rotated(45.0);
+    page.add(ItemKind::Photo { source: String::new() }, frame);
+    let out = render_page(&mut gpu, &page, &mut Images::new(), PPI).unwrap();
+    save(&out, "empty-frame-prompt");
+    // Grey frame around a darker prompt at its centre, level and centred.
+    let mid = pixels_in(&out, 1.0, 1.7, 3.0, 2.3);
+    let dark = mid.iter().filter(|(_, _, p)| p[0] < 170).count();
+    assert!(dark > 50, "only {dark} prompt pixels at the frame's centre");
+    let corner = out.get_pixel((2.0 * PPI) as u32, (1.0 * PPI) as u32);
+    assert_eq!(&corner.0[..3], &EMPTY_FRAME[..3], "frame grey above the prompt");
+}

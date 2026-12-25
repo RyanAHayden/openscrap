@@ -9,8 +9,9 @@
 //!
 //! With a GPU ([`Editor::attach_gpu`], done by [`run`]) the page, its papers, photos and
 //! embellishments are drawn by the page renderer ([`crate::page_render`], vello) into a texture
-//! egui shows; text, outlines and handles are drawn by egui on top. Without one (tests with no
-//! renderer), papers are plain colours and pictures warm stand-ins with their file names.
+//! egui shows, text too, each in its layer order; outlines and handles are drawn by egui on top.
+//! Without one (tests with no renderer), papers are plain colours, pictures warm stand-ins with
+//! their file names, and egui draws the text over them.
 //!
 //! What is drawn around items is worked out by [`Editor::outlines`], apart from the drawing, so it
 //! can be tested without a GPU:
@@ -354,6 +355,13 @@ impl Editor {
                     if on_gpu && !missing.contains(source) {
                         continue;
                     }
+                    if !on_gpu && source.is_empty() {
+                        // An empty photo frame: the original's grey (the page renderer also
+                        // draws its prompt).
+                        let fill = colour(page_render::EMPTY_FRAME);
+                        painter.add(Shape::convex_polygon(pts.to_vec(), fill, Stroke::NONE));
+                        continue;
+                    }
                     if !on_gpu {
                         // A warm placeholder, far from the blue-grey selected outline.
                         let fill = colour(page_render::PLACEHOLDER);
@@ -370,6 +378,8 @@ impl Editor {
                         Color32::from_rgb(60, 70, 90),
                     );
                 }
+                // With a GPU the page renderer draws text, in its layer order.
+                ItemKind::Text(_) if on_gpu => {}
                 ItemKind::Text(text) => {
                     // A point is 1/72 inch.
                     let size = (text.point_size / 72.0) as f32 * self.points_per_inch;
