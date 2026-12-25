@@ -7,5 +7,5 @@ build = "cargo build --workspace"
 links = ["context"]          # the original's installer and dumps: git-ignored, shared by every worktree
 slots = 2
 notes = ".runner"            # the runner's own files here: git-ignore it
-mode = "normal"
+mode = "rapid"
 rules = "AGENTS.md"
