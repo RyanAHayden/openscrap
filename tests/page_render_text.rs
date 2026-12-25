@@ -205,3 +205,41 @@ fn an_empty_photo_frame_shows_its_prompt() {
     let corner = out.get_pixel((2.0 * PPI) as u32, (1.0 * PPI) as u32);
     assert_eq!(&corner.0[..3], &EMPTY_FRAME[..3], "frame grey above the prompt");
 }
+
+/// The crafty template's ribbon text at 200 pixels per inch, in the install's kawoszeh: its words
+/// start at the path's first point (page x 1439), as the original's do. In the original's 48%
+/// screenshot (`context/screenshots/f24/crafty-48.png`, git-ignored) the purple ink runs from page
+/// x 1446 to 2194 (R20); centred on the path, ours ran from 1482 (B4).
+#[test]
+fn the_crafty_ribbon_text_starts_at_its_paths_first_point() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = root.join("context/dumps/r3/crafty");
+    let file = base.join("_sbm_template.sbm");
+    let install = root.join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
+    if !file.exists() || !install.exists() {
+        eprintln!("skipped: the crafty template or the install is not on this machine");
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let mut images = Images::new();
+    images.add_project(&base);
+    images.add_root(install);
+    let out = render_page(&mut gpu, &pages.pages[0].page, &mut images, 200.0).unwrap();
+    // The ribbon's purple (800080) on the wooden tag, not the plaid paper's purple threads at its
+    // lower right.
+    let purple = |p: &Px<u8>| p[1] < 60 && p[0] > p[1] + 50 && p[2] > p[1] + 30;
+    let columns: Vec<u32> = (1380u32..2300)
+        .filter(|&x| {
+            (1840u32..2140).any(|y| !(x > 2053 && y > 2061) && purple(out.get_pixel(x, y)))
+        })
+        .collect();
+    let (first, last) = (columns[0], *columns.last().unwrap());
+    eprintln!("ribbon ink from page x {first} to {last} (original: 1446 to 2194)");
+    assert!(
+        first.abs_diff(1446) <= 8,
+        "our ribbon ink starts at page x {first}, the original's at 1446"
+    );
+}
