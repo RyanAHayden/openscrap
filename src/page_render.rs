@@ -287,7 +287,8 @@ pub fn windows_family_names(data: &[u8]) -> Vec<String> {
             else {
                 break;
             };
-            if platform != 3 || encoding > 1 || name != 1 {
+            // Windows names are UTF-16 in every encoding: symbol (0), Unicode BMP (1) and full (10).
+            if platform != 3 || ![0, 1, 10].contains(&encoding) || name != 1 {
                 continue;
             }
             let start = table + strings as usize + offset as usize;
@@ -370,7 +371,9 @@ impl TextLayouts {
         }
         // The original names a font by its Windows family name (`Ubuntu Light`), which can
         // differ from the family the font calls itself (`Ubuntu`): register it under that too.
-        if !names.is_empty() {
+        // Not for a collection: a name given here would name every font in it.
+        let collection = blob.data().starts_with(b"ttcf");
+        if !names.is_empty() && !collection {
             for windows in windows_names {
                 if names.iter().any(|n| n.eq_ignore_ascii_case(&windows)) {
                     continue;
@@ -393,8 +396,9 @@ impl TextLayouts {
         if self.folders.iter().any(|f| f == folder) {
             return Vec::new();
         }
-        self.folders.push(folder.to_path_buf());
+        // A folder not there (yet) is tried again next time.
         let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+        self.folders.push(folder.to_path_buf());
         let mut files: Vec<PathBuf> = entries
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.is_file() && is_font_file(p))

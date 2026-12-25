@@ -178,3 +178,14 @@ fn the_crafty_templates_ribbon_is_drawn_in_its_own_font() {
     assert!(changed > 30, "the install's font changed only {changed} pixels of the ribbon");
     assert!(theirs.0.abs_diff(ours.0) <= 2, "start: theirs {theirs:?}, ours {ours:?}");
 }
+
+#[test]
+fn a_font_folder_not_there_yet_is_tried_again() {
+    let base = scratch("later");
+    let folder = base.join("Fonts");
+    let mut tl = TextLayouts::new();
+    assert!(tl.add_font_folder(&folder).is_empty());
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("Ubuntu-Light.ttf"), epaint_default_fonts::UBUNTU_LIGHT).unwrap();
+    assert!(tl.add_font_folder(&folder).contains(&"Ubuntu Light".to_string()));
+}
