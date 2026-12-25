@@ -50,8 +50,12 @@ fn every_sample_opens_and_its_items_are_on_the_page() {
         let ed = Editor::open(&path, Extras::none()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let want = ProjectPages::load(&Document::read(&path).unwrap());
         assert_eq!(ed.page.len(), want.pages[0].page.len(), "{name}");
-        for it in ed.page.items() {
-            assert!(ed.page.get(it.id).is_some(), "{name}");
+        // Each item the project file holds is on the page, the same and in the same order, and a
+        // click on its centre finds it or an item above it.
+        for (got, want) in ed.page.items().iter().zip(want.pages[0].page.items()) {
+            assert_eq!(got, want, "{name}");
+            let hit = ed.hit_test(centre(&got.placement)).expect("an item under the centre");
+            assert!(ed.page.z_index(hit) >= ed.page.z_index(got.id), "{name}");
         }
     }
     // The template sample has an embellishment and text among its items.

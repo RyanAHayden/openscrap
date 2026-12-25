@@ -260,8 +260,8 @@ struct PageState {
 }
 
 impl Editor {
-    /// An editor on a project file's first page, nothing selected. The file's folder is where its
-    /// pictures are looked for (its `Resources`).
+    /// An editor on a project file's first page, nothing selected. The file's folder is kept
+    /// ([`Editor::folder`]): it holds the `Resources` the pictures are copied into.
     pub fn open(path: &Path, extras: Extras) -> Result<Editor, String> {
         let document = Document::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let folder = path.parent().map(Path::to_path_buf);
