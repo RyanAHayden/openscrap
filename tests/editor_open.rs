@@ -239,6 +239,23 @@ fn screenshot_of_the_page_tabs() {
     };
     assert!(!dark_at_bottom(one), "the shown tab is joined to the page area");
     assert!(dark_at_bottom(two), "the other tab sits on the baseline");
+    // Right of the tabs, top to bottom, as measured on the original: the light strip, the black
+    // baseline, a white line, light rows, a grey line, then the stage.
+    let x = two.right() as u32 + 40;
+    let column: Vec<[u8; 3]> = (0..img.height())
+        .map(|y| {
+            let p = img.get_pixel(x, y).0;
+            [p[0], p[1], p[2]]
+        })
+        .collect();
+    let mut runs: Vec<[u8; 3]> = Vec::new();
+    for p in column.iter().skip_while(|p| **p != [245, 245, 245]) {
+        if runs.last() != Some(p) {
+            runs.push(*p);
+        }
+    }
+    let want = [[245; 3], [0; 3], [255; 3], [245; 3], [166; 3], [220; 3]];
+    assert_eq!(&runs[..want.len()], &want, "the strip's rows right of the tabs");
 }
 
 /// A two-page project saved by the original (R12), its second page renamed "A&B p". It lives in

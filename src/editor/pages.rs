@@ -158,7 +158,7 @@ mod tab_look {
     /// Space left and right inside a tab, and between the icon and the name.
     pub const PAD: f32 = 6.0;
     /// The page icon's size.
-    pub const ICON: egui::Vec2 = egui::vec2(11.0, 13.0);
+    pub const ICON: egui::Vec2 = egui::vec2(11.0, 14.0);
     /// The page icon's outline, its blue-grey fill and its light right edge.
     pub const ICON_LINE: Color32 = Color32::from_rgb(122, 137, 171);
     pub const ICON_FILL: Color32 = Color32::from_rgb(181, 192, 219);
@@ -177,13 +177,12 @@ impl Editor {
         let shown = self.page_index();
         let width = ui.available_width();
         let (strip, _) = ui.allocate_exact_size(vec2(width, HEIGHT + RAISE + 2.0), Sense::hover());
-        // The strip, and the item spacing under it down to the stage: light, as in the original.
-        let gap = vec2(width, ui.spacing().item_spacing.y);
-        ui.painter().rect_filled(
-            Rect::from_min_size(strip.left_bottom(), gap),
-            CornerRadius::ZERO,
-            STRIP,
-        );
+        // The strip, and the item spacing under it down to the stage: light, as in the original,
+        // closed by a grey line just above the stage.
+        let gap =
+            Rect::from_min_size(strip.left_bottom(), vec2(width, ui.spacing().item_spacing.y));
+        ui.painter().rect_filled(gap, CornerRadius::ZERO, STRIP);
+        ui.painter().hline(gap.x_range(), gap.bottom() - 0.5, Stroke::new(1.0, SEPARATOR));
         let painter = ui.painter_at(strip);
         painter.rect_filled(strip, CornerRadius::ZERO, STRIP);
         // The baseline and its light line run the whole strip; the shown tab covers them.
@@ -192,7 +191,7 @@ impl Editor {
         painter.hline(strip.x_range(), base_y, Stroke::new(1.0, UNDER_BASELINE));
 
         let mut pick = None;
-        let mut x = strip.left() + 4.0;
+        let mut x = strip.left() + 5.0;
         for i in 0..self.page_count() {
             let name = self.page_name(i).unwrap_or_default();
             let galley = painter.layout_no_wrap(name.clone(), font.clone(), TEXT);

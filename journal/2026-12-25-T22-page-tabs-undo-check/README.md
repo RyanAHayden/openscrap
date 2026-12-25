@@ -28,14 +28,16 @@
   - white raised shown tab, open to the page
   - flat other tabs on a black baseline with a grey closing line
   - page icon
-  - light strip and gap down to the stage
+  - light strip and gap down to the stage, closed by a grey line, as the original's rows run
+  - icon 11x14, tabs start 5 px in (fixed after the spec review, which found them 1 px off)
 - Tabs report as accessibility tabs with the page name, so tests still find them by label.
 
 ## Test
 
 - tests/editor_open.rs `screenshot_of_the_page_tabs` saves target/tmp/editor-shots/page-tabs.png.
 - The test checks that the tabs sit side by side, that the shown tab has no dark baseline under it, and that the other tab has one.
-- Looked at the shot beside the original's crop: close match.
+- It also pins the rows right of the tabs to the original's, top to bottom: strip 245, black baseline, white line, light rows, grey 166 line, stage 220.
+- Looked at the shot beside the original's crop (context/screenshots/t22/tabs-*.png): same layout and colours. Left different: the font (egui's default) and the icon's gradient.
 
 ## Follow-up
 
