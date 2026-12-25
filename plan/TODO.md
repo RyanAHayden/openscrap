@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **T19** Next try at Run the check F10 skipped (T16): Compare caption and ribbon text defaults with the original once a task adds making them in openscrap | files: src/project_model.rs, tests/project_model.rs, research/project-writer.md | after: T16
 - [ ] **F14** Next try at Drive the real app (Wine) for what R13 left open: which action deletes unused files from a project's Resources folder (Save, Duplicate, Page > Add), nested groups (Group on a group needs a click… (R18): Locked member inside a group: find a UI route (locked objects ignore Ctrl+click and marquee); characters above U+00FF with no Windows-1252 code | files: research/project-format.md | after: R18
 ### Follow-ups
 
