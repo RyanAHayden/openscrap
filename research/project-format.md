@@ -347,6 +347,50 @@ Still open, with what was tried:
 - ~~Whether R13's Duplicate cleanup differs from Save As: not compared.~~ Answered by R18 (one sample): Duplicate with a Save kept an unused
   picture, while Save As drops it (R15), so they differ.
 
+## T18 findings: shape, eraser, flips and a turn on one photo, read by openscrap
+
+T18 drove the original (2.0.7.0 under Wine, R11 recipe) on one 300 x 200 photo (`test-photo.jpg`, a copy of T21's `s-photo`
+project) and saved after each step: `1-shape` (Custom shape, Objects > `photoshape-arrow23`), `2-invert` (Invert shape), `3-eraser`
+(Effects > Eraser, one drag), `4-flipx` (Flip Horizontal), `5-flipxy` (then Flip Vertical), `6-rotated` (moved, then turned clockwise
+by dragging just outside the top-right handle). Dumps: `context/dumps/t18/` (git-ignored). openscrap's reader (`src/project.rs`) reads
+all six; `tests/project_saved_by_app.rs` checks the values below (on a hand-written copy always, on the real saves when
+`OPENSCRAP_SAVED_BY_APP` names the folder), and the last save writes back to the same model.
+
+### Eraser (answers T8's by-hand check)
+
+- Before: `ApplyEraser="0" InvertEraser="0" EraserFile=""` and `EraserTransforms ... SourceWidth="0" SourceHeight="0"`.
+- After one drag and OK, only two things change: `ApplyEraser="1" EraserFile="AutoPlay\Images\eraser_976f9e6f.png"` (`eraser_` plus 8
+  hex digits, as R13) and `EraserTransforms SourceWidth="300" SourceHeight="200"` (the photo's pixel size). `InvertEraser` stays 0.
+- The file is an 8-bit grayscale PNG of 300 x 200, white (255) where kept, black (0) along the stroke, all 256 greys at the soft
+  edge (brush Softness 40 %). Same as R13's embellishment sample: white keeps.
+- The Eraser dialog shows the photo **without** its shape; the shape is applied on top of the erased photo on the page.
+- In openscrap: `Image::eraser` (`apply`, `invert`, `file`) and `Image::eraser_transforms` hold all of it. Nothing draws it yet.
+
+### Flips (answers T3's open point)
+
+- Flip Horizontal: `ImageTransforms FlipX="1"`, Preadjust matrix `sx="-1" shy="-0" shx="0" sy="1" tx="300" ty="0"` (as R12).
+- Then Flip Vertical: `FlipX="1" FlipY="1"`, matrix `sx="-1" shy="-0" shx="-0" sy="-1" tx="300" ty="200"`: both flips in one matrix,
+  each mirrored about the source size.
+- **The eraser flips with the photo:** `EraserTransforms` gets the same flags and the same matrix at each step.
+- **The shape does not flip:** `ShapeTransforms` stays `FlipX="0" FlipY="0"` with an identity matrix; on screen the arrow keeps
+  pointing left while the photo and the erased stroke turn over.
+- **A flip does not touch the corner points.** The four `InteractiveRectangle` points are the same before and after both flips, so
+  the corner order (top-left first, clockwise, of the unturned frame) does not depend on flips.
+
+### Turn
+
+- Turned clockwise after both flips: points `(1026.72,858.87) (1260.38,1047.02) (1134.95,1202.80) (901.28,1014.64)`. Sides stay 300
+  and 200; the top edge is at +38.84 degrees (y down), so clockwise is a positive angle, as R13. `AspectRatio` became
+  `1.499999999999999` (float noise). openscrap's page model (`ProjectPages::load`) reads the turn as 38.84 degrees.
+- The first try at the turn, with the photo's corner on the page's top edge, did nothing; dragging outside a corner that sits on the
+  page worked.
+
+### Shape copy sizes
+
+- `ShapeFile="AutoPlay\Images\photoshape-arrow23.png"`: the 806 x 606 gallery file is copied into `Images\`, and a 640 x 481 copy into
+  `Images\Resized\`. `ShapeTransforms SourceWidth="640" SourceHeight="481"` names the resized copy's size.
+- Invert shape changes only `InvertShape` (0 to 1).
+
 ## R19 findings: publish locations, crop, size presets, Preadjust
 
 R19 drove the original (2.0.7.0, under Wine) with a copy of R15's "Copy of My Scrapbook" (3 pages, 6 photos on page 1), published it,
@@ -695,3 +739,6 @@ R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-ri
 - F14: one project (`flocked`, 6 saves). The locked-member facts are from two groupings; the rest from one sample each. The saved files
   were not reopened in the app. Only 4 characters with no Windows-1252 code were tried, in one caption and one journal box; Word Art
   text, page names and file names were not tried. The exe was not read for F14.
+- T18: one project (`t18-shape`, 6 saves), one photo, one eraser stroke, one turn: each fact from one sample. InvertEraser (the
+  eraser's own invert) was not found in the Eraser dialog and not tried. Flips on a turned photo (flip after the turn) were not tried;
+  the flips here came before the turn. The saved files were not reopened in the app.

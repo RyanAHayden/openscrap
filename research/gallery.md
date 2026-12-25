@@ -45,6 +45,22 @@ New blank scrapbook, toolbar Paper, Cloth > `cloth-aqua`, then in the **Paper Sc
 - Invert shape is greyed out until Custom shape is ticked.
 - Screenshots: `context/screenshots/t7/` (git-ignored); saved project: `context/dumps/t7/T7shape/`.
 
+## A shape on a photo, compared with openscrap (T18)
+
+Photo Properties (double-click a photo) has the same Options box as a paper scrap: Custom shape, Select..., Invert shape.
+T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above and below) on a 300 x 200 photo.
+
+- **Invert off:** the photo shows only inside the white arrow; black is cut away, as on a paper scrap (T7). The shape is
+  stretched to the photo's frame (the 806 x 606 mask on a 3:2 photo), not cropped.
+- **Invert on:** the photo shows everywhere the mask is black, including the corners; the arrow becomes a hole. The white
+  bars above and below the arrow in the mask cut thin strips off the photo's top and bottom too.
+- The shape is applied after the eraser (the Eraser dialog shows the unshaped photo), turns with the photo, and does **not**
+  flip with it (see `research/project-format.md`, T18 findings).
+- **openscrap:** the page renderer (`src/page_render.rs`) does not apply shapes yet. Opened in `openscrap --editor`, the same
+  saved project shows the whole photo rectangle: no shape, no invert, no eraser, and no flips (the turn is right). So there is
+  no openscrap shape rendering to match yet; this section is what it must do. Screenshots: `context/screenshots/t18/`
+  (`06-shape-preview.png`, `08-invert-preview.png`, `19-rotated.png` for the original, `20-openscrap.png`; git-ignored).
+
 ## Object types
 
 `<Object Type>` values seen in the two templates:
@@ -63,7 +79,8 @@ New blank scrapbook, toolbar Paper, Cloth > `cloth-aqua`, then in the **Paper Sc
 
 - Whether brightness, red or alpha of an RGB shape file is used: only white, black and grey masks were tried (T7).
 - The exact grey-to-alpha curve (linear or not): judged by eye from the dialog preview, not measured.
-- Shapes on photos and embellishments: T7 tried a paper scrap only.
+- Shapes on embellishments: T7 tried a paper scrap, T18 a photo; no embellishment yet.
+- openscrap's own shape rendering: none exists yet, so T18 compared the original with openscrap drawing no shape at all.
 - Gallery sort order: the reader sorts sets and pictures by name ignoring case; the order the original's gallery
   shows was not checked. `_sbmax.jpg` as the folder icon is still inferred from its name and size.
 - Object types 0, 4 and 5, if they exist, were not seen.
