@@ -60,9 +60,10 @@ shows an extra's accent beside the selected object's outline.
 - The accent beside the original's own selected object in the original app. The comparison here is openscrap's
   editor drawing the original's selected-outline colour (from `research/ui-colours.md`), not the original itself
   side by side.
-- The screenshot test on GitHub CI. It skips (prints "skipped: no wgpu adapter") when the machine has no GPU and
-  no software Vulkan. It ran here on the AMD GPU (Mesa radv). Set `OPENSCRAP_REQUIRE_GPU=1` to make a missing
-  adapter fail.
+- The screenshot test on GitHub CI's Ubuntu runner: not seen yet, as CI runs after the push. CI now installs
+  software Vulkan (mesa-vulkan-drivers) and sets `OPENSCRAP_REQUIRE_GPU=1`, so the test must run there, not
+  skip. The same test binary passed on software Vulkan (lavapipe) in a throwaway Arch container, and on the AMD
+  GPU (Mesa radv) here. Elsewhere, with no GPU and no software Vulkan, it prints "skipped: no wgpu adapter".
 - The window with a physical mouse, HiDPI scale above 1, X11 and Windows. Only run in headless sway at scale 1;
   nobody used it live.
 - Whether the original draws handles at the corners only or at edge midpoints too. Handles here are at the four
