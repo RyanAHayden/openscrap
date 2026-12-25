@@ -56,10 +56,15 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
   bars above and below the arrow in the mask cut thin strips off the photo's top and bottom too.
 - The shape is applied after the eraser (the Eraser dialog shows the unshaped photo), turns with the photo, and does **not**
   flip with it (see `research/project-format.md`, T18 findings).
-- **openscrap:** the page renderer (`src/page_render.rs`) does not apply shapes yet. Opened in `openscrap --editor`, the same
-  saved project shows the whole photo rectangle: no shape, no invert, no eraser, and no flips (the turn is right). So there is
-  no openscrap shape rendering to match yet; this section is what it must do. Screenshots: `context/screenshots/t18/`
-  (`06-shape-preview.png`, `08-invert-preview.png`, `19-rotated.png` for the original, `20-openscrap.png`; git-ignored).
+- **openscrap (T18):** the page renderer did not apply shapes then. Opened in `openscrap --editor`, the same saved project
+  showed the whole photo rectangle: no shape, no invert, no eraser, and no flips (the turn was right). Screenshots:
+  `context/screenshots/t18/` (`06-shape-preview.png`, `08-invert-preview.png`, `19-rotated.png` for the original,
+  `20-openscrap.png`; git-ignored).
+- **openscrap (F26):** the page renderer now draws each picture's flips, eraser and shape (`PictureLook` on the page item,
+  `draw_with_look` in `src/page_render.rs`): the masks are turned into grey by brightness times opacity, stretched over
+  the frame, and used as luminance masks. On T18's `5-flipxy` save (both flips, inverted arrow shape, one eraser stroke)
+  ours keeps and cuts the photo where the original's 145% screenshot (`15-crop.png`) does at 99.6% of the pixels
+  (`tests/page_render_masks.rs`). Paper scraps and embellishments get the same look.
 
 ## Object types
 
@@ -80,7 +85,8 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
 - Whether brightness, red or alpha of an RGB shape file is used: only white, black and grey masks were tried (T7).
 - The exact grey-to-alpha curve (linear or not): judged by eye from the dialog preview, not measured.
 - Shapes on embellishments: T7 tried a paper scrap, T18 a photo; no embellishment yet.
-- openscrap's own shape rendering: none exists yet, so T18 compared the original with openscrap drawing no shape at all.
+- openscrap's shape rendering (F26) was compared with one save of the original (a photo); a shaped paper scrap or
+  embellishment was not compared, and neither was the grey-to-alpha curve (ours is linear in the mask's brightness).
 - Gallery sort order: the reader sorts sets and pictures by name ignoring case; the order the original's gallery
   shows was not checked. `_sbmax.jpg` as the folder icon is still inferred from its name and size.
 - Object types 0, 4 and 5, if they exist, were not seen.

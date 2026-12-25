@@ -104,3 +104,10 @@ _Said_: toolbar
 _On screen_: Caption, Ribbon Text buttons
 _In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
 _Avoid_: button bar, ribbon
+
+**Picture look**:
+How a picture is shown in its frame: mirrored, and cut by its shape and by the eraser
+_Said_: a picture's flips, shape and eraser
+_On screen_: Flip Horizontal, Flip Vertical, Custom shape, Invert shape, Eraser
+_In code_: PictureLook, Mask, draw_with_look
+_Avoid_: style, effects

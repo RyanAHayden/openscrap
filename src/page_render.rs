@@ -9,10 +9,14 @@
 //! [`Images`] finds each one on disk, decodes it once and keeps it. A picture that cannot be found
 //! or read is drawn as a placeholder, as the editor drew every picture before.
 //!
+//! A picture is drawn with its item's look ([`crate::model::PictureLook`]): mirrored by its flips,
+//! then cut by its eraser (mirrored with it) and by its shape (not mirrored), each a mask
+//! stretched over the frame ([`Images::mask`]).
+//!
 //! Text items are drawn here too, in their layer order among the pictures: parley lays the words
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
 //! inside its box; a caption is one line stretched to fill its box; ribbon text stands
-//! along its curve ([`ribbon_path`]), centred on it. An empty photo frame shows the original's prompt.
+//! along its curve ([`ribbon_path`]) from its start. An empty photo frame shows the original's prompt.
 //! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
 //! drawn in the font it names.
 
@@ -23,6 +27,7 @@ use std::path::{Path, PathBuf};
 use vello::kurbo::{Affine, Rect as KRect};
 use vello::peniko::{
     Blob, Color, Extend, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality,
+    Mix,
 };
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, Glyph, RenderParams, Renderer, RendererOptions, Scene};
@@ -33,7 +38,7 @@ use parley::{
     GenericFamily, Layout, LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
 };
 
-use crate::model::{ItemKind, Page, Paper, Placement, Rgba, TextItem, TextKind};
+use crate::model::{ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, TextItem, TextKind};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
 /// blue-grey selected outline.
@@ -56,20 +61,28 @@ pub const EMPTY_FRAME_PROMPT_COLOUR: [u8; 4] = [128, 128, 128, 255];
 /// Sans, its metric twin, where Arial is not installed; the default sans-serif when neither is).
 pub const EMPTY_FRAME_PROMPT_FONT: &str = "Arial, Liberation Sans";
 
-/// The prompt's size in points, the same in every frame: the running original's prompt at 100%
-/// zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200 pixels per
-/// inch page.
+/// The prompt's size in points in a frame of the crafty template's size: the running original's
+/// prompt at 100% zoom is 71 page pixels to the em (its first line's ink 457 pixels wide) on a 200
+/// pixels per inch page. In a frame of another size it is scaled ([`EMPTY_FRAME_PROMPT_BOX`]).
 pub const EMPTY_FRAME_PROMPT_POINTS: f32 = 25.6;
+
+/// The box (inches, width and height) the prompt at [`EMPTY_FRAME_PROMPT_POINTS`] fills: the
+/// prompt is scaled with its frame, as if it were a 4:3 picture fitted inside it, keeping its
+/// shape. The crafty template's 1038.4-pixel (5.192-inch) square frames give it full size; in the
+/// running original (T27) a 727-pixel square frame draws it at 0.70, a 519-pixel one at 0.50, a
+/// frame 1038 wide and 519 tall at 0.665 and one 519 wide and 1038 tall at 0.50.
+pub const EMPTY_FRAME_PROMPT_BOX: (f64, f64) = (5.192, 5.192 * 0.75);
 
 /// The distance between the prompt's two baselines, a multiple of its size: 67 page pixels in the
 /// running original, which is 0.942 of the 71.1 page pixels of 25.6 pt at 200 per inch: less than
 /// the font's own line height.
 pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
 
-/// How far above the frame's centre the point midway between the prompt's two baselines sits, a
-/// multiple of its size: in the running original the first baseline is 43 page pixels above the
-/// centre and the second 24 below, in both of the crafty template's frames.
-pub const EMPTY_FRAME_PROMPT_RAISE: f64 = 0.134;
+/// How far below the frame's centre the point midway between the prompt's two baselines sits, a
+/// multiple of its size: in the running original at full size the first baseline is 16 page
+/// pixels above the centre and the second 51 below (T27 found F24's reading 27 pixels too high),
+/// and the scaled prompts of smaller frames sit 0.21 to 0.23 of their size below.
+pub const EMPTY_FRAME_PROMPT_DROP: f64 = 0.24;
 
 /// Journal text's line spacing, a multiple of the font size: the original's default
 /// (`<Spacing LineSpacing="1.2"/>`).
@@ -98,6 +111,8 @@ pub struct Images {
     roots: Vec<PathBuf>,
     /// Each source as named, and the picture read for it (`None`: not found or not readable).
     cache: HashMap<String, Option<Picture>>,
+    /// Each mask as named and whether it is inverted, and the grey picture made from it.
+    masks: HashMap<(String, bool), Option<Picture>>,
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
     /// drawn again.
     generation: u64,
@@ -124,6 +139,7 @@ impl Images {
             self.roots.push(root);
             // A source not found before may be found now.
             self.cache.retain(|_, found| found.is_some());
+            self.masks.retain(|_, found| found.is_some());
             self.generation += 1;
         }
     }
@@ -161,6 +177,19 @@ impl Images {
         }
         let found = self.resolve(source).and_then(|path| read_picture(&path).ok());
         self.cache.insert(source.to_string(), found.clone());
+        found
+    }
+
+    /// A shape's or eraser's mask as a grey picture, read on first use: each pixel's brightness
+    /// (times its opacity), turned the other way round when the mask is inverted. White shows the
+    /// picture, black cuts it away. `None` when the file is not found or cannot be read.
+    pub fn mask(&mut self, mask: &Mask) -> Option<Picture> {
+        let key = (mask.source.clone(), mask.invert);
+        if let Some(found) = self.masks.get(&key) {
+            return found.clone();
+        }
+        let found = self.resolve(&mask.source).and_then(|path| read_mask(&path, mask.invert).ok());
+        self.masks.insert(key, found.clone());
         found
     }
 
@@ -212,6 +241,27 @@ pub fn read_picture(path: &Path) -> Result<Picture, String> {
     Ok(picture_from_rgba(img.to_rgba8()))
 }
 
+/// Read a mask file (PNG or JPEG, grey or colour) as an opaque grey picture: each pixel's
+/// brightness times its opacity, or 255 less that when `invert`. Scaled down as
+/// [`read_picture`] does.
+pub fn read_mask(path: &Path, invert: bool) -> Result<Picture, String> {
+    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = if img.width().max(img.height()) > MAX_SIDE {
+        img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    let mut rgba = img.to_rgba8();
+    for p in rgba.pixels_mut() {
+        let [r, g, b, a] = p.0;
+        let bright = 0.299 * f64::from(r) + 0.587 * f64::from(g) + 0.114 * f64::from(b);
+        let keep = (bright * f64::from(a) / 255.0).round().clamp(0.0, 255.0) as u8;
+        let v = if invert { 255 - keep } else { keep };
+        p.0 = [v, v, v, 255];
+    }
+    Ok(picture_from_rgba(rgba))
+}
+
 /// A picture from straight RGBA pixels.
 pub fn picture_from_rgba(img: image::RgbaImage) -> Picture {
     let (width, height) = img.dimensions();
@@ -255,6 +305,49 @@ fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Pictu
                 None,
                 &KRect::new(0.0, 0.0, w, h),
             );
+        }
+    }
+}
+
+/// The transform that mirrors a w x h box (inches) in itself: left to right for `flip_x`, top to
+/// bottom for `flip_y`, as the original's Preadjust matrix mirrors a picture about its own size.
+fn flip_transform(w: f64, h: f64, flip_x: bool, flip_y: bool) -> Affine {
+    let (sx, tx) = if flip_x { (-1.0, w) } else { (1.0, 0.0) };
+    let (sy, ty) = if flip_y { (-1.0, h) } else { (1.0, 0.0) };
+    Affine::translate((tx, ty)) * Affine::scale_non_uniform(sx, sy)
+}
+
+/// Draw a picture's content into its w x h frame (inches) placed by `t`, with its look: the
+/// content (drawn by `content`, given the transform to draw it with) mirrored by the look's
+/// flips, then cut by the eraser's mask, mirrored with it, then by the shape's mask, stretched
+/// over the frame and not mirrored. A mask that is not found cuts nothing.
+fn draw_with_look(
+    s: &mut Scene,
+    t: Affine,
+    w: f64,
+    h: f64,
+    look: &PictureLook,
+    images: &mut Images,
+    content: impl FnOnce(&mut Scene, Affine),
+) {
+    let flip = flip_transform(w, h, look.flip_x, look.flip_y);
+    let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
+    let shape = look.shape.as_ref().and_then(|m| images.mask(m));
+    let frame = KRect::new(0.0, 0.0, w, h);
+    // Each mask is a layer around what it cuts: the content (and the eraser) inside the shape's.
+    if shape.is_some() {
+        s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
+    }
+    if eraser.is_some() {
+        s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
+    }
+    content(s, t * flip);
+    for (mask, mirror) in [(eraser, flip), (shape, Affine::IDENTITY)] {
+        if let Some(mask) = mask {
+            s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
+            draw_picture(s, t * mirror, w, h, Some(&mask));
+            s.pop_layer();
+            s.pop_layer();
         }
     }
 }
@@ -659,12 +752,16 @@ fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
     (path.first().copied().unwrap_or((0.0, 0.0)), 0.0)
 }
 
+/// How far below a ribbon's curve its letters' baseline sits, in ems of its font: 15 page pixels
+/// for the crafty template's 166.7-pixel kawoszeh, measured in the running original at 100% zoom
+/// (T26, `research/ribbon-text.md`).
+pub const RIBBON_BASELINE_BELOW: f32 = 0.09;
+
 /// Draw a one-line layout along a path in an item's frame (inches), placed on the page by `t`:
-/// each glyph stands on the path, turned with it where its middle is, and the words are centred
-/// along the path.
+/// each glyph stands just below the path ([`RIBBON_BASELINE_BELOW`]), turned with it where its
+/// middle is, and the words start at the path's start, as the original draws them.
 fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, path: &[(f64, f64)]) {
-    let length: f64 = path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
-    let start = (length - f64::from(layout.width()) / POINTS_PER_INCH) / 2.0;
+    let start = 0.0;
     let Some(line) = layout.lines().next() else { return };
     let baseline = line.metrics().baseline;
     for item in line.items() {
@@ -675,6 +772,7 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
             let half = f64::from(g.advance) / 2.0;
             let middle = start + (f64::from(g.x) + half) / POINTS_PER_INCH;
             let (at, angle) = point_along(path, middle);
+            let below = RIBBON_BASELINE_BELOW * font_run.font_size();
             let place = t
                 * Affine::translate(at)
                 * Affine::rotate(angle)
@@ -686,15 +784,28 @@ fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, pa
                 .brush(colour)
                 .draw(
                     Fill::NonZero,
-                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline }),
+                    std::iter::once(Glyph { id: g.id, x: -half as f32, y: g.y - baseline + below }),
                 );
         }
     }
 }
 
+/// How much an empty frame `w` by `h` inches scales its prompt: the largest that fits
+/// [`EMPTY_FRAME_PROMPT_BOX`] inside it, keeping its shape.
+pub fn empty_frame_prompt_scale(w: f64, h: f64) -> f64 {
+    let (bw, bh) = EMPTY_FRAME_PROMPT_BOX;
+    (w.abs() / bw).min(h.abs() / bh)
+}
+
 /// Draw an empty photo frame's prompt, level and centred on the frame's centre (`centre`, in
-/// inches on the page).
-fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut TextLayouts) {
+/// inches on the page), scaled by `scale` ([`empty_frame_prompt_scale`]).
+fn draw_prompt(
+    s: &mut Scene,
+    centre: (f64, f64),
+    scale: f64,
+    pixels_per_inch: f64,
+    tl: &mut TextLayouts,
+) {
     let l = tl.layout(
         EMPTY_FRAME_PROMPT,
         EMPTY_FRAME_PROMPT_FONT,
@@ -704,18 +815,18 @@ fn draw_prompt(s: &mut Scene, centre: (f64, f64), pixels_per_inch: f64, tl: &mut
         None,
         Alignment::Center,
     );
-    // Placed by its baselines: their midpoint a little above the frame's centre.
+    // Placed by its baselines: their midpoint a little below the frame's centre.
     let baselines: Vec<f64> = l.lines().map(|line| f64::from(line.metrics().baseline)).collect();
     let middle = match (baselines.first(), baselines.last()) {
         (Some(a), Some(b)) => (a + b) / 2.0,
         _ => 0.0,
     };
-    let raise = EMPTY_FRAME_PROMPT_RAISE * f64::from(EMPTY_FRAME_PROMPT_POINTS);
+    let drop = EMPTY_FRAME_PROMPT_DROP * f64::from(EMPTY_FRAME_PROMPT_POINTS);
     let lw = f64::from(l.width());
     let t = Affine::scale(pixels_per_inch)
         * Affine::translate(centre)
-        * Affine::scale(1.0 / POINTS_PER_INCH)
-        * Affine::translate((-lw / 2.0, -middle - raise));
+        * Affine::scale(scale / POINTS_PER_INCH)
+        * Affine::translate((-lw / 2.0, -middle + drop));
     let [r, g, b, a] = EMPTY_FRAME_PROMPT_COLOUR;
     draw_layout(s, t, &l, Color::from_rgba8(r, g, b, a));
 }
@@ -761,16 +872,21 @@ pub fn scene_with(
                 let fill = Color::from_rgba8(r, g, b, a);
                 s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
                 let centre = (p.x + w / 2.0, p.y + h / 2.0);
-                draw_prompt(&mut s, centre, pixels_per_inch, text_layouts);
+                let scale = empty_frame_prompt_scale(w, h);
+                draw_prompt(&mut s, centre, scale, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
                 let pic = images.get(source);
-                draw_tiled(&mut s, t, w, h, pic.as_ref());
+                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
+                    draw_tiled(s, t, w, h, pic.as_ref())
+                });
             }
             ItemKind::Photo { source }
             | ItemKind::Embellishment { source } => {
                 let pic = images.get(source);
-                draw_picture(&mut s, t, w, h, pic.as_ref());
+                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
+                    draw_picture(s, t, w, h, pic.as_ref())
+                });
             }
             ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
         }

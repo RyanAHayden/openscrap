@@ -379,7 +379,7 @@ all six; `tests/project_saved_by_app.rs` checks the values below (on a hand-writ
 - The file is an 8-bit grayscale PNG of 300 x 200, white (255) where kept, black (0) along the stroke, all 256 greys at the soft
   edge (brush Softness 40 %). Same as R13's embellishment sample: white keeps.
 - The Eraser dialog shows the photo **without** its shape; the shape is applied on top of the erased photo on the page.
-- In openscrap: `Image::eraser` (`apply`, `invert`, `file`) and `Image::eraser_transforms` hold all of it. Nothing draws it yet.
+- In openscrap: `Image::eraser` (`apply`, `invert`, `file`) and `Image::eraser_transforms` hold all of it. The page renderer draws it since F26 (`PictureLook::eraser`).
 
 ### Flips (answers T3's open point)
 

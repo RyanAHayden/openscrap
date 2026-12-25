@@ -57,7 +57,9 @@ fn ends_and_middle(img: &RgbaImage) -> (f64, f64, f64) {
     )
 }
 
-fn ribbon_page(text: TextItem) -> Page {
+fn ribbon_page(mut text: TextItem) -> Page {
+    // The words start at the curve's start: big enough to run about its whole length.
+    text.point_size = 30.0;
     let mut page = Page::new(Size::new(6.0, 3.0));
     page.background = Paper::Solid(Rgba { r: 255, g: 255, b: 255, a: 255 });
     page.add(ItemKind::Text(text), Placement::new(0.75, 1.25, 4.5, 1.0));
@@ -201,4 +203,106 @@ fn the_crafty_templates_ribbon_matches_the_originals_page_image() {
             "the words dip in the middle: start {end:.1}, middle {middle:.1}"
         );
     }
+}
+
+/// A screenshot of the running original's window showing the crafty template's page 1 at 100%
+/// zoom (in the git-ignored `context/screenshots/t26/`, T26). Its pixel (x, y) is page pixel
+/// (x + 823, y + 1061), read from the status bar's cursor cell at two points.
+const RIBBON_SCREENSHOT: &str = "context/screenshots/t26/ribbon-100.png";
+const SCREEN_TO_PAGE: (i64, i64) = (823, 1061);
+
+/// The ribbon's purple (800080), not its drop shadow or the tag's brown.
+fn purple(p: [u8; 3]) -> bool {
+    let [r, g, b] = p;
+    g < 60 && r > g + 50 && b > g + 30
+}
+
+/// The original's ribbon ink in the screenshot: its pixels (every second one each way), inside
+/// the tag and clear of the purple threads of the plaid paper at its lower right.
+fn original_ribbon_ink(shot: &image::RgbImage) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for y in (780u32..1080).step_by(2) {
+        for x in (580u32..1420).step_by(2) {
+            if !(x > 1230 && y > 1000) && purple(shot.get_pixel(x, y).0) {
+                out.push((x, y));
+            }
+        }
+    }
+    out
+}
+
+/// The crafty template's page 1 at full size (200 pixels per inch), in the install's kawoszeh,
+/// against the running original at 100% zoom: the ribbon's letters lie where the original's lie.
+/// They start at the curve's start, not centred along it, and stand a little below it. (The
+/// original's strokes are a little heavier and it draws a shadow, so not all ink can overlap.)
+#[test]
+fn the_crafty_templates_ribbon_matches_the_original_at_full_size() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = root.join("context/dumps/r3/crafty");
+    let file = base.join("_sbm_template.sbm");
+    let shot = root.join(RIBBON_SCREENSHOT);
+    let install = root.join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
+    if !file.exists() || !shot.exists() || !install.exists() {
+        eprintln!(
+            "skipped: the crafty template, the screenshot or the install is not on this machine"
+        );
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&file).unwrap(),
+    );
+    let mut images = Images::new();
+    images.add_project(&base);
+    images.add_root(install);
+    let page = &pages.pages[0].page;
+    let out = render_page(&mut gpu, page, &mut images, 200.0).unwrap();
+    let ours = image::DynamicImage::ImageRgba8(out).to_rgb8();
+    let theirs = image::open(&shot).unwrap().to_rgb8();
+    // Our page cut to the screenshot's place, to look at beside it.
+    let (ox, oy) = SCREEN_TO_PAGE;
+    let mut crop = image::RgbImage::new(theirs.width(), theirs.height());
+    for (x, y, p) in crop.enumerate_pixels_mut() {
+        let (px, py) = (x as i64 + ox, y as i64 + oy);
+        if px < 2400 && py < 2400 {
+            *p = *ours.get_pixel(px as u32, py as u32);
+        }
+    }
+    save(&image::DynamicImage::ImageRgb8(crop).to_rgba8(), "crafty-ribbon-full-size");
+    let ink = original_ribbon_ink(&theirs);
+    assert!(ink.len() > 3000, "the original's ribbon ink: {} pixels", ink.len());
+    // How much of the original's ink ours covers with our page moved by (dx, dy) pixels.
+    let overlap = |dx: i64, dy: i64| {
+        let hit = ink
+            .iter()
+            .filter(|&&(x, y)| {
+                let (px, py) = (x as i64 + ox + dx, y as i64 + oy + dy);
+                purple(ours.get_pixel(px as u32, py as u32).0)
+            })
+            .count();
+        hit as f64 / ink.len() as f64
+    };
+    let mut best = (0, 0, 0.0);
+    for dy in -30..=30 {
+        for dx in -30..=30 {
+            let o = overlap(dx, dy);
+            if o > best.2 {
+                best = (dx, dy, o);
+            }
+        }
+    }
+    let here = overlap(0, 0);
+    eprintln!(
+        "ribbon ink overlap: {here:.2} in place; best {:.2} moved by ({}, {})",
+        best.2, best.0, best.1
+    );
+    // Centred along the curve with the baseline on it (F22), ours lay 24 pixels right of and 9
+    // above the original's, and covered 0.47 of it at best.
+    assert!(
+        best.0.abs() <= 5 && best.1.abs() <= 5,
+        "our ribbon lies ({}, {}) pixels from the original's",
+        best.0,
+        best.1
+    );
+    assert!(here > 0.5, "ours covers {here:.2} of the original's ribbon ink");
 }
