@@ -99,10 +99,30 @@ Everything above is readable with ordinary crates (`image` for PNG/JPEG, `zip`, 
 Open questions that need the app, not only the files: z-order and the full element list in a rich project.
 Shape mask polarity (white keeps) and object type 1 (`Caption`) were settled in F5 from the templates' page previews: see `gallery.md`.
 
+## R9 findings: Hints Of Autumn and the other archives
+
+Read from `Hints Of Autumn.sm2t` (5 pages, 78 objects, the richest file on this install) and the three other `.izp` files.
+
+- **Schema is identical to Crafty Charm.** Same element set (no new element names). Every `Page` has `<Background ShowImage="1" TileImage="0" ImageFile="AutoPlay\Images\BG_*.jpg" ImageAlpha="255" Color="ffffffff">`: a page background picture, not tiled.
+  All pages 5 x `ResolutionUnit` 0 and `HeightWidthUnit` 1. `<Tracks/>` empty. No `Locked`/`Pinned` = 1 anywhere (78 x `0`/`0`).
+- **Object types in this file:** 71 x type 3, 6 x type 2 (journal), 1 x type 1 (caption, with `<InteractiveStretchableText>`). No type 6 (ribbon), no 30 (group), no 4/5.
+  The only types seen in any file on this machine stay 1, 2, 3, 6. Type 3 splits by `Image Type`: **0 photo** (13, always `File=""`), **1 paper scrap** (17), **2 embellishment** (44): confirms the R2 table.
+- **Z-order: first in file = back, last = front, consistent with the templates' design.** Per page the order is: paper scraps, then photo frames, then embellishments (frames, eyelets, brads, ribbons), then journal text and brads last.
+  Frames and eyelets always come after the photos they surround. Not proved on screen here (R2's live check already did: later draws over earlier).
+  Page 5 (index 4) starts with two photo frames before its paper scrap: a photo can sit behind a paper.
+- **Shape masks apply to photos and paper scraps, not only photos:** 12 of 71 images have `ApplyShape="1"` (3 photos, 9 paper scraps). `InvertShape` is `0` in all 71.
+  Shape files are `AutoPlay\Images\photoshape-0030.png` (12 uses), `photoshape-0009.png` (3), `photoshape-0102.png`, `Mask_Leaf04.png` (3), `Mask_QuarterRound_LL.png`. The `Mask_*` shapes are RGB PNG, not grayscale; the `photoshape-*` ones read as RGB too. Convert to luminance before use.
+- **Mask polarity, third look:** `photoshape-0030` and `Mask_Leaf04` are black at the corners and white in the middle; `Mask_QuarterRound_LL` is mostly white (mean 200 of 255), white at the sampled corner and centre, so it also cuts away only a small black part. Every sample has its shape as the white region, so "white keeps". Matches F5; `InvertShape="1"` was not seen, so its behaviour is still assumed (flips it).
+- **Alignment** values seen: `Align` 0, 0.5, 1 (almost certainly left, centre, right). **`FillStyle`** 0 = solid (`ColorTwo` is then an unused default `0000ffff`), 1 = a gradient (`ColorOne`/`ColorTwo` differ): seen once, so the second meaning is inferred.
+- **Author info** (Hints Of Autumn): designer credited, (c) 2009 Indigo Rose, same shape as Crafty Charm.
+- **`.izp` files:** `intro.izp` (7 entries: `background.png`, `create_/open_` x norm/high/down PNG), `newpage.izp` (10: `bg.jpg`, `bg_import.jpg`, `ok_*` and `cancel_*` x norm/over/down/disabled), `open.izp` (9: `bg.jpg`, `ok_*`, `cancel_*`). All plain ZIP of images, no other content type. Button state names are not uniform: `intro` uses `high`, the dialogs use `over`.
+- **No rich saved project exists on the Wine install.** Searched the Wine prefix (`users`, `ProgramData`, the app folder): there are no `.sbm` files, only the three templates. The richest project is therefore the Hints Of Autumn template. Making a project with ribbon text, groups, shape, rotation, locked objects etc. needs the running app: queued as a follow-up.
+
 ## Not verified
 
-- Hints Of Autumn's `.sbm` and the three `.izp` files other than `create.izp` were listed, not read. They are assumed to match Crafty Charm and `create.izp`.
-- Object-type meanings (1, 2, 3, 6) and z-order are read from names in two templates, not checked in the app UI.
+- Object-type meanings (1, 2, 3, 6) and z-order are read from names and file order in three templates (now including Hints Of Autumn), not checked in the app UI beyond R2's samples.
+- Hints Of Autumn's `.sbm` was read by grep/regex counts, not by a full parse; the `.izp` files were listed, not unpacked or viewed.
+- Whether `InvertShape="1"` inverts the mask, and `Align` / `FillStyle` meanings above, are inferred from values.
 - Shape mask polarity was checked against the original's saved page previews (F5), not by applying a shape in the running app;
   `_sbmax.jpg` as the folder icon was not checked in the running app.
 - `SpellUS.lex`, `Custom.dic`, `HTML_Template/`, the three `.gif`/`.bmp`/`.ico` files and the `.ogg` audio were not opened (not content for the editor; audio is standard by its extension and `_res_types.xml` only).
