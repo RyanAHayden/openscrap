@@ -437,14 +437,14 @@ fn smooth_through(p: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// (radians). Before the start or past the end, the line goes on straight.
 fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
     let mut left = d;
-    let pieces = path.len().saturating_sub(1);
-    for i in 0..pieces {
+    // Only pieces with a length: a zero-length one has no direction.
+    let pieces: Vec<usize> = (0..path.len().saturating_sub(1))
+        .filter(|&i| (path[i + 1].0 - path[i].0).hypot(path[i + 1].1 - path[i].1) > 0.0)
+        .collect();
+    for (n, &i) in pieces.iter().enumerate() {
         let (a, b) = (path[i], path[i + 1]);
         let len = (b.0 - a.0).hypot(b.1 - a.1);
-        if len <= 0.0 {
-            continue;
-        }
-        if left <= len || i + 1 == pieces {
+        if left <= len || n + 1 == pieces.len() {
             let f = left / len;
             let at = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
             return (at, (b.1 - a.1).atan2(b.0 - a.0));
@@ -458,8 +458,7 @@ fn point_along(path: &[(f64, f64)], d: f64) -> ((f64, f64), f64) {
 /// each glyph stands on the path, turned with it where its middle is, and the words are centred
 /// along the path.
 fn draw_on_path(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color, path: &[(f64, f64)]) {
-    let length: f64 =
-        path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
+    let length: f64 = path.windows(2).map(|ab| (ab[1].0 - ab[0].0).hypot(ab[1].1 - ab[0].1)).sum();
     let start = (length - f64::from(layout.width()) / POINTS_PER_INCH) / 2.0;
     let Some(line) = layout.lines().next() else { return };
     let baseline = line.metrics().baseline;
