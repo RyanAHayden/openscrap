@@ -436,14 +436,27 @@ impl Editor {
             match outline.kind {
                 OutlineKind::Selected => {
                     let stroke = Stroke::new(SELECTED_WIDTH, colour(SELECTED_OUTLINE));
-                    // On pixel centres, so the one-pixel line is crisp, as the original's is.
-                    let crisp = pts.iter().map(|p| {
-                        pos2(painter.round_to_pixel_center(p.x), painter.round_to_pixel_center(p.y))
-                    });
-                    painter.add(Shape::closed_line(crisp.collect(), stroke));
+                    // An upright item's outline and handles go on pixel centres, so the
+                    // one-pixel line is crisp, as the original's is; a turned one keeps its
+                    // straight, smoothed edges.
+                    let upright = self
+                        .page
+                        .get(outline.item)
+                        .is_some_and(|it| it.placement.rotation.rem_euclid(90.0) == 0.0);
+                    let snap = |p: Pos2| {
+                        if upright {
+                            pos2(
+                                painter.round_to_pixel_center(p.x),
+                                painter.round_to_pixel_center(p.y),
+                            )
+                        } else {
+                            p
+                        }
+                    };
+                    painter.add(Shape::closed_line(pts.iter().map(|p| snap(*p)).collect(), stroke));
                     let edge = Stroke::new(1.0, colour(HANDLE_EDGE));
                     for (_, p) in self.handles() {
-                        painter.circle(p, HANDLE_RADIUS, colour(HANDLE_FILL), edge);
+                        painter.circle(snap(p), HANDLE_RADIUS, colour(HANDLE_FILL), edge);
                     }
                 }
                 OutlineKind::Extra(h) => {
@@ -461,7 +474,12 @@ impl Editor {
             Some((at, Pointer::Rotate)) => {
                 // No system pointer is a curved arrow: hide it and draw one.
                 ui.ctx().set_cursor_icon(egui::CursorIcon::None);
-                draw_rotate_pointer(&painter, at);
+                let out = self
+                    .selected
+                    .and_then(|id| self.page.get(id))
+                    .map(|it| (at - self.to_screen(centre(&it.placement))).normalized())
+                    .unwrap_or(vec2(1.0, 0.0));
+                draw_rotate_pointer(&painter, at, out);
             }
         }
     }
@@ -484,13 +502,17 @@ fn draw_badge(painter: &egui::Painter, corner: Pos2, h: Highlight) {
 }
 
 /// The rotate pointer at `at`: a black curved arrow with a white rim, an arrowhead at each end,
-/// like the original's.
-fn draw_rotate_pointer(painter: &egui::Painter, at: Pos2) {
-    let radius = 7.0;
+/// like the original's. It bulges away from the item (along `out`, a unit vector from the item's
+/// centre), so each corner gets its own turn of it, as in the original; the arc's middle is the
+/// pointer's hot spot.
+fn draw_rotate_pointer(painter: &egui::Painter, at: Pos2, out: Vec2) {
+    let radius = 8.0;
+    let centre = at - out * radius;
+    let middle = out.y.atan2(out.x).to_degrees();
     let arc: Vec<Pos2> = (0..=12)
         .map(|k| {
-            let a = (200.0 + 140.0 * k as f32 / 12.0).to_radians();
-            at + vec2(a.cos(), a.sin()) * radius
+            let a = (middle - 70.0 + 140.0 * k as f32 / 12.0).to_radians();
+            centre + vec2(a.cos(), a.sin()) * radius
         })
         .collect();
     let head = |tip: Pos2, along: Vec2| {

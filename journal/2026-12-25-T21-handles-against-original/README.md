@@ -78,7 +78,8 @@ and cursors, as far as one unturned photo shows. `tests/editor` (9) and `tests/e
 - Sizes at other zooms. Only 52% was tried.
   - The original's sizes are taken as screen pixels. Our constants are screen points.
 - The exact look of the original's rotate cursor. We draw our own curved arrow, not a copy of the Windows cursor image.
-  - The original's rotate cursor differs per corner. Ours is one shape.
+  - The original's rotate cursor differs per corner. Ours is one shape turned to bulge away from the item (after the spec review), so it also differs per corner, but it is not the original's image.
+- Spec review fixes: the handle circles now snap to pixel centres with the outline, and only on upright items (a turned item's outline is no longer bent by snapping).
 - Captions and embellishments' zones. Handles look the same on them in screenshots (F15, R11), but zones were scanned on a photo only.
 - The drawn rotate pointer in a real window. It was seen only in the headless test render, where the harness also draws its own arrow.
   - Whether `CursorIcon::None` hides the pointer on every platform was not checked.
