@@ -396,3 +396,119 @@ fn reads_the_installed_templates_when_present() {
         }
     }
 }
+
+/// A saved project's `<ImageTransforms>` and eraser fields, and a page sized in
+/// centimetres (after R2 and R12's samples), so the gate covers them without
+/// the original's files.
+#[test]
+fn reads_saved_project_pictures_and_metric_pages() {
+    let xml = "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><DocumentData>\n\
+<ProductVersion>2.0.7.0</ProductVersion>\n\
+<Page Name=\"Page 1\">\n\
+<PageSizeData>\n<Height>20.000000</Height>\n<Width>30.000000</Width>\n\
+<Resolution>78.740000</Resolution>\n<ResolutionUnit>1</ResolutionUnit>\n\
+<HeightWidthUnit>2</HeightWidthUnit>\n</PageSizeData>\n\
+<Object Type=\"3\" Name=\"Photo1\" Locked=\"0\" Pinned=\"0\" GlobalShadowEnabled=\"1\">\n\
+<Image Type=\"0\" File=\"AutoPlay\\Images\\p.jpg\" Alpha=\"255\" ApplyShape=\"0\" InvertShape=\"0\" ShapeFile=\"\" ApplyEraser=\"1\" InvertEraser=\"0\" EraserFile=\"AutoPlay\\Images\\e.png\">\n\
+<ImageTransforms FlipX=\"1\" FlipY=\"0\" BGColor=\"00000000\" SourceWidth=\"300\" SourceHeight=\"200\">\n\
+<Preadjust Zoom=\"1\" OffsetX=\"0\" OffsetY=\"0\" PatternScaleX=\"1\" PatternScaleY=\"1\">\n\
+<Matrix sx=\"-1\" shy=\"0\" shx=\"0\" sy=\"1\" tx=\"300\" ty=\"0\"/>\n</Preadjust>\n\
+<CropTransform ScaleX=\"1\" ScaleY=\"1\">\n<Matrix sx=\"1\" shy=\"0\" shx=\"0\" sy=\"1\" tx=\"0\" ty=\"0\"/>\n</CropTransform>\n\
+</ImageTransforms>\n\
+<EraserTransforms FlipX=\"0\" FlipY=\"0\" BGColor=\"0000\" SourceWidth=\"0\" SourceHeight=\"0\">\n\
+<Preadjust Zoom=\"1\" OffsetX=\"0\" OffsetY=\"0\" PatternScaleX=\"1\" PatternScaleY=\"1\">\n\
+<Matrix sx=\"1\" shy=\"0\" shx=\"0\" sy=\"1\" tx=\"0\" ty=\"0\"/>\n</Preadjust>\n\
+<CropTransform ScaleX=\"1\" ScaleY=\"1\">\n<Matrix sx=\"1\" shy=\"0\" shx=\"0\" sy=\"1\" tx=\"0\" ty=\"0\"/>\n</CropTransform>\n\
+</EraserTransforms>\n\
+</Image>\n</Object>\n</Page>\n</DocumentData>\n";
+    let doc = sbm::read(&latin1_crlf(xml)).unwrap();
+    let page = &doc.pages[0];
+    assert_eq!(page.size.dpi().map(|d| d.round()), Some(200.0));
+    // No Width/Height attributes on the page: worked out from 30 x 20 cm.
+    assert_eq!(page.width_px.round(), 2362.0);
+    assert_eq!(page.height_px.round(), 1575.0);
+    let img = page.objects[0].image.as_ref().unwrap();
+    let t = img.transforms.as_ref().expect("<ImageTransforms> is read");
+    assert!(t.flip_x);
+    assert_eq!((t.source_width, t.source_height), (300.0, 200.0));
+    assert_eq!(t.preadjust.matrix.sx, -1.0);
+    assert!(img.apply_eraser && !img.invert_eraser);
+    assert_eq!(img.eraser_file, "AutoPlay\\Images\\e.png");
+    assert_eq!(img.eraser_transforms.as_ref().map(|e| e.source_width), Some(0.0));
+}
+
+/// Projects saved by the original app (R2, R12, T7 saved them under Wine into
+/// the git-ignored `context/dumps`; see `research/project-format.md`). Each is
+/// read whole, and what the original was told to put in it is checked.
+/// Skipped where absent, so the gate does not need the original.
+#[test]
+fn reads_projects_saved_by_the_original_when_present() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps");
+    // (file, objects per page, pictures with ImageTransforms)
+    let samples: [(&str, &[usize], usize); 9] = [
+        ("r2/s-blank/s-blank.sbm", &[0], 0),
+        ("r2/s-paper/s-paper.sbm", &[1], 1),
+        ("r2/s-photo/s-photo.sbm", &[2], 2),
+        ("r2/s-text/s-text.sbm", &[3], 2),
+        ("r2/s-embel/s-embel.sbm", &[4], 3),
+        ("r12/r12-pages.sbm", &[0, 2], 0),
+        ("r12/r12-pic.sbm", &[2], 1),
+        ("r12/r12-text.sbm", &[3], 0),
+        ("t7/T7shape/T7shape.sbm", &[1], 1),
+    ];
+    for (rel, objects, pictures) in samples {
+        let path = root.join(rel);
+        if !path.exists() {
+            eprintln!("skipped: {} not here", path.display());
+            continue;
+        }
+        let doc = sbm::read_file(&path).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        assert_eq!(doc.product_version, "2.0.7.0", "{rel}");
+        let counts: Vec<usize> = doc.pages.iter().map(|p| p.objects.len()).collect();
+        assert_eq!(counts, objects, "{rel}");
+        let mut with_transforms = 0;
+        for page in &doc.pages {
+            // The page's pixel size agrees with its size in its own units.
+            let w = page.size.to_pixels(page.size.width).expect("known unit");
+            let h = page.size.to_pixels(page.size.height).expect("known unit");
+            assert!((w - page.width_px).abs() < 1.0, "{rel} {}: {w} vs {}", page.name, page.width_px);
+            assert!((h - page.height_px).abs() < 1.0, "{rel} {}: {h} vs {}", page.name, page.height_px);
+            for obj in &page.objects {
+                if let Some(img) = &obj.image {
+                    let t = img.transforms.as_ref().unwrap_or_else(|| panic!("{rel} {}", obj.name));
+                    assert!(t.source_width > 0.0, "{rel} {}", obj.name);
+                    assert!(img.eraser_transforms.is_some(), "{rel} {}", obj.name);
+                    with_transforms += 1;
+                }
+                if matches!(obj.kind, ObjectType::Picture | ObjectType::JournalText) {
+                    let rect = obj.rectangle.as_ref().expect("a framed object has a rectangle");
+                    assert!(rect.corners().is_some(), "{rel} {}", obj.name);
+                }
+            }
+        }
+        assert_eq!(with_transforms, pictures, "{rel}");
+    }
+    let shape = root.join("t7/T7shape/T7shape.sbm");
+    if shape.exists() {
+        let doc = sbm::read_file(&shape).unwrap();
+        let img = doc.pages[0].objects[0].image.as_ref().unwrap();
+        assert!(img.apply_shape && img.invert_shape);
+        assert_eq!(img.shape_file, "AutoPlay\\Images\\photoshape-apple.png");
+    }
+    let pages = root.join("r12/r12-pages.sbm");
+    if pages.exists() {
+        let doc = sbm::read_file(&pages).unwrap();
+        let (p1, p2) = (&doc.pages[0], &doc.pages[1]);
+        assert_eq!((p1.size.height_width_unit, p1.size.resolution_unit), (2, 1));
+        assert!(p1.background.tile_image);
+        assert_eq!(p2.name, "A&B p");
+        assert_eq!(p2.size.height_width_unit, 0);
+        assert_eq!(p2.background.image_alpha, 127);
+    }
+    let text = root.join("r12/r12-text.sbm");
+    if text.exists() {
+        let doc = sbm::read_file(&text).unwrap();
+        let texts: Vec<_> = doc.pages[0].objects.iter().filter_map(|o| o.text.clone()).collect();
+        assert_eq!(texts, ["Journal one & two", "Ribbon <r>"]);
+    }
+}
