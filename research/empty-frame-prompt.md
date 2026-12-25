@@ -30,7 +30,9 @@ Screenshots are in the git-ignored `context/screenshots/f24/` (`crafty-48.png`, 
 - **Place:** centred across the frame. The upper-right frame's centre is (1788, 611) from its rectangle in the file, and the lines' ink is centred on 1788 and 1786.5.
   - Vertically, the first baseline is 16 px above the frame's centre and the second is 51 px below it. So the midpoint between the baselines is 0.247 em **below** the centre. (F24 wrote 43 above and 24 below, 0.134 em above: its rows were 27 px too high.)
   - In the 48% screenshot, the lower-left frame's prompt is the same distance from its frame's centre (within 1 px).
-- **Level:** the prompt is not turned with the frame. Both crafty frames show as diamonds, and their prompts are level.
+- **Level:** both crafty frames look like diamonds, but the frames themselves are not turned (their corner points are
+  level in the file): the frame embellishment on top hides the grey square's corners, as the resized frames of T27
+  show. Whether a turned frame turns its prompt is not known.
 - Ink boxes at 100% (page px), upper-right frame:
   - Line 1, "Double-click to": columns 1560 to 2016, rows 544 (top of the tall letters) to 595 (baseline).
   - Line 2, "select a photo": columns 1569 to 2004, rows 610 to 676 (bottom of its descenders), baseline 662.
