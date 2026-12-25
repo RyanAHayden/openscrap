@@ -106,9 +106,10 @@ fn switching_pages_keeps_each_pages_edits_and_one_undo_for_the_project() {
     assert_eq!(project.pages[0].page, moved);
     assert_eq!(project.pages[1].page, second);
 
-    // Back on the first page: the move is there and can be undone.
+    // Back on the first page: the move is there, still selected, and can be undone.
     assert!(ed.previous_page());
     assert_eq!(ed.page, moved);
+    assert_eq!(ed.selected, Some(id), "each page keeps its own selection");
     assert!(ed.undo());
     assert_eq!(ed.page, first);
     assert!(!ed.previous_page(), "no page before the first");
@@ -117,7 +118,8 @@ fn switching_pages_keeps_each_pages_edits_and_one_undo_for_the_project() {
 
 /// As the original does it (research/page-tabs.md, Undo across pages): after an Undo on Page 2
 /// takes back a move on Page 1, showing Page 1 selects the item that moved back, the last of
-/// the page's items here. The selection is given once: leaving and coming back clears it.
+/// the page's items here, even though nothing was selected when Page 1 was left. It stays the
+/// page's selection: leaving and coming back keeps it (T25, checked in the original).
 #[test]
 fn going_back_to_the_page_an_undo_changed_selects_the_restored_item() {
     let (mut ed, _) = two_pages();
@@ -126,6 +128,7 @@ fn going_back_to_the_page_an_undo_changed_selects_the_restored_item() {
     let before = ed.page.clone();
     ed.move_by(moved, 0.5, 0.5);
     ed.remember(before);
+    ed.selected = None;
     assert!(ed.show_page(1));
     assert!(ed.undo());
     assert_eq!(ed.selected, None, "Page 2 shows no selection of Page 1's item");
@@ -134,7 +137,39 @@ fn going_back_to_the_page_an_undo_changed_selects_the_restored_item() {
     assert_eq!(ed.selected, Some(moved));
     assert!(ed.show_page(1));
     assert!(ed.show_page(0));
-    assert_eq!(ed.selected, None, "the selection is not given again");
+    assert_eq!(ed.selected, Some(moved), "the page keeps its selection");
+}
+
+/// As the original does it (T25): each page keeps its own selection while another is shown, and
+/// a Redo made on another page selects the item it moved, as an Undo does.
+#[test]
+fn each_page_keeps_its_selection_and_a_redo_elsewhere_selects_its_item() {
+    let (mut ed, second) = two_pages();
+    let one = ed.page.items()[0].id;
+    let two = second.items()[0].id;
+
+    // Nothing selected on Page 1 stays so; Page 2's selection comes back with Page 2.
+    assert!(ed.show_page(1));
+    ed.selected = Some(two);
+    assert!(ed.show_page(0));
+    assert_eq!(ed.selected, None);
+    assert!(ed.show_page(1));
+    assert_eq!(ed.selected, Some(two));
+
+    // A move on Page 1, undone there, then redone from Page 2: back on Page 1 it is selected.
+    assert!(ed.show_page(0));
+    let before = ed.page.clone();
+    ed.move_by(one, 1.0, 0.0);
+    ed.remember(before);
+    let moved = ed.page.clone();
+    assert!(ed.undo());
+    ed.selected = None;
+    assert!(ed.show_page(1));
+    assert!(ed.redo());
+    assert_eq!(ed.selected, Some(two), "Page 2 keeps its own selection");
+    assert!(ed.show_page(0));
+    assert_eq!(ed.page, moved);
+    assert_eq!(ed.selected, Some(one), "the item the Redo moved is selected");
 }
 
 /// As the original does it (research/page-tabs.md, T22): Undo on Page 2 takes back a move made on
