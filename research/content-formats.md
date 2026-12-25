@@ -94,13 +94,15 @@ Same schema for a saved project and for the page data inside a template. Root is
 ## What a reader needs
 
 Everything above is readable with ordinary crates (`image` for PNG/JPEG, `zip`, an XML parser). No custom codec, no decryption.
-Open questions that need the app, not only the files: shape mask polarity, object types beyond 2/3/6, z-order, and the full element list in a rich project.
+Open questions that need the app, not only the files: z-order and the full element list in a rich project.
+Shape mask polarity (white keeps) and object type 1 (`Caption`) were settled in F5 from the templates' page previews: see `gallery.md`.
 
 ## Not verified
 
 - Hints Of Autumn's `.sbm` and the three `.izp` files other than `create.izp` were listed, not read. They are assumed to match Crafty Charm and `create.izp`.
-- Object-type meanings (2, 3, 6) and z-order are read from names in one template, not checked in the app UI.
-- Shape mask polarity and `_sbmax.jpg` as the folder icon were not checked in the running app.
+- Object-type meanings (1, 2, 3, 6) and z-order are read from names in two templates, not checked in the app UI.
+- Shape mask polarity was checked against the original's saved page previews (F5), not by applying a shape in the running app;
+  `_sbmax.jpg` as the folder icon was not checked in the running app.
 - `SpellUS.lex`, `Custom.dic`, `HTML_Template/`, the three `.gif`/`.bmp`/`.ico` files and the `.ogg` audio were not opened (not content for the editor; audio is standard by its extension and `_res_types.xml` only).
 - `scrsav.dat` / `ssapp.dat` identified as UPX PE files by `file`, not unpacked.
 - Retail booster-pack formats (gallery pack archive, `ScrapbookMAX2.GalleryArchive`) were not seen: no sample on this machine. They are likely ZIP like `.sm2t`.
