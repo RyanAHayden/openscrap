@@ -394,6 +394,28 @@ fn a_picture_whose_file_changed_saves_the_new_files_size() {
     assert_eq!(source_size(&pages.save().unwrap().pages[0].objects[1]), (Some(0.0), Some(0.0)));
 }
 
+/// F10: the R2 `s-photo` save with Photo1's file changed to a 150 x 400
+/// `swap.jpg`, saved by openscrap, then opened in the original and saved again
+/// with File > Save As (git-ignored, in `context/dumps/f10`; see
+/// `research/project-writer.md`). Skipped when the files are not on this machine.
+#[test]
+fn a_changed_picture_file_saves_as_the_original_saves_it_again_when_present() {
+    let ctx = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps");
+    let (Ok(orig), Ok(theirs)) = (
+        std::fs::read(ctx.join("t12/orig/s-photo/s-photo.sbm")),
+        std::fs::read(ctx.join("f10/resaved/Copy of ours/Copy of ours.sbm")),
+    ) else {
+        eprintln!("context/dumps/f10 not present: skipped");
+        return;
+    };
+    let mut p = ProjectPages::load(&Document::parse(&orig).unwrap());
+    let photo = p.pages[0].page.ids()[1];
+    *p.pages[0].page.kind_mut(photo).unwrap() =
+        ItemKind::Photo { source: r"AutoPlay\Images\swap.jpg".into() };
+    let ours = p.save_in(&ctx.join("f10/ours")).unwrap().to_bytes();
+    assert!(ours == theirs, "{}", String::from_utf8_lossy(&ours));
+}
+
 /// Significant digits of each number written in attribute values.
 fn longest_number(text: &str) -> usize {
     text.split('"')
