@@ -75,6 +75,9 @@ under Wine.
     - `bigbare.sbm` and `turnedbare.sbm`: the same, with every other object on page 1 removed. The template's mats
       and diamond borders hide parts of the bigger and turned prompts (`big-start.png` shows that).
   - Screenshots in `context/screenshots/t30/` (git-ignored).
+  - Removing the other objects does not move the prompt: `craftybare.sbm` (the template unchanged, other objects
+    removed) gives both frames' prompts 457 px wide, at T27's columns and rows plus 1 px (within T27's 2 px
+    reading).
 - **Recipe:**
   - A private headless sway, its output set to 2800x2700 (`swaymsg output HEADLESS-1 resolution 2800x2700`).
   - A rootful Xwayland of that size, and `wine explorer /desktop=sb,2800x2700`.

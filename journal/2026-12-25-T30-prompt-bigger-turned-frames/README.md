@@ -7,6 +7,8 @@ T27 checked the prompt in frames smaller than the template's, and in wide and ta
   - `big.sbm` and `turned.sbm`: only the two empty frames' corner points changed.
   - `bigbare.sbm` and `turnedbare.sbm`: the same, with every other object on page 1 removed. The template's mats and diamond borders hide parts of the bigger and turned prompts.
   - Screenshots in `context/screenshots/t30/` (git-ignored).
+  - After the spec review: checked that removing the other objects does not move the prompt. `craftybare.sbm` (template unchanged, others removed) gives T27's numbers plus 1 px, same 457 px width.
+- Kept the drop refit although T27's drop passed at 3 px: the bigger frame's top row was exactly 3 px off, at the check's edge.
 - Bigger frames: the 4:3 box rule holds above full size.
   - 1500 x 1500 frame: scale 1.446 (rule 1.445).
   - 1400 x 900 frame: scale 1.151 (rule 1.156, set by the height).

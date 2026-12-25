@@ -51,7 +51,8 @@ pub const EMPTY_FRAME_PROMPT_LINE_SPACING: f32 = 0.942;
 /// in all; T27 found F24's reading 27 pixels too high). Measured in six frames (T27, T30), the
 /// midpoint sits 7.5 page pixels below at 0.50 of full size, 11 at 0.665, 11.5 at 0.70, 21.5 at
 /// 1.151 and 27 at 1.446: a straight line of 0.29 of the prompt's size less 2.8 page pixels fits
-/// all six within 0.6 pixels (a plain multiple of the size is out by up to 1.5).
+/// all six within 0.6 pixels (T27's plain 0.24 of the size is out by 2.3 at 1.446, and the best
+/// plain multiple, 0.252, by up to 1.5).
 pub const EMPTY_FRAME_PROMPT_DROP: f64 = 0.29;
 
 /// What the prompt's drop below its frame's centre comes short of
