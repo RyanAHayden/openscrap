@@ -35,3 +35,5 @@ reverse engineered from the original and then improved. Same features and file f
 
 - Answer first, in a sentence or two. Short sentences, plain words, bullets over paragraphs.
 - Use names the user knows (the task id, the file, the feature as the app's UI calls it).
+
+Tasks: this repo is worked by agent-runner. Use the agent-runner skill (or run `agent-runner guide`): queue work with `agent-runner plan add`, never edit the plan's TODO.md by hand, never merge task/* or wip/* branches. Asked to do something now? Use `agent-runner take "what" --kind K` (a worktree of your own; `--here` brings edits already made along); never edit the main checkout.
