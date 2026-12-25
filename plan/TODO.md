@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **C1** (follow-up, critical) (alone) Split `src/editor.rs` by area: 3 ready tasks waited for it (F12, F13, F18) while slots were free. Move its areas and its test, if it has one, into files of their own, by what the open tasks change, with no behaviour change. Then narrow the open tasks' files: `plan edit <ID> --files …` on each that names it, to the new files it needs. Check: the gate passes. (filed 2026-12-25) | files: src/editor.rs
 - [ ] **F14** Next try at Drive the real app (Wine) for what R13 left open: which action deletes unused files from a project's Resources folder (Save, Duplicate, Page > Add), nested groups (Group on a group needs a click… (R18): Locked member inside a group: find a UI route (locked objects ignore Ctrl+click and marquee); characters above U+00FF with no Windows-1252 code | files: research/project-format.md | after: R18
 ### Follow-ups
 
