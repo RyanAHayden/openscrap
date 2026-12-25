@@ -44,4 +44,7 @@ T18 found openscrap drew the whole photo, unflipped. This entry makes the page r
 - A missing mask file. Ours cuts nothing. The original's behaviour is unknown. Missing mask files are not listed among a page's missing pictures.
 - The original draws the shape's edge with hard steps at 145%. Ours is smooth. I saw this in the screenshot. I did not match it.
 - Flips after a turn.
+- A flipped paper scrap: ours mirrors its tiling inside the frame. Not compared with the original.
+- An inverted mask with see-through parts: ours keeps the picture there (see-through counts as black). No such mask was tried in the original.
+- Flips are read from the `FlipX`/`FlipY` flags, not the Preadjust matrix. Every save seen has the two agree (R12, R15, T18).
 - Real Windows was not used.
