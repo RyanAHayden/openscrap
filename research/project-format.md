@@ -73,7 +73,8 @@ R12 added three more projects, saved by the original (dumps in `context/dumps/r1
   (caption `Text="Hello &amp; &lt;b&gt; &quot;q&quot; caf"`, page `Name="A&amp;B p"`). In **element text** `&` is `&amp;`
   (`<Text>Journal one &amp; two</Text>`); In element text `<` and `>` are `&lt;` and `&gt;` (R13, one sample), and `"` and `'` are **not** escaped there (R13). A reader should accept all five
   entities, plus numeric ones. The Page name box refuses `\ / : * ? " < > |` with a message; `&` is allowed.
-- Characters above U+00FF cannot be stored in this encoding; what the app writes for them was **not tried** (could not type one, see Not verified).
+- Characters with no Windows-1252 code never reach the file: the app's text boxes turn them into a best-fit letter or a plain `?`
+  as they are typed (R15 `ő` to `o`; F14 `Ω` to `O`, and `Ж`, `中`, `✓` to `?`; see "F14 findings").
   A Latin-1 letter in a file name is written as one raw Latin-1 byte (see "Container").
 
 ### Byte account of `s-blank.sbm` (1324 bytes, all accounted for)
@@ -262,7 +263,7 @@ R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ..
 (the axis-aligned bounding box of the members' corner points, with `<Handles/>` and `<Segments Closed="1"/>` as for pictures;
 `AspectRatio="1"` although the box is 278 x 244, so do not trust it) and `<Children>` holding the member `<Object>` blocks in full, in
 the order of the page. Children keep **page coordinates** (not relative to the group). Name counter: `Group1`. A locked object was not
-included (see Locked). Nested groups, ungroup depth and pinned or locked members: see "R18 findings".
+included (see Locked). Nested groups, ungroup depth and pinned or locked members: see "R18 findings" and "F14 findings".
 
 ## Coordinates and units
 
@@ -326,11 +327,13 @@ Still open, with what was tried:
   with a Preadjust matrix.
 - ~~Nested groups, and locked or pinned members of a group: not done. R13 could not put a group into a second group (Group stayed greyed).
   R15 did not retry.~~ Answered by R18 (one sample each): a group can hold a group; grouping clears a member's pin; a locked object cannot be
-  picked up by Ctrl+click or rubber-band, so no group with a locked member was made.
+  picked up by Ctrl+click or rubber-band, so no group with a locked member was made. F14 found the route (Edit > Select > Inverse):
+  grouping clears a member's lock, so a saved member always has `Locked="0"` (see "F14 findings").
 - ~~Which step removes unused `Resources` files (Save, Duplicate or Add): not isolated in R13.~~ Answered by R15: Save As drops them; Save,
   Add page and delete do not. Whether Duplicate does too is not compared.
 - ~~`é` (U+00E9) and characters above U+00FF typed into text: **not typed**.~~ Answered by R15: `é`, `€` and `ő` typed by remapping a real key
-  (Alt codes and spare keycodes did not work). Characters with no Windows-1252 code, other than `ő`, were not tried.
+  (Alt codes and spare keycodes did not work). Characters with no Windows-1252 code, other than `ő`, were not tried. F14 tried
+  `Ж`, `Ω`, `中` and `✓` in a caption and a journal box: `Ω` became `O`, the others `?` (see "F14 findings").
 - ~~Crop: the meaning of the `CropTransform` offset (`tx`).~~ Answered by R15 for the left edge. Still open: `ty` of a top crop (R15 had `ty` 0
   and did not test a top cut).
 - `PublishLocations` filled in (needs a real publish run, e.g. Slideshow OK or Images): not run.
@@ -341,6 +344,40 @@ Still open, with what was tried:
 - Blur strength variants: not tried (R15 ran one Blur only).
 - ~~Whether R13's Duplicate cleanup differs from Save As: not compared.~~ Answered by R18 (one sample): Duplicate with a Save kept an unused
   picture, while Save As drops it (R15), so they differ.
+
+## F14 findings: locked members, characters with no Windows-1252 code
+
+F14 drove the original (2.0.7.0, under Wine, in a Wine virtual desktop) and saved one project, `flocked`, 6 times. Dumps are in
+git-ignored `context/dumps/f14/` (`flocked-1.sbm` to `flocked-6.sbm`). **Each fact is from one sample**, unless the line says otherwise.
+The Resources cleanup step (Save As) and nested groups were already answered by R15 and R18 and were not run again.
+
+### Selecting a locked object
+
+- Edit > Select has All (Ctrl+A), Deselect (Ctrl+Shift+A), Inverse, Next Object Below (Tab) and Next Object Above (Shift+Tab).
+- Select All and Tab **skip** a locked object (Tab went from Caption3 to Caption1 past the locked Caption2).
+- **Select > Inverse does pick up a locked object.** With Caption1 selected, Inverse selected the locked Caption2 and Caption3, and
+  Group was enabled. A Ctrl+click on an unlocked object then adds it to that selection.
+
+### Locked member of a group
+
+- Grouping **clears a member's lock**: the locked Caption2, grouped with Caption3 through Inverse, was saved inside `Group1` with
+  `Locked="0"` (`flocked-2`).
+- Lock on a group (Edit > Lock, Ctrl+L) sets `Locked="1"` on the group only; its children stay `Locked="0"` (`flocked-3`), as Pin does
+  (R18).
+- A locked group put into a new group (Inverse, then Ctrl+click Caption1, then Group) was saved as `Group2` holding `Group1` with
+  `Locked="0"` (`flocked-4`). So that is two samples of grouping clearing a member's lock.
+- Ungroup (Ctrl+Shift+G) on `Group2` left `Group1` with `Locked="0"`: the old lock does not come back (`flocked-5`).
+- So the app never writes a member with `Locked="1"`. A reader should still accept one (a hand-edited file), and a writer that copies the
+  app sets a member's `Locked` to `0` when it groups.
+
+### Characters with no Windows-1252 code
+
+- Typed `x`, `Ж` (U+0416), `Ω` (U+03A9), `中` (U+4E2D), `✓` (U+2713), `y` by the R15 real-key remap, once into a caption and once into a
+  journal box.
+- Both text boxes showed `x?O??y` **while typing**, before OK: the conversion happens at input, not at save.
+- Saved as `Text="x?O??y"` (caption, `flocked-1`) and `<Text>x?O??y</Text>` (journal, `flocked-6`), plain ASCII bytes `3F` and `4F`.
+- So: a letter with a best-fit match becomes that letter (`Ω` to `O`, as R15 `ő` to `o`); anything else becomes `?`. The file never
+  holds a character outside Windows-1252, and the lost character cannot be told from a typed `?`.
 
 ## R18 findings: nested groups, pinned and locked members, Duplicate
 
@@ -579,3 +616,6 @@ R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-ri
 - The page thumbnail `page.ptn` is a JPEG by `file`; its pixels were not compared with the page.
 - R13: one rich project (`r13-rich`, 8 saves) by the original. Every R13 fact is from one sample. Ctrl+S did not always save under the
   XTEST input; the toolbar Save button did. The private prefix copy is `context/wine-r13` (git-ignored). The exe was not read again for R13.
+- F14: one project (`flocked`, 6 saves). The locked-member facts are from two groupings; the rest from one sample each. The saved files
+  were not reopened in the app. Only 4 characters with no Windows-1252 code were tried, in one caption and one journal box; Word Art
+  text, page names and file names were not tried. The exe was not read for F14.
