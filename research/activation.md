@@ -45,13 +45,35 @@ The trial code was removed from calls but left in the resources.
   watermark on Print Preview).
 - The key in `Key.txt` is not needed by this build. It is not used.
 
+## Live checks (R11, run on the full install under Wine)
+
+Recipe that worked where the R6 attempt failed: a private **headless sway** (`WLR_BACKENDS=headless
+WLR_RENDERER=pixman sway -c conf`, config `output HEADLESS-1 resolution 1280x900`), a rootful `Xwayland :9
+-geometry 1280x900` inside it, and the app started with `wine explorer /desktop=sb,1280x900 "...\Scrapbook MAX!.exe"`.
+Without the Wine virtual desktop the app died at start with an X `BadWindow` error on `X_UnmapWindow`. Input via
+python-xlib XTEST; screenshots with `import -window root`. Screenshots are in `context/screenshots/r11-*.png`
+(git-ignored).
+
+- **Page limit: confirmed at 250.** New Scrapbook, Blank Scrapbook, then Add Page (toolbar) with Blank Page, 249
+  times. The tab bar ends at "Page 250". The next Add Page gives a message box titled **"Cannot Add Page"**, text
+  "Scrapbook MAX! is limited to 250 ..." (the box was cut off by the screen edge; the static strings give the rest as
+  "pages"). It has one OK button. This is the add-page path, so the second page-limit string is the add-page one.
+  Adding 250 pages took no noticeable delay.
+- **Save As PNG works.** Right-click an embellishment object: the menu is Properties, Cut, Copy, Delete, Align >,
+  Arrange >, Effects >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, **Save As PNG...** (last item, enabled).
+  It opens a Save dialog (title "Save", file type "PNG Image (*.png)", default name `*.png`). Saving wrote a valid
+  PNG (8-bit RGBA, interlaced, 400x398 for an apple embellishment that shows about 290 px wide on screen at the
+  default zoom). No "not available in this version" message, no watermark, no other prompt. So the limit text in the
+  exe is dead, as the static search said.
+- A new scrapbook defaults to the name "My Scrapbook" and asks "Confirm Overwrite" if one with that name exists. The
+  welcome dialog's close button asks "Do you really want to close this program?".
+
 ## Not verified
 
-- Live behaviour: a project with more than a few pages, and "Save As PNG" from an object's right-click menu, were
-  **not run** this session. Tried: a private Xwayland on :46 and :47; the compositor tiles its window to about
-  586x317 to 586x643, so the app (which needs about 1280x900) was clipped, and `xrandr` mode changes blanked the
-  screen. The earlier recipe (1280x900) did not reproduce; a bigger or floating output is needed. The claim that
-  PNG saving and the page count work rests on the static search above.
+- The 250-page message's full text (clipped by the screen edge in the capture; only "limited to 250" was read).
+- Whether the save runs through the same PNG path for text, photos or groups: only an embellishment was tried.
+- The PNG's size rule (400x398 against about 290 px on screen) was not explained; not compared with the object's
+  stored size.
 - The search covers direct operands only. A dialog id or string id built at run time (an index table, or a
   computed id) would not show up. The 250 cap and the dead strings are consistent, but a gate hidden that way
   was not ruled out.
