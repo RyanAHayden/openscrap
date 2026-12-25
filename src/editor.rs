@@ -278,7 +278,9 @@ impl Editor {
     /// The page shown stays shown. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
         let Some((index, page)) = self.undo.pop() else { return false };
+        let restored = page.clone();
         let now = self.swap_page(index, page);
+        self.note_undo(index, &restored, &now);
         self.redo.push((index, now));
         self.after_history();
         true

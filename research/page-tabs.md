@@ -64,8 +64,8 @@ Each page has a paper scrap and a 300x200 photo at the top left.
   - The icon has no gradient.
 - Undo is one history for the whole project since F19: each entry records its page's index,
   and Undo or Redo changes that page without switching to it (src/editor.rs `Editor::undo`).
-- Not matched yet: the original selects the restored item when you go back to its page;
-  openscrap clears the selection on every page switch.
+- Since F27, going back to the page an Undo changed selects the item it put back, as the
+  original does (`Editor::note_undo`). Any other page switch clears the selection.
 
 ## Screenshots
 
