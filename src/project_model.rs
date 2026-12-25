@@ -48,6 +48,7 @@ use crate::project::{
     JournalText, Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings,
     RibbonText, Segments, Shadow, SmoothedLine, Transforms,
 };
+use crate::text_metrics;
 
 /// Points per inch, for font sizes.
 const POINTS_PER_INCH: f64 = 72.0;
@@ -1000,10 +1001,27 @@ fn new_text_font(t: &TextItem, weight: i32, dpi: f64) -> Font {
 
 /// The font height every caption gets in the original (its caption dialog has
 /// no size), and the line height and baseline shift it writes for it with the
-/// default font. Checked in F15 against a caption added in the original.
+/// default font. Checked in F15 against a caption added in the original; used
+/// where the caption's font is not on this machine to measure.
 const CAPTION_FONT_HEIGHT: f64 = 100.0;
 const CAPTION_BASEHEIGHT: f64 = 96.0;
 const CAPTION_Y_FONT_ADJUSTMENT: f64 = 23.0;
+
+/// A new caption's `Baseheight` and `yFontAdjustment` for a font `height` pixels high: the
+/// height of its words (with the original's `|y` added) and how far they reach below the
+/// baseline, measured in its font as the original measures them ([`text_metrics`]). Where the
+/// font is not on this machine, the default font's values, scaled with the font height.
+fn caption_metrics(t: &TextItem, height: f64) -> (f64, f64) {
+    let scale = height / text_metrics::MEASURE_HEIGHT;
+    let words = format!("{}{}", t.text, text_metrics::HEIGHT_SAMPLE);
+    match text_metrics::measure(&words, &t.font, 700.0) {
+        Some(e) => (as_written(e.height() * scale), as_written(e.below * scale)),
+        None => (
+            (CAPTION_BASEHEIGHT * height / CAPTION_FONT_HEIGHT).round(),
+            (CAPTION_Y_FONT_ADJUSTMENT * height / CAPTION_FONT_HEIGHT).round(),
+        ),
+    }
+}
 
 /// A line of a caption or ribbon curve, as the original writes it.
 fn new_line(points: Vec<Point>) -> SmoothedLine {
@@ -1019,13 +1037,13 @@ fn new_line(points: Vec<Point>) -> SmoothedLine {
 /// A new caption: its box's top and bottom edges are the two lines the text is
 /// stretched between, as the original makes one (Caption, then OK).
 ///
-/// The original measures the text for `TextWidth` and `Baseheight`; openscrap
-/// does not, so it writes the box's width in whole pixels (what the original's
-/// own new caption has, as its box is the measured text) and the default font's
-/// line height, scaled with the font height.
+/// `TextWidth` is the box's width in whole pixels (the original's own new caption
+/// has its box from its words measured in the default font, and keeps it when its
+/// font is changed); `Baseheight` and `yFontAdjustment` are measured in the
+/// caption's font ([`caption_metrics`]).
 fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64) -> ObjectBody {
     let font = new_text_font(t, 700, dpi);
-    let scale = font.height / CAPTION_FONT_HEIGHT;
+    let (baseheight, y_font_adjustment) = caption_metrics(t, font.height);
     // The original's caption aspect is that of its written corners
     // (953.9999999999999 / 96 gave 9.937499999999998, not 9.9375).
     let mut settings = RectangleSettings { aspect_ratio: 1.0, maintain_aspect_ratio: None };
@@ -1041,8 +1059,8 @@ fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64
         text: t.text.clone(),
         spacing: 1.0,
         dist_below_path: 0.0,
-        y_font_adjustment: (CAPTION_Y_FONT_ADJUSTMENT * scale).round(),
-        baseheight: (CAPTION_BASEHEIGHT * scale).round(),
+        y_font_adjustment,
+        baseheight,
         text_width: (placement.size.width * dpi).round(),
         rectangle_mode: 1,
         stretch_text_to_fit: true,

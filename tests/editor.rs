@@ -2,7 +2,9 @@
 //! item that uses an extra. The last test renders the editor headless and checks the screenshot.
 
 use egui::{Pos2, vec2};
-use openscrap::editor::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box};
+use openscrap::editor::{
+    CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in,
+};
 use openscrap::editor::{Editor, OutlineKind, Pointer, SELECTED_OUTLINE, STAGE, contains, corners};
 use openscrap::features::{ACCENT, Extra, Extras};
 use openscrap::model::{ItemKind, Page, Placement, Rgba, Size, TextKind};
@@ -300,6 +302,15 @@ fn original_dumps(turned: bool) -> Option<(Vec<u8>, Vec<u8>)> {
     Some((dump("t12/orig/s-blank/s-blank.sbm")?, dump(theirs)?))
 }
 
+/// Measure text with the original's fonts too (BuilderMarker), from the install in git-ignored
+/// `context/wine-full`, as the editor does with the user's install. Whether they are there.
+fn use_the_originals_fonts() -> bool {
+    let install = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
+    openscrap::text_metrics::add_fonts_for_root(&install);
+    !openscrap::page_render::font_folders_for(&install).is_empty()
+}
+
 fn editor_on(sbm: &[u8]) -> Editor {
     let pages = ProjectPages::load(&Document::parse(sbm).unwrap());
     Editor::from_project(pages, None, Extras::none()).unwrap()
@@ -417,6 +428,7 @@ fn a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_p
     };
     // In the original (F18): Caption, font BuilderMarker, OK, moved and turned; Ribbon Text,
     // font BuilderMarker, OK, turned; Save.
+    assert!(use_the_originals_fonts(), "the original's fonts are in context/wine-full");
     let mut ed = editor_on(&blank);
     let caption = ed.add_caption();
     let ribbon = ed.add_ribbon_text();
@@ -453,10 +465,35 @@ fn a_turned_caption_and_ribbon_text_in_another_font_against_the_originals_when_p
             differ.push((a.to_string(), b.to_string()));
         }
     }
-    // The one difference: the caption's text metrics. The original measures the font
-    // (BuilderMarker gives yFontAdjustment 25 and Baseheight 104); openscrap does not measure
-    // text and writes the default font's 23 and 96.
-    assert_eq!(differ.len(), 1, "{differ:#?}");
-    assert!(differ[0].0.contains(r#"yFontAdjustment="23" Baseheight="96""#), "{differ:?}");
-    assert!(differ[0].1.contains(r#"yFontAdjustment="25" Baseheight="104""#), "{differ:?}");
+    // The caption's text metrics too are measured in BuilderMarker (yFontAdjustment 25 and
+    // Baseheight 104, where the default font gives 23 and 96).
+    assert!(differ.is_empty(), "{differ:#?}");
+}
+
+#[test]
+fn new_ribbon_text_in_another_font_gets_the_box_the_original_gives_it_when_present() {
+    let Some((_, theirs)) = original_dumps(true) else {
+        eprintln!("context/dumps not present: skipped");
+        return;
+    };
+    assert!(use_the_originals_fonts(), "the original's fonts are in context/wine-full");
+    // The original turned its BuilderMarker ribbon text about the curve's right end, so that
+    // end is where it was put, and the curve's length is the box's width.
+    let doc = Document::parse(&theirs).unwrap();
+    let Some(openscrap::project::ObjectBody::RibbonText(r)) =
+        doc.pages[0].objects.iter().map(|o| &o.body).nth(1)
+    else {
+        panic!("Ribbon Text1 is the second object");
+    };
+    let (d, c) = (r.curve.points[0], r.curve.points[2]);
+    let width = (c.x - d.x).hypot(c.y - d.y);
+    let dpi = 200.0;
+    let b = new_ribbon_box_in("BuilderMarker");
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(b.size.width * dpi, width), "{b:?} against {width}");
+    assert!(close((b.x + b.size.width) * dpi, c.x), "{b:?} against {c:?}");
+    assert!(close((b.y + b.size.height) * dpi, c.y), "{b:?} against {c:?}");
+    assert!(close(b.size.height, b.size.width / 10.0), "{b:?}");
+    // Narrower than the default font's.
+    assert!(b.size.width < new_ribbon_box().size.width);
 }

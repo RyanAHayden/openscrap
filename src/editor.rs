@@ -88,7 +88,7 @@ mod input;
 mod pages;
 mod render;
 
-pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box};
+pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
 use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, UNDO_LEVELS, contains,
