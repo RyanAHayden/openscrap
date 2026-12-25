@@ -35,6 +35,15 @@ reverse engineered from the original and then improved. Same features and file f
   findings in `research/<topic>.md`.
 - `context/` is a symlink in task worktrees, shared by all of them: put dumps there, never in git.
 
+## Extras (features beyond the original)
+
+- Anything Scrapbook MAX! 2 never had is an extra: add it to `Extra` in `src/features.rs` (name, short
+  description). All are off by default; the user turns one on in the settings file (`extras = a, b`) or with
+  `OPENSCRAP_FEATURES=a,b` for testing.
+- Every UI element an extra adds is shown only when `Extras::highlight(extra)` returns `Some`, and is drawn
+  with that `Highlight` (accent outline and badge), so the user can tell new behaviour from parity. Never pick
+  the look yourself.
+
 ## How to write replies
 
 - Answer first, in a sentence or two. Short sentences, plain words, bullets over paragraphs.
