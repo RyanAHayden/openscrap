@@ -121,9 +121,12 @@ pub struct Highlight {
     pub badge_fill: [u8; 4],
 }
 
-/// The accent colour of extras: a magenta, picked to stand apart from the original's UI (not yet
-/// checked against its screens).
-pub const ACCENT: [u8; 4] = [0xd0, 0x2f, 0xc8, 0xff];
+/// The accent colour of extras: a magenta, picked to stand apart from the original's UI. Checked
+/// against the colours on the original's screens (see `research/ui-colours.md`): its hue is far from
+/// the selected, grouped and pinned object outlines and the Windows highlight blue, an outline in it
+/// stands out on the white page and the grey stage, and the badge's white text on it is readable
+/// (contrast 4.5:1 or more).
+pub const ACCENT: [u8; 4] = [0xb8, 0x24, 0xb0, 0xff];
 
 /// The extras turned on for this user. Empty (all off) by default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
