@@ -27,3 +27,21 @@ own theme, so those may differ on real Windows.
   into the original's colours unnoticed.
 - A mock-up (magenta outline beside the original's selected outline, drawn on a screenshot of the
   editor) is at `context/screenshots/T6/accent-on-stage.png`; the two are easy to tell apart.
+
+## Selected-object outline on the page, original beside openscrap (T18)
+
+The original (2.0.7 under Wine) with a photo selected, sampled from screenshots of the page view at 48 % zoom
+(`context/screenshots/t18/02-selected.png` on the grey stage edge, `18-moved.png` on white paper, `19-rotated.png`
+turned), against `openscrap --editor` on the same saved project in headless sway (`21-openscrap-selected.png`).
+
+| What | Original | openscrap |
+|---|---|---|
+| Outline colour | 152,176,192 (`#98B0C0`), exact pixels on every side | 152,176,192, exact pixels along each side |
+| Outline width | 1 px of the exact colour, with a faint 1 px blend each side (203,209,213 on grey, 229,235,239 on white) | `SELECTED_WIDTH` 2 points, anti-aliased |
+| Handles | 8, at the corners and edge midpoints: **round**, about 9 px across, fill 247,250,246 with a blue-grey anti-aliased rim | 8 at corners and midpoints: **square**, 7 points, white with a 1-point outline in the outline colour |
+| Rotate handle | none drawn; a drag just outside a corner handle turns the object | a circle on a stalk out from the top-right corner |
+
+- The colour matches, which was T15's open point. The handle shape and the rotate handle differ; noted on T21 (the
+  handle-look check) rather than changed here.
+- The original's handle fill reads 247,250,246, not pure white, under Wine; real Windows was not checked.
+- With a shape applied, the outline still follows the photo's frame, not the shape.
