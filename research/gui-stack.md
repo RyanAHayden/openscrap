@@ -23,6 +23,10 @@ Mesa radv). No window or display was needed.
 | iced | 0.14.0 (+ iced_test) | yes | **partly**: rotated, but clipped to the unrotated box with `Rotation::Floating`; squashed into the rotated bounding box with `Rotation::Solid` | not kept (2048x1536 file) |
 | slint | 1.19.1, software renderer | yes | **no**: the image draws, the 30 degrees is ignored | `slint/out.png` |
 
+Differences: iced renders a 1024x768 viewport at 2x scale (2048x1536) and writes `snapshots/out-wgpu.png`, not a
+400x280 `out.png`. The task's check ("each prototype builds and draws a rotated image") is met by egui and vello,
+and not met by iced (clipped or squashed) or slint (not rotated); that is a finding, not a skipped check.
+
 The `out.png` files are the proof for the task's check, except for iced and slint, where it fails as shown.
 
 Rough dependency counts (`cargo tree`, unique crates, includes each prototype's test/headless helper):
@@ -50,7 +54,8 @@ rotation distorts it. A page canvas would need a custom widget or shader, so we 
 anyway and get less from the toolkit. It is the largest dependency tree and its API changes between releases.
 
 **slint.** Declarative `.slint` UI, good for forms, and it has `rotation-angle`. But the software renderer
-(the one that can run headless) ignores rotation, as the prototype shows. Rotation needs the femtovg, skia or
+(the one that can run headless) ignored rotation in this prototype (a setup mistake on my side was not ruled out
+beyond the minimal `Image` with `rotation-angle` directly under `Window`). Rotation needs the femtovg, skia or
 vello renderers, which need a window and GL/Vulkan context; there is no display on this machine, so that
 was not run. Its licensing (GPL, royalty-free or commercial) is also a cost for a project that may be shared
 as source; check before choosing it.
