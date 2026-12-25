@@ -1,0 +1,11 @@
+# agent-runner's settings for this repo (written by `agent-runner setup`). Every key is optional;
+# see docs/REFERENCE.md#runnertoml in agent-runner for all of them.
+
+[run]
+test = "cargo test --workspace"   # the gate: `done` and every merge run it
+build = "cargo build --workspace"
+links = ["context"]          # the original's installer and dumps: git-ignored, shared by every worktree
+slots = 2
+notes = ".runner"            # the runner's own files here: git-ignore it
+mode = "normal"
+rules = "AGENTS.md"

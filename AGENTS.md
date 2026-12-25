@@ -25,6 +25,12 @@ reverse engineered from the original and then improved. Same features and file f
 - Findings go in `research/<topic>.md`: file formats, UI inventory, behaviour notes. Compare against the
   real app: same input project, same output (saved file, exported image).
 
+## Build and layout
+
+- One Cargo crate: `cargo build`, `cargo test --workspace` (the gate). Code in `src/`, tests in `tests/`,
+  findings in `research/<topic>.md`.
+- `context/` is a symlink in task worktrees, shared by all of them: put dumps there, never in git.
+
 ## How to write replies
 
 - Answer first, in a sentence or two. Short sentences, plain words, bullets over paragraphs.
