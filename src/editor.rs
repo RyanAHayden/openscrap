@@ -2,7 +2,10 @@
 //!
 //! First slice of the editor on the picked GUI stack (egui for the app shell, see
 //! `research/gui-stack.md`). It shows one [`Page`], selects the item under a click (by its turned
-//! frame, so a click on a turned item's corner selects it) and moves it by dragging. Photos and
+//! frame, so a click on a turned item's corner selects it) and moves it by dragging. The selected
+//! item's corner and side handles resize it ([`resized`]), its rotate handle turns it
+//! ([`rotated`]); Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up
+//! to [`UNDO_LEVELS`] of them. Photos and
 //! embellishments are drawn as placeholders until the page renderer loads their images.
 //!
 //! What is drawn around items is worked out by [`Editor::outlines`], apart from the drawing, so it
@@ -78,11 +81,129 @@ pub fn contains(p: &Placement, point: (f64, f64)) -> bool {
     lx.abs() <= w / 2.0 && ly.abs() <= h / 2.0
 }
 
-/// A drag in progress: the item and the page point (inches) it was grabbed at.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Grab {
-    item: ItemId,
-    last: (f64, f64),
+/// Distance of the rotate handle out from the selected item's top-right corner, along its
+/// diagonal, in screen points.
+pub const ROTATE_OFFSET: f32 = 18.0;
+
+/// Radius of the rotate handle's circle, in screen points.
+pub const ROTATE_RADIUS: f32 = 5.0;
+
+/// How many moves, resizes and rotations Undo can take back: the original's default undo levels
+/// (Preferences, 10). See `research/ui-inventory.md`.
+pub const UNDO_LEVELS: usize = 10;
+
+/// The smallest width or height a resize leaves an item, in inches.
+pub const MIN_SIDE: f64 = 0.05;
+
+/// A handle on the selected item's outline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Handle {
+    /// A corner: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left (of the unturned frame).
+    /// Resizes from the opposite corner.
+    Corner(usize),
+    /// The middle of a side: 0 top, 1 right, 2 bottom, 3 left. Resizes from the opposite side.
+    Side(usize),
+    /// The rotate handle: turns the item about its centre.
+    Rotate,
+}
+
+impl Handle {
+    /// The eight resize handles and the rotate handle.
+    pub const ALL: [Handle; 9] = [
+        Handle::Corner(0),
+        Handle::Corner(1),
+        Handle::Corner(2),
+        Handle::Corner(3),
+        Handle::Side(0),
+        Handle::Side(1),
+        Handle::Side(2),
+        Handle::Side(3),
+        Handle::Rotate,
+    ];
+
+    /// Which way the handle points from the item's centre in its own frame: -1, 0 or 1 on each
+    /// axis (x right, y down).
+    fn signs(self) -> (f64, f64) {
+        match self {
+            Handle::Corner(0) => (-1.0, -1.0),
+            Handle::Corner(1) => (1.0, -1.0),
+            Handle::Corner(2) => (1.0, 1.0),
+            Handle::Corner(_) => (-1.0, 1.0),
+            Handle::Side(0) => (0.0, -1.0),
+            Handle::Side(1) => (1.0, 0.0),
+            Handle::Side(2) => (0.0, 1.0),
+            Handle::Side(_) => (-1.0, 0.0),
+            Handle::Rotate => (1.0, -1.0),
+        }
+    }
+}
+
+/// Whether a resize by this handle keeps the item's aspect: corner handles keep it for pictures
+/// and papers, side handles do not; text keeps it on neither. Shift flips the rule, as in the
+/// original (`research/ui-inventory.md`, section 6).
+pub fn keeps_aspect(kind: &ItemKind, handle: Handle, shift: bool) -> bool {
+    let by_default = matches!(handle, Handle::Corner(_)) && !matches!(kind, ItemKind::Text(_));
+    by_default != shift
+}
+
+/// The placement after dragging `handle` of an item placed at `start` to the page point `to`
+/// (inches). The opposite corner or side stays where it was; the turn is kept.
+pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: bool) -> Placement {
+    let (w, h) = (start.size.width, start.size.height);
+    let (cx, cy) = (start.x + w / 2.0, start.y + h / 2.0);
+    let (sin, cos) = start.rotation.to_radians().sin_cos();
+    // The pointer in the item's own frame, from its centre.
+    let (dx, dy) = (to.0 - cx, to.1 - cy);
+    let (lx, ly) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+    let (sx, sy) = handle.signs();
+    // The fixed point: the opposite corner, or the middle of the opposite side.
+    let (ax, ay) = (-sx * w / 2.0, -sy * h / 2.0);
+    let mut nw = if sx == 0.0 { w } else { (sx * (lx - ax)).max(MIN_SIDE) };
+    let mut nh = if sy == 0.0 { h } else { (sy * (ly - ay)).max(MIN_SIDE) };
+    if keep_aspect {
+        let scale = match (sx == 0.0, sy == 0.0) {
+            (true, _) => nh / h,
+            (_, true) => nw / w,
+            _ => (nw / w).max(nh / h),
+        };
+        nw = (w * scale).max(MIN_SIDE);
+        nh = (h * scale).max(MIN_SIDE);
+    }
+    // The new centre in the item's frame: the fixed point plus half the new size towards the
+    // handle (a side handle keeps the centre line).
+    let (ncx, ncy) = (ax + sx * nw / 2.0, ay + sy * nh / 2.0);
+    let (ncx, ncy) = (if sx == 0.0 { 0.0 } else { ncx }, if sy == 0.0 { 0.0 } else { ncy });
+    let (gx, gy) = (cx + ncx * cos - ncy * sin, cy + ncx * sin + ncy * cos);
+    Placement::new(gx - nw / 2.0, gy - nh / 2.0, nw, nh).rotated(start.rotation)
+}
+
+/// Where a resize handle sits on a placement, in inches on the page.
+fn handle_point(p: &Placement, handle: Handle) -> (f64, f64) {
+    let (w, h) = (p.size.width, p.size.height);
+    let (cx, cy) = (p.x + w / 2.0, p.y + h / 2.0);
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    let (sx, sy) = handle.signs();
+    let (lx, ly) = (sx * w / 2.0, sy * h / 2.0);
+    (cx + lx * cos - ly * sin, cy + lx * sin + ly * cos)
+}
+
+/// The placement after turning an item placed at `start` with the rotate handle, grabbed at the
+/// page point `from` and dragged to `to` (inches): it turns about its centre by the angle the
+/// pointer swept round it.
+pub fn rotated(start: &Placement, from: (f64, f64), to: (f64, f64)) -> Placement {
+    let (cx, cy) = (start.x + start.size.width / 2.0, start.y + start.size.height / 2.0);
+    let a0 = (from.1 - cy).atan2(from.0 - cx);
+    let a1 = (to.1 - cy).atan2(to.0 - cx);
+    start.rotated(start.rotation + (a1 - a0).to_degrees())
+}
+
+/// A drag in progress.
+#[derive(Debug, Clone, PartialEq)]
+enum Gesture {
+    /// Moving an item: the page point (inches) it was at last frame.
+    Move { item: ItemId, last: (f64, f64) },
+    /// Resizing or turning an item by a handle: where it was placed and grabbed at the start.
+    Handle { item: ItemId, handle: Handle, start: Placement, from: (f64, f64) },
 }
 
 /// The editor's state: the page, the selection and the extras turned on.
@@ -98,7 +219,13 @@ pub struct Editor {
     pub points_per_inch: f32,
     /// Items that use an extra (e.g. their background was removed), in the order marked.
     uses: Vec<(ItemId, Extra)>,
-    grab: Option<Grab>,
+    gesture: Option<Gesture>,
+    /// The page as it was when the drag in progress started, to undo it.
+    before_gesture: Option<Page>,
+    /// Pages to go back to, oldest first, at most [`UNDO_LEVELS`].
+    undo: Vec<Page>,
+    /// Pages undone, to go forward to again, the last undone last.
+    redo: Vec<Page>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
 }
@@ -112,7 +239,10 @@ impl Editor {
             extras,
             points_per_inch: 40.0,
             uses: Vec::new(),
-            grab: None,
+            gesture: None,
+            before_gesture: None,
+            undo: Vec::new(),
+            redo: Vec::new(),
             origin: Pos2::ZERO,
         }
     }
@@ -172,6 +302,96 @@ impl Editor {
         let _ = self.page.move_by(item, dx, dy);
     }
 
+    /// Give an item a new placement (an item not on the page is left alone).
+    pub fn place(&mut self, item: ItemId, p: Placement) {
+        if self.page.move_to(item, p.x, p.y).is_ok() {
+            let _ = self.page.resize(item, p.size);
+            let _ = self.page.rotate_to(item, p.rotation);
+        }
+    }
+
+    /// The selected item's handles and where each is drawn, in screen points (as drawn last
+    /// frame). Empty when nothing is selected.
+    pub fn handles(&self) -> Vec<(Handle, Pos2)> {
+        let Some(item) = self.selected.and_then(|id| self.page.get(id)) else {
+            return Vec::new();
+        };
+        let c = self.screen_corners(&item.placement);
+        let mid = |a: Pos2, b: Pos2| a + (b - a) / 2.0;
+        let centre = self.to_screen(centre(&item.placement));
+        let out = (c[1] - centre).normalized() * ROTATE_OFFSET;
+        let mut v = Vec::with_capacity(9);
+        for (i, p) in c.iter().enumerate() {
+            v.push((Handle::Corner(i), *p));
+        }
+        for i in 0..4 {
+            v.push((Handle::Side(i), mid(c[i], c[(i + 1) % 4])));
+        }
+        v.push((Handle::Rotate, c[1] + out));
+        v
+    }
+
+    /// The handle of the selected item under this screen point, if any.
+    pub fn handle_at(&self, screen: Pos2) -> Option<Handle> {
+        let reach = HANDLE_SIDE / 2.0 + 2.0;
+        self.handles()
+            .into_iter()
+            .find(|(h, p)| {
+                let d = screen - *p;
+                match h {
+                    Handle::Rotate => d.length() <= ROTATE_RADIUS + 2.0,
+                    _ => d.x.abs() <= reach && d.y.abs() <= reach,
+                }
+            })
+            .map(|(h, _)| h)
+    }
+
+    /// Whether there is a change to undo.
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    /// Whether there is an undone change to do again.
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// Take back the last move, resize or rotation. Returns false when there is none.
+    pub fn undo(&mut self) -> bool {
+        let Some(page) = self.undo.pop() else { return false };
+        self.redo.push(std::mem::replace(&mut self.page, page));
+        self.after_history();
+        true
+    }
+
+    /// Do again the last change undone. Returns false when there is none.
+    pub fn redo(&mut self) -> bool {
+        let Some(page) = self.redo.pop() else { return false };
+        self.undo.push(std::mem::replace(&mut self.page, page));
+        self.after_history();
+        true
+    }
+
+    /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
+    pub fn remember(&mut self, before: Page) {
+        if before == self.page {
+            return;
+        }
+        self.undo.push(before);
+        if self.undo.len() > UNDO_LEVELS {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    fn after_history(&mut self) {
+        self.gesture = None;
+        self.before_gesture = None;
+        if self.selected.is_some_and(|id| self.page.get(id).is_none()) {
+            self.selected = None;
+        }
+    }
+
     /// The outlines to draw, bottom first: the extras' highlights of items that use an extra that
     /// is on, then the selected item's outline on top of them.
     pub fn outlines(&self) -> Vec<Outline> {
@@ -226,6 +446,7 @@ impl Editor {
         let page_rect = Rect::from_min_size(left_top, page_size);
         painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
 
+        self.handle_keys(ui.ctx());
         self.handle_pointer(&response);
 
         for item in self.page.items() {
@@ -280,15 +501,17 @@ impl Editor {
                 OutlineKind::Selected => {
                     let stroke = Stroke::new(SELECTED_WIDTH, colour(SELECTED_OUTLINE));
                     painter.add(Shape::closed_line(pts.clone(), stroke));
-                    for p in &pts {
-                        let r = Rect::from_center_size(*p, Vec2::splat(HANDLE_SIDE));
+                    let edge = Stroke::new(1.0, colour(SELECTED_OUTLINE));
+                    for (handle, p) in self.handles() {
+                        if handle == Handle::Rotate {
+                            // A circle out from the top-right corner, joined to it by a line.
+                            painter.line_segment([pts[1], p], edge);
+                            painter.circle(p, ROTATE_RADIUS, Color32::WHITE, edge);
+                            continue;
+                        }
+                        let r = Rect::from_center_size(p, Vec2::splat(HANDLE_SIDE));
                         painter.rect_filled(r, CornerRadius::ZERO, Color32::WHITE);
-                        painter.rect_stroke(
-                            r,
-                            CornerRadius::ZERO,
-                            Stroke::new(1.0, colour(SELECTED_OUTLINE)),
-                            egui::StrokeKind::Inside,
-                        );
+                        painter.rect_stroke(r, CornerRadius::ZERO, edge, egui::StrokeKind::Inside);
                     }
                 }
                 OutlineKind::Extra(h) => {
@@ -304,29 +527,82 @@ impl Editor {
         corners(p).map(|c| self.to_screen(c))
     }
 
+    /// Ctrl+Z undoes, Ctrl+Y (or Ctrl+Shift+Z) redoes, as in the original's Edit menu.
+    fn handle_keys(&mut self, ctx: &egui::Context) {
+        let (undo, redo) = ctx.input_mut(|i| {
+            let redo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
+                || i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+            let undo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z);
+            (undo, redo)
+        });
+        if undo {
+            self.undo();
+        }
+        if redo {
+            self.redo();
+        }
+    }
+
+    /// Carry the drag in progress to this screen point.
+    fn drag_to(&mut self, at: Pos2, shift: bool) {
+        let point = self.to_page(at);
+        match self.gesture.clone() {
+            Some(Gesture::Move { item, last }) => {
+                self.move_by(item, point.0 - last.0, point.1 - last.1);
+                self.gesture = Some(Gesture::Move { item, last: point });
+            }
+            // Back where the drag started: the item is as it was.
+            Some(Gesture::Handle { item, start, from, .. }) if point == from => {
+                self.place(item, start);
+            }
+            Some(Gesture::Handle { item, handle: Handle::Rotate, start, from }) => {
+                self.place(item, rotated(&start, from, point));
+            }
+            Some(Gesture::Handle { item, handle, start, from }) => {
+                let Some(kind) = self.page.get(item).map(|it| it.kind.clone()) else { return };
+                let keep = keeps_aspect(&kind, handle, shift);
+                // The handle follows the pointer, wherever on the handle it was grabbed.
+                let at = handle_point(&start, handle);
+                let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
+                self.place(item, resized(&start, handle, to, keep));
+            }
+            None => {}
+        }
+    }
+
     fn handle_pointer(&mut self, response: &egui::Response) {
+        let shift = response.ctx.input(|i| i.modifiers.shift);
         if response.drag_started() {
-            // egui starts a drag only after the pointer has moved a little: grab the item where
-            // the button went down, so the move is not short by that distance.
+            // egui starts a drag only after the pointer has moved a little: grab the item (or
+            // handle) where the button went down, so the change is not short by that distance.
             let pressed = response.ctx.input(|i| i.pointer.press_origin());
             if let Some(at) = pressed.or(response.interact_pointer_pos()) {
                 let grabbed = self.to_page(at);
-                self.click(grabbed);
-                self.grab = self.selected.map(|item| Grab { item, last: grabbed });
+                let on_handle = self.handle_at(at).zip(self.selected);
+                self.gesture = match on_handle {
+                    Some((handle, item)) => {
+                        let start = self.page.get(item).map(|it| it.placement);
+                        start.map(|start| Gesture::Handle { item, handle, start, from: grabbed })
+                    }
+                    None => {
+                        self.click(grabbed);
+                        self.selected.map(|item| Gesture::Move { item, last: grabbed })
+                    }
+                };
+                self.before_gesture = self.gesture.as_ref().map(|_| self.page.clone());
             }
-            if let (Some(grab), Some(at)) = (self.grab, response.interact_pointer_pos()) {
-                let point = self.to_page(at);
-                self.move_by(grab.item, point.0 - grab.last.0, point.1 - grab.last.1);
-                self.grab = Some(Grab { item: grab.item, last: point });
+            if let Some(at) = response.interact_pointer_pos() {
+                self.drag_to(at, shift);
             }
         } else if response.dragged() {
-            if let (Some(grab), Some(at)) = (self.grab, response.interact_pointer_pos()) {
-                let point = self.to_page(at);
-                self.move_by(grab.item, point.0 - grab.last.0, point.1 - grab.last.1);
-                self.grab = Some(Grab { item: grab.item, last: point });
+            if let Some(at) = response.interact_pointer_pos() {
+                self.drag_to(at, shift);
             }
         } else if response.drag_stopped() {
-            self.grab = None;
+            self.gesture = None;
+            if let Some(before) = self.before_gesture.take() {
+                self.remember(before);
+            }
         } else if response.clicked()
             && let Some(at) = response.interact_pointer_pos()
         {
