@@ -35,7 +35,7 @@ archives are ZIP, documents are XML text. Only the extensions are renamed.
 - Embellishments carry real alpha (RGBA PNG). A theme folder can also hold a paper `.jpg` (Crafty Charm has `Crafty Charm Paper 04.jpg`).
 - Shapes are grayscale PNG masks. The template XML has `ApplyShape`, `InvertShape` and `ShapeFile` on every picture frame, so a
   shape is a mask applied to a photo (Hints of Autumn's embellishment folder also holds `photoshape-NNNN.png` files).
-  Which channel means "keep" was not checked. File names run `photoshape-0005.png` to `photoshape-0158.png`, plus names like `photoshape-airplane.png`.
+  White keeps, black is cut away (checked in F5 against the templates' page previews: see `gallery.md`). File names run `photoshape-0005.png` to `photoshape-0158.png`, plus names like `photoshape-airplane.png`.
 - Counts: 13 backgrounds, 47 embellishments, 286 paper scraps, 120 shapes (see `install-layout.md`).
   The trial/full installer ships only a starter set; the retail booster packs are gone (see follow-ups).
 

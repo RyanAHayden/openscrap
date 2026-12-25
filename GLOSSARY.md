@@ -27,3 +27,10 @@ _Said_: the user's install of the original
 _On screen_: Scrapbook MAX! 2 found at …
 _In code_: install::Install, find_install, OPENSCRAP_INSTALL
 _Avoid_: game folder, data dir
+
+**Gallery set**:
+One folder of pictures in a gallery category (Backgrounds, Embellishments, Paper Scraps, Shapes); its name is the folder's name
+_Said_: set, theme
+_On screen_: the folder name, e.g. Crafty Charm
+_In code_: gallery::GallerySet, GalleryCategory, scan_gallery
+_Avoid_: pack, collection, album
