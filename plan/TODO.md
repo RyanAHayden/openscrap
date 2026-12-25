@@ -4,6 +4,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 
 ### Next
 
+- [ ] **F14** Next try at Drive the real app (Wine) for what R13 left open: which action deletes unused files from a project's Resources folder (Save, Duplicate, Page > Add), nested groups (Group on a group needs a click… (R18): Locked member inside a group: find a UI route (locked objects ignore Ctrl+click and marquee); characters above U+00FF with no Windows-1252 code | files: research/project-format.md | after: R18
 ### Follow-ups
 
 - [ ] **F11** (follow-up, normal) Page renderer on vello: load real photos, papers and embellishments from the user's files and install into the page editor (src/editor.rs draws placeholders now), drawn through vello into a texture egui shows, as research/gui-stack.md picks. Check: cargo test --test page_render renders a page with an image item and compares pixels against the source image | files: src/page_render.rs, src/editor.rs, Cargo.toml, Cargo.lock, tests/page_render.rs | after: T15
