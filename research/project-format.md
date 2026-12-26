@@ -285,6 +285,10 @@ R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ..
 the order of the page. Children keep **page coordinates** (not relative to the group). Name counter: `Group1`. A locked object was not
 included (see Locked). Nested groups, ungroup depth and pinned or locked members: see "R18 findings" and "F14 findings".
 
+- F33: `AspectRatio` is 1 until the group is resized or turned. After that it is width / height. openscrap does the same.
+- F33: the group's `<Shadow>` is the page's, with `Enabled="0"`. The group has `GlobalShadowEnabled="1"` and `MaintainAspectRatio="1"`.
+- F33: the name is `GroupN`, the lowest N that no object outside any group has. Names inside the group are kept.
+
 ## Coordinates and units
 
 - **Everything is in page pixels** at the page's resolution (`Resolution`, 200 dpi here): origin **top-left of the page, x right, y down**.

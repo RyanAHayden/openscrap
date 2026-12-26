@@ -51,11 +51,17 @@ fn every_sample_opens_and_its_items_are_on_the_page() {
         let want = ProjectPages::load(&Document::read(&path).unwrap());
         assert_eq!(ed.page.len(), want.pages[0].page.len(), "{name}");
         // Each item the project file holds is on the page, the same and in the same order, and a
-        // click on its centre finds it or an item above it.
+        // click on its centre finds it (or the group it is in) or one above it, unless it is locked.
+        let objects = ed.page.objects();
         for (got, want) in ed.page.items().iter().zip(want.pages[0].page.items()) {
             assert_eq!(got, want, "{name}");
+            let object = ed.page.object_of(got.id).unwrap();
+            if ed.page.is_locked(object) {
+                continue;
+            }
             let hit = ed.hit_test(centre(&got.placement)).expect("an item under the centre");
-            assert!(ed.page.z_index(hit) >= ed.page.z_index(got.id), "{name}");
+            let layer = |id| objects.iter().position(|object| *object == id);
+            assert!(layer(hit) >= layer(object), "{name}");
         }
     }
     // The template sample has an embellishment and text among its items.

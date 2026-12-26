@@ -17,7 +17,8 @@
 //! What is drawn around items is worked out by [`Editor::outlines`], apart from the drawing, so it
 //! can be tested without a GPU:
 //! - the selected item gets the original's selected-object outline ([`SELECTED_OUTLINE`]) and
-//!   corner handles; items selected beside it get the same outline in dashes ([`selection`]);
+//!   corner handles; items selected beside it get the same outline in dashes ([`selection`]). A
+//!   group's is green, and a pinned one's maroon and with no handles ([`groups`]);
 //! - an item that uses an extra (for example its background removed) gets that extra's
 //!   [`Highlight`] (accent outline and badge), and only while the extra is on.
 
@@ -34,6 +35,13 @@ use std::sync::{Arc, Mutex};
 /// The original's default selected-object outline (Preferences > Environment, "Selected"), RGBA.
 /// See `research/ui-colours.md`.
 pub const SELECTED_OUTLINE: [u8; 4] = [152, 176, 192, 255];
+
+/// The original's default outline of a selected group (Preferences > Environment, "Grouped"), RGBA.
+pub const GROUPED_OUTLINE: [u8; 4] = [76, 137, 22, 255];
+
+/// The original's default outline of a selected object that is pinned (Preferences > Environment,
+/// "Pinned"), RGBA.
+pub const PINNED_OUTLINE: [u8; 4] = [130, 57, 71, 255];
 
 /// The original's default stage colour: the area around the page, RGBA.
 pub const STAGE: [u8; 4] = [220, 220, 220, 255];
@@ -53,6 +61,9 @@ pub const HANDLE_FILL: [u8; 4] = [247, 250, 246, 255];
 
 /// Edge of a resize handle's circle, RGBA, as the original draws it.
 pub const HANDLE_EDGE: [u8; 4] = [193, 208, 215, 255];
+
+/// Edge of a resize handle's circle on a group, RGBA: its outline as light as [`HANDLE_EDGE`] is.
+pub const GROUPED_HANDLE_EDGE: [u8; 4] = [148, 184, 115, 255];
 
 /// The pointer the editor shows, as the original does: an arrow off the selected item, the
 /// four-way arrow over it, a two-way arrow over a resize handle or side, and a curved arrow just
@@ -76,6 +87,8 @@ pub struct Outline {
     pub item: ItemId,
     /// What kind of outline it is.
     pub kind: OutlineKind,
+    /// Its colour, RGBA.
+    pub colour: [u8; 4],
     /// The item's four corners in inches on the page: top-left, top-right, bottom-right,
     /// bottom-left of its unturned frame, turned with it.
     pub corners: [(f64, f64); 4],
@@ -84,11 +97,12 @@ pub struct Outline {
 /// Why an outline is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OutlineKind {
-    /// The item is the dominant selected one: the original's selected outline, with handles.
+    /// The item is the dominant selected one: the original's selected outline, with handles unless
+    /// it is pinned.
     Selected,
     /// The item is selected beside the dominant one: the same outline in dashes, no handles.
     AlsoSelected,
-    /// The box round all the selected items, with handles, shown while Shift is held. Its item is
+    /// The box round all the selected items that are not pinned, with handles, shown while Shift is held. Its item is
     /// the dominant one.
     SelectionBox,
     /// The item uses an extra that is on: its accent outline and badge.
@@ -100,6 +114,7 @@ mod align;
 mod arrange;
 mod clipboard;
 mod geometry;
+mod groups;
 mod input;
 mod pages;
 mod render;
@@ -272,9 +287,11 @@ impl Editor {
         self.uses.iter().filter(|(i, _)| *i == item).map(|(_, e)| *e).collect()
     }
 
-    /// The topmost item whose turned frame holds this page point (inches).
+    /// The object of the topmost item whose turned frame holds this page point (inches). A locked
+    /// object lets it through.
     pub fn hit_test(&self, point: (f64, f64)) -> Option<ItemId> {
-        self.page.items().iter().rev().find(|it| contains(&it.placement, point)).map(|it| it.id)
+        let hit = self.page.items().iter().rev().filter(|it| contains(&it.placement, point));
+        hit.filter_map(|it| self.page.object_of(it.id)).find(|id| !self.page.is_locked(*id))
     }
 
     /// Click a page point (inches) with no key held ([`Editor::click_with`]).
@@ -282,14 +299,20 @@ impl Editor {
         self.click_with(point, Modifiers::NONE);
     }
 
-    /// Move an item by this much (inches).
+    /// Move an object by this much (inches).
     pub fn move_by(&mut self, item: ItemId, dx: f64, dy: f64) {
-        // An item not on the page has nothing to move.
+        // An object not on the page has nothing to move.
         let _ = self.page.move_by(item, dx, dy);
     }
 
-    /// Give an item a new placement (an item not on the page is left alone).
+    /// Give an object a new placement (one not on the page is left alone). A group keeps its shape,
+    /// and what is in it goes with it.
     pub fn place(&mut self, item: ItemId, p: Placement) {
+        if self.is_group(item) {
+            let start = self.page.clone();
+            self.page.place_group(&start, item, p);
+            return;
+        }
         if self.page.move_to(item, p.x, p.y).is_ok() {
             let _ = self.page.resize(item, p.size);
             let _ = self.page.rotate_to(item, p.rotation);
@@ -298,7 +321,7 @@ impl Editor {
 
     /// The eight resize handles, on the dominant selected item or on the box round several while
     /// Shift is held, and where each is drawn, in screen points (as drawn last frame). Empty when
-    /// nothing is selected. The rotate zone has no handle drawn.
+    /// nothing is selected or the dominant one is pinned. The rotate zone has no handle drawn.
     pub fn handles(&self) -> Vec<(Handle, Pos2)> {
         let Some(frame) = self.handle_frame() else { return Vec::new() };
         let c = self.screen_corners(&frame);
@@ -325,10 +348,10 @@ impl Editor {
 
     /// The pointer to show at this screen point (as drawn last frame), when no drag is going on.
     pub fn pointer_at(&self, screen: Pos2) -> Pointer {
-        let Some(frame) = self.handle_frame() else { return Pointer::Arrow };
+        let turn = self.handle_frame().map_or(0.0, |frame| frame.rotation);
         match self.handle_at(screen) {
             Some(Handle::Rotate) => Pointer::Rotate,
-            Some(h) => resize_cursor(h, frame.rotation).map_or(Pointer::Arrow, Pointer::Resize),
+            Some(h) => resize_cursor(h, turn).map_or(Pointer::Arrow, Pointer::Resize),
             None if self.moves_from(screen) => Pointer::Move,
             None => Pointer::Arrow,
         }
@@ -345,7 +368,7 @@ impl Editor {
                 resize_cursor(*handle, frame.rotation).map(Pointer::Resize)
             }
             Gesture::Handle { item, handle, .. } => {
-                let rotation = self.page.get(*item)?.placement.rotation;
+                let rotation = self.page.placement(*item)?.rotation;
                 resize_cursor(*handle, rotation).map(Pointer::Resize)
             }
         }
@@ -425,21 +448,30 @@ impl Editor {
                     out.push(Outline {
                         item: item.id,
                         kind: OutlineKind::Extra(h),
+                        colour: h.outline,
                         corners: corners(&item.placement),
                     });
                 }
             }
         }
-        if let Some((item, frame)) = self.selected.zip(self.handle_frame()).filter(|_| self.boxed())
-        {
-            let kind = OutlineKind::SelectionBox;
-            out.push(Outline { item, kind, corners: corners(&frame) });
-            return out;
-        }
-        for item in self.selected_items() {
-            let dominant = Some(item.id) == self.selected;
+        let boxed = self.boxed();
+        for (item, placement) in self.selected_placements() {
+            let (dominant, pinned) = (Some(item) == self.selected, self.page.is_pinned(item));
+            // The box stands for those in it; pinned ones beside it keep their own.
+            if boxed && (dominant || !pinned) {
+                continue;
+            }
             let kind = if dominant { OutlineKind::Selected } else { OutlineKind::AlsoSelected };
-            out.push(Outline { item: item.id, kind, corners: corners(&item.placement) });
+            let colour = match self.is_group(item) {
+                _ if pinned => PINNED_OUTLINE,
+                true => GROUPED_OUTLINE,
+                false => SELECTED_OUTLINE,
+            };
+            out.push(Outline { item, kind, colour, corners: corners(&placement) });
+        }
+        if boxed && let Some((item, frame)) = self.selected.zip(self.handle_frame()) {
+            let (kind, colour) = (OutlineKind::SelectionBox, SELECTED_OUTLINE);
+            out.push(Outline { item, kind, colour, corners: corners(&frame) });
         }
         out
     }
@@ -560,15 +592,15 @@ impl Editor {
             let pts: Vec<Pos2> = outline.corners.iter().map(|c| self.to_screen(*c)).collect();
             match outline.kind {
                 OutlineKind::Selected | OutlineKind::AlsoSelected | OutlineKind::SelectionBox => {
-                    let stroke = Stroke::new(SELECTED_WIDTH, colour(SELECTED_OUTLINE));
+                    let stroke = Stroke::new(SELECTED_WIDTH, colour(outline.colour));
                     // An upright item's outline and handles go on pixel centres, so the
                     // one-pixel line is crisp, as the original's is; a turned one keeps its
                     // straight, smoothed edges.
                     let upright = outline.kind == OutlineKind::SelectionBox
                         || self
                             .page
-                            .get(outline.item)
-                            .is_some_and(|it| it.placement.rotation.rem_euclid(90.0) == 0.0);
+                            .placement(outline.item)
+                            .is_some_and(|p| p.rotation.rem_euclid(90.0) == 0.0);
                     let snap = |p: Pos2| {
                         if upright {
                             pos2(
@@ -586,13 +618,15 @@ impl Editor {
                         continue;
                     }
                     painter.add(Shape::closed_line(line, stroke));
-                    let edge = Stroke::new(1.0, colour(HANDLE_EDGE));
+                    let grouped = outline.colour == GROUPED_OUTLINE;
+                    let edge = if grouped { GROUPED_HANDLE_EDGE } else { HANDLE_EDGE };
+                    let edge = Stroke::new(1.0, colour(edge));
                     for (_, p) in self.handles() {
                         painter.circle(snap(p), HANDLE_RADIUS, colour(HANDLE_FILL), edge);
                     }
                 }
                 OutlineKind::Extra(h) => {
-                    let stroke = Stroke::new(f32::from(h.outline_width), colour(h.outline));
+                    let stroke = Stroke::new(f32::from(h.outline_width), colour(outline.colour));
                     painter.add(Shape::closed_line(pts.clone(), stroke));
                     draw_badge(&painter, pts[1], h);
                 }

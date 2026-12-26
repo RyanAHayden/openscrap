@@ -9,7 +9,7 @@ use egui::{Modifiers, Pos2};
 use super::{
     Editor, Handle, bounds, contains, distance, handle_under, resizes_with_shift_only, touches,
 };
-use crate::model::{Item, ItemId, Placement};
+use crate::model::{ItemId, Placement};
 
 /// The items selected beside the dominant one, in the order they were selected.
 #[derive(Debug, Clone, Default)]
@@ -25,11 +25,19 @@ impl Editor {
     pub fn selection(&self) -> Vec<ItemId> {
         let others = if self.others.beside == self.selected { &self.others.ids[..] } else { &[] };
         let all = others.iter().copied().chain(self.selected);
-        all.filter(|id| self.page.get(*id).is_some()).collect()
+        all.filter(|id| self.page.object_of(*id) == Some(*id)).collect()
     }
 
-    /// Select these items and no others. The last one is the dominant one.
-    pub fn select(&mut self, mut items: Vec<ItemId>) {
+    /// Select these items and no others, each with the group it is in. The last one is the dominant
+    /// one.
+    pub fn select(&mut self, items: Vec<ItemId>) {
+        let objects: Vec<_> = items.iter().filter_map(|id| self.page.object_of(*id)).collect();
+        let mut items = Vec::new();
+        for (at, id) in objects.iter().enumerate() {
+            if !objects[at + 1..].contains(id) {
+                items.push(*id);
+            }
+        }
         self.selected = items.pop();
         self.others = Others { ids: items, beside: self.selected };
     }
@@ -39,31 +47,45 @@ impl Editor {
         self.selection().len() > 1
     }
 
-    /// The selected items, in the order they were selected.
-    pub(super) fn selected_items(&self) -> impl DoubleEndedIterator<Item = &Item> {
-        self.selection().into_iter().filter_map(|id| self.page.get(id))
+    /// The selected items and where they are, in the order they were selected.
+    pub fn selected_placements(&self) -> Vec<(ItemId, Placement)> {
+        let selection = self.selection().into_iter();
+        selection.filter_map(|id| Some((id, self.page.placement(id)?))).collect()
     }
 
-    /// The upright box round all the selected items, when there are several.
+    /// The upright box round all the selected items that are not pinned, when there are several.
     pub fn selection_box(&self) -> Option<Placement> {
-        if !self.several() {
+        let unpinned = self.unpinned();
+        if unpinned.len() < 2 {
             return None;
         }
-        let each = self.selected_items().map(|item| bounds(&item.placement));
-        let [from, to] = each.reduce(|[a, b], [c, d]| {
+        let each = unpinned.iter().filter_map(|id| self.page.placement(*id));
+        let [from, to] = each.map(|p| bounds(&p)).reduce(|[a, b], [c, d]| {
             [(a.0.min(c.0), a.1.min(c.1)), (b.0.max(d.0), b.1.max(d.1))]
         })?;
         Some(Placement::new(from.0, from.1, to.0 - from.0, to.1 - from.1))
     }
 
+    /// The topmost selected item whose turned frame holds this page point (inches), a group by its
+    /// box. A click there acts on it, also where another item covers it; not on a locked one.
+    fn own_at(&self, point: (f64, f64)) -> Option<ItemId> {
+        let selection = self.selection();
+        let own = |id: &ItemId| {
+            selection.contains(id)
+                && !self.page.is_locked(*id)
+                && self.page.placement(*id).is_some_and(|p| contains(&p, point))
+        };
+        self.page.objects().into_iter().rev().find(own)
+    }
+
     /// Click a page point (inches) with these keys held:
     /// - with none, the item there is selected alone. One that is selected already becomes the
     ///   dominant one and the others stay selected, also where another item covers it. The empty
-    ///   page deselects.
+    ///   page deselects, and a locked item is no more than the page.
     /// - with Shift, the item there is added.
     /// - with Ctrl, the item there is added, or taken out when it is selected.
     ///
-    /// Returns whether a drag from there moves the selection.
+    /// Returns whether a drag from there moves the selection: not from a pinned item.
     pub fn click_with(&mut self, point: (f64, f64), held: Modifiers) -> bool {
         let hit = self.hit_test(point);
         let mut selection = self.selection();
@@ -79,13 +101,9 @@ impl Editor {
                 self.select(selection);
                 return false;
             }
-            return hit.is_some() || self.selection_box().is_some_and(|all| contains(&all, point));
+            return self.moves_with_shift_from(point);
         }
-        let own = self.page.items().iter().rev();
-        let own = own
-            .filter(|item| selection.contains(&item.id))
-            .find(|item| contains(&item.placement, point))
-            .map(|item| item.id);
+        let own = self.own_at(point);
         if let Some(id) = own {
             selection.retain(|other| *other != id);
             selection.push(id);
@@ -93,24 +111,33 @@ impl Editor {
         } else {
             self.select(hit.into_iter().collect());
         }
-        self.selected.is_some()
+        self.selected.is_some_and(|id| !self.page.is_pinned(id))
     }
 
-    /// Select the items a rectangle dragged between these page points (inches) touches. The one
-    /// nearest to where the drag ended is the dominant one.
+    /// Select the items a rectangle dragged between these page points (inches) touches, and the
+    /// groups it touches an item of, but no locked ones. The one nearest to where the drag ended is the dominant one.
     pub fn select_touching(&mut self, from: (f64, f64), to: (f64, f64)) {
-        let items = self.page.items().iter();
-        let mut touched: Vec<_> = items
-            .filter(|item| touches(&item.placement, from, to))
-            .map(|item| (item.id, distance(&item.placement, to)))
-            .collect();
+        let touched = |id: &ItemId| {
+            let mut items = self.page.items_of(*id).into_iter();
+            let touched = items
+                .any(|id| self.page.get(id).is_some_and(|item| touches(&item.placement, from, to)));
+            touched && !self.page.is_locked(*id)
+        };
+        let far = |id: ItemId| Some((id, distance(&self.page.placement(id)?, to)));
+        let mut touched: Vec<_> =
+            self.page.objects().into_iter().filter(touched).filter_map(far).collect();
         touched.sort_by(|a, b| b.1.total_cmp(&a.1));
         self.select(touched.into_iter().map(|(id, _)| id).collect());
     }
 
-    /// Select every item. The top one is the dominant one.
+    /// Select every item that is not locked. The top one is the dominant one.
     pub fn select_all(&mut self) {
-        self.select(self.page.ids());
+        self.select(self.unlocked());
+    }
+
+    /// The items and groups that are not locked, bottom first.
+    fn unlocked(&self) -> Vec<ItemId> {
+        self.page.objects().into_iter().filter(|id| !self.page.is_locked(*id)).collect()
     }
 
     /// Select nothing.
@@ -119,43 +146,49 @@ impl Editor {
     }
 
     /// Select the items that are not selected, and only those. The bottom one is the dominant
-    /// one.
+    /// one. This is the one way to select locked items, as in the original.
     pub fn select_inverse(&mut self) {
         let selection = self.selection();
-        let ids = self.page.ids().into_iter().rev();
+        let ids = self.page.objects().into_iter().rev();
         self.select(ids.filter(|id| !selection.contains(id)).collect());
     }
 
-    /// Select only the item just below the dominant one. Below the bottom one comes the top one,
-    /// which is also the first when nothing is selected.
+    /// Select only the item just below the dominant one, past locked ones. Below the bottom one
+    /// comes the top one, which is also the first when nothing is selected.
     pub fn select_below(&mut self) {
-        let ids = self.page.ids();
-        let at = self.selected.and_then(|id| self.page.z_index(id)).filter(|at| *at > 0);
-        let next = at.map_or(ids.last(), |at| ids.get(at - 1));
-        self.select(next.copied().into_iter().collect());
+        let mut ids = self.page.objects();
+        ids.reverse();
+        self.select_after(ids);
     }
 
-    /// Select only the item just above the dominant one. Above the top one comes the bottom one,
-    /// which is also the first when nothing is selected.
+    /// Select only the item just above the dominant one, past locked ones. Above the top one comes
+    /// the bottom one, which is also the first when nothing is selected.
     pub fn select_above(&mut self) {
-        let ids = self.page.ids();
-        let at = self.selected.and_then(|id| self.page.z_index(id));
-        let next = at.and_then(|at| ids.get(at + 1)).or(ids.first());
-        self.select(next.copied().into_iter().collect());
+        self.select_after(self.page.objects());
+    }
+
+    /// Select only the first item after the dominant one in this order, or from its start.
+    fn select_after(&mut self, ids: Vec<ItemId>) {
+        let next = ids.iter().position(|id| Some(*id) == self.selected).map_or(0, |at| at + 1);
+        let round = ids[next..].iter().chain(&ids[..next]);
+        let next = round.copied().find(|id| !self.page.is_locked(*id));
+        self.select(next.into_iter().collect());
     }
 
     /// Whether the outline of several selected items is one box round them all: while Shift is
     /// held, and until a drag that began on the box ends.
     pub(super) fn boxed(&self) -> bool {
-        self.several() && (self.shift || self.drags_box())
+        (self.shift || self.drags_box()) && self.selection_box().is_some()
     }
 
-    /// What the handles are on: the box round the selection, or the dominant item.
+    /// What the handles are on: the box round the selection, or the dominant item unless it is
+    /// pinned.
     pub(super) fn handle_frame(&self) -> Option<Placement> {
         if self.boxed() {
             return self.selection_box();
         }
-        self.selected.and_then(|id| self.page.get(id)).map(|item| item.placement)
+        let dominant = self.selected.filter(|id| !self.page.is_pinned(*id));
+        dominant.and_then(|id| self.page.placement(id))
     }
 
     /// Whether the selection's handles do nothing now: only Shift resizes several items, ribbon
@@ -181,13 +214,18 @@ impl Editor {
     /// Whether a drag from this screen point moves the selection.
     pub(super) fn moves_from(&self, screen: Pos2) -> bool {
         let point = self.to_page(screen);
-        let on_item = self.selected_items().any(|item| contains(&item.placement, point));
-        if !self.shift {
-            return on_item || self.on_idle_handle(screen);
+        if self.shift {
+            return self.moves_with_shift_from(point);
         }
-        // Shift adds an item that is not selected yet, and moves from anywhere else in the box.
+        let own = self.own_at(point);
+        own.is_some_and(|id| !self.page.is_pinned(id)) || self.on_idle_handle(screen)
+    }
+
+    /// Whether a drag from this page point with Shift held moves the selection: Shift adds an item
+    /// that is not selected yet, and moves from anywhere else in the box.
+    fn moves_with_shift_from(&self, point: (f64, f64)) -> bool {
         match self.hit_test(point) {
-            Some(hit) => self.selection().contains(&hit),
+            Some(hit) => self.selection().contains(&hit) && !self.page.is_pinned(hit),
             None => self.selection_box().is_some_and(|all| contains(&all, point)),
         }
     }

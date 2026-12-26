@@ -3,6 +3,7 @@
 //! Pure data, no GUI. A [`Page`] has a size, a background paper and a stack of
 //! items (photos, papers, embellishments, text). Each item is one layer: the
 //! stack's order is the z-order, the first item at the bottom and the last on top.
+//! Items can be put in groups, and pinned or locked ([`Page::objects`]).
 //!
 //! Lengths are in inches, as the original sizes its pages (12 x 12, 8.5 x 11).
 //! Positions are the item's top-left corner, measured from the page's top-left
@@ -10,7 +11,12 @@
 //! against the original's save files (it saves pixels at the page's dpi, origin
 //! top-left, and corner points that turn clockwise): `research/page-geometry.md`.
 
+use std::collections::BTreeSet;
 use std::fmt;
+
+mod groups;
+
+pub use groups::Group;
 
 /// A page's or item's width and height, in inches.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,6 +52,26 @@ impl Placement {
     pub fn rotated(mut self, degrees: f64) -> Self {
         self.rotation = normalise_degrees(degrees);
         self
+    }
+
+    /// Its middle, in inches.
+    pub fn centre(&self) -> (f64, f64) {
+        (self.x + self.size.width / 2.0, self.y + self.size.height / 2.0)
+    }
+
+    /// Its four corners in inches, turned with it: top-left, top-right, bottom-right, bottom-left
+    /// of the unturned frame.
+    pub fn corners(&self) -> [(f64, f64); 4] {
+        let (w, h) = (self.size.width, self.size.height);
+        let (cx, cy) = self.centre();
+        let (sin, cos) = self.rotation.to_radians().sin_cos();
+        let turn = |dx: f64, dy: f64| (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+        [
+            turn(-w / 2.0, -h / 2.0),
+            turn(w / 2.0, -h / 2.0),
+            turn(w / 2.0, h / 2.0),
+            turn(-w / 2.0, h / 2.0),
+        ]
     }
 
     /// The placement the original saves as four corner points, in page pixels
@@ -461,16 +487,24 @@ pub struct Page {
     /// The style every shadow marked Global shares. Change it with [`Page::set_shadow`].
     pub global_shadow: ShadowStyle,
     items: Vec<Item>,
+    /// Each after the groups inside it.
+    groups: Vec<Group>,
+    /// The objects that are pinned, and those that are locked.
+    pinned: BTreeSet<ItemId>,
+    locked: BTreeSet<ItemId>,
     next_id: u64,
 }
 
 impl PartialEq for Page {
-    /// Whether they show the same. The ids their next items get do not count.
+    /// Whether they show the same, in the same groups, pinned and locked alike. The ids their next items get do not count.
     fn eq(&self, other: &Page) -> bool {
         self.size == other.size
             && self.background == other.background
             && self.global_shadow == other.global_shadow
             && self.items == other.items
+            && self.groups == other.groups
+            && self.pinned == other.pinned
+            && self.locked == other.locked
     }
 }
 
@@ -482,6 +516,9 @@ impl Page {
             background: Paper::Solid(Rgba::WHITE),
             global_shadow: ShadowStyle::default(),
             items: Vec::new(),
+            groups: Vec::new(),
+            pinned: BTreeSet::new(),
+            locked: BTreeSet::new(),
             next_id: 1,
         }
     }
@@ -549,10 +586,12 @@ impl Page {
         self.next_id = self.next_id.max(other.next_id);
     }
 
-    /// Takes the item off the page and gives it back.
+    /// Takes the item off the page, and out of its group, and gives it back.
     pub fn remove(&mut self, id: ItemId) -> Result<Item, ModelError> {
         let at = self.index(id)?;
-        Ok(self.items.remove(at))
+        let item = self.items.remove(at);
+        self.forget(id);
+        Ok(item)
     }
 
     /// Puts the item at this layer (0 is the bottom; past the top means the top).
@@ -600,8 +639,11 @@ impl Page {
         Ok(())
     }
 
-    /// Shifts the item by (dx, dy).
+    /// Shifts the item, or the group with all in it, by (dx, dy).
     pub fn move_by(&mut self, id: ItemId, dx: f64, dy: f64) -> Result<(), ModelError> {
+        if self.group(id).is_some() {
+            return self.move_group_by(id, dx, dy);
+        }
         let p = &mut self.item_mut(id)?.placement;
         p.x += dx;
         p.y += dy;

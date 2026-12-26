@@ -81,18 +81,27 @@ pub static SEND_TO_BACK: Command =
         .icon(icons::send_to_back)
         .on_editor(Editor::send_to_back, Editor::can_send_backward);
 
-pub static GROUP: Command =
-    Command::new("Group", "Group the selected objects").key(CTRL, Key::G).icon(icons::group);
-pub static UNGROUP: Command =
-    Command::new("Ungroup", "Ungroup the selected objects").key(CTRL_SHIFT, Key::G);
-pub static LOCK: Command =
-    Command::new("Lock", "Lock the selected object(s)").key(CTRL, Key::L).icon(icons::lock);
-pub static UNLOCK_ALL: Command =
-    Command::new("Unlock All", "Unlock all objects on the page").key(CTRL_SHIFT, Key::L);
-pub static PIN: Command =
-    Command::new("Pin", "Pin all selected objects").key(CTRL, Key::P).icon(icons::pin);
-pub static UNPIN: Command =
-    Command::new("Unpin", "Unpin the selected object(s)").key(CTRL_SHIFT, Key::P);
+pub static GROUP: Command = Command::new("Group", "Group the selected objects")
+    .key(CTRL, Key::G)
+    .icon(icons::group)
+    .on_editor(Editor::group, Editor::can_group);
+pub static UNGROUP: Command = Command::new("Ungroup", "Ungroup the selected objects")
+    .key(CTRL_SHIFT, Key::G)
+    .on_editor(Editor::ungroup, Editor::can_ungroup);
+pub static LOCK: Command = Command::new("Lock", "Lock the selected object(s)")
+    .key(CTRL, Key::L)
+    .icon(icons::lock)
+    .on_editor(Editor::lock, any_selected);
+pub static UNLOCK_ALL: Command = Command::new("Unlock All", "Unlock all objects on the page")
+    .key(CTRL_SHIFT, Key::L)
+    .on_editor(Editor::unlock_all, |_| true);
+pub static PIN: Command = Command::new("Pin", "Pin all selected objects")
+    .key(CTRL, Key::P)
+    .icon(icons::pin)
+    .on_editor(Editor::pin, Editor::can_pin);
+pub static UNPIN: Command = Command::new("Unpin", "Unpin the selected object(s)")
+    .key(CTRL_SHIFT, Key::P)
+    .on_editor(Editor::unpin, Editor::can_unpin);
 pub static PREFERENCES: Command =
     Command::new("Preferences...", "Customize the design environment");
 

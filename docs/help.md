@@ -52,6 +52,12 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The arrow keys move the selected items a tiny step. Hold Shift for a bigger step.
 - Edit > Arrange puts an item over or under the others.
 - Hold Shift while you drag an item to keep the move straight.
+- Edit > Group (Ctrl+G) joins the selected items into one group. A group moves, resizes and turns as one.
+- Edit > Ungroup (Ctrl+Shift+G) takes a selected group apart. Its items are selected afterwards.
+- Edit > Lock (Ctrl+L) locks the selected items. A click goes through a locked item to what is under it.
+- Edit > Unlock All (Ctrl+Shift+L) unlocks every locked item.
+- Edit > Pin (Ctrl+P) pins the selected items. A pinned item can be selected but not moved, resized or turned.
+- Edit > Unpin (Ctrl+Shift+P) unpins the selected items.
 
 ## Saving your scrapbook
 

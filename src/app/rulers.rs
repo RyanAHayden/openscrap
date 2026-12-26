@@ -50,10 +50,11 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
     let stage = editor.stage();
     let corner = stage.min - vec2(WIDTH, WIDTH);
     let pointer = ui.ctx().pointer_latest_pos().filter(|at| stage.contains(*at));
-    let items = editor.selection().into_iter().filter_map(|id| editor.page.get(id));
-    let selected: Vec<Rect> = items
-        .map(|item| {
-            let [from, to] = bounds(&item.placement);
+    let selected: Vec<Rect> = editor
+        .selected_placements()
+        .iter()
+        .map(|(_, placement)| {
+            let [from, to] = bounds(placement);
             Rect::from_min_max(editor.to_screen(from), editor.to_screen(to))
         })
         .collect();

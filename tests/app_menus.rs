@@ -306,6 +306,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
     let mut built = vec!["New", "Open...", "Save", "Save As...", "Exit"];
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
+    built.push("Unlock All");
     built.extend(["To Page", "Caption", "Ribbon Text", "Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
@@ -319,7 +320,8 @@ fn a_greyed_item_does_nothing_and_leaves_the_menu_open() {
     let app = blank();
     let mut h = harness(&app);
     open_menu(&mut h, "Edit");
-    assert!(rows(&h).iter().all(|r| r.2 == matches!(r.0.as_str(), "Select" | "Arrange")));
+    let lit = |name: &str| ["Select", "Arrange", "Unlock All"].iter().any(|n| name.starts_with(n));
+    assert!(rows(&h).iter().all(|r| r.2 == lit(r.0.as_str())));
     h.get_by_role_and_label(Role::MenuItem, "Undo").click();
     h.run();
     assert_eq!(rows(&h).len(), 15, "still open");

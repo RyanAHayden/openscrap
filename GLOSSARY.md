@@ -265,3 +265,24 @@ _Said_: welcome screen, start screen
 _On screen_: What would you like to do?
 _In code_: app::welcome
 _Avoid_: splash, launcher
+
+**Group**:
+Several objects joined into one: they are selected, moved, sized, turned and layered together until ungrouped
+_Said_: group, grouped objects
+_On screen_: Group, Ungroup (Edit menu); a green outline
+_In code_: model::Group, Page::group_objects, Page::objects, Editor::group
+_Avoid_: cluster, set
+
+**Locked object**:
+An object that clicks go through, so it cannot be selected by mistake; Unlock All frees it
+_Said_: locked
+_On screen_: Lock, Unlock All (Edit menu)
+_In code_: Page::is_locked, Editor::lock
+_Avoid_: frozen, disabled
+
+**Pinned object**:
+An object that can be selected but not moved, sized or turned
+_Said_: pinned
+_On screen_: Pin, Unpin (Edit menu); a maroon outline
+_In code_: Page::is_pinned, Editor::pin
+_Avoid_: fixed, anchored

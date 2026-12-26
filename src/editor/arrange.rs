@@ -4,6 +4,7 @@
 use egui::{Event, Key, Modifiers};
 
 use super::Editor;
+use crate::model::ItemId;
 use crate::project_model::DEFAULT_DPI;
 
 /// How far an arrow key moves the selected items, in page pixels, and how far with Shift held.
@@ -12,30 +13,20 @@ pub const ARROW_STEPS: (f64, f64) = (1.0, 10.0);
 impl Editor {
     /// Bring the selected items above all the others. They keep their order.
     pub fn bring_to_front(&mut self) {
-        self.arrange(|editor| {
-            for id in editor.selected_bottom_first() {
-                let _ = editor.page.bring_to_front(id);
-            }
-        });
+        self.arrange(|order, selected| order.sort_by_key(|id| selected.contains(id)));
     }
 
     /// Put the selected items below all the others. They keep their order.
     pub fn send_to_back(&mut self) {
-        self.arrange(|editor| {
-            for id in editor.selected_bottom_first().into_iter().rev() {
-                let _ = editor.page.send_to_back(id);
-            }
-        });
+        self.arrange(|order, selected| order.sort_by_key(|id| !selected.contains(id)));
     }
 
     /// Bring each selected item above the one over it, unless that is selected too.
     pub fn bring_forward(&mut self) {
-        self.arrange(|editor| {
-            let selected = editor.selected_bottom_first();
-            for id in selected.iter().rev() {
-                let above = editor.page.z_index(*id).and_then(|z| editor.page.items().get(z + 1));
-                if above.is_some_and(|above| !selected.contains(&above.id)) {
-                    let _ = editor.page.bring_forward(*id);
+        self.arrange(|order, selected| {
+            for at in (1..order.len()).rev() {
+                if selected.contains(&order[at - 1]) && !selected.contains(&order[at]) {
+                    order.swap(at - 1, at);
                 }
             }
         });
@@ -43,13 +34,10 @@ impl Editor {
 
     /// Put each selected item below the one under it, unless that is selected too.
     pub fn send_backward(&mut self) {
-        self.arrange(|editor| {
-            let selected = editor.selected_bottom_first();
-            for id in &selected {
-                let z = editor.page.z_index(*id).and_then(|z| z.checked_sub(1));
-                let below = z.and_then(|z| editor.page.items().get(z));
-                if below.is_some_and(|below| !selected.contains(&below.id)) {
-                    let _ = editor.page.send_backward(*id);
+        self.arrange(|order, selected| {
+            for at in 1..order.len() {
+                if selected.contains(&order[at]) && !selected.contains(&order[at - 1]) {
+                    order.swap(at - 1, at);
                 }
             }
         });
@@ -57,26 +45,29 @@ impl Editor {
 
     /// Whether a selected item has one that is not selected above it.
     pub fn can_bring_forward(&self) -> bool {
-        let (selected, ids) = (self.selected_bottom_first(), self.page.ids());
+        let (selected, ids) = (self.selected_bottom_first(), self.page.objects());
         !ids.ends_with(&selected)
     }
 
     /// Whether a selected item has one that is not selected below it.
     pub fn can_send_backward(&self) -> bool {
-        let (selected, ids) = (self.selected_bottom_first(), self.page.ids());
+        let (selected, ids) = (self.selected_bottom_first(), self.page.objects());
         !ids.starts_with(&selected)
     }
 
-    /// Do this to the page's layers, as one change to undo.
-    fn arrange(&mut self, change: impl FnOnce(&mut Editor)) {
+    /// Do this to the order of the page's items and groups, given the selected ones, as one change
+    /// to undo. A group moves as one.
+    fn arrange(&mut self, change: impl FnOnce(&mut Vec<ItemId>, &[ItemId])) {
         self.end_drag();
         let before = self.page.clone();
-        change(self);
+        let mut order = self.page.objects();
+        change(&mut order, &self.selection());
+        self.page.stack_objects(&order);
         self.remember(before);
     }
 
     /// Move the selected items for each press of an arrow key: a page pixel, or ten with Shift
-    /// held. Each press is a change to undo.
+    /// held. Pinned ones stay. Each press is a change to undo.
     pub(super) fn handle_arrow_keys(&mut self, ctx: &egui::Context) {
         if self.selection().is_empty() {
             return;
@@ -104,7 +95,7 @@ impl Editor {
         for (dx, dy) in steps {
             self.end_drag();
             let before = self.page.clone();
-            for id in self.selection() {
+            for id in self.unpinned() {
                 self.move_by(id, dx / dpi, dy / dpi);
             }
             self.remember(before);

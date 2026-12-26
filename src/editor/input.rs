@@ -118,26 +118,24 @@ impl Editor {
                     resized_together(&frame, &starts, handle, to)
                 };
                 for (item, placement) in items.into_iter().zip(placed) {
-                    self.place(item, placement);
-                    self.fit_letters(item, false);
+                    self.drag_place(item, placement, false);
                 }
             }
             // Back where the drag started: the item is as it was.
             Some(Gesture::Handle { item, start, from, .. }) if point == from => {
-                self.place(item, start);
-                self.fit_letters(item, true);
+                self.drag_place(item, start, true);
             }
             Some(Gesture::Handle { item, handle: Handle::Rotate, start, from }) => {
-                self.place(item, rotated(&start, from, point));
+                self.drag_place(item, rotated(&start, from, point), true);
             }
             Some(Gesture::Handle { item, handle, start, from }) => {
-                let Some(kind) = self.page.get(item).map(|it| it.kind.clone()) else { return };
-                let keep = keeps_aspect(&kind, handle, shift);
+                // A group keeps its shape by any handle.
+                let kind = self.page.get(item).map(|item| &item.kind);
+                let keep = kind.is_none_or(|kind| keeps_aspect(kind, handle, shift));
                 // The handle follows the pointer, wherever on the handle it was grabbed.
                 let at = handle_point(&start, handle);
                 let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
-                self.place(item, resized(&start, handle, to, keep));
-                self.fit_letters(item, true);
+                self.drag_place(item, resized(&start, handle, to, keep), true);
             }
             None => {}
         }
@@ -146,7 +144,7 @@ impl Editor {
     /// Give a text's letters the size that goes with its box in a resize: they grow and shrink
     /// with ribbon text, and when resized with others (not `alone`) with journal text too. A
     /// caption's letters fill its box anyway.
-    fn fit_letters(&mut self, item: ItemId, alone: bool) {
+    pub(super) fn fit_letters(&mut self, item: ItemId, alone: bool) {
         let before = self.before_gesture.as_ref().and_then(|page| page.get(item));
         let Some((before, now)) = before.zip(self.page.get(item)) else { return };
         let ItemKind::Text(text) = &before.kind else { return };
@@ -173,12 +171,13 @@ impl Editor {
         let from = self.to_page(at);
         if let Some((handle, item)) = self.handle_at(at).zip(self.selected) {
             if !self.several() {
-                let start = self.page.get(item)?.placement;
+                let start = self.page.placement(item)?;
                 return Some(Gesture::Handle { item, handle, start, from });
             }
-            let starts = self.selected_items().map(|item| item.placement).collect();
+            let items = self.unpinned();
+            let starts = items.iter().filter_map(|id| self.page.placement(*id)).collect();
             return Some(Gesture::Together {
-                items: self.selection(),
+                items,
                 starts,
                 handle,
                 frame: self.handle_frame()?,
@@ -187,7 +186,7 @@ impl Editor {
             });
         }
         if self.click_at(at, held) {
-            let items = self.selection();
+            let items = self.unpinned();
             let snapping = self.snapping(&items);
             return Some(Gesture::Move { items, last: from, line: None, snapping });
         }

@@ -57,7 +57,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 ### Edit
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
 - [x] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del) [openscrap F32: built; rules in "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
-- [x] Select > [openscrap F31: all five built. All, Inverse and Tab grey on an empty page; the original's greying was not checked. Locked objects are not skipped yet: the page model has no lock.]
+- [x] Select > [openscrap F31: all five built. All, Inverse and Tab grey on an empty page; the original's greying was not checked. Locked objects: All and Tab skip them, Inverse takes them, as in the original (F33).]
   - [x] All (Ctrl+A)
   - [x] Deselect (Ctrl+Shift+A)
   - [x] Inverse
@@ -68,11 +68,11 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
   - [x] Bring Forward (Ctrl+Up)
   - [x] Send Backward (Ctrl+Down)
   - [x] Send to Back (Ctrl+Shift+Down)
-- [ ] Group (Ctrl+G), Ungroup (Ctrl+Shift+G). A group cannot be resized or have properties edited.
-- [ ] Lock (Ctrl+L): locked objects cannot be selected; the help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
-- [ ] Unlock All (Ctrl+Shift+L)
-- [ ] Pin (Ctrl+P): cannot move/resize/rotate, still selectable for properties.
-- [ ] Unpin (Ctrl+Shift+P)
+- [x] Group (Ctrl+G), Ungroup (Ctrl+Shift+G) [openscrap F33: built; rules in "Groups, locks and pins" below]. The help says a group cannot be resized. The original resizes and turns it, and so does openscrap.
+- [x] Lock (Ctrl+L) [openscrap F33: built; rules in "Groups, locks and pins" below]. A click goes through a locked object. The help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
+- [x] Unlock All (Ctrl+Shift+L) [openscrap F33: built; rules in "Groups, locks and pins" below]
+- [x] Pin (Ctrl+P) [openscrap F33: built; rules in "Groups, locks and pins" below]. A pinned object cannot move, resize or turn. It can still be selected.
+- [x] Unpin (Ctrl+Shift+P) [openscrap F33: built; rules in "Groups, locks and pins" below]
 - [ ] Preferences... (see section 5) [seen R8]
 
 ### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box) [openscrap F35: built; rules in research/align.md]
@@ -461,7 +461,7 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - Shift+click adds. On an object already selected it changes nothing (only tried on the dominant one). Shift+click or Ctrl+click on the empty page changes nothing.
 - Ctrl+click adds, or takes out a selected object. Taking out the dominant one makes the one selected before it dominant.
 - Plain click on a selected object keeps the selection and makes it dominant.
-- Plain click on the empty page deselects. Plain click on a locked object acts as the empty page.
+- Plain click on the empty page deselects. Plain click on a locked object goes through it to what is under it (F33; it was first read as acting like the empty page).
 - A click or drag inside a selected object acts on it, even where another object covers it. So an object reached with Tab can be dragged.
 - Shift+drag or Ctrl+drag that starts on an unselected object only adds it; nothing moves. Ctrl+drag on a selected one only takes it out.
 - Rectangle: thin grey (128,128,128) line. Nothing is outlined during the drag.
@@ -484,7 +484,7 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
 - The Edit menu names the step ("Redo object move"). [not built in openscrap]
 - Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
-- Not built in openscrap: skipping locked objects, and the maroon outline of pinned ones (no lock or pin in the page model yet).
+- Skipping locked objects and the maroon outline of pinned ones are built in openscrap now (F33).
 
 ### Cut, Copy, Paste, Delete, Arrange and the arrow keys [seen F32]
 
@@ -522,8 +522,49 @@ Measured on the original 2.0.7 under Wine, by saving after each step and reading
 - The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap]
 - openscrap F32: built as above. Differences:
   - The clipboard is the app's own. Only one short line goes on the system's clipboard.
-  - Pinned objects still move, as the page model has no pin yet (F33).
+  - Pinned objects do not move now (F33; see "Groups, locks and pins" below).
   - New and Open empty the clipboard, so nothing can be pasted into another scrapbook yet (F67).
+
+### Groups, locks and pins [seen F33]
+
+Measured on the original 2.0.7 under Wine, at 34% zoom, on a page of eight empty frames. Each step was saved and the file read, with screenshots. Most facts come from one or two tries.
+
+Groups
+- Group is lit with two or more selected objects. Ungroup is lit when a group is selected.
+- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [not built in openscrap]
+- A new group goes to the layer of its lowest object, whichever object is dominant. Members keep their order. The group is selected.
+- Its box is upright and goes round the members' boxes. A turned group inside counts by its own box, not only by its pictures. When the group is turned, its box keeps the turn.
+- Name: GroupN, using the lowest N that no object outside a group has. With Group2 holding Group1, the next group is Group1 again.
+- Paste follows the same rule. A pasted Group2 that held Group1 became Group1, and the next paste was Group3. Names inside a group are kept.
+- Outline: green (76,137,22) with eight handles. When the group is not dominant, the outline is dashed green. The handle edges are a lighter green (about 148,184,115).
+- A group can be resized and turned. The help says it cannot. The original does both: every corner and side scales the whole group, with or without Shift, and the shape stays the same. The opposite corner stays. A side keeps the same corner that the Shift box keeps. Turning is about the box's centre, and the members turn with it.
+- A click on a member selects the group. A click between the members, inside the box, hits the bare page. Once the group is selected, the whole box is its own: a click and drag there moves it, even over another object.
+- A rectangle select takes a group only when the rectangle touches a member, not just the box.
+- Ungroup takes apart only the outer group. The members are selected, with the lowest one dominant. Other selected objects stay selected. A dominant object that was not a group stays dominant.
+- Undo of Group selects the members, with the same dominant one. Undo of Ungroup selects the group.
+- Arrange moves a group as one. Other objects step over a whole group.
+- Group clears the pins and locks of its members (known from R18 and F14).
+- Object > Properties is lit for a group. What it opens was not checked.
+- In the file: see `research/project-format.md`, "Group (Type 30)".
+
+Locks
+- Lock drops the selection. Undo selects the object again.
+- A click goes through a locked object to what is under it.
+- Inverse selects locked objects too. Then they show the normal outline, and the arrow keys move them. A press on one deselects it.
+- Unlock All is always lit. It keeps the selection. It is an Undo step even when nothing is locked. openscrap makes no step in that case.
+
+Pins
+- Pin is lit when a selected object is not pinned. Unpin is lit when one is. Both are lit when the selection mixes them.
+- A pinned object is maroon (130,57,71), as any pinned object is. A pinned group is the same. Dominant, it is solid with no handles; otherwise it is dashed.
+- With other objects selected, the others move, turn and resize. The pinned one stays.
+- A drag that starts on a pinned object moves nothing. The pinned object still becomes dominant.
+- The Shift box goes round the unpinned objects only, and needs two of them. Pinned ones beside keep their dashed outline. A dominant pinned one has no dashed outline.
+- With one pinned and one unpinned object selected, the unpinned one's handles do not resize. A drag there moves it.
+
+Align
+- Distribute passes over pinned objects, as if they were not there. The second of four frames went to 1051, not 834.
+- To Page leaves pinned objects where they are.
+- Make Same Size on a group keeps its top-left corner (from the older F35 sample).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
