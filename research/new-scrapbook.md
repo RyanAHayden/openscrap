@@ -34,6 +34,20 @@ Screenshots and scripts are in git-ignored `context/screenshots/f39`. The Wine c
   - Buttons: Yes, No.
   - No goes back to the window.
 
+## Rename and Delete (F69)
+
+Measured on Scrapbook MAX! 2.0.7 under Wine, on 2026-12-26.
+
+- Right-click on a theme selects it and shows Rename (bold) and Delete. Both are there for Blank Scrapbook too.
+- Rename:
+  - Edits the name in place, under the picture, with all of it selected.
+  - Enter takes it. Escape leaves it.
+  - A character a file cannot have becomes `_` in the file's name. "Autumn/2" gave `Autumn_2.sm2t`.
+  - The list showed "Autumn/2" until the window was opened again, then "Autumn_2".
+  - A taken name opens "Duplicate Name": "A template named 'Crafty Charm' already exists, please try another name", with OK.
+- Delete opens "Confirm Delete": 'Send template "Hints Of Autumn" to the Recycle Bin?', with OK and Cancel.
+- The original lets you rename and delete Blank Scrapbook. Its Delete question was seen and cancelled, so the delete itself was not seen.
+
 ## What OK writes
 
 OK writes the project folder at once. The folder holds:
@@ -65,9 +79,14 @@ After that, the original shows the "Register Scrapbook MAX!" box.
 - No advert line.
 - No "Get More Themes >". It leads to the vendor's site.
 - No registration box.
-- Rename and Delete on a theme are not built.
-  - They would change the user's install.
-  - A follow-up is filed.
+- Rename and Delete on a theme (F69), with these differences:
+  - Blank Scrapbook is refused with a Notice: "Blank Scrapbook cannot be renamed or deleted: new scrapbooks with one empty page start from it."
+  - The list shows the file's real name at once.
+  - The taken-name box is titled Notice.
+  - An empty name leaves the theme as it was.
+  - A click elsewhere takes the typed name.
+  - The trash is the system's Trash (Recycle Bin on Windows).
+  - A read-only install gives a Notice with the reason, for both, and nothing changes.
 - Double-click on a theme makes the scrapbook.
 - The scrapbook goes in openscrap's scrapbooks folder.
 - It is written to a hidden folder first, then renamed in place.

@@ -280,13 +280,19 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh
             app.new.find();
             app.save.keep(Dialog::New(themes));
         }
-        Some(Answer::Theme(change)) => change_theme(app, themes, change),
+        Some(Answer::Theme(change)) => {
+            // A menu that is opening is by the theme's place, which the new name can change.
+            Popup::close_all(ctx);
+            change_theme(app, themes, change);
+        }
         None => app.save.keep(Dialog::New(themes)),
     }
 }
 
 /// Do this to the picked theme's file, in the user's install.
 fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
+    let picked = themes.picked;
+    let elsewhere = matches!(change, Change::To(at, _) if at != picked);
     if let Change::To(at, _) = change {
         themes.picked = at;
     }
@@ -308,6 +314,7 @@ fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
         Change::To(_, name) => {
             let name = template::file_name(&name);
             if name.is_empty() || name == old {
+                themes.picked = picked;
                 return app.save.keep(Dialog::New(themes));
             }
             let taken =
@@ -320,7 +327,12 @@ fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
                 template::rename_theme(&file, &name)
             };
             match done {
-                Ok(file) => app.save.keep(Dialog::New(listed_again(app, &themes, Some(&file)))),
+                Ok(file) => {
+                    // A click on another theme that ended the typing picks that one.
+                    let clicked = themes.themes[picked].file.clone();
+                    let picked = if elsewhere { clicked } else { Some(file) };
+                    app.save.keep(Dialog::New(listed_again(app, &themes, picked.as_deref())));
+                }
                 Err(why) => {
                     let text = if why.kind() == std::io::ErrorKind::AlreadyExists {
                         format!(
@@ -512,6 +524,10 @@ pub(super) fn window(
     if !live {
         return None;
     }
+    // A new name is taken first: what was clicked to end the typing would lose it.
+    if matches!(picked, Some(Answer::Theme(Change::To(..)))) {
+        return picked;
+    }
     // Enter on a focused button is that button's.
     button.or(picked).or(escape.then_some(Answer::Cancel)).or(enter.then_some(Answer::Ok))
 }
@@ -521,7 +537,7 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
     let all = ui.available_rect_before_wrap();
     let foot = if found { 0.0 } else { HINT };
     let (above, below) = all.split_top_bottom_at_y(all.bottom() - foot);
-    let mut answer = None;
+    let (mut answer, mut named) = (None, None);
     ui.scope_builder(UiBuilder::new().max_rect(above), |ui| {
         let Themes { themes, picked, follow, renaming, .. } = themes;
         let mut naming = renaming.take();
@@ -558,7 +574,7 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
                 match name_field(ui, place, &mut now) {
                     Named::Typing => *renaming = Some(now),
                     Named::Done => {
-                        answer = Some(Answer::Theme(Change::To(now.at, now.name)));
+                        named = Some(Answer::Theme(Change::To(now.at, now.name)));
                     }
                     Named::GivenUp => {}
                 }
@@ -571,7 +587,7 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
             answer = Some(Answer::Find);
         }
     }
-    answer
+    named.or(answer)
 }
 
 /// A theme's right-click menu.

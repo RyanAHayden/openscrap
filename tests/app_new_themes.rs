@@ -7,6 +7,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -126,6 +127,15 @@ fn listed(h: &Harness<'_>) -> Vec<String> {
     options.map(|one| one.accesskit_node().label().unwrap_or_default().to_string()).collect()
 }
 
+fn picked(h: &Harness<'_>) -> Option<String> {
+    let mut options = h.query_all_by_role(Role::ListBoxOption);
+    let one = options.find(|one| {
+        let node = one.accesskit_node();
+        node.is_selected() == Some(true) || node.toggled() == Some(Toggled::True)
+    })?;
+    one.accesskit_node().label().map(|label| label.to_string())
+}
+
 fn shows(h: &Harness<'_>, text: &str) -> bool {
     h.query_by_label_contains(text).is_some()
 }
@@ -165,6 +175,32 @@ fn escape_and_an_empty_name_leave_the_theme_and_a_click_elsewhere_renames_it() {
     h.get_by_role_and_label(Role::ListBoxOption, "Sea").click();
     h.run();
     assert_eq!(listed(&h), ["Blank Scrapbook", "garden", "Sea"]);
+    assert_eq!(picked(&h).as_deref(), Some("Sea"), "the theme clicked is picked");
+}
+
+#[test]
+fn what_is_clicked_to_end_the_typing_loses_no_name_and_changes_no_other_theme() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = window(&app);
+    // OK takes the name first.
+    menu(&mut h, "Garden", "Rename");
+    typed(&mut h, "Zoo");
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    h.run();
+    assert!(folder.theme("Zoo").exists());
+    if app.borrow().editor.file().is_some() {
+        h.key_press_modifiers(Modifiers::COMMAND, Key::N);
+        h.run();
+    }
+    // The list is in another order after it: the menu of the one clicked does not end up on another.
+    menu(&mut h, "Zoo", "Rename");
+    typed(&mut h, "Garden");
+    h.get_by_role_and_label(Role::ListBoxOption, "Sea").click_secondary();
+    h.run();
+    assert_eq!(listed(&h), ["Blank Scrapbook", "Garden", "Sea"]);
+    menu(&mut h, "Sea", "Delete");
+    assert!(shows(&h, "Send template \"Sea\" to the"));
 }
 
 #[test]

@@ -10,6 +10,8 @@ openscrap opens on the welcome screen. It asks what you want to do: make a new s
 
 To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
 
+Right-click a theme to rename or delete it. Both change its file in your copy of Scrapbook MAX! 2; Delete puts the file in the trash, and Blank Scrapbook cannot be renamed or deleted.
+
 Add text to a page from the Object menu or the toolbar, then drag it where you want it.
 
 openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
