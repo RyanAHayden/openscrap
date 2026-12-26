@@ -35,3 +35,6 @@ jobs:
         run: cargo test --workspace
         env:
           OPENSCRAP_REQUIRE_GPU: "1"
+          # One test at a time: tests that open and close Vulkan side by side now and then crash
+          # Ubuntu's Vulkan loader (SIGSEGV in libvulkan.so.1).
+          RUST_TEST_THREADS: "1"
