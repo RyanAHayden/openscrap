@@ -46,6 +46,8 @@ pub struct App {
     pub open: open::Open,
     /// The projects opened and saved last.
     pub recent: recent::Recent,
+    /// Whether the page renderer could not start, so pictures are drawn as plain stand-ins.
+    pub no_pictures: bool,
 }
 
 impl App {
@@ -60,6 +62,7 @@ impl App {
             save: save::Save::default(),
             open: open::Open::default(),
             recent: recent::Recent::default(),
+            no_pictures: false,
         }
     }
 
@@ -150,6 +153,7 @@ pub fn run(mut app: App) -> Result<(), String> {
                 }
                 None => eprintln!("no GPU renderer: pictures are not shown"),
             }
+            app.no_pictures = !app.editor.on_gpu();
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
     })

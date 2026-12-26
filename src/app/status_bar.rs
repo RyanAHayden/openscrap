@@ -18,6 +18,8 @@ use crate::editor::{Editor, bounds};
 pub const HEIGHT: f32 = 23.0;
 /// What it says while no command is under the pointer.
 pub const IDLE: &str = "Press F1 for Help";
+/// What it says then when this machine's graphics cannot run the page renderer.
+pub const NO_PICTURES: &str = "Pictures cannot be drawn with this computer's graphics";
 
 const FACE: Color32 = Color32::from_gray(245);
 const EDGE: Color32 = Color32::from_gray(174);
@@ -86,7 +88,7 @@ pub(super) fn show(app: &App, ui: &mut Ui, bar: Rect) -> Option<&'static Command
 
     // Last, so the zoom list's rows are explained too.
     let help = ui.ctx().data_mut(|data| data.remove_temp::<&'static str>(explained()));
-    let help = help.unwrap_or(IDLE);
+    let help = help.unwrap_or(if app.no_pictures { NO_PICTURES } else { IDLE });
     let room = Rect::from_min_max(bar.min, pos2(zoom.left(), bar.bottom()));
     say(ui, room, "help", help);
     let at = pos2(bar.left() + 3.0, bar.center().y);

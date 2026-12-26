@@ -4,6 +4,24 @@ use vello::peniko::Color;
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
+/// An error when a device with these limits is too small for vello's shaders, naming what is
+/// missing. OpenGL devices are: egui asks for no storage buffers and no compute shaders there.
+fn check_limits(limits: &wgpu::Limits) -> Result<(), String> {
+    // What vello's shaders use. It does not check this itself: it panics.
+    let needs = [
+        ("storage buffers in a shader", limits.max_storage_buffers_per_shader_stage, 8),
+        ("storage textures in a shader", limits.max_storage_textures_per_shader_stage, 1),
+        ("compute threads in a group", limits.max_compute_invocations_per_workgroup, 256),
+        ("compute threads in a row", limits.max_compute_workgroup_size_x, 256),
+    ];
+    match needs.into_iter().find(|(_, has, needed)| has < needed) {
+        Some((what, has, needed)) => {
+            Err(format!("the graphics device allows {has} {what}, and drawing needs {needed}"))
+        }
+        None => Ok(()),
+    }
+}
+
 /// A GPU device with a vello renderer on it.
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -18,8 +36,10 @@ impl std::fmt::Debug for Gpu {
 }
 
 impl Gpu {
-    /// A vello renderer on this device (the editor passes egui's, so both share it).
+    /// A vello renderer on this device (the editor passes egui's, so both share it). An error
+    /// when the device is too small for vello, as one with only OpenGL is.
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
+        check_limits(&device.limits())?;
         let options =
             RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
         let renderer = Renderer::new(&device, options).map_err(|e| e.to_string())?;
