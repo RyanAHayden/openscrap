@@ -7,7 +7,7 @@ use super::zoom::Look;
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
 use crate::project::Document;
-use crate::project_model::ProjectPages;
+use crate::project_model::{CopiedItem, DEFAULT_DPI, LoadedPage, ProjectPages};
 
 /// A project file open in the editor: its pages, the folder it is kept in, and which page is shown.
 #[derive(Debug, Clone)]
@@ -39,11 +39,14 @@ pub(super) struct PageState {
 /// The items an Undo or Redo put back: those of the items the change was made to (`made_to`, in
 /// that order) that are not the same on the page it replaced (moved, resized, turned or changed)
 /// or that the replaced page lacks. When there is none of them, the first such item of the
-/// restored page.
+/// restored page. When only the layers' order changed, the items the change was made to.
 fn restored_items(restored: &Page, replaced: &Page, made_to: &[ItemId]) -> Vec<ItemId> {
     let items = restored.items().iter();
     let changed: Vec<ItemId> =
         items.filter(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id).collect();
+    if changed.is_empty() && restored.len() == replaced.len() && restored.ids() != replaced.ids() {
+        return made_to.to_vec();
+    }
     let made_to: Vec<ItemId> = made_to.iter().copied().filter(|id| changed.contains(id)).collect();
     if made_to.is_empty() { changed.into_iter().take(1).collect() } else { made_to }
 }
@@ -117,13 +120,43 @@ impl Editor {
     /// Put this page in place of page `index` of the project (the shown page, or one kept while
     /// another is shown) and give back the page that was there. Undo and Redo use it to change a
     /// page without showing it. On a lone page, every index is the page shown.
-    pub(super) fn swap_page(&mut self, index: usize, page: Page) -> Page {
-        match self.project.as_mut() {
+    pub(super) fn swap_page(&mut self, index: usize, mut page: Page) -> Page {
+        let there = match self.project.as_mut() {
             Some(open) if index != open.current && index < open.pages.pages.len() => {
-                std::mem::replace(&mut open.pages.pages[index].page, page)
+                &mut open.pages.pages[index].page
             }
-            _ => std::mem::replace(&mut self.page, page),
+            _ => &mut self.page,
+        };
+        page.keep_ids_of(there);
+        std::mem::replace(there, page)
+    }
+
+    /// The project's page that is shown, with its edits in it; `None` on a lone page.
+    fn shown_loaded_page(&mut self) -> Option<&mut LoadedPage> {
+        let open = self.project.as_mut()?;
+        let shown = open.pages.pages.get_mut(open.current)?;
+        shown.page = self.page.clone();
+        Some(shown)
+    }
+
+    /// A copy of an item of the page shown, with what its project file says of it.
+    pub(super) fn copy_item(&mut self, id: ItemId) -> Option<CopiedItem> {
+        let folder = self.folder().map(Path::to_path_buf);
+        match self.shown_loaded_page() {
+            Some(shown) => shown.copy_item(id, folder.as_deref()),
+            None => self.page.get(id).map(CopiedItem::new),
         }
+    }
+
+    /// Put a copied item on top of the page shown, this many page pixels right and down of where
+    /// it was.
+    pub(super) fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
+        let Some(shown) = self.shown_loaded_page() else {
+            return copied.paste_on(&mut self.page, DEFAULT_DPI, shift);
+        };
+        let id = shown.paste_item(copied, shift);
+        self.page = shown.page.clone();
+        id
     }
 
     /// An Undo or Redo put `restored` in place of `replaced` on page `index`, taking back or

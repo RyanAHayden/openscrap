@@ -56,18 +56,18 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 
 ### Edit
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
-- [ ] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del)
+- [x] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del) [openscrap F32: built; rules in "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
 - [x] Select > [openscrap F31: all five built. All, Inverse and Tab grey on an empty page; the original's greying was not checked. Locked objects are not skipped yet: the page model has no lock.]
   - [x] All (Ctrl+A)
   - [x] Deselect (Ctrl+Shift+A)
   - [x] Inverse
   - [x] Next Object Below (Tab)
   - [x] Next Object Above (Shift+Tab)
-- [ ] Arrange >
-  - [ ] Bring to Front (Ctrl+Shift+Up)
-  - [ ] Bring Forward (Ctrl+Up)
-  - [ ] Send Backward (Ctrl+Down)
-  - [ ] Send to Back (Ctrl+Shift+Down)
+- [x] Arrange > [openscrap F32: built; rules in "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
+  - [x] Bring to Front (Ctrl+Shift+Up)
+  - [x] Bring Forward (Ctrl+Up)
+  - [x] Send Backward (Ctrl+Down)
+  - [x] Send to Back (Ctrl+Shift+Down)
 - [ ] Group (Ctrl+G), Ungroup (Ctrl+Shift+G). A group cannot be resized or have properties edited.
 - [ ] Lock (Ctrl+L): locked objects cannot be selected; the help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
 - [ ] Unlock All (Ctrl+Shift+L)
@@ -145,7 +145,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [x] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S) [openscrap F29: three buttons with these tooltips and our icons; each is greyed until its command is built]
 - [x] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To. [openscrap F29: the button and F7 open the list; F7 also with the Standard toolbar hidden; the list's items are greyed]
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y) [openscrap F29: both work from their buttons]
-- [x] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow) [openscrap F29: four buttons with these tooltips; greyed until built]
+- [x] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow) [openscrap F29: four buttons with these tooltips; F32 made them work]
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Common toolbar, left to right [seen R8]
@@ -339,8 +339,8 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 
 - [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
 - [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"]
-- [ ] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31: the Tab and Shift+Tab part is built; the arrow keys were not part of F31]
-- [ ] Del deletes the selection.
+- [x] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31 built Tab and Shift+Tab; F32 the arrow keys]
+- [x] Del deletes the selection. [openscrap F32: built; see "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
 - [ ] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below]
 - [x] Rotate handle (curved arrow) on a corner circle. [help; seen T21: there is no knob, see "Selection handles" below]
 - [ ] Objects snap to the page edge; a modifier suppresses it (key not identified). [help]
@@ -483,6 +483,44 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - The Edit menu names the step ("Redo object move"). [not built in openscrap]
 - Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
 - Not built in openscrap: skipping locked objects, and the maroon outline of pinned ones (no lock or pin in the page model yet).
+
+### Cut, Copy, Paste, Delete, Arrange and the arrow keys [seen F32]
+
+Measured on the original 2.0.7 under Wine, by saving after each step and reading the file. Most facts come from one or two tries.
+
+- Paste puts the copies on top. They keep the layer order of the copied objects, whatever order they were selected in. Paste selects them. The copy of the dominant object is dominant.
+- Where the copies land:
+  - On the page they were copied or cut from: 10 page pixels right and down of the copied object.
+  - Paste again there: the same spot, not further on.
+  - On any other page: the same pixel position, no shift.
+  - Positions and sizes are page pixels. On a page of half the resolution, the object is twice as big in inches.
+- Name: kept when no object on that page has it. So Cut then Paste keeps it, and so does pasting on another page. Otherwise the kind's default name, with the lowest free number. Example: "PhotoA" gives "Photo1". With Photo1 and Photo3 on the page, it gives "Photo2".
+- Pinned stays pinned on the copy.
+- Shadow set to Global and on: the copy takes the shadow settings of the page it is pasted on. Set to Global but off: it keeps its own settings, still off. [seen with a photo, a caption and a paper scrap]
+- Undo of a paste takes the copies off the page.
+- Cut and Delete leave nothing selected. Undo brings the objects back at their layers and selects them.
+- Pinned objects can be cut, copied and deleted.
+- Greyed:
+  - Cut, Copy and Delete with nothing selected.
+  - Paste with nothing copied yet.
+  - Bring to Front and Bring Forward with nothing selected, or when the selected objects are already on top.
+  - Send Backward and Send to Back likewise, at the bottom.
+- Several selected:
+  - Bring to Front and Send to Back keep their order among themselves.
+  - Bring Forward and Send Backward move each object by one layer. An object moves past one that is not selected.
+  - An object already at the end stays. The others still move.
+  - A locked object counts as a layer.
+  - A command that changes nothing is no Undo step.
+- Arrow keys move the selection 1 page pixel. With Shift, 10 page pixels.
+- Ctrl or Alt with an arrow key: nothing happens.
+- Every key press is one Undo step.
+- Pinned objects do not move.
+- The system clipboard gets text. It is an XML element IR_CB_SBMAX_OBJECTS, with SourcePageName, SourceProjectName and DominantObjectName. Then each <Object>, as in the project file. A picture adds a <MediaFiles ImageFile ShapeFile EraserFile/> element. Pasting into a text box gives that text.
+- User's Guide: Paste from the right-click menu puts the object where you right-clicked. [help]
+- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap]
+- openscrap F32: built as above. Differences:
+  - The clipboard is the app's own. Only one short line goes on the system's clipboard.
+  - Pinned objects still move, as the page model has no pin yet (F33).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 

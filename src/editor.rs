@@ -96,6 +96,8 @@ pub enum OutlineKind {
 }
 
 mod add;
+mod arrange;
+mod clipboard;
 mod geometry;
 mod input;
 mod pages;
@@ -105,6 +107,9 @@ mod selection;
 mod zoom;
 
 pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
+pub use arrange::ARROW_STEPS;
+use clipboard::Clipboard;
+pub use clipboard::PASTE_SHIFT;
 use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
@@ -170,6 +175,10 @@ pub struct Editor {
     undo: Vec<Step>,
     /// Changes undone, to do again, the last undone last.
     redo: Vec<Step>,
+    /// What was last cut or copied.
+    clipboard: Option<Clipboard>,
+    /// Whether that was since the last frame: the system's clipboard is not told yet.
+    just_copied: bool,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
@@ -202,6 +211,8 @@ impl Editor {
             before_gesture: None,
             undo: Vec::new(),
             redo: Vec::new(),
+            clipboard: None,
+            just_copied: false,
             origin: Pos2::ZERO,
             project: None,
             images: Images::new(),
@@ -369,10 +380,14 @@ impl Editor {
 
     /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
     pub fn remember(&mut self, before: Page) {
+        self.remember_change_to(before, self.selection());
+    }
+
+    /// The same for a change to these items: Undo selects them again.
+    fn remember_change_to(&mut self, before: Page, selection: Vec<ItemId>) {
         if before == self.page {
             return;
         }
-        let selection = self.selection();
         self.undo.push(Step { index: self.page_index(), page: before, selection });
         if self.undo.len() > UNDO_LEVELS {
             self.undo.remove(0);
@@ -439,6 +454,7 @@ impl Editor {
         let response = ui.allocate_rect(room, Sense::click_and_drag());
 
         self.handle_keys(ui.ctx());
+        self.tell_system_clipboard(ui.ctx());
         self.handle_wheel(&response);
         self.lay_out(ui, room);
         let painter = ui.painter_at(self.stage);

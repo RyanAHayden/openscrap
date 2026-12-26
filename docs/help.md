@@ -37,6 +37,13 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Drag just outside a corner, or just outside a side's middle handle, to turn the item. The pointer is a curved arrow there.
 - Hold Shift while you drag a handle to switch between keeping the item's proportions and not.
 - Edit > Undo (Ctrl+Z) takes back the last change, and Edit > Redo (Ctrl+Y) puts it back.
+- Cut (Ctrl+X) takes the selected items off the page and keeps them for Paste.
+- Copy (Ctrl+C) keeps a copy of the selected items for Paste.
+- Paste (Ctrl+V) puts the copied items on the page, on top. It also works on another page.
+- Delete (Del) removes the selected items.
+- The arrow keys move the selected items a tiny step. Hold Shift for a bigger step.
+- Edit > Arrange puts an item over or under the others.
+- Hold Shift while you drag an item to keep the move straight.
 
 ## Pages
 

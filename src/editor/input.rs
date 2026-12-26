@@ -1,4 +1,4 @@
-//! The editor's input: keys (Undo, Redo, page switching) and the pointer (select, move, resize,
+//! The editor's input: keys (the commands' shortcuts and the arrow keys) and the pointer (select, move, resize,
 //! turn).
 
 use egui::{FocusDirection, Key, Modifiers, Pos2};
@@ -71,6 +71,7 @@ impl Editor {
         // A text field being typed in keeps its own keys (and its own undo).
         if !ctx.text_edit_focused() {
             run_editor_shortcuts(self, ctx);
+            self.handle_arrow_keys(ctx);
         }
     }
 

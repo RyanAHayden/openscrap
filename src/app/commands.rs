@@ -154,7 +154,14 @@ impl Command {
         ctx.input_mut(|input| {
             let before = input.events.len();
             input.events.retain(|event| {
-                let Event::Key { key, pressed: true, modifiers, .. } = event else { return true };
+                // egui gives Ctrl+C, Ctrl+X and Ctrl+V as what they ask for, not as keys.
+                let (key, modifiers) = match event {
+                    Event::Key { key, pressed: true, modifiers, .. } => (key, modifiers),
+                    Event::Copy => (&Key::C, &Modifiers::COMMAND),
+                    Event::Cut => (&Key::X, &Modifiers::COMMAND),
+                    Event::Paste(_) | Event::PasteImage(_) => (&Key::V, &Modifiers::COMMAND),
+                    _ => return true,
+                };
                 // Exactly these modifiers: Ctrl+Alt+4 is not Ctrl+4, nor Ctrl+Shift+P Ctrl+P.
                 !keys.iter().flatten().any(|shortcut| {
                     shortcut.logical_key == *key && modifiers.matches_exact(shortcut.modifiers)

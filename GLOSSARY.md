@@ -181,3 +181,10 @@ _Said_: the last one selected
 _On screen_: the object with the solid outline and the handles
 _In code_: Editor::selected, Editor::selection
 _Avoid_: primary, active object
+
+**Clipboard**:
+What was last cut or copied: the objects with all their properties, ready to be pasted on any page
+_Said_: clipboard
+_On screen_: Cut, Copy and Paste in the Edit menu
+_In code_: Editor::copy, Editor::paste, CopiedItem
+_Avoid_: buffer, pasteboard
