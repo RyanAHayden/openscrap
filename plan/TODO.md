@@ -40,6 +40,7 @@ Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the orig
 ### Follow-ups
 
 - [ ] **F59** (follow-up, low) Publish To > Slideshow: page time, background, auto-start, loop, size and music as the original's window, written as one self-running HTML file in place of the original's Windows .exe, since that would not run here; say so in the window. Fields, order and defaults: research/ui-inventory.md section 5. Check: tests/app_publish_slideshow.rs writes one and finds every page, the timing and the music inside it. | files: src/publish/slideshow.rs, src/publish.rs, src/app/publish_slideshow.rs, src/app/file.rs, tests/app_publish_slideshow.rs | after: F58 | ui: yes
+- [ ] **F62** (follow-up, low) Customize window (Toolbars, Commands, Keyboard, Options tabs) and Add or Remove Buttons at the end of each toolbar: show or hide buttons, make toolbars, change shortcuts, Reset; kept in the settings file. Fields, order and defaults: research/ui-inventory.md section 3. Check: tests/app_customize.rs hides a button, changes a shortcut, restarts, finds both kept, then resets. | files: src/app/customize.rs, src/app/toolbars.rs, src/app.rs, tests/app_customize.rs | after: F35, F49 | ui: yes
 ### Parked
 
 - [ ] **R14** (follow-up, later) Needs a pack from the user: list a real .smb gallery pack (none on this machine; R10 searched). Also save a project with a shape, a non-ASCII caption, two pages, and wait for an autosave file | files: research/file-formats.md
