@@ -77,6 +77,23 @@ impl Images {
         }
     }
 
+    /// The project moved from the folder `old` to `new`, its pictures copied along: look there
+    /// first, and no longer in the old one.
+    pub fn move_project(&mut self, old: Option<&Path>, new: &Path) {
+        let mut roots = vec![new.join("Resources"), new.to_path_buf()];
+        let gone = old.map(|old| [old.join("Resources"), old.to_path_buf()]);
+        let left = |root: &PathBuf| !gone.as_ref().is_some_and(|gone| gone.contains(root));
+        for root in self.roots.drain(..).filter(left) {
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+        self.roots = roots;
+        self.cache.retain(|_, found| found.is_some());
+        self.masks.retain(|_, found| found.is_some());
+        self.generation += 1;
+    }
+
     /// A number that changes whenever a folder is added, so pictures found may differ: a page
     /// drawn at another generation should be drawn again.
     pub fn generation(&self) -> u64 {

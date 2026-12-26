@@ -1,0 +1,460 @@
+//! Save, Save As, and the question New, Open and Exit ask first when something is not saved.
+//!
+//! What the original does, and where this differs, is in `research/saving.md`.
+
+use std::path::{Path, PathBuf};
+
+use egui::{
+    Align, Align2, Button, Color32, CornerRadius, Event, FontId, Frame, Id, Key, Layout, Margin,
+    Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
+};
+
+use super::App;
+use crate::editor::Editor;
+
+mod files;
+
+/// The name of a scrapbook that was never saved, as the original's New offers it.
+const FIRST_NAME: &str = "My Scrapbook";
+
+/// What a scrapbook's name cannot hold: it names a folder and a file, on Windows too.
+const NOT_IN_NAMES: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+
+/// What goes on once the scrapbook is saved, or need not be.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Next {
+    /// Start a new scrapbook.
+    New,
+    /// Open this project file.
+    Open(PathBuf),
+    /// Close the app.
+    Exit,
+}
+
+/// The box that is open over the app.
+#[derive(Debug, Clone, PartialEq)]
+enum Dialog {
+    /// "Save changes to <name>.sbm?"
+    Changes,
+    /// The new scrapbook's name, for Save As.
+    Name(String),
+    /// Whether to replace the scrapbook that has this name.
+    Overwrite(String),
+    /// The project file to open.
+    File(String),
+    /// Something to know. Then the box it came from is back.
+    Notice(String, Option<Box<Dialog>>),
+}
+
+/// Where scrapbooks are saved, and what is asked about saving.
+#[derive(Debug, Clone)]
+pub struct Save {
+    /// The folder Save As makes each scrapbook's own folder in; `None` when the user has no home.
+    pub folder: Option<PathBuf>,
+    dialog: Option<Dialog>,
+    /// Whether the box was not shown yet: the key that opened it is not meant for it.
+    fresh: bool,
+    /// What waits for the save.
+    next: Option<Next>,
+    /// The app is to close, and nothing more is asked.
+    closing: bool,
+    /// The window is not told yet.
+    tell_window: bool,
+}
+
+impl Default for Save {
+    fn default() -> Save {
+        Save {
+            folder: scrapbooks_folder(),
+            dialog: None,
+            fresh: false,
+            next: None,
+            closing: false,
+            tell_window: false,
+        }
+    }
+}
+
+impl Save {
+    fn show(&mut self, dialog: Dialog) {
+        self.dialog = Some(dialog);
+        self.fresh = true;
+    }
+}
+
+/// The user's scrapbooks folder: `openscrap/Projects` in their documents.
+fn scrapbooks_folder() -> Option<PathBuf> {
+    let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let home = set("HOME").or_else(|| set("USERPROFILE"))?;
+    let config = set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
+    let dirs = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
+    Some(documents_folder(&home, &dirs).join(crate::NAME).join("Projects"))
+}
+
+/// The documents folder in this home. `user_dirs` is the text of the desktop's `user-dirs.dirs`,
+/// which can name another one.
+pub fn documents_folder(home: &Path, user_dirs: &str) -> PathBuf {
+    let named = user_dirs.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("XDG_DOCUMENTS_DIR=")?.trim_matches('"');
+        match value.strip_prefix("$HOME") {
+            Some(rest) => Some(home.join(rest.trim_start_matches('/'))),
+            None => Some(PathBuf::from(value)).filter(|path| path.is_absolute()),
+        }
+    });
+    named.unwrap_or_else(|| home.join("Documents"))
+}
+
+/// The open scrapbook's name; `None` when it was never saved.
+fn name(editor: &Editor) -> Option<String> {
+    editor.file()?.file_stem().map(|name| name.to_string_lossy().into_owned())
+}
+
+/// Save the scrapbook to its project file. One that has none yet is asked a name.
+pub fn save(app: &mut App) {
+    app.editor.end_drag();
+    let Some(file) = app.editor.file().map(Path::to_path_buf) else { return save_as(app) };
+    match files::save(&app.editor, &file) {
+        Ok(()) => saved(app, &file),
+        Err(why) => failed(app, &why, None),
+    }
+}
+
+/// Ask for the name to save the scrapbook under.
+pub fn save_as(app: &mut App) {
+    app.editor.end_drag();
+    let name = name(&app.editor);
+    let offered = name.map_or(FIRST_NAME.to_string(), |name| format!("Copy of {name}"));
+    app.save.show(Dialog::Name(offered));
+}
+
+/// Ask which project file to open.
+pub fn open(app: &mut App) {
+    app.save.show(Dialog::File(String::new()));
+}
+
+/// Go on with this, once the person said what to do with unsaved changes, if there are any.
+pub fn ask(app: &mut App, next: Next) {
+    app.editor.end_drag();
+    if app.editor.changed() {
+        app.save.next = Some(next);
+        app.save.show(Dialog::Changes);
+    } else {
+        go(app, next);
+    }
+}
+
+fn go(app: &mut App, next: Next) {
+    match next {
+        Next::New => {
+            let blank = App::blank(app.editor.extras.clone()).editor;
+            app.editor.show_instead(blank);
+        }
+        Next::Open(file) => match Editor::open(&file, app.editor.extras.clone()) {
+            Ok(editor) => app.editor.show_instead(editor),
+            Err(why) => {
+                let text = format!("The scrapbook could not be opened.\n{why}");
+                app.save.show(Dialog::Notice(text, None));
+            }
+        },
+        Next::Exit => {
+            app.save.closing = true;
+            app.save.tell_window = true;
+        }
+    }
+}
+
+/// The scrapbook is in this file now: go on with what waited for it.
+fn saved(app: &mut App, file: &Path) {
+    app.editor.saved_to(file);
+    if let Some(next) = app.save.next.take() {
+        go(app, next);
+    }
+}
+
+/// Say why the save failed. What waited for it does not go on, unless `back` tries again.
+fn failed(app: &mut App, why: &str, back: Option<Dialog>) {
+    if back.is_none() {
+        app.save.next = None;
+    }
+    let text = format!("The scrapbook could not be saved.\n{why}");
+    app.save.show(Dialog::Notice(text, back.map(Box::new)));
+}
+
+/// Save As was given this name. `overwrite`: a scrapbook that has it may be replaced.
+fn save_named(app: &mut App, text: String, overwrite: bool) {
+    let name = text.trim();
+    let wrong = if name.trim_matches('.').is_empty() {
+        Some("You must enter a scrapbook name.")
+    } else if name.contains(NOT_IN_NAMES) || name.contains(char::is_control) {
+        Some("Scrapbook names cannot contain the following characters: \\ / : * ? \" < > |")
+    } else {
+        None
+    };
+    let back = Dialog::Name(text.clone());
+    if let Some(wrong) = wrong {
+        return app.save.show(Dialog::Notice(wrong.to_string(), Some(Box::new(back))));
+    }
+    let Some(folder) = app.save.folder.as_ref().map(|folder| folder.join(name)) else {
+        return failed(app, "There is no documents folder to save it in.", None);
+    };
+    if folder.exists() {
+        if holds_open_project(&app.editor, &folder) {
+            let same = "That is already the name and save location of the scrapbook. You cannot \
+                        save it as itself.";
+            return app.save.show(Dialog::Notice(same.to_string(), Some(Box::new(back))));
+        }
+        if !overwrite {
+            return app.save.show(Dialog::Overwrite(text));
+        }
+    }
+    match files::save_copy(&app.editor, &folder) {
+        Ok(file) => saved(app, &file),
+        Err(why) => failed(app, &why, Some(back)),
+    }
+}
+
+/// Whether the open project is in this folder, so replacing the folder would delete it.
+fn holds_open_project(editor: &Editor, folder: &Path) -> bool {
+    let real = |path: &Path| path.canonicalize().ok();
+    let open = editor.folder().and_then(real);
+    open.zip(real(folder)).is_some_and(|(open, folder)| open.starts_with(folder))
+}
+
+/// The window is asked to close: keep it open while there is something to ask first.
+pub(super) fn watch_close(app: &mut App, ctx: &egui::Context) {
+    if app.save.closing || !ctx.input(|input| input.viewport().close_requested()) {
+        return;
+    }
+    app.editor.end_drag();
+    if app.editor.changed() {
+        ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        ask(app, Next::Exit);
+    }
+}
+
+/// While a box is open, the rest of the app gets no keys: they are kept for the box.
+pub(super) fn hold_keys(app: &App, ctx: &egui::Context) -> Vec<Event> {
+    if app.save.dialog.is_none() {
+        return Vec::new();
+    }
+    ctx.input_mut(|input| {
+        let (keys, others) = std::mem::take(&mut input.events).into_iter().partition(|event| {
+            matches!(
+                event,
+                Event::Key { .. }
+                    | Event::Text(_)
+                    | Event::Ime(_)
+                    | Event::Copy
+                    | Event::Cut
+                    | Event::Paste(_)
+                    | Event::PasteImage(_)
+            )
+        });
+        input.events = others;
+        keys
+    })
+}
+
+/// Show the box that is open, over the app, and do what is answered.
+pub(super) fn show(app: &mut App, ctx: &egui::Context, held: Vec<Event>) {
+    ctx.input_mut(|input| input.events.extend(held));
+    if let Some(dialog) = app.save.dialog.clone() {
+        let fresh = std::mem::take(&mut app.save.fresh);
+        let answer = match dialog {
+            Dialog::Changes => {
+                let name = name(&app.editor).unwrap_or(FIRST_NAME.to_string());
+                let text = format!("Save changes to {name}.sbm?");
+                message(ctx, crate::NAME, Sign::Question, &text, &["Yes", "No", "Cancel"], fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::Overwrite(ref name) => {
+                let text = format!(
+                    "A scrapbook called \"{}\" already exists. Saving this scrapbook with the \
+                     same name will delete the existing scrapbook.\n\nDo you want to overwrite \
+                     the existing scrapbook?",
+                    name.trim()
+                );
+                message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::Notice(ref text, _) => {
+                message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::Name(mut text) => {
+                let picked =
+                    line(ctx, "Save Scrapbook As", "New scrapbook name:", &mut text, fresh);
+                app.save.dialog = Some(Dialog::Name(text.clone()));
+                picked.map(|picked| (Dialog::Name(text), picked))
+            }
+            Dialog::File(mut text) => {
+                let picked = line(ctx, "Open Scrapbook", "Scrapbook file:", &mut text, fresh);
+                app.save.dialog = Some(Dialog::File(text.clone()));
+                picked.map(|picked| (Dialog::File(text), picked))
+            }
+        };
+        if let Some((dialog, picked)) = answer {
+            app.save.dialog = None;
+            answered(app, dialog, picked);
+            ctx.request_repaint();
+        }
+    }
+    if std::mem::take(&mut app.save.tell_window) {
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+}
+
+/// Do what the box was answered: `picked` is the button's place from the left.
+fn answered(app: &mut App, dialog: Dialog, picked: usize) {
+    match (dialog, picked) {
+        (Dialog::Changes, 0) => save(app),
+        (Dialog::Changes, 1) => {
+            if let Some(next) = app.save.next.take() {
+                go(app, next);
+            }
+        }
+        (Dialog::Name(text), 0) => save_named(app, text, false),
+        (Dialog::Changes | Dialog::Name(_), _) => app.save.next = None,
+        (Dialog::Overwrite(text), 0) => save_named(app, text, true),
+        (Dialog::Overwrite(text), _) => app.save.show(Dialog::Name(text)),
+        (Dialog::File(text), 0) => {
+            let text = text.trim();
+            if !text.is_empty() {
+                ask(app, Next::Open(PathBuf::from(text)));
+            }
+        }
+        (Dialog::File(_), _) => {}
+        (Dialog::Notice(_, back), _) => {
+            if let Some(back) = back {
+                app.save.show(*back);
+            }
+        }
+    }
+}
+
+/// The picture beside a message.
+#[derive(Clone, Copy)]
+enum Sign {
+    Question,
+    Warning,
+}
+
+/// A box in the middle of the window with a title bar, over everything.
+fn boxed<T>(ctx: &egui::Context, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
+    let frame = Frame::new()
+        .fill(Color32::from_gray(245))
+        .stroke(Stroke::new(1.0, Color32::from_gray(120)))
+        .corner_radius(CornerRadius::ZERO);
+    let shown = Modal::new(Id::unique(title)).frame(frame).show(ctx, |ui| {
+        ui.set_width(350.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        // Buttons and the field have an edge, as in the original.
+        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_gray(160));
+        let (bar, _) = ui.allocate_exact_size(vec2(350.0, 26.0), Sense::hover());
+        ui.painter().rect_filled(bar, CornerRadius::ZERO, Color32::from_gray(225));
+        let font = FontId::proportional(13.0);
+        let at = bar.left_center() + vec2(8.0, 0.0);
+        ui.painter().text(at, Align2::LEFT_CENTER, title, font, Color32::BLACK);
+        Frame::new().inner_margin(Margin::same(14)).show(ui, contents).inner
+    });
+    shown.inner
+}
+
+/// A message with these buttons. Returns the one picked: the first by Enter, the last by Escape,
+/// Yes and No by their first letter.
+fn message(
+    ctx: &egui::Context,
+    title: &str,
+    sign: Sign,
+    text: &str,
+    buttons: &[&str],
+    fresh: bool,
+) -> Option<usize> {
+    boxed(ctx, title, |ui| {
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+            let (mark, fill) = match sign {
+                Sign::Question => ("?", Color32::from_rgb(52, 101, 164)),
+                Sign::Warning => ("!", Color32::from_rgb(214, 110, 20)),
+            };
+            ui.painter().circle_filled(rect.center(), 15.0, fill);
+            let font = FontId::proportional(20.0);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, mark, font, Color32::WHITE);
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new(text).size(13.0).color(Color32::BLACK));
+            });
+        });
+        let picked = button_row(ui, buttons, fresh);
+        if fresh {
+            return picked;
+        }
+        let letter = |key, name| {
+            let at = buttons.iter().position(|button| *button == name);
+            at.filter(|_| ui.input_mut(|input| input.consume_key(Modifiers::NONE, key)))
+        };
+        let escape = || {
+            let pressed = ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+            pressed.then_some(buttons.len() - 1)
+        };
+        let enter = || ui.input(|input| input.key_pressed(Key::Enter)).then_some(0);
+        picked
+            .or_else(|| letter(Key::Y, "Yes"))
+            .or_else(|| letter(Key::N, "No"))
+            .or_else(escape)
+            .or_else(enter)
+    })
+}
+
+/// A box that asks for one line of text, all of it selected at first. Returns 0 for OK or Enter, 1
+/// for Cancel or Escape.
+fn line(
+    ctx: &egui::Context,
+    title: &str,
+    label: &str,
+    text: &mut String,
+    fresh: bool,
+) -> Option<usize> {
+    // Before the field sees it: Escape would only leave the field.
+    let escape = !fresh && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+    let enter = !fresh && ctx.input(|input| input.key_pressed(Key::Enter));
+    let picked = boxed(ctx, title, |ui| {
+        let label = ui.label(RichText::new(label).size(13.0).color(Color32::BLACK));
+        ui.add_space(4.0);
+        let mut field = TextEdit::singleline(text).desired_width(f32::INFINITY).show(ui);
+        if fresh {
+            let all = egui::text::CCursorRange::select_all(&field.galley);
+            field.state.cursor.set_char_range(Some(all));
+            field.state.store(ui.ctx(), field.response.id);
+            field.response.request_focus();
+        }
+        let _ = field.response.response.clone().labelled_by(label.id);
+        button_row(ui, &["OK", "Cancel"], false)
+    });
+    // Enter on a focused Cancel picks that.
+    picked.or(escape.then_some(1)).or(enter.then_some(0))
+}
+
+/// Buttons in the middle of a box, under what is above. Returns the one clicked. The first takes
+/// the focus when the box is new and has no text field.
+fn button_row(ui: &mut Ui, buttons: &[&str], fresh: bool) -> Option<usize> {
+    ui.add_space(14.0);
+    let (width, gap) = (76.0, 12.0);
+    let row = width * buttons.len() as f32 + gap * (buttons.len() - 1) as f32;
+    let mut picked = None;
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        ui.add_space((ui.available_width() - row) / 2.0 - gap / 2.0);
+        for (at, name) in buttons.iter().enumerate() {
+            let button = ui.add(Button::new(*name).min_size(vec2(width, 26.0)));
+            if button.clicked() {
+                picked = Some(at);
+            }
+            if at == 0 && fresh {
+                button.request_focus();
+            }
+        }
+    });
+    picked
+}

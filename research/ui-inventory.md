@@ -29,10 +29,10 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 Status-bar help texts were read from the exe's string table by F28, and openscrap's table (src/app/commands.rs and the menu files) holds them. The table has no text for Adjust Color, Reset Menu and the three Toolbars items, so those are our own words; a few others are lightly reworded (grammar).
 
 ### File
-- [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8]
-- [ ] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help]
-- [ ] Save (Ctrl+S): greyed while nothing has changed. [seen R8]
-- [ ] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8]
+- [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8] [openscrap F37: lit, not ticked: it asks about unsaved changes, then starts a blank 8 x 8 inch scrapbook; the theme screen is F39]
+- [ ] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F37: lit, not ticked: a small box takes the project file's path for now; the scrapbook window is F38]
+- [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
+- [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
 - [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
   - [ ] Print... (no shortcut shown)
@@ -52,7 +52,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Export Template... (section 5) [seen R8]
 - [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
 - [ ] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; the list length was not tested)
-- [ ] Exit (Ctrl+Q)
+- [x] Exit (Ctrl+Q) [openscrap F37: built; rules in research/saving.md]
 
 ### Edit
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
@@ -211,9 +211,10 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
 
 ### File and project dialogs [seen R8]
-- [ ] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel.
-- [ ] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed.
-- [ ] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel.
+- [ ] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel. [openscrap F37: lit, not ticked: the list is not built yet; see section 2]
+- [x] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed. [openscrap F37: built; rules in research/saving.md]
+- [x] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel. [openscrap F37: built; rules in research/saving.md]
+- [x] Confirm Overwrite and Notice boxes [seen F37]: "Confirm Overwrite" asks 'A scrapbook called "Other" already exists ... Do you want to overwrite the existing scrapbook?' Yes / No. "Notice" boxes (warning sign, OK) say the name is empty, has bad characters, or is the scrapbook's own name. [openscrap F37: built; the own-name notice is reworded; rules in research/saving.md]
 - [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help.
   - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
   - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help.

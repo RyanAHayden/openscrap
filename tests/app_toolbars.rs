@@ -157,14 +157,14 @@ fn caption_ribbon_text_undo_and_redo_by_their_buttons() {
     let lit = |h: &Harness<'_>, tip: &str| {
         !h.get_by_role_and_label(Role::Button, tip).accesskit_node().is_disabled()
     };
-    assert!(!lit(&h, "Undo") && !lit(&h, "Redo") && !lit(&h, "New"));
+    assert!(!lit(&h, "Undo") && !lit(&h, "Redo") && !lit(&h, "Save"));
 
     h.get_by_role_and_label(Role::Button, "Add a Caption to the page").click();
     h.run();
     h.get_by_role_and_label(Role::Button, "Add Ribbon Text to the page").click();
     h.run();
     assert_eq!(kinds(), [TextKind::Caption, TextKind::Ribbon]);
-    assert!(lit(&h, "Undo") && !lit(&h, "Redo"));
+    assert!(lit(&h, "Undo") && !lit(&h, "Redo") && lit(&h, "Save"));
     h.get_by_role_and_label(Role::Button, "Undo").click();
     h.run();
     assert_eq!(kinds(), [TextKind::Caption]);

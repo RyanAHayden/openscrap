@@ -187,6 +187,8 @@ pub struct Editor {
     origin: Pos2,
     /// The project file open in the editor, when one is.
     project: Option<OpenProject>,
+    /// Every page as it was when opened or last saved ([`Editor::changed`]).
+    saved: Vec<Page>,
     /// The pictures the pages name, found on disk and read once.
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
@@ -198,6 +200,7 @@ impl Editor {
     /// app picks Fit All).
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
+            saved: vec![page.clone()],
             page,
             selected: None,
             others: Others::default(),

@@ -8,7 +8,7 @@ openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
 
 It opens on one empty page, 8 by 8 inches. Add text to it from the Object menu or the toolbar, then drag it where you want it.
 
-openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. Save is one of them, so what you make now is gone when you close the app.
+openscrap is still being built. Many commands are grey because they do nothing yet. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
 The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts.
 
@@ -48,6 +48,16 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The arrow keys move the selected items a tiny step. Hold Shift for a bigger step.
 - Edit > Arrange puts an item over or under the others.
 - Hold Shift while you drag an item to keep the move straight.
+
+## Saving your scrapbook
+
+- File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.
+- File > Save As... makes a copy under a new name, in its own folder inside your Documents folder: openscrap, Projects, then the name.
+- The name cannot be empty or hold these characters: \ / : * ? " < > |
+- If the name is taken, openscrap asks before it replaces that scrapbook.
+- New, Open and Exit ask first when there are changes you have not saved. Yes saves and carries on, No drops the changes and carries on, and Cancel stops.
+- A new scrapbook has no name until you save it. Save then asks for one.
+- File > Open... (Ctrl+O) asks for the path of a project file for now.
 
 ## Pages
 

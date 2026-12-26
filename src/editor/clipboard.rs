@@ -90,7 +90,7 @@ impl Editor {
     }
 
     /// End a drag in progress, with what it changed so far as a change to undo.
-    pub(super) fn end_drag(&mut self) {
+    pub(crate) fn end_drag(&mut self) {
         self.gesture = None;
         if let Some(before) = self.before_gesture.take() {
             self.remember(before);

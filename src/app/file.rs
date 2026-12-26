@@ -3,17 +3,24 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::save::{self, Next};
+use super::{App, icons};
 
-pub static NEW: Command =
-    Command::new("New", "Create a new scrapbook").key(Modifiers::COMMAND, Key::N).icon(icons::new);
+pub static NEW: Command = Command::new("New", "Create a new scrapbook")
+    .key(Modifiers::COMMAND, Key::N)
+    .icon(icons::new)
+    .on_app(|app| save::ask(app, Next::New), |_| true);
 pub static OPEN: Command = Command::new("Open...", "Open an existing scrapbook")
     .key(Modifiers::COMMAND, Key::O)
-    .icon(icons::open);
-pub static SAVE: Command =
-    Command::new("Save", "Save the scrapbook").key(Modifiers::COMMAND, Key::S).icon(icons::save);
+    .icon(icons::open)
+    .on_app(save::open, |_| true);
+pub static SAVE: Command = Command::new("Save", "Save the scrapbook")
+    .key(Modifiers::COMMAND, Key::S)
+    .icon(icons::save)
+    .on_app(save::save, |app: &App| app.editor.changed());
 pub static SAVE_AS: Command =
-    Command::new("Save As...", "Save the current scrapbook to a different name");
+    Command::new("Save As...", "Save the current scrapbook to a different name")
+        .on_app(save::save_as, |_| true);
 pub static EMAIL: Command =
     Command::new("Email...", "Email your scrapbook pages to a friend").icon(icons::email);
 pub static PRINT_SETUP: Command = Command::new(
@@ -31,8 +38,9 @@ pub static EXPORT_TEMPLATE: Command =
     Command::new("Export Template...", "Export your scrapbook project to a template");
 pub static IMPORT_TEMPLATE: Command =
     Command::new("Import Template...", "Import a project template");
-pub static EXIT: Command =
-    Command::new("Exit", "Quit the application").key(Modifiers::COMMAND, Key::Q);
+pub static EXIT: Command = Command::new("Exit", "Quit the application")
+    .key(Modifiers::COMMAND, Key::Q)
+    .on_app(|app| save::ask(app, Next::Exit), |_| true);
 
 pub static IMAGES: Command =
     Command::new("Images...", "Publish your scrapbook to images in a folder").icon(icons::images);

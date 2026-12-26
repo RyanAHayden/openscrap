@@ -195,3 +195,10 @@ _Said_: to page, align to the page
 _On screen_: To Page (Align menu, Ctrl+Alt+9)
 _In code_: Editor::align_to_page
 _Avoid_: page mode, snap to page
+
+**Scrapbooks folder**:
+The folder Save As puts each new scrapbook in, as a folder of its own named after it
+_Said_: where my scrapbooks are saved
+_On screen_: Documents/openscrap/Projects
+_In code_: app::save::Save::folder
+_Avoid_: library, workspace

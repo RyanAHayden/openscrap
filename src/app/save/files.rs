@@ -1,0 +1,160 @@
+//! Writing a scrapbook to disk so that a save that fails never loses what was there: every file
+//! and folder is written beside the old one under another name, then renamed over it.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use crate::editor::Editor;
+use crate::page_render;
+
+/// What a project's folder keeps beside its project file.
+const KEPT: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
+
+/// Save the editor's pages to this project file, in place of what it holds.
+pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
+    let folder = file.parent().unwrap_or(Path::new(""));
+    let bytes = project_bytes(editor, folder)?;
+    replace_file(file, &bytes).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Save the editor's pages as a new scrapbook: the folder `folder`, named as its project file,
+/// with the pictures and other files of the project open now. A folder of that name is replaced.
+/// Gives back the new project file.
+pub fn save_copy(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let new = beside(folder, "saving");
+    let copied = write_copy(editor, &new, &format!("{name}.sbm"));
+    let placed = copied.and_then(|()| {
+        put_in_place(&new, folder).map_err(|e| format!("{}: {e}", folder.display()))
+    });
+    if let Err(why) = placed {
+        // The half-written copy is of no use. What stopped the save is what to tell.
+        let _ = fs::remove_dir_all(&new);
+        return Err(why);
+    }
+    Ok(folder.join(format!("{name}.sbm")))
+}
+
+fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
+    let at = |path: &Path, e: io::Error| format!("{}: {e}", path.display());
+    if new.exists() {
+        // Left by a save that was cut off.
+        fs::remove_dir_all(new).map_err(|e| at(new, e))?;
+    }
+    fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
+    // Pages whose folder is gone can still be saved.
+    if let Some(old) = editor.folder().filter(|old| old.is_dir()) {
+        for entry in fs::read_dir(old).map_err(|e| at(old, e))? {
+            let entry = entry.map_err(|e| at(old, e))?;
+            let name = entry.file_name();
+            // Only what is the project's: its folder may hold anything else, too.
+            let kept = KEPT.iter().find(|kept| name.eq_ignore_ascii_case(kept));
+            if let Some(kept) = kept {
+                copy_all(&entry.path(), &new.join(kept)).map_err(|e| at(&entry.path(), e))?;
+            }
+        }
+    }
+    copy_named_pictures(editor, &new.join("Resources"))?;
+    let bytes = project_bytes(editor, new)?;
+    let file = new.join(file);
+    write_whole(&file, &bytes).map_err(|e| at(&file, e))
+}
+
+/// Copy the pictures the pages name that are found outside the project's `Resources`.
+fn copy_named_pictures(editor: &Editor, resources: &Path) -> Result<(), String> {
+    for page in &editor.as_project().pages {
+        let mut sources = page_render::sources(&page.page);
+        for item in page.page.items() {
+            let masks = [&item.look.shape, &item.look.eraser];
+            sources.extend(masks.into_iter().flatten().map(|mask| mask.source.clone()));
+        }
+        for source in sources {
+            if Path::new(&source).is_absolute() {
+                continue;
+            }
+            let parts: PathBuf = source.split(['\\', '/']).filter(|s| !s.is_empty()).collect();
+            let to = resources.join(&parts);
+            if parts.components().any(|part| part.as_os_str() == "..") || to.exists() {
+                continue;
+            }
+            // A picture that is not found was missing before the copy, too.
+            let Some(from) = editor.images.resolve(&source) else { continue };
+            copy_all(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// The project file's bytes for the editor's pages, kept in this folder.
+fn project_bytes(editor: &Editor, folder: &Path) -> Result<Vec<u8>, String> {
+    let document = editor.as_project().save_in(folder).map_err(|e| e.to_string())?;
+    Ok(document.to_bytes())
+}
+
+/// Copy a file, or a folder with all that is in it.
+fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
+    if !from.is_dir() {
+        if let Some(folder) = to.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        return fs::copy(from, to).map(|_| ());
+    }
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        copy_all(&entry.path(), &to.join(entry.file_name()))?;
+    }
+    Ok(())
+}
+
+/// Put these bytes in place of the file's, all of them or none.
+fn replace_file(file: &Path, bytes: &[u8]) -> io::Result<()> {
+    // A link stays one: the file it leads to is replaced.
+    let file = if file.exists() { file.canonicalize()? } else { file.to_path_buf() };
+    let old = fs::metadata(&file).ok().map(|old| old.permissions());
+    if old.as_ref().is_some_and(|old| old.readonly()) {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "the file is read-only"));
+    }
+    let new = beside(&file, "saving");
+    let done = write_whole(&new, bytes)
+        .and_then(|()| old.map_or(Ok(()), |old| fs::set_permissions(&new, old)))
+        .and_then(|()| fs::rename(&new, &file));
+    if done.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    done
+}
+
+/// Write a file and wait until it is on the disk.
+fn write_whole(file: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut out = fs::File::create(file)?;
+    out.write_all(bytes)?;
+    out.sync_all()
+}
+
+/// Rename the folder `new` to `folder`. One that is there already goes away only once the new one
+/// has its name.
+fn put_in_place(new: &Path, folder: &Path) -> io::Result<()> {
+    if !folder.exists() {
+        return fs::rename(new, folder);
+    }
+    let old = beside(folder, "old");
+    if old.exists() {
+        fs::remove_dir_all(&old)?;
+    }
+    fs::rename(folder, &old)?;
+    if let Err(why) = fs::rename(new, folder) {
+        fs::rename(&old, folder)?;
+        return Err(why);
+    }
+    // The save is done; an old folder that cannot be removed does not undo it.
+    let _ = fs::remove_dir_all(&old);
+    Ok(())
+}
+
+/// A hidden name beside this path, for what is written before it takes its place.
+fn beside(path: &Path, what: &str) -> PathBuf {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    path.with_file_name(format!(".{name}.{what}"))
+}

@@ -17,6 +17,8 @@ pub(super) struct OpenProject {
     pages: ProjectPages,
     /// The folder that holds the project file and its `Resources`.
     folder: Option<PathBuf>,
+    /// The project file itself, once it was opened from one or saved to one.
+    file: Option<PathBuf>,
     /// The index of the page shown.
     current: usize,
     /// Each page's extras marks and selection, kept while another page is shown. Undo and Redo
@@ -55,10 +57,16 @@ impl Editor {
     /// An editor on a project file's first page, nothing selected. The file's folder is kept
     /// ([`Editor::folder`]): it holds the `Resources` the pictures are copied into.
     pub fn open(path: &Path, extras: Extras) -> Result<Editor, String> {
+        // Saved to later, from whatever folder the app is in then.
+        let path = &std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         let document = Document::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let folder = path.parent().map(Path::to_path_buf);
-        Editor::from_project(ProjectPages::load(&document), folder, extras)
-            .map_err(|e| format!("{}: {e}", path.display()))
+        let mut editor = Editor::from_project(ProjectPages::load(&document), folder, extras)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if let Some(open) = &mut editor.project {
+            open.file = Some(path.to_path_buf());
+        }
+        Ok(editor)
     }
 
     /// An editor on a project's first page, nothing selected. `folder` is the folder that holds
@@ -76,8 +84,69 @@ impl Editor {
             editor.images.add_project(folder);
         }
         let kept = vec![PageState::default(); pages.pages.len()];
-        editor.project = Some(OpenProject { pages, folder, current: 0, kept });
+        editor.saved = pages.pages.iter().map(|page| page.page.clone()).collect();
+        editor.project = Some(OpenProject { pages, folder, file: None, current: 0, kept });
         Ok(editor)
+    }
+
+    /// The project file the editor's pages are kept in; `None` until they are saved.
+    pub fn file(&self) -> Option<&Path> {
+        self.project.as_ref()?.file.as_deref()
+    }
+
+    /// Whether a page is not as it was when opened or last saved. A change that was undone is
+    /// none.
+    pub fn changed(&self) -> bool {
+        let Some(open) = &self.project else { return self.saved != [self.page.clone()] };
+        let pages = open.pages.pages.iter().enumerate();
+        let mut now = pages.map(|(i, p)| if i == open.current { &self.page } else { &p.page });
+        self.saved.len() != self.page_count() || !self.saved.iter().all(|s| now.next() == Some(s))
+    }
+
+    /// The pages as a project: the one that is open, or a new one with the lone page.
+    pub fn as_project(&self) -> ProjectPages {
+        self.project().unwrap_or_else(|| {
+            let mut pages = ProjectPages::load(&Document::new_blank(""));
+            pages.pages = vec![LoadedPage::new("Page 1", self.page.clone())];
+            pages
+        })
+    }
+
+    /// The pages were saved to this project file: it is the open one from now on, and its folder
+    /// is where pictures are looked for. Undo, Redo and the selection go on.
+    pub fn saved_to(&mut self, file: &Path) {
+        let folder = file.parent().map(Path::to_path_buf);
+        let old = self.folder().map(Path::to_path_buf);
+        if old != folder
+            && let Some(folder) = &folder
+        {
+            self.images.move_project(old.as_deref(), folder);
+        }
+        let pages = self.as_project();
+        self.saved = pages.pages.iter().map(|page| page.page.clone()).collect();
+        let file = Some(file.to_path_buf());
+        match &mut self.project {
+            Some(open) => (open.folder, open.file) = (folder, file),
+            None => {
+                let kept = vec![PageState::default()];
+                self.project = Some(OpenProject { pages, folder, file, current: 0, kept });
+            }
+        }
+    }
+
+    /// Show another scrapbook's editor in place of this one, with this one's page renderer, the
+    /// install's folders its pictures are looked up in, and To Page.
+    pub fn show_instead(&mut self, mut other: Editor) {
+        let own = self.folder().map(|folder| [folder.join("Resources"), folder.to_path_buf()]);
+        for root in self.images.roots() {
+            if !own.as_ref().is_some_and(|own| own.contains(root)) {
+                other.images.add_root(root.clone());
+            }
+        }
+        other.align_to_page = self.align_to_page;
+        other.view = self.view.take();
+        other.forget_drawn_page();
+        *self = other;
     }
 
     /// The project open in the editor, with the shown page's edits in it; `None` on a lone page.

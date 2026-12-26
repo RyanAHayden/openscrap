@@ -18,6 +18,7 @@ mod menus;
 pub mod object;
 pub mod page;
 pub mod rulers;
+pub mod save;
 pub mod status_bar;
 pub mod toolbars;
 pub mod view;
@@ -35,6 +36,8 @@ pub struct App {
     pub toolbars: toolbars::Toolbars,
     /// What the Help menu has open.
     pub help: help::Help,
+    /// Where scrapbooks are saved, and what is asked about saving.
+    pub save: save::Save,
 }
 
 impl App {
@@ -46,6 +49,7 @@ impl App {
             editor,
             toolbars: toolbars::Toolbars::default(),
             help: help::Help::default(),
+            save: save::Save::default(),
         }
     }
 
@@ -66,6 +70,8 @@ impl App {
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
         help::hold_keys(self, ui.ctx());
+        save::watch_close(self, ui.ctx());
+        let held = save::hold_keys(self, ui.ctx());
         crate::editor::keep_tab(ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
         let picked = ui.scope(|ui| {
@@ -96,6 +102,7 @@ impl App {
             ui.ctx().request_repaint();
         }
         help::show(self, ui.ctx());
+        save::show(self, ui.ctx(), held);
     }
 }
 

@@ -58,6 +58,14 @@ impl Editor {
         self.view.is_some()
     }
 
+    /// Have the page drawn anew, whatever was drawn before.
+    pub(super) fn forget_drawn_page(&mut self) {
+        if let Some(Ok(mut view)) = self.view.as_ref().map(|view| view.lock()) {
+            view.scene = None;
+            view.shown = None;
+        }
+    }
+
     /// Render the part of the page in view into the page texture when it changed, and paint it.
     /// Returns false when there is no GPU, or the render failed (then egui's painter draws the
     /// page instead). Only what is in view is rendered: a whole page at 400% is bigger than a
