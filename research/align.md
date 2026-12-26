@@ -40,6 +40,7 @@ Exact to 0.01 page pixel (the page is 200 dpi).
 - The gaps between them are equal.
   - If the objects do not fit, the gaps are negative. The objects overlap by the same amount.
 - Two objects: nothing changes. The original still lights Undo.
+- Pinned objects are left out, as if they were not there (F33). The second of four frames went to 1051, not 834.
 - With To Page on:
   - The first object goes to the page's left or top edge.
   - The last goes to the right or bottom edge.
@@ -76,6 +77,8 @@ Exact to 0.01 page pixel (the page is 200 dpi).
 
 - They are not moved or resized.
 - They can still be the dominant object.
+- To Page leaves them where they are (F33).
+- Distribute passes over them, as if they were not there (F33).
 
 ## Undo
 
@@ -139,12 +142,11 @@ All git-ignored, in `context/screenshots/f35`:
 - Real pictures, papers and embellishments. Only empty frames were measured.
 - Objects with a shadow or an outline.
 - Locked objects.
-- Pinned objects in Distribute and in To Page.
 - Whether To Page survives switching pages, or opening another project.
 - Ties in the sort order.
 - The toolbar button's chevron.
 
-## openscrap: not there yet
+## openscrap: done in F33
 
-- Pinned objects are moved and resized, as the editor has no pins yet (F33).
-- Members of a group are aligned one by one, not as one box (F33).
+- Pinned objects are not moved or resized now (F33).
+- Groups are aligned as one object now, not member by member (F33).
