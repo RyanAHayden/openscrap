@@ -620,10 +620,8 @@ fn project_info_from(info: &Element) -> Result<ProjectInfo, SbmError> {
         Some(s) if !s.is_empty() => parse_int(s, "ShuffleMode")?,
         _ => 0,
     };
-    let tracks = music
-        .and_then(|m| m.child("Tracks"))
-        .map(|t| t.children.clone())
-        .unwrap_or_default();
+    let tracks =
+        music.and_then(|m| m.child("Tracks")).map(|t| t.children.clone()).unwrap_or_default();
     let tags = info
         .child("Tags")
         .or_else(|| info.child("tags"))
@@ -727,10 +725,9 @@ fn object_from(obj: &Element) -> Result<Object, SbmError> {
     };
     let kind = ObjectType::from_code(code);
     let text = match kind {
-        ObjectType::RibbonText => obj
-            .child("InteractiveBendableText")
-            .and_then(|b| b.attr("Text"))
-            .map(String::from),
+        ObjectType::RibbonText => {
+            obj.child("InteractiveBendableText").and_then(|b| b.attr("Text")).map(String::from)
+        }
         _ => obj.child("Text").map(|t| t.text.clone()),
     };
     Ok(Object {
@@ -804,7 +801,9 @@ pub fn transforms_from(t: &Element) -> Result<Transforms, SbmError> {
         // A saved project's unused `<EraserTransforms>` holds `BGColor="0000"`
         // (four digits, meaning unknown): read any all-zero value as clear.
         bg_color: match t.attr("BGColor") {
-            Some(v) if !v.is_empty() && v.bytes().all(|b| b == b'0') => Rgba { r: 0, g: 0, b: 0, a: 0 },
+            Some(v) if !v.is_empty() && v.bytes().all(|b| b == b'0') => {
+                Rgba { r: 0, g: 0, b: 0, a: 0 }
+            }
             _ => attr_color(t, "BGColor", Rgba { r: 0, g: 0, b: 0, a: 0 })?,
         },
         source_width: attr_f64(t, "SourceWidth", 0.0)?,
