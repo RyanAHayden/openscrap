@@ -8,7 +8,7 @@ openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
 
 It opens on one empty page, 8 by 8 inches. Add text to it from the Object menu or the toolbar, then drag it where you want it.
 
-openscrap is still being built. Many commands are grey because they do nothing yet. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
+openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
 The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts.
 

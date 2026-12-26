@@ -13,6 +13,7 @@ File > Save and File > Save As... now work. New, Open and Exit ask first when th
 - Tests:
   - `tests/app_save.rs` (13 tests).
   - `tests/app_menus.rs`: New, Open..., Save, Save As... and Exit added to the lit list.
+  - `tests/app_toolbars.rs`: its greyed button is now Save, as New is lit.
 - `docs/help.md`: the "Saving your scrapbook" topic, and the old line that said Save was not built.
 - `research/saving.md`: what the original does, and where openscrap differs.
 - `research/ui-inventory.md`: Save, Save As, Exit and the two section 5 lines are ticked. New and Open are not.
@@ -35,7 +36,7 @@ See `research/saving.md`. The original was run under Wine, and its boxes and res
 ## Checked
 
 - 13 tests in `tests/app_save.rs`.
-- A real window on a private headless sway. The question was seen on New and on Save. Closing the window by the compositor, then Yes, saved the project and closed it. The name, overwrite and notice boxes were looked at.
+- A real window on a private headless sway. The question was seen on New. Save wrote the file. Closing the window by the compositor, then Yes, saved the project and closed it. The name, overwrite and notice boxes were looked at.
 - The original opened a file saved this way with no error.
 
 ## What failed
