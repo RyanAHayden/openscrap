@@ -216,3 +216,10 @@ _Said_: bendable caption
 _On screen_: Bendable
 _In code_: TextItem::bendable
 _Avoid_: curved caption, warped text
+
+**Cut-out**:
+A mask of a photo's subject: it shows the subject and hides the background round it
+_Said_: remove background, cut the subject out
+_On screen_: Remove Background
+_In code_: cutout::cut_out_subject, src/cutout.rs
+_Avoid_: segmentation, matte, select subject
