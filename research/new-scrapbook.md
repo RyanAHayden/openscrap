@@ -109,4 +109,4 @@ After that, the original shows the "Register Scrapbook MAX!" box.
 ## Not checked
 
 - Windows and macOS.
-- `.smt` themes. They are not listed.
+- A real `.smt` theme. They are listed since F60, and read like `.sm2t`.
