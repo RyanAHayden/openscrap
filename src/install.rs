@@ -7,7 +7,7 @@
 //! Where it looks, in order (see `research/install-layout.md`):
 //!
 //! 1. A configured path: the one passed in, else the `OPENSCRAP_INSTALL`
-//!    environment variable. It may name the install folder itself, a Wine
+//!    environment variable, else the folder kept in the settings file. It may name the install folder itself, a Wine
 //!    prefix, or a Windows drive root (anything holding `Program Files`).
 //!    When it is set but holds no install, that is an error: the search does
 //!    not quietly fall back to another copy.
@@ -28,6 +28,10 @@ use std::path::{Path, PathBuf};
 
 /// The environment variable that names the install, when no path is passed.
 pub const INSTALL_ENV: &str = "OPENSCRAP_INSTALL";
+
+/// The settings file's line that names the install: `install = /the/folder`. All after the `=` is
+/// the path, a `#` too.
+pub const INSTALL_KEY: &str = "install";
 
 /// The original's main program, in the install folder.
 pub const PROGRAM_EXE: &str = "Scrapbook MAX!.exe";
@@ -175,7 +179,7 @@ impl fmt::Display for InstallError {
             InstallError::NotAnInstall(p) => {
                 write!(
                     f,
-                    "no Scrapbook MAX! 2 install in {} (set by {INSTALL_ENV} or passed in)",
+                    "no Scrapbook MAX! 2 install in {} (set by {INSTALL_ENV} or the settings file, or passed in)",
                     p.display()
                 )
             }
@@ -272,9 +276,44 @@ pub fn find_install(configured: Option<&Path>, env: &SearchEnv) -> Result<Instal
     Err(InstallError::NotFound { searched })
 }
 
-/// Finds the install with the running process's environment.
+/// Finds the install with the running process's environment and the user's settings file.
 pub fn find_user_install(configured: Option<&Path>) -> Result<Install, InstallError> {
-    find_install(configured, &SearchEnv::from_process())
+    let env = SearchEnv::from_process();
+    let kept = match env.var(INSTALL_ENV) {
+        Some(_) => None,
+        None => crate::features::settings_path().and_then(|file| kept_install(&file)),
+    };
+    find_install(configured.or(kept.as_deref()), &env)
+}
+
+/// The install folder this settings file names.
+pub fn kept_install(settings: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(settings).ok()?;
+    // The last one counts.
+    text.lines().filter_map(install_line).next_back().map(PathBuf::from)
+}
+
+fn install_line(line: &str) -> Option<&str> {
+    let (key, value) = line.split_once('=')?;
+    let value = value.trim();
+    (key.trim().eq_ignore_ascii_case(INSTALL_KEY) && !value.is_empty()).then_some(value)
+}
+
+/// Keep the install folder in this settings file, whose other lines stay as they are.
+pub fn keep_install(settings: &Path, root: &Path) -> Result<(), String> {
+    let at = |e: std::io::Error| format!("{}: {e}", settings.display());
+    let path = root.to_str().filter(|path| !path.contains(['\n', '\r']) && path.trim() == *path);
+    let path = path.ok_or("the folder's name cannot be written in the settings file")?;
+    let text = match fs::read_to_string(settings) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(at(e)),
+    };
+    let others = text.lines().filter(|line| install_line(line).is_none());
+    let mut new: String = others.map(|line| format!("{line}\n")).collect();
+    new.push_str(&format!("{INSTALL_KEY} = {path}\n"));
+    fs::create_dir_all(settings.parent().unwrap_or(Path::new(""))).map_err(at)?;
+    crate::app::save::replace_file(settings, new.as_bytes()).map_err(at)
 }
 
 /// Whether `dir` looks like the original's install folder: it holds the

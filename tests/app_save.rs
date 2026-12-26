@@ -499,13 +499,17 @@ fn new_asks_and_goes_on_after_yes_or_no_but_not_after_cancel() {
 
     ctrl(&mut h, Key::N);
     press(&mut h, "No");
+    assert_eq!(app.borrow().editor.page, edited, "still there while a theme is picked");
+    press(&mut h, "OK");
     assert_eq!(app.borrow().editor.page.len(), 0, "a new scrapbook");
-    assert_eq!(app.borrow().editor.file(), None);
+    let made = folder.scrapbooks().join("My Scrapbook/My Scrapbook.sbm");
+    assert_eq!(app.borrow().editor.file(), Some(made.as_path()));
     assert_eq!(fs::read(&trip).unwrap(), old, "not saved");
 
     // With nothing to save there is nothing to ask.
     ctrl(&mut h, Key::N);
-    assert!(!asked(&h));
+    assert!(!shows(&h, "Save changes to"));
+    assert!(shows(&h, "Blank Scrapbook"));
 
     let app = folder.app(Some(&trip));
     let mut h = harness(&app);
@@ -513,7 +517,7 @@ fn new_asks_and_goes_on_after_yes_or_no_but_not_after_cancel() {
     ctrl(&mut h, Key::N);
     h.key_press(Key::Enter);
     h.run();
-    assert_eq!(app.borrow().editor.file(), None, "Enter is Yes, and New goes on");
+    assert!(shows(&h, "Blank Scrapbook"), "Enter is Yes, and New goes on");
     assert_same(&open(&trip).page, &edited);
 }
 
