@@ -23,6 +23,10 @@ rfd = "0.18"
 # Deleted scrapbooks go to the system's trash.
 trash = "5.4"
 
+[target.'cfg(windows)'.dependencies]
+# Asks Windows where the Documents folder is: it can be moved, as OneDrive does.
+dirs = "7"
+
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
 egui-wgpu = "0.38"

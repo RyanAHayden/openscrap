@@ -137,10 +137,33 @@ fn scrapbooks_folder() -> Option<PathBuf> {
 /// The user's documents folder; `None` when they have no home.
 pub(super) fn user_documents() -> Option<PathBuf> {
     let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let home = set("HOME").or_else(|| set("USERPROFILE"))?;
-    let config = set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
-    let dirs = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
-    Some(documents_folder(&home, &dirs))
+    let home = set("HOME").or_else(|| set("USERPROFILE"));
+    let config = set("XDG_CONFIG_HOME").or_else(|| Some(home.as_ref()?.join(".config")));
+    let dirs =
+        config.and_then(|config| std::fs::read_to_string(config.join("user-dirs.dirs")).ok());
+    documents_or_home(windows_documents(), home.as_deref(), &dirs.unwrap_or_default())
+}
+
+/// Where Windows says the documents are: the person, or OneDrive, may have moved them out of the
+/// home folder.
+#[cfg(windows)]
+fn windows_documents() -> Option<PathBuf> {
+    dirs::document_dir()
+}
+
+/// Only Windows is asked.
+#[cfg(not(windows))]
+fn windows_documents() -> Option<PathBuf> {
+    None
+}
+
+/// The documents folder the system told, or else the one in this home (see [`documents_folder`]).
+pub fn documents_or_home(
+    told: Option<PathBuf>,
+    home: Option<&Path>,
+    user_dirs: &str,
+) -> Option<PathBuf> {
+    told.or_else(|| Some(documents_folder(home?, user_dirs)))
 }
 
 /// The documents folder in this home. `user_dirs` is the text of the desktop's `user-dirs.dirs`,

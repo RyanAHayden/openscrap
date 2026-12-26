@@ -75,6 +75,7 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
   - New, Open and Exit then do not go on.
 - Save As goes to `<Documents>/openscrap/Projects/<name>/<name>.sbm`.
   - The documents folder comes from the desktop's user-dirs.dirs file, else `~/Documents`.
+  - On Windows, Windows is asked for the Documents folder instead, so a moved folder (OneDrive) is found. If Windows gives no answer, `~/Documents` is used.
   - openscrap has its own folder. It never writes among the original's files.
 - Save As copies only Resources, Pages and `thumbnail.dat`.
   - It also copies pictures the pages name, if they are found beside the project file or in the install.
