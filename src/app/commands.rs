@@ -94,10 +94,14 @@ impl Command {
     /// Whether it can be done now.
     pub fn enabled(&self, app: &App) -> bool {
         match self.action {
-            Action::NotBuilt => false,
-            Action::OnEditor { enabled, .. } => enabled(&app.editor),
             Action::OnApp { enabled, .. } => enabled(app),
+            _ => self.enabled_on_editor(&app.editor),
         }
+    }
+
+    /// Whether it can be done now to the page editor alone.
+    pub fn enabled_on_editor(&self, editor: &Editor) -> bool {
+        matches!(self.action, Action::OnEditor { enabled, .. } if enabled(editor))
     }
 
     /// Do it. Returns false, with nothing done, when it cannot be done now.

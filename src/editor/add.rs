@@ -101,7 +101,9 @@ impl Editor {
         ui.horizontal(|ui| {
             for command in [&object::CAPTION, &object::RIBBON_TEXT] {
                 let tip = format!("{} ({})", command.help, command.shortcut_text());
-                if ui.button(command.name).on_hover_text(tip).clicked() {
+                let button = egui::Button::new(command.name);
+                let enabled = command.enabled_on_editor(self);
+                if ui.add_enabled(enabled, button).on_hover_text(tip).clicked() {
                     command.run_on_editor(self);
                 }
             }
