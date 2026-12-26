@@ -279,6 +279,32 @@ fn another_picture_of_the_same_name_is_copied_under_a_new_one() {
 }
 
 #[test]
+fn a_picture_missing_there_does_not_show_another_one_here() {
+    let folder = Folder::new();
+    folder.trip();
+    fs::remove_file(folder.0.join("scrapbooks/Trip").join(IMAGES).join("photo.png")).unwrap();
+    let own = pages(["Page 1".to_string()]);
+    let app = folder.app(&folder.scrapbook("Album", own, &[("photo.png", BLUE)]));
+    // The install has the other one, as another picture than the scrapbook's.
+    let install = folder.0.join("install");
+    fs::create_dir_all(install.join("AutoPlay/Images")).unwrap();
+    let shape = folder.0.join("scrapbooks/Trip").join(IMAGES).join("leaf.png");
+    fs::rename(shape, install.join("AutoPlay/Images/leaf.png")).unwrap();
+    let blue = folder.0.join("scrapbooks/Album").join(IMAGES);
+    fs::copy(blue.join("photo.png"), blue.join("leaf.png")).unwrap();
+    app.borrow_mut().editor.images.add_root(install);
+    let mut h = harness(&app);
+    import(&mut h, &app);
+    click(&mut h, Modifiers::NONE, "Trip");
+    click(&mut h, Modifiers::SHIFT, "Beach");
+    press(&mut h, "OK");
+    let added = app.borrow().editor.project().unwrap().pages;
+    let Paper::Image(missing) = &added[1].page.background else { panic!() };
+    assert!(app.borrow().editor.images.resolve(missing).is_none(), "{missing}");
+    assert_eq!((colour(&app, "leaf.png"), colour(&app, "leaf_1.png")), (BLUE, GREEN));
+}
+
+#[test]
 fn each_page_is_one_undo_that_goes_back_to_the_page_shown_before() {
     let folder = Folder::new();
     folder.trip();

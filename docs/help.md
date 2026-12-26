@@ -86,6 +86,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Page > Remove (Ctrl+Del) removes the page shown. A scrapbook keeps at least one page.
 - Page > Rename gives the page shown another name. No two pages can have the same name.
 - Page > Duplicate (Ctrl+Shift+D) adds a copy of the page shown after the last one.
+- Page > Import adds pages from another saved scrapbook. Pick the scrapbook on the left and a page on the right, Ctrl-click to pick more pages, then press OK. Their pictures are copied into your scrapbook when you save.
 - Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
 - Edit > Undo takes back each of these, too.
 - A scrapbook has at most 250 pages.

@@ -434,8 +434,8 @@ fn copy_in(
     let mut document = (*source.document).clone();
     document.pages =
         picked.iter().filter_map(|at| source.document.pages.get(*at)).cloned().collect();
-    let mut from = Images::new();
-    from.add_project(&source.folder);
+    // Its own folder first, then the install.
+    let from = source.images.lock().map_err(|e| e.to_string())?;
     let mut folder = None;
     let mut renamed: HashMap<String, String> = HashMap::new();
     for name in document.pages.iter_mut().flat_map(picture_names) {
@@ -443,8 +443,8 @@ fn copy_in(
             *name = new.clone();
             continue;
         }
-        // One the scrapbook lacks is the install's, or is missing here as it was there.
-        let Some(file) = from.resolve(name) else { continue };
+        // One that is missing there stays missing here: it gets no other picture's name.
+        let file = from.resolve(name);
         let mut parts: Vec<&str> = name.split(['\\', '/']).filter(|s| !s.is_empty()).collect();
         if Path::new(name.as_str()).is_absolute() || parts.contains(&"..") {
             let last = parts.last().copied().unwrap_or_default();
@@ -459,27 +459,28 @@ fn copy_in(
                 continue;
             }
             match editor.images.resolve(&candidate) {
-                Some(there) if same(&file, &there)? => {
+                Some(there) => {
                     // Another scrapbook's picture that waits for its save, or one of this one's.
-                    new = Some((candidate, false));
-                    break;
+                    if file.as_ref().is_some_and(|file| same(file, &there) == Ok(true)) {
+                        new = Some((candidate, None));
+                        break;
+                    }
                 }
-                Some(_) => {}
                 None => {
-                    new = Some((candidate, true));
+                    new = Some((candidate, file.as_ref()));
                     break;
                 }
             }
         }
         let Some((new, copy)) = new else { continue };
-        if copy {
+        if let Some(file) = copy {
             let folder = match &folder {
                 Some(folder) => folder,
                 None => folder.insert(ThemePictures::imported(kept)?),
             };
             let to = new.split('\\').fold(folder.clone(), |to, part| to.join(part));
             let made = to.parent().map_or(Ok(()), fs::create_dir_all);
-            let copied = made.and_then(|()| fs::copy(&file, &to));
+            let copied = made.and_then(|()| fs::copy(file, &to));
             copied.map_err(|e| format!("{}: {e}", file.display()))?;
         }
         renamed.insert(std::mem::replace(name, new.clone()), new);
