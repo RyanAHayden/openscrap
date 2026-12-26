@@ -583,3 +583,42 @@ pub fn about(p: &Pen) {
     p.disc(8.0, 4.6, 1.2, BLUE);
     p.line(&[(8.0, 6.8), (8.0, 12.2)], 2.2, BLUE);
 }
+
+// The status bar.
+
+pub fn magnifier(p: &Pen) {
+    p.line(&[(9.0, 9.0), (14.0, 14.0)], 2.6, ORANGE);
+    p.disc(6.0, 6.0, 5.0, BLUE);
+    p.disc(6.0, 6.0, 3.8, SKY);
+    p.disc(4.8, 4.6, 1.3, WHITE);
+}
+
+pub fn mouse(p: &Pen) {
+    // An egg lying on its side, tail end up on the right.
+    let egg = |long: f32, wide: f32| -> Vec<(f32, f32)> {
+        (0..24)
+            .map(|k| {
+                let (sin, cos) = (k as f32 * 15.0).to_radians().sin_cos();
+                let (along, aside) = (cos * long, sin * wide);
+                (8.0 + along * 0.87 + aside * 0.5, 8.5 - along * 0.5 + aside * 0.87)
+            })
+            .collect()
+    };
+    p.fill(&egg(7.5, 4.8), GREY);
+    p.fill(&egg(6.5, 3.8), WHITE);
+    p.disc(5.0, 9.5, 1.5, BLUE);
+}
+
+pub fn position(p: &Pen) {
+    p.line(&[(0.5, 4.0), (15.0, 4.0)], 1.2, BLUE);
+    p.line(&[(4.0, 0.5), (4.0, 15.0)], 1.2, BLUE);
+    p.boxed(6.0, 6.0, 7.0, 7.0, YELLOW, BROWN);
+}
+
+pub fn size(p: &Pen) {
+    p.boxed(1.5, 1.5, 13.0, 13.0, WHITE, BLUE);
+    p.boxed(5.5, 5.5, 5.0, 5.0, YELLOW, BROWN);
+    for (x, y) in [(8.0, 3.8), (12.2, 8.0), (8.0, 12.2), (3.8, 8.0)] {
+        p.disc(x, y, 1.2, ORANGE);
+    }
+}
