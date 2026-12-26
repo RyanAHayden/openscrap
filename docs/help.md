@@ -36,6 +36,10 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Drag a handle, or a side of the outline, to resize the item.
 - Drag just outside a corner, or just outside a side's middle handle, to turn the item. The pointer is a curved arrow there.
 - Hold Shift while you drag a handle to switch between keeping the item's proportions and not.
+- To line up two or more items, click one, then Shift+click the others.
+- The last item you select is the one the others line up with.
+- Then pick a command from the Align menu.
+- Align > To Page lines the items up with the page instead. Then one item is enough.
 - Edit > Undo (Ctrl+Z) takes back the last change, and Edit > Redo (Ctrl+Y) puts it back.
 
 ## Pages

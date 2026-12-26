@@ -75,17 +75,17 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Unpin (Ctrl+Shift+P)
 - [ ] Preferences... (see section 5) [seen R8]
 
-### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box)
-- [ ] Left (Ctrl+Alt+1)
-- [ ] Center Horizontal (Ctrl+Alt+2)
-- [ ] Right (Ctrl+Alt+3)
-- [ ] Top (Ctrl+Alt+4)
-- [ ] Center Vertical (Ctrl+Alt+5)
-- [ ] Bottom (Ctrl+Alt+6)
-- [ ] Distribute Vertical (Ctrl+Alt+7)
-- [ ] Distribute Horizontal (Ctrl+Alt+8)
-- [ ] Make Same Width, Make Same Height, Make Same Size (no shortcut)
-- [ ] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object.
+### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box) [openscrap F35: built; rules in research/align.md]
+- [x] Left (Ctrl+Alt+1)
+- [x] Center Horizontal (Ctrl+Alt+2)
+- [x] Right (Ctrl+Alt+3)
+- [x] Top (Ctrl+Alt+4)
+- [x] Center Vertical (Ctrl+Alt+5)
+- [x] Bottom (Ctrl+Alt+6)
+- [x] Distribute Vertical (Ctrl+Alt+7)
+- [x] Distribute Horizontal (Ctrl+Alt+8)
+- [x] Make Same Width, Make Same Height, Make Same Size (no shortcut)
+- [x] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object. [openscrap F35: a switch, off at each start]
 
 ### Page
 - [ ] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified).
@@ -162,7 +162,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 
 ### Align toolbar [seen R8]
 - [x] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row. [openscrap F29: off by default; when on, it has a row of its own under the Standard and Common rows; the group lines follow the Align menu's groups, not checked against the original]
-- [x] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too) [openscrap F29: the 12 buttons in this order, with these tooltips; greyed until built; no chevron yet]
+- [x] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too) [openscrap F29: the 12 buttons in this order, with these tooltips; F35 built them, and they grey with their commands; no chevron yet]
 
 ### Overflow chevrons [seen R8]
 - [ ] Both chevrons (the end of the Standard row and the end of the Common row) are the toolbar overflow. Tooltip: "Add or Remove Buttons".
