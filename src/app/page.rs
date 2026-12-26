@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, page_dialogs};
+use super::{App, icons, import_pages, page_dialogs};
 
 pub static ADD: Command = Command::new("Add", "Add a new page to your project")
     .key(Modifiers::NONE, Key::Insert)
@@ -15,7 +15,8 @@ pub static REMOVE: Command = Command::new("Remove", "Remove the current page")
     .on_app(page_dialogs::remove, always);
 pub static RENAME: Command =
     Command::new("Rename...", "Rename the current page").on_app(page_dialogs::rename, always);
-pub static IMPORT: Command = Command::new("Import...", "Import a page from an external file");
+pub static IMPORT: Command = Command::new("Import...", "Import a page from an external file")
+    .on_app(import_pages::import, always);
 pub static DUPLICATE: Command =
     Command::new("Duplicate", "Make a duplicate copy of the current page")
         .key(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::D)

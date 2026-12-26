@@ -37,6 +37,18 @@ impl ThemePictures {
         builder.create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(ThemePictures(Arc::new(Folder(path))))
     }
+
+    /// A new folder in `kept`, for the pictures of pages imported from another scrapbook.
+    pub(in crate::app) fn imported(kept: &mut Option<ThemePictures>) -> Result<PathBuf, String> {
+        if kept.is_none() {
+            *kept = Some(ThemePictures::new()?);
+        }
+        let root = kept.as_ref().map(|kept| kept.0.0.join("imported pages")).unwrap_or_default();
+        let folder = (1..).map(|n: u32| root.join(n.to_string())).find(|folder| !folder.exists());
+        let folder = folder.unwrap_or(root);
+        fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        Ok(folder)
+    }
 }
 
 /// Read this page of the template, named `name`, and put its pictures in the theme's part of

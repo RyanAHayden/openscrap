@@ -11,7 +11,7 @@ use egui::{
 
 use super::new_scrapbook::{self, Answer, Themes};
 use super::save::{self, Dialog, Sign};
-use super::{App, help};
+use super::{App, help, import_pages};
 use crate::editor::MAX_PAGES;
 
 mod theme_page;
@@ -31,6 +31,8 @@ pub(super) enum PageDialog {
     Rename(String),
     /// The pages, to put them in another order.
     Organize(Organize),
+    /// The saved scrapbooks and their pages, to import some.
+    Import(Box<import_pages::Import>),
     /// What cannot be done. Then the box it came from is back.
     Tell(&'static str, Sign, String, Option<Box<PageDialog>>),
 }
@@ -65,12 +67,18 @@ impl Organize {
     }
 }
 
-fn open(app: &mut App, dialog: PageDialog) {
+pub(super) fn open(app: &mut App, dialog: PageDialog) {
     app.save.show(Dialog::Page(dialog));
 }
 
 /// Say this, then show `back` again.
-fn tell(app: &mut App, title: &'static str, sign: Sign, text: &str, back: Option<PageDialog>) {
+pub(super) fn tell(
+    app: &mut App,
+    title: &'static str,
+    sign: Sign,
+    text: &str,
+    back: Option<PageDialog>,
+) {
     open(app, PageDialog::Tell(title, sign, text.to_string(), back.map(Box::new)));
 }
 
@@ -154,6 +162,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PageDialog, fresh
             picked.is_some()
         }
         PageDialog::Organize(list) => show_organize(app, ctx, list, fresh),
+        PageDialog::Import(import) => import_pages::show(app, ctx, *import, fresh),
         PageDialog::Tell(title, sign, text, back) => {
             if let Some(back) = &back {
                 behind(app, ctx, back);
@@ -176,8 +185,12 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PageDialog, fresh
 
 /// The box as it stands, under another one that is open over it.
 pub(super) fn behind(app: &App, ctx: &egui::Context, dialog: &PageDialog) {
-    if let PageDialog::Add(themes) = dialog {
-        new_scrapbook::window(&app.new, ctx, &mut themes.clone(), false, false);
+    match dialog {
+        PageDialog::Add(themes) => {
+            new_scrapbook::window(&app.new, ctx, &mut themes.clone(), false, false);
+        }
+        PageDialog::Import(import) => import_pages::behind(app, ctx, import),
+        _ => {}
     }
 }
 

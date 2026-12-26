@@ -16,6 +16,7 @@ pub mod effects;
 pub mod file;
 pub mod help;
 pub mod icons;
+mod import_pages;
 mod menus;
 pub mod new_scrapbook;
 pub mod object;
@@ -57,7 +58,7 @@ pub struct App {
     pub no_pictures: bool,
     /// Where a new scrapbook's themes come from.
     pub new: new_scrapbook::New,
-    /// The pictures of theme pages added, until a save copies them into the scrapbook.
+    /// The pictures of theme pages and imported pages, until a save copies them into the scrapbook.
     theme_pictures: Option<page_dialogs::ThemePictures>,
     /// Where pictures to add are looked for.
     pub pictures: picture_picker::Pictures,
