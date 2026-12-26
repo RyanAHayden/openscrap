@@ -167,3 +167,10 @@ _Said_: ruler
 _On screen_: Ruler (View menu), the strips along the top and left
 _In code_: app::rulers
 _Avoid_: scale
+
+**Help window**:
+openscrap's own help, opened with F1: topics about each part of the app, and every command with its shortcut and what it does
+_Said_: help page, help
+_On screen_: openscrap Help
+_In code_: app::help::Help, help::page, docs/help.md
+_Avoid_: manual, User's Guide (that is the original's own book)
