@@ -65,11 +65,24 @@ impl Editor {
         index: usize,
         side: u32,
     ) -> Option<Result<image::RgbaImage, String>> {
-        let view = self.view.clone()?;
-        let mut view = view.lock().ok()?;
         let page = self.as_project().pages.get(index)?.page.clone();
+        let mut images = std::mem::take(&mut self.images);
+        let picture = self.picture_of(&page, &mut images, side);
+        self.images = images;
+        picture
+    }
+
+    /// A picture of a page of any scrapbook, with its pictures from `images`, its longer side this
+    /// many pixels; `None` when there is no GPU to draw it.
+    pub fn picture_of(
+        &self,
+        page: &Page,
+        images: &mut page_render::Images,
+        side: u32,
+    ) -> Option<Result<image::RgbaImage, String>> {
+        let mut view = self.view.as_ref()?.lock().ok()?;
         let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
-        Some(page_render::render_page(&mut view.gpu, &page, &mut self.images, pixels_per_inch))
+        Some(page_render::render_page(&mut view.gpu, page, images, pixels_per_inch))
     }
 
     /// Have the page drawn anew, whatever was drawn before.

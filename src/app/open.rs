@@ -27,7 +27,7 @@ pub(super) const BIN: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" }
 const ORIGINAL: [&str; 2] = [crate::install::INSTALL_FOLDER, "Projects"];
 
 /// A thumbnail's place in the list: how far apart they are, and the room round the picture.
-const ACROSS: f32 = 169.0;
+pub(super) const ACROSS: f32 = 169.0;
 const DOWN: f32 = 179.0;
 const PICTURE: f32 = thumbnails::SIDE as f32;
 
@@ -281,7 +281,7 @@ impl Chooser {
 }
 
 /// The folders whose scrapbooks are listed: openscrap's own, then the original's.
-fn folders(app: &App) -> Vec<PathBuf> {
+pub(super) fn folders(app: &App) -> Vec<PathBuf> {
     app.save.folder.iter().chain(&app.open.originals).cloned().collect()
 }
 
