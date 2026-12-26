@@ -4,6 +4,7 @@
 //! own exports, where they are on this machine.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use image::{Rgba as Px, RgbaImage};
 use openscrap::model::{
@@ -33,15 +34,27 @@ const RED: Rgba = Rgba { r: 255, g: 0, b: 0, a: 255 };
 const BLUE: Rgba = Rgba { r: 0, g: 0, b: 255, a: 255 };
 
 /// An install with one font of ours, the same on every machine.
+///
+/// The font is put there once, before any test looks, and left alone when it is there already:
+/// a folder listed while a file in it is being replaced can come out empty, and the text would
+/// then be measured in another font of this machine.
 fn fonts() -> PathBuf {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("text-look");
-    let file = root.join("Fonts").join("Ubuntu.ttf");
-    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    // Written aside first: tests run side by side.
-    let mine = root.join(format!("{:?}.part", std::thread::current().id()));
-    std::fs::write(&mine, epaint_default_fonts::UBUNTU_LIGHT).unwrap();
-    std::fs::rename(&mine, &file).unwrap();
-    root
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    let make = || {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("text-look");
+        let file = root.join("Fonts").join("Ubuntu.ttf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let font = epaint_default_fonts::UBUNTU_LIGHT;
+        if std::fs::read(&file).is_ok_and(|there| there == font) {
+            return root;
+        }
+        // Written aside first: another run of these tests never sees half a font.
+        let mine = root.join(format!("{}.part", std::process::id()));
+        std::fs::write(&mine, font).unwrap();
+        std::fs::rename(&mine, &file).unwrap();
+        root
+    };
+    ROOT.get_or_init(make).clone()
 }
 
 fn images() -> Images {
