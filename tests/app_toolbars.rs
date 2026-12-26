@@ -8,6 +8,7 @@ use egui::{Key, Rect, Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::App;
+use openscrap::app::status_bar::IDLE;
 use openscrap::app::toolbars::{ALIGN as ALIGN_TOOLS, COMMON as COMMON_TOOLS, STANDARD, Tool};
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, TextKind};
@@ -123,12 +124,44 @@ fn every_button_shows_its_tooltip_in_the_originals_order() {
     let shown = buttons(&h);
     let wanted: Vec<&str> = [&STANDARD_TIPS[..], &COMMON_TIPS, &ALIGN_TIPS].concat();
     assert_eq!(names(&h), wanted);
+    // Some tooltips say the same as the status bar, so look above it.
+    let tooltip = |h: &Harness<'_>, tip: &str| {
+        h.query_all_by_role_and_label(Role::Label, tip).any(|l| l.rect().bottom() < 600.0)
+    };
     for (tip, at) in shown {
-        assert!(h.query_by_role_and_label(Role::Label, &tip).is_none(), "{tip} shows too early");
+        assert!(!tooltip(&h, &tip), "{tip} shows too early");
         h.hover_at(at.center());
         h.run_steps(60);
-        assert!(h.query_by_role_and_label(Role::Label, &tip).is_some(), "{tip} has a tooltip");
+        assert!(tooltip(&h, &tip), "{tip} has a tooltip");
     }
+}
+
+#[test]
+fn the_status_bar_explains_the_button_under_the_pointer() {
+    let app = blank();
+    app.borrow_mut().toolbars.align = true;
+    let mut h = harness(&app, 1000.0);
+    // What the left end of the bar along the bottom says.
+    let status = |h: &Harness<'_>| -> String {
+        h.query_all_by_role(Role::Label)
+            .filter(|l| l.rect().top() > 600.0)
+            .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+            .and_then(|l| l.accesskit_node().value().map(|text| text.to_string()))
+            .expect("the status bar")
+    };
+    assert_eq!(status(&h), IDLE);
+    // Lit and greyed buttons, and Publish, which opens a list.
+    for tool in [STANDARD, COMMON_TOOLS, ALIGN_TOOLS].concat() {
+        if let Tool::Button(command, tip) | Tool::Menu(command, tip, _) = tool {
+            let at = place(&h, tip).center();
+            h.hover_at(at);
+            h.run_steps(3);
+            assert_eq!(status(&h), command.help, "on {tip}");
+        }
+    }
+    h.hover_at(egui::pos2(500.0, 400.0));
+    h.run_steps(3);
+    assert_eq!(status(&h), IDLE, "off the toolbars");
 }
 
 #[test]
