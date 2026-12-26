@@ -32,7 +32,8 @@ pub fn contains(p: &Placement, point: (f64, f64)) -> bool {
 /// are circles about 9 pixels across (`research/ui-inventory.md`, "Selection handles").
 pub const HANDLE_RADIUS: f32 = 4.5;
 
-/// How far from a resize handle's centre the pointer still grabs it, in screen points.
+/// How far from a corner handle's centre the pointer still grabs it, in screen points. A side's
+/// middle handle has no reach of its own: it grabs like the rest of its side ([`EDGE_REACH`]).
 pub const HANDLE_REACH: f32 = 6.0;
 
 /// How far either side of the selected item's outline the pointer grabs that side, in screen
@@ -99,9 +100,9 @@ impl Handle {
 /// (top-left, top-right, bottom-right, bottom-left), as the original's selection answers the
 /// pointer: a corner handle within [`HANDLE_REACH`] of its centre; else [`Handle::Rotate`] in the
 /// half disc outside each side's middle handle, within [`ROTATE_REACH`] of it (this covers the
-/// handle's outer half, upright or turned); else a side handle within [`HANDLE_REACH`], else a
-/// side within [`EDGE_REACH`] of the outline, else [`Handle::Rotate`] just outside a corner,
-/// beyond both of its sides and within [`ROTATE_REACH`] of it.
+/// handle's outer half, upright or turned); else a side within [`EDGE_REACH`] of the outline, its
+/// middle handle included, else [`Handle::Rotate`] just outside a corner, beyond both of its sides
+/// and within [`ROTATE_REACH`] of it.
 pub fn handle_under(c: [egui::Pos2; 4], p: egui::Pos2) -> Option<Handle> {
     let mid = |a: egui::Pos2, b: egui::Pos2| a + (b - a) / 2.0;
     if let Some(i) = c.iter().position(|corner| (p - *corner).length() <= HANDLE_REACH) {
@@ -123,11 +124,6 @@ pub fn handle_under(c: [egui::Pos2; 4], p: egui::Pos2) -> Option<Handle> {
             if beyond[i] && (p - mid(c[i], c[(i + 1) % 4])).length() <= ROTATE_REACH {
                 return Some(Handle::Rotate);
             }
-        }
-    }
-    for i in 0..4 {
-        if (p - mid(c[i], c[(i + 1) % 4])).length() <= HANDLE_REACH {
-            return Some(Handle::Side(i));
         }
     }
     let (a, b) = local?;

@@ -321,11 +321,31 @@ fn the_pointer_finds_handles_sides_and_the_rotate_zone_as_in_the_original() {
     // Outside a side's middle handle, even on it: the rotate half disc (B7).
     assert_eq!(handle_under(c, Pos2::new(150.0, 90.0)), Some(Handle::Rotate));
     assert_eq!(handle_under(c, Pos2::new(203.0, 130.0)), Some(Handle::Rotate));
-    // A handle's inner half grabs a little beyond its drawn circle.
-    let just_past_drawn = Pos2::new(200.0 - HANDLE_REACH + 0.5, 130.0);
-    assert!(200.0 - just_past_drawn.x > HANDLE_RADIUS);
-    assert!(200.0 - just_past_drawn.x > EDGE_REACH, "outside the side's band");
-    assert_eq!(handle_under(c, just_past_drawn), Some(Handle::Side(1)));
+    // A corner handle grabs a little beyond its drawn circle.
+    let just_past_drawn = Pos2::new(200.0 - HANDLE_REACH + 0.5, 160.0 - HANDLE_REACH + 4.0);
+    assert!((just_past_drawn - c[2]).length() > HANDLE_RADIUS);
+    assert_eq!(handle_under(c, just_past_drawn), Some(Handle::Corner(2)));
+}
+
+/// Read in the original under Wine (T34), upright and turned: inside the item, a side's middle
+/// handle grabs no deeper than the rest of its side.
+#[test]
+fn a_side_handle_grabs_no_deeper_than_its_side_as_in_the_original() {
+    for degrees in [0.0, 10.0, 30.0, 45.0, 90.0, 120.0, 210.0] {
+        let c = measured_frame(degrees);
+        let centre = c[0] + (c[2] - c[0]) / 2.0;
+        for i in 0..4 {
+            let along = (c[(i + 1) % 4] - c[i]).normalized();
+            let middle = c[i] + (c[(i + 1) % 4] - c[i]) / 2.0;
+            let inward = (centre - middle).normalized();
+            for aside in [0.0, 25.0] {
+                let at = |depth: f32| handle_under(c, middle + along * aside + inward * depth);
+                let what = format!("{degrees} degrees, side {i}, {aside} px aside");
+                assert_eq!(at(EDGE_REACH - 0.5), Some(Handle::Side(i)), "{what}");
+                assert_eq!(at(EDGE_REACH + 0.5), None, "{what}");
+            }
+        }
+    }
 }
 
 #[test]

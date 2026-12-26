@@ -328,9 +328,9 @@ They did not change with the zoom tried (one zoom only, so this is not proven).
 - What the pointer grabs, first match wins:
   - a corner handle, within about 6 px of its centre;
   - the **rotate zone** on a side: a half disc of about 16 px radius outside each side's middle handle, on the outer
-    side of that side's outline. Seen on Windows only, at every side and angle tried; T21 did not see it under Wine.
+    side of that side's outline. Seen on Windows (B7) and under Wine (T34), at every side and angle tried; T21 missed it under Wine.
     See "Rotate zones round the side handles" below;
-  - a side handle (the middle one), within about 6 px of its centre, on the inner half that the rotate zone leaves;
+  - a side middle handle, on the inner half that the rotate zone leaves: not 6 px deep. It grabs the same about 4 px as the rest of the side band [seen T34];
   - a side, anywhere along it, within about 4 px either side of the outline (a resize, same as its middle handle);
   - the **rotate zone**: just outside a corner, beyond both of its sides, out to about 16 px from the corner (a
     quarter ring). Every corner has one. A drag there turns the item about its centre; the handles turn with it.
@@ -340,7 +340,7 @@ They did not change with the zoom tried (one zoom only, so this is not proven).
   - top and bottom sides: up-down; left and right sides: left-right;
   - inside the selected item: the four-way move arrow;
   - the rotate zone: a curved arrow with a head at each end, drawn differently for each corner (hot spot towards
-    the item). The side rotate zones show a curved arrow too (B7, Windows);
+    the item). The side rotate zones show a curved arrow too (B7, Windows; T34 found the same zone under Wine);
   - an unselected item, the page and the stage: the plain arrow (no move pointer before selecting).
 - Holding Ctrl, Alt or Shift over a corner handle does not change its pointer.
 - Screenshots and cursor images: `context/screenshots/t21/` (git-ignored).
@@ -351,7 +351,7 @@ Measured on Windows (the `windows-vm` container, Server 2025, 1280x800), not Win
 empty frames turned 30 degrees clockwise. Pointers read with `GetCursorInfo`, pixel by pixel, at 25% (2 px steps)
 and 50% (1 px steps).
 
-- Sizes are screen pixels and the same at 25% and 50%: handle reach 6 px, side band about 4 px either side,
+- Sizes are screen pixels and the same at 25% and 50%: handle reach 6 px (corner handles; side middles: see T34 below), side band about 4 px either side,
   rotate zone out to 16 px. So they do not scale with the zoom.
 - Handles, outline and side bands turn with the item.
 - Two-way pointers on a turned item: the handle's upright direction (corners at 45 degrees, not towards the real
@@ -374,15 +374,14 @@ and 120 degrees clockwise. The pointer was read with `GetCursorInfo` every 2 px 
 - Every side-middle handle has a rotate zone, on all four sides, upright and at every angle tried.
 - The zone is a half disc of about 16 px radius (`ROTATE_REACH`) round the handle's centre, on the outer side of that
   side's outline. The flat side follows the turned outline.
-- It covers the handle's outer half and its centre. The handle's inner half still resizes, and so does the side band
-  inside the outline.
+- It covers the handle's outer half and its centre. The handle's inner half still resizes, but only about 4 px deep,
+  the same as the side band inside the outline (T34 corrected B7's 6 px).
 - The zone wins over the side handle and the side band. The corner handles are far away on these frames. The order
   with the corners on tiny items was not checked.
 - Why T33 saw three: its colour map had 12 colours for 14 pointers. The 13th pointer, a curved rotate arrow (legend
   entry 12), was drawn white, the same as the plain arrow. So the right middle's zone was there but invisible.
   B7's scan names each pointer by its image instead.
-- Why T21 missed it on the upright item (Wine, 52%): not found. The Windows scan shows it upright too. Wine was not
-  rescanned.
+- Why T21 missed it on the upright item (Wine, 52%): see T34 below. The Windows scan shows it upright too, and T34 found it under Wine as well.
 - The scan reads the pointer about one 2 px step late along each row (seen on the upright frame), so points were moved
   2 px left before comparing. The rule matches 9581 of 9584 scan points whose 3x3 neighbours agree, with or without
   that 2 px shift. The misses sit 1 px off the handle's 6 px edge.
@@ -390,6 +389,33 @@ and 120 degrees clockwise. The pointer was read with `GetCursorInfo` every 2 px 
   turns. Bottom: it resizes. openscrap counts the outline, and so the handle centre, as outside.
 - Data, driver and test files: `context/screenshots/b7/` (git-ignored): `out/log.jsonl`, `out/cur-*.png`, `tools/`
   (`drv.py`, `gen.py`, `mkjob.py`, `runjob.sh`, `check.py`, `pick.py`, `show.py`), `files/` (the turned `.sbm` copies).
+
+#### Side handles under Wine [seen T34]
+
+Measured under Wine, not Windows: Scrapbook MAX! 2.0.7 in a prefix copy (`context/wine-t34`), headless sway with rootful
+Xwayland on :64 at 1600x1000, `wine explorer /desktop=sb,1580x980`. Input by python-xlib XTEST. Pointers read with XFixes,
+named by a hash of the image. Scanned at 1 px steps in a 45x45 px box round each side middle.
+
+- Upright photo (T21's `s-photo`, 53%): all four sides show the rotate zone.
+- Empty frame (1038x519, B7's `.sbm`, 36%), at 0, 10, 30, 45, 90, 120 and 210 degrees: all four sides at every angle,
+  56700 points. Wine and Windows do not differ. T21's "no zone upright" was a miss.
+- The zone is a half disc of about 16 px radius outside the outline, covering the outer half of the handle. Same size at
+  36% and 53%, so still screen px.
+- Side middle reach: about 4 px inside the outline, not 6 px, the same as the rest of the side band, at all angles tried.
+  B7's Windows log (`context/screenshots/b7/out/log.jsonl`, a000) shows the same. B7's comparison missed it: it ignored
+  points near a zone edge and used 2 px steps.
+- Rule check on the scan: 6 px inner reach gives 758 of 56700 points different (63 of them more than 1.5 px from a
+  boundary). 4 px gives 390 different (11 more than 1.5 px). The 11 sit in short runs of 1 to 3 points on six scan
+  rows, with the rows beside them fitting. That looks like the pointer being read late; those rows were not rescanned.
+- Why T21 missed it on the upright photo: for the top side, its probe would land at about y=112-113, just above the page
+  view's top edge (y=114), where the pointer is always plain. Inferred from the screenshot geometry, not from T21's
+  recorded coordinates. T21's right-side probe coordinates were not recorded, so that miss is not explained.
+- Drag: at 210 degrees, dragging from the right side zone turns the item about its centre in the original. Picture:
+  `context/screenshots/t34/out/ba.png` (before and after).
+- Data and tools (git-ignored): `context/screenshots/t34/out` (scan output), `context/screenshots/t34/tools` (`x.py`,
+  `all.sh`, `check.py`, `drag.py`, `sway.conf`). Journal: `journal/2026-12-25-T34-side-zones-under-wine/README.md`.
+- Not verified: captions, text and embellishments; corner handles' 6 px reach and corner zones; very small items; angles
+  other than the seven above; a real mouse.
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
