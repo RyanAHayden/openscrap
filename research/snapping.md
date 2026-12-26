@@ -60,7 +60,7 @@ Measured on the original 2.0.7 under Wine, on a 2400x2400 px page (12 in, 200 dp
 - Original 2.0.7 on Windows Server 2025, in the windows-vm container (1280x800 screen).
 - F36's test page was made again with its script. Page zoom 25% (0.2531 screen px per page px).
 - Each drag was saved, the Project file read, then undone.
-- Every rule below gave the same as under Wine. No difference between Wine and Windows was found.
+- Every rule F36 found under Wine came out the same. Lines marked (new) were not tried under Wine.
 
 Resize (600x400 photo at 300,300):
 - Corner +60,0 screen px: 837x558. With Shift: 837x400.
@@ -70,16 +70,21 @@ Resize (600x400 photo at 300,300):
 - Shift let go halfway through a corner: keeps the shape of that moment (837x479).
 
 Captions and journal text:
-- Corner, right and bottom are free. With Shift they keep the aspect.
+- The corner and all four sides are free. With Shift they keep the aspect.
 - Journal text's font height stays 33.33.
-- With Shift, a caption's side keeps the opposite corner, as a photo's does: right and bottom keep top-left; top keeps bottom-left.
+- With Shift, a caption's side keeps the opposite corner, as a photo's does: right and bottom keep top-left; top keeps bottom-left; left keeps top-right. Journal text's top, left, right and bottom do the same.
+- Shift let go halfway (new):
+  - A caption whose resize started with Shift held goes on keeping its aspect (corner and right side).
+  - With Shift pressed only after the button, the caption is free again when Shift is let go.
+  - Journal text's corner is free again. Its right side keeps the height it had at that moment (200 became 223).
 
 Ribbon text and bendable caption:
 - Same picture as Wine. Without Shift, only the line or lines with control dots show. With Shift, eight handles show round the letters.
-- With Shift, corner, right and bottom keep the aspect.
+- With Shift, the corner and all four sides keep the aspect.
 - Ribbon font height goes 66.67 to 90.8. Bendable caption's font height stays 100.
-- Letting go of Shift keeps the aspect for both. (Bendable was not recorded before.)
+- Letting go of Shift keeps the aspect for both. (Bendable caption: new.)
 - A dot drag bends the text. Dragging a bendable caption's bottom line moves that line. Dragging ribbon letters moves the object.
+- A bendable caption with a bent line (new): the Shift box is round the bent letters, and a move snaps by them (line start at -2.64).
 
 All selected, with Shift:
 - One factor (0.966): journal text 32.21, ribbon text 64.43, captions stay 100.
@@ -87,10 +92,11 @@ All selected, with Shift:
 Snapping:
 - All four edges snap, inside and outside. In a corner, both axes snap.
 - Ctrl pressed after the button stops it. Ctrl held before the button deselects the object and nothing moves.
-- Alt held before the button, and Shift during the move, do not stop it.
+- Alt, held before the button or pressed after it (new), and Shift during the move, do not stop it.
 - A turned photo snaps by its upright box.
 - Caption, journal text, ribbon text and bendable caption snap by their letters, not their frame or curve. Caption frame ends at -7.38, journal text at -156.56, bendable caption at -2.65. Ribbon text's curve starts at 21.6 when its letters are on the edge.
 - Several selected: one box round them all snaps. An inner photo does not snap.
+- A move kept sideways by Shift does not snap up or down (new): a photo 3 px from the top edge stayed there.
 - Resizing does not snap: a left side stayed at 11.6 and at -8.15.
 - No snap at another object's edge or at the page's middle.
 
@@ -99,7 +105,7 @@ Reach, from the largest gap that snapped to the smallest that did not:
 - 28%: 3.72 / 4.28 px
 - 50%: 3.65 / 4.35 px
 - 99%: 3.68 / 4.32 px
-- Together, the edge is between 3.95 and 4.05 px. This narrows F36's 3.84 / 4.16. openscrap's 4 px (a gap under 4 snaps) fits all of them.
+- The 3.95 was measured inside the page's edge and the 4.05 outside it. If the reach is the same on both sides, it is between the two. This narrows F36's 3.84 / 4.16. openscrap's 4 px (a gap under 4 snaps) fits all of them.
 
 Traps for later runs:
 - A side's exact middle is a Rotate zone on its outer half. Grab 1-2 px inside it.
@@ -114,7 +120,7 @@ Driver: `journal/2026-12-26-T38-resize-snapping-on-windows/drv.py`. It runs in t
 
 - Files: `src/editor/snap.rs` (new), `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs`.
 - Differences from the original:
-  - Letting go of Shift mid-resize goes back to the starting shape.
+  - Letting go of Shift mid-resize goes back to the starting shape, for a caption too (filed as B16).
   - With Shift on one ribbon text or caption, the box is round its frame, not its letters.
   - Ribbon text and bendable captions still show the eight handles without Shift. A drag on them moves the object. The control dots are F48.
 

@@ -1,11 +1,11 @@
 # T38: resize and snapping on Windows
 
-F36's resize and snapping rules hold on real Windows. No difference from Wine was found. No product code was changed.
+F36's resize and snapping rules hold on real Windows. Every rule F36 measured under Wine came out the same. One case F36 never tried differs from openscrap: a caption whose resize starts with Shift held goes on keeping its aspect when Shift is let go. It is filed as a bug. No product code was changed.
 
 ## What I did
 
 - AGENTS.md says there is no windows-vm on this run's machine. It exists on the desktop machine, where it was stopped. I started it.
-- Ran about 100 drags on it. Results are in `research/snapping.md`, under "Same drags on Windows [seen T38]".
+- Ran about 170 drags on it. Results are in `research/snapping.md`, under "Same drags on Windows [seen T38]".
 - Other machines:
   - The Steam Deck timed out.
   - The Mac and the laptop names did not resolve.
@@ -20,6 +20,8 @@ F36's resize and snapping rules hold on real Windows. No difference from Wine wa
 - One job started while the previous one was still running. Its output was thrown away and the job was redone.
 - The fence blocks writing to `context/`, so the scripts ran from `target/`.
 
+- The first round left out some sides and Shift cases. The review before the end said so, and a second round measured them.
+
 ## VM state
 
 - The app's settings file was backed up and restored.
@@ -32,13 +34,8 @@ F36's resize and snapping rules hold on real Windows. No difference from Wine wa
 
 ## Not verified
 
-- Windows Server 2025 in a VM, with simulated input. Not a desktop Windows of the app's era, and not a physical mouse.
-- Embellishments and paper scraps. F36 left these out too.
-- Zooms above 100%.
-- A caption's left side with Shift. Its grab fell in the Rotate zone; tried twice.
-- Journal text's top and left sides.
-- Ribbon text's and bendable caption's top and left sides.
-- Alt pressed after the button goes down.
-- A bendable caption with bent lines.
-- Shift let go during a caption's or journal text's resize.
-- Whether snapping happens on the axis a Shift move keeps still.
+- A desktop Windows of the app's era, and a physical mouse. The VM is Windows Server 2025 and its input is simulated; no other Windows machine was used.
+- Embellishments and paper scraps. The test page has none, and F36's check was about photos and texts.
+- Zooms above 99%. The reach was the same at the four zooms tried, so more were not run.
+- The new cases (Shift let go on texts, Alt after the button, a bent caption) under Wine. Windows is the original's own system, so its result counts.
+- That the reach is the same inside and outside the page's edge to better than 1 px. The pointer moves in whole pixels.
