@@ -125,7 +125,6 @@ Share of pixels more than 16 of 255 off, per page. Lower is closer.
 - Shadows of very wide outlines are cut off at the edges in the original. Ours are whole.
 - A letter at a sharp corner of the curve can land on the other side.
 - `StretchTextToFit="0"` and `PreserveXScale="0"` on a caption are kept but not drawn. The original writes 1 for both.
-- A bendable caption's two lines share one smoothness in openscrap, the top line's, as the dialog has one box for it.
 
 ## Not verified
 

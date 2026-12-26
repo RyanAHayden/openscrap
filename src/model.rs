@@ -210,6 +210,8 @@ impl TextItem {
 pub struct CaptionLines {
     pub top: Vec<(f64, f64)>,
     pub bottom: Vec<(f64, f64)>,
+    /// How round the bottom line is, when that is not the text's own smoothness.
+    pub bottom_smoothness: Option<f64>,
 }
 
 /// How a text box's letters are drawn and set, beside their font, size and first colour. Each kind

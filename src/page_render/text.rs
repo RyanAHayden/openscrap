@@ -292,7 +292,8 @@ pub(super) fn draw_text(
 fn image_place(text: &TextItem, p: &Placement, units: &[Unit]) -> Affine {
     let picture = Affine::scale(1.0 / PAPER_TILE_DPI) * Affine::new(text.style.fill_place);
     if text.kind != TextKind::Ribbon {
-        let (fx, fy) = text.lines.top.first().copied().unwrap_or_default();
+        let start = text.lines.top.first().filter(|_| text.bendable);
+        let (fx, fy) = start.copied().unwrap_or_default();
         return Affine::translate((fx * p.size.width, fy * p.size.height)) * picture;
     }
     let (fx, fy) =

@@ -46,7 +46,7 @@ fn caption(words: &str, top: &[(f64, f64)], bottom: &[(f64, f64)]) -> TextItem {
     TextItem {
         font: "Ubuntu".into(),
         bendable: true,
-        lines: CaptionLines { top: top.to_vec(), bottom: bottom.to_vec() },
+        lines: CaptionLines { top: top.to_vec(), bottom: bottom.to_vec(), bottom_smoothness: None },
         ..TextItem::caption(words)
     }
 }
@@ -151,6 +151,13 @@ fn the_lines_are_saved_and_read_and_follow_the_box() {
     let [top, bottom] = points(&pages);
     assert_near(&top, &[(200.0, 400.0), (600.0, 200.0), (1000.0, 400.0)]);
     assert_near(&bottom, &[(200.0, 600.0), (600.0, 700.0), (1000.0, 600.0)]);
+
+    // The bottom line rounder than the top one.
+    let Some(ItemKind::Text(t)) = pages.pages[0].page.kind_mut(id) else { panic!() };
+    t.lines.bottom_smoothness = Some(1.5);
+    let (mut pages, id) = reload(&pages);
+    assert_eq!(text(&pages).lines.bottom_smoothness, Some(1.5));
+    assert_eq!(text(&pages).style.smoothness, 0.5);
 
     // Twice as wide and turned: the lines turn and stretch with the box.
     let page = &mut pages.pages[0].page;

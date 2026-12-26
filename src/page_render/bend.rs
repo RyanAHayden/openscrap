@@ -21,15 +21,19 @@ const BLEND_TOLERANCE: f64 = 50.0;
 const BLEND_PLACES: f64 = 50.0;
 const BLEND_SIDE: f64 = 256.0;
 
-/// The control points of a caption's top and bottom lines, in its box of `w` x `h` inches: the
-/// box's own edges where a line is not bent.
-fn lines(text: &TextItem, w: f64, h: f64) -> [Vec<(f64, f64)>; 2] {
+/// The control points of a caption's top and bottom lines, in its box of `w` x `h` inches (the
+/// box's own edges where a line has none), and how round each is.
+fn lines(text: &TextItem, w: f64, h: f64) -> [(Vec<(f64, f64)>, f64); 2] {
     let line = |points: &[(f64, f64)], y: f64| {
         let edge = [(0.0, y), (1.0, y)];
         let points = if points.len() >= 2 { points } else { &edge };
         points.iter().map(|(x, y)| (x * w, y * h)).collect()
     };
-    [line(&text.lines.top, 0.0), line(&text.lines.bottom, 1.0)]
+    let round = text.style.smoothness;
+    [
+        (line(&text.lines.top, 0.0), round),
+        (line(&text.lines.bottom, 1.0), text.lines.bottom_smoothness.unwrap_or(round)),
+    ]
 }
 
 /// Letters and the lines under and through them (`rules`), both laid out over `width` x `height`
@@ -43,9 +47,9 @@ pub(super) fn bend(
     (width, height): (f64, f64),
     (w, h): (f64, f64),
 ) -> Option<BezPath> {
-    let smooth =
-        |p: &Vec<(f64, f64)>| smooth_ribbon_path(p, 1.0, 1.0, text.style.smoothness, false);
-    let [top, bottom] = lines(text, w, h).map(|p| Track::new(&smooth(&p)));
+    let [top, bottom] = lines(text, w, h).map(|(points, smoothness)| {
+        Track::new(&smooth_ribbon_path(&points, 1.0, 1.0, smoothness, false))
+    });
     if top.length() <= 0.0 || bottom.length() <= 0.0 {
         return None;
     }
@@ -155,7 +159,7 @@ fn distance_squared(p: Point, line: &[Point]) -> f64 {
 /// place the second colour's part is the squared distance to the top line, out of the squared
 /// distances to both.
 pub(super) fn blend(text: &TextItem, room: Rect, (w, h): (f64, f64)) -> (Brush, Affine) {
-    let [top, bottom] = lines(text, w, h).map(|p| rough_line(&p, text.style.smoothness));
+    let [top, bottom] = lines(text, w, h).map(|(p, round)| rough_line(&p, round));
     let side = |inches: f64| (inches * BLEND_PLACES).ceil().clamp(1.0, BLEND_SIDE);
     let (across, down) = (side(room.width()), side(room.height()));
     let place = Affine::translate((room.x0, room.y0))
