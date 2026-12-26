@@ -15,8 +15,8 @@ use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
-pub(super) use files::create;
 pub(crate) use files::replace_file;
+pub(super) use files::{Trash, create};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
@@ -291,7 +291,7 @@ fn save_named(app: &mut App, text: String, overwrite: bool) {
             return app.save.show(Dialog::Overwrite(text));
         }
     }
-    match files::save_copy(&app.editor, &folder) {
+    match files::save_copy(&app.editor, &folder, app.open.trash) {
         Ok(file) => saved(app, &file),
         Err(why) => failed(app, &why, Some(back)),
     }

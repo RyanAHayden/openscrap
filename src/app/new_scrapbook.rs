@@ -221,7 +221,7 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
         Some(folder) if folder.exists() && !overwrite => {
             return app.save.show(Dialog::Replace(themes));
         }
-        Some(folder) => make(themes.themes[themes.picked].file.as_deref(), &folder),
+        Some(folder) => make(themes.themes[themes.picked].file.as_deref(), &folder, app.open.trash),
     };
     let extras = app.editor.extras.clone();
     match made.and_then(|file| Ok((Editor::open(&file, extras)?, file))) {
@@ -242,11 +242,11 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
     }
 }
 
-/// Make a scrapbook in this folder from a template, or with one empty page. Gives back its project
-/// file.
-pub fn make(template: Option<&Path>, folder: &Path) -> Result<PathBuf, String> {
+/// Make a scrapbook in this folder from a template, or with one empty page. A folder that is there
+/// already goes to the trash. Gives back the project file.
+pub fn make(template: Option<&Path>, folder: &Path, trash: save::Trash) -> Result<PathBuf, String> {
     let Some(file) = template else {
-        return save::create(&Document::new_blank(""), folder, |_| Ok(()));
+        return save::create(&Document::new_blank(""), folder, trash, |_| Ok(()));
     };
     let why = |e: TemplateError| format!("{}: {e}", file.display());
     let mut template = Template::open(file).map_err(why)?;
@@ -254,7 +254,7 @@ pub fn make(template: Option<&Path>, folder: &Path) -> Result<PathBuf, String> {
     if document.pages.is_empty() {
         return Err(format!("{}: the template has no pages", file.display()));
     }
-    save::create(&document, folder, |new| {
+    save::create(&document, folder, trash, |new| {
         template.unpack(new).map_err(why)?;
         // Kept until a picture of the first page can be drawn.
         match template.thumbnail() {

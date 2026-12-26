@@ -68,9 +68,9 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
   - Permissions are kept. A link stays a link.
   - A read-only file is refused.
 - Save As writes a whole hidden folder beside the target, flushes every file in it to disk, then renames it.
-  - A replaced scrapbook is moved aside.
-  - It is deleted only once the new one is in place.
-  - If anything fails, the old scrapbook is still there. A Notice says why.
+  - A replaced scrapbook goes to the system's trash, whole, as "<name> (replaced)", once the new one is in place.
+  - If the trash refuses, the old one stays and a Notice says why.
+  - The original empties the folder for good.
   - If the computer stops between the two renames, the next start gives the old scrapbook its name back.
   - New, Open and Exit then do not go on.
 - Save As goes to `<Documents>/openscrap/Projects/<name>/<name>.sbm`.

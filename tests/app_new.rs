@@ -26,6 +26,9 @@ use zip::write::SimpleFileOptions;
 thread_local! {
     /// The test's end of the system's folder window, once Find It opened it.
     static BROWSER: Cell<Option<Sender<Option<PathBuf>>>> = const { Cell::new(None) };
+
+    /// Where this test's trash is.
+    static TRASH: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
 }
 
 /// A folder of the test's own, gone when the test ends.
@@ -37,7 +40,8 @@ impl Folder {
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("openscrap-new-{}-{made}", std::process::id());
         let path = std::env::temp_dir().join(name);
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(path.join("trash")).unwrap();
+        TRASH.set(path.join("trash"));
         Folder(path)
     }
 
@@ -78,6 +82,10 @@ impl Folder {
         app.save.folder = Some(self.scrapbooks());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.new.settings = Some(self.settings());
+        app.open.trash = |path| {
+            let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
+            fs::rename(path, to).map_err(|e| e.to_string())
+        };
         app.new.browse = || {
             let (tell, answer) = channel();
             BROWSER.set(Some(tell));
@@ -268,6 +276,7 @@ fn a_taken_name_asks_and_no_goes_back() {
     let taken = folder.scrapbooks().join("Trip");
     fs::create_dir_all(&taken).unwrap();
     fs::write(taken.join("Trip.sbm"), b"another scrapbook").unwrap();
+    fs::write(taken.join("cow.jpg"), b"the only copy").unwrap();
     let mut h = new_window(&app);
     pick(&mut h, "Garden");
     name(&mut h, "Trip");
@@ -281,6 +290,9 @@ fn a_taken_name_asks_and_no_goes_back() {
     press(&mut h, "Yes");
     assert_eq!(opened(&app), Some(taken.join("Trip.sbm")));
     assert!(taken.join("Resources/AutoPlay/Images/leaf.png").exists());
+    let old = folder.0.join("trash/Trip (replaced)");
+    assert_eq!(fs::read(old.join("Trip.sbm")).unwrap(), b"another scrapbook");
+    assert_eq!(fs::read(old.join("cow.jpg")).unwrap(), b"the only copy");
 }
 
 #[test]
@@ -458,7 +470,7 @@ fn without_an_install_the_app_says_so_and_keeps_the_folder_it_is_shown() {
 #[test]
 fn a_blank_scrapbook_needs_no_install() {
     let folder = Folder::new();
-    let file = new_scrapbook::make(None, &folder.0.join("Plain")).unwrap();
+    let file = new_scrapbook::make(None, &folder.0.join("Plain"), |_| Ok(())).unwrap();
     let editor = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((editor.page_count(), editor.page.len()), (1, 0));
     assert_eq!(editor.page.size.width, 8.0);
@@ -497,7 +509,8 @@ fn the_shipped_themes_make_whole_scrapbooks() {
     });
     let folder = Folder::new();
     for theme in themes(&root.join("Templates")) {
-        let file = new_scrapbook::make(Some(&theme.file), &folder.0.join(&theme.name)).unwrap();
+        let file = new_scrapbook::make(Some(&theme.file), &folder.0.join(&theme.name), |_| Ok(()))
+            .unwrap();
         let mut editor = Editor::open(&file, Extras::none()).unwrap();
         let blank = theme.name == "Blank Scrapbook";
         assert_eq!(editor.page_count(), if blank { 1 } else { 5 }, "{}", theme.name);
