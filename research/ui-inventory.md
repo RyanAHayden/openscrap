@@ -30,7 +30,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 
 ### File
 - [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8] [openscrap F37: lit, not ticked: it asks about unsaved changes, then starts a blank 8 x 8 inch scrapbook; the theme screen is F39]
-- [ ] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F37: lit, not ticked: a small box takes the project file's path for now; the scrapbook window is F38]
+- [x] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F38: built; rules in research/opening.md]
 - [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
@@ -51,7 +51,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Order Prints Online...
 - [ ] Export Template... (section 5) [seen R8]
 - [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
-- [ ] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; the list length was not tested)
+- [x] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; it holds 10) [openscrap F38: built; rules in research/opening.md]
 - [x] Exit (Ctrl+Q) [openscrap F37: built; rules in research/saving.md]
 
 ### Edit
@@ -211,7 +211,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
 
 ### File and project dialogs [seen R8]
-- [ ] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel. [openscrap F37: lit, not ticked: the list is not built yet; see section 2]
+- [x] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel. [openscrap F38: built; rules in research/opening.md]
 - [x] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed. [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel. [openscrap F37: built; rules in research/saving.md]
 - [x] Confirm Overwrite and Notice boxes [seen F37]: "Confirm Overwrite" asks 'A scrapbook called "Other" already exists ... Do you want to overwrite the existing scrapbook?' Yes / No. "Notice" boxes (warning sign, OK) say the name is empty, has bad characters, or is the scrapbook's own name. [openscrap F37: built; the own-name notice is reworded; rules in research/saving.md]

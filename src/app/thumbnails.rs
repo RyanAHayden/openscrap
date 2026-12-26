@@ -22,9 +22,21 @@ fn beside(project: &Path) -> PathBuf {
     project.with_file_name("thumbnail.dat")
 }
 
+/// Whether another project file is in the same folder: the one thumbnail there could be either's.
+fn shared(project: &Path) -> bool {
+    let entries = project.parent().and_then(|folder| std::fs::read_dir(folder).ok());
+    entries.into_iter().flatten().flatten().map(|entry| entry.path()).any(|path| {
+        path.extension().is_some_and(|end| end.eq_ignore_ascii_case("sbm"))
+            && path.file_name() != project.file_name()
+    })
+}
+
 /// The thumbnail kept beside this project file, [`SIDE`] pixels at most each way; `None` when
-/// there is none that can be read.
+/// there is none that can be read, or it may be another scrapbook's.
 pub fn read(project: &Path) -> Option<RgbaImage> {
+    if shared(project) {
+        return None;
+    }
     let mut reader = ImageReader::open(beside(project)).ok()?.with_guessed_format().ok()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(4096);
@@ -36,8 +48,11 @@ pub fn read(project: &Path) -> Option<RgbaImage> {
 }
 
 /// Draw the editor's first page and keep it as the thumbnail beside this project file. Without a
-/// page renderer the thumbnail stays as it is.
+/// page renderer, or with another scrapbook in the folder, the thumbnail stays as it is.
 pub fn write(editor: &mut Editor, project: &Path) -> Result<(), String> {
+    if shared(project) {
+        return Ok(());
+    }
     let Some(page) = editor.page_picture(0, SIDE * FINER) else { return Ok(()) };
     let bytes = jpeg(&page?)?;
     let file = beside(project);

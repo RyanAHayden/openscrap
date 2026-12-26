@@ -85,12 +85,11 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
 - A page never saved is called "My Scrapbook", the original's New default. Save asks for its name.
 - Save As is refused when the target folder holds the open project.
 - New starts a blank 8 x 8 inch scrapbook. The theme screen is F39.
-- Open shows a small box for now. It takes the project file's path, typed in.
-  - The scrapbook window is F38. It replaces this box.
+- Open shows the Select A Scrapbook window now (F38). The typed-path box is gone. See `research/opening.md`.
 - The window's own close button asks, as Exit does.
 
 ## Not checked
 
 - Windows and macOS.
 - Whether the original writes safely.
-- Project thumbnails. Save does not redraw `Pages/*.ptn` or `thumbnail.dat`. They stay as they were. Thumbnails come with F38.
+- Thumbnails. Save now writes `thumbnail.dat` (F38), drawn from page 1. Save still does not redraw `Pages/*.ptn`. Those stay as they were.

@@ -202,3 +202,17 @@ _Said_: where my scrapbooks are saved
 _On screen_: Documents/openscrap/Projects
 _In code_: app::save::Save::folder
 _Avoid_: library, workspace
+
+**Recent projects**:
+The last ten scrapbooks opened or saved, newest first, kept between starts
+_Said_: recent list
+_On screen_: the numbered rows above Exit in the File menu
+_In code_: app::recent::Recent, Entry::Recent
+_Avoid_: history, MRU
+
+**Thumbnail**:
+A small picture of a scrapbook's first page, kept beside its project file
+_Said_: thumbnail, small picture
+_On screen_: the pictures in the Select A Scrapbook window
+_In code_: app::thumbnails, thumbnail.dat
+_Avoid_: preview, icon

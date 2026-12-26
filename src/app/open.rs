@@ -176,18 +176,36 @@ fn project_files(folders: &[PathBuf], everywhere: bool) -> Vec<PathBuf> {
     found
 }
 
-/// What deleting this scrapbook removes: its own folder, or the project file alone when the folder
-/// is not only its own.
-fn what_goes(file: &Path, folders: &[PathBuf]) -> PathBuf {
-    let Some(folder) = file.parent() else { return file.to_path_buf() };
-    let (inner, one) = (real(folder), [folder.to_path_buf()]);
+/// What a scrapbook's folder holds besides its project file.
+const OWN: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
+
+/// What deleting this scrapbook removes: its folder when that holds nothing else, else what in it is
+/// the scrapbook's, and the project file alone when another scrapbook may use the rest. The project
+/// file comes last: a delete that stops halfway leaves the scrapbook in the list.
+fn what_goes(file: &Path, folders: &[PathBuf]) -> Vec<PathBuf> {
+    let only_file = vec![file.to_path_buf()];
+    let Some(folder) = file.parent() else { return only_file };
+    let inner = real(folder);
     let inside = folders.iter().map(|folder| real(folder)).any(|outer| {
         // The scrapbooks folder itself never goes, nor one that holds it.
         inner != outer && inner.starts_with(outer)
     });
     let holds_a_list = folders.iter().any(|folder| real(folder).starts_with(&inner));
-    let alone = project_files(&one, true) == [file];
-    if inside && !holds_a_list && alone { folder.to_path_buf() } else { file.to_path_buf() }
+    let alone = project_files(&[folder.to_path_buf()], true) == [file];
+    let Ok(entries) = std::fs::read_dir(folder) else { return only_file };
+    if !inside || holds_a_list || !alone {
+        return only_file;
+    }
+    let (mut own, others): (Vec<PathBuf>, Vec<PathBuf>) =
+        entries.flatten().map(|entry| entry.path()).filter(|path| path != file).partition(|path| {
+            let name = path.file_name().unwrap_or_default();
+            OWN.iter().any(|own| name.eq_ignore_ascii_case(own))
+        });
+    if others.is_empty() {
+        return vec![folder.to_path_buf()];
+    }
+    own.push(file.to_path_buf());
+    own
 }
 
 /// A scrapbook's thumbnail, read when it first comes into view.
@@ -316,11 +334,11 @@ fn notice(app: &mut App, text: &str, back: Chooser) {
 pub(super) fn delete(app: &mut App, chooser: Chooser) {
     let Some(file) = chooser.picked().map(|one| one.file.clone()) else { return };
     let goes = what_goes(&file, &folders(app));
-    if is_open(&app.editor, &goes) {
+    if goes.iter().any(|path| is_open(&app.editor, path)) {
         let text = "That scrapbook is open. Open another one or start a new one, then delete it.";
         return notice(app, text, chooser);
     }
-    if let Err(why) = (app.open.trash)(&goes) {
+    if let Err(why) = goes.iter().try_for_each(|path| (app.open.trash)(path)) {
         return notice(app, &format!("The scrapbook could not be deleted.\n{why}"), chooser);
     }
     app.recent.remove(&file);

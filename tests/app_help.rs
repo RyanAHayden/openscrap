@@ -47,6 +47,11 @@ fn says(h: &Harness<'_>, words: &str) -> bool {
 }
 
 fn topic(h: &mut Harness<'_>, title: &str) {
+    // The list may be longer than the window.
+    if let Some(row) = h.query_all_by_label(title).next() {
+        row.scroll_to_me();
+    }
+    h.run();
     h.query_all_by_label(title).next().unwrap_or_else(|| panic!("no topic {title}")).click();
     h.run();
 }

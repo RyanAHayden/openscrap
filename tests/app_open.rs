@@ -578,3 +578,31 @@ fn tab_reaches_the_buttons_and_enter_there_is_theirs() {
     assert!(listed(&h).is_empty());
     assert_eq!(opened(&app), None, "Cancel, not OK");
 }
+
+#[test]
+fn delete_leaves_what_is_not_the_scrapbooks_own() {
+    let folder = Folder::new();
+    let [beach, _] = folder.two();
+    let place = beach.parent().unwrap();
+    for other in ["Originals", "Resources"] {
+        fs::create_dir_all(place.join(other)).unwrap();
+        fs::write(place.join(other).join("day.jpg"), b"a photo").unwrap();
+    }
+    let app = folder.app();
+    let mut h = open_window(&app);
+    delete(&mut h, "Beach");
+    key(&mut h, Key::Enter);
+    assert_eq!(listed(&h), ["Wedding"]);
+    let left: Vec<_> = fs::read_dir(place).unwrap().map(|one| one.unwrap().file_name()).collect();
+    assert_eq!(left, ["Originals"]);
+    assert!(place.join("Originals/day.jpg").exists());
+}
+
+#[test]
+fn two_scrapbooks_in_one_folder_do_not_show_each_others_thumbnail() {
+    let folder = Folder::new();
+    let [beach, _] = folder.two();
+    assert!(thumbnails::read(&beach).is_some());
+    let second = folder.project("Beach/Second.sbm", "blank.sbm");
+    assert!(thumbnails::read(&beach).is_none() && thumbnails::read(&second).is_none());
+}
