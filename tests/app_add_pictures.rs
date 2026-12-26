@@ -284,14 +284,15 @@ fn one_of_each_is_added_saved_and_there_again() {
     ctrl(&mut h, Key::Num1);
     let there = ["trip", "Beach.jpg", "big.jpg", "broken.png", "old.gif", "paint.bmp", "scan.tif"];
     assert_eq!(listed(&h), there, "folders first; no hidden files and no texts");
-    pick(&mut h, "Beach.jpg");
+    press(&mut h, "Gallery");
+    pick(&mut h, "bunny.jpg");
     press(&mut h, "OK");
 
     let added: Vec<_> = items(&app).iter().map(seen).collect();
     let expected = [
         ("embellishment", "button-1.png".to_string(), [0.0, 0.0, 60.0, 40.0]),
         ("paper", "cloth-aqua.jpg".to_string(), [0.0, 0.0, 800.0, 800.0]),
-        ("photo", "Beach.jpg".to_string(), [0.0, 0.0, 300.0, 200.0]),
+        ("photo", "bunny.jpg".to_string(), [0.0, 0.0, 640.0, 512.0]),
     ];
     assert_eq!(added, expected);
     assert_eq!(app.borrow().editor.selected, Some(items(&app)[2].id), "the new one is selected");
@@ -417,6 +418,36 @@ fn a_dropped_picture_asks_what_it_is_and_goes_where_it_was_dropped() {
     let again = Editor::open(&file, Extras::none()).unwrap();
     let back: Vec<_> = again.page.items().iter().map(seen).collect();
     assert_eq!(back, items(&app).iter().map(seen).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_dropped_file_that_fails_does_not_keep_the_next_one_out() {
+    let folder = Folder::new();
+    let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+    let mut h = harness(&app);
+    let gone = folder.0.join("a/gone.png");
+    picture(&gone, (400, 300), RED);
+    drop_on(&mut h, &app, &[gone.clone(), folder.pictures().join("big.jpg")], (0.0, 0.0));
+    fs::remove_file(&gone).unwrap();
+    press(&mut h, "OK");
+    assert!(shows(&h, "The picture could not be added."));
+    press(&mut h, "OK");
+    h.get_by_role_and_label(Role::RadioButton, "Embellishment").click();
+    h.run();
+    press(&mut h, "OK");
+    let (_, name, [_, _, width, height]) = seen(&items(&app)[0]);
+    assert_eq!((name.as_str(), width, height), ("big.jpg", 1024.0, 512.0), "at most 1024 a side");
+}
+
+#[test]
+fn my_pictures_is_my_documents_when_there_is_none() {
+    let folder = Folder::new();
+    picture(&folder.0.join("home/Documents/doc.png"), (30, 20), RED);
+    let app = folder.app();
+    app.borrow_mut().pictures.pictures = None;
+    let mut h = harness(&app);
+    ctrl(&mut h, Key::Num1);
+    assert_eq!(listed(&h), ["doc.png"]);
 }
 
 #[test]

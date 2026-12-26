@@ -96,11 +96,12 @@ impl Pictures {
     /// The shortcuts at the left of the folders: name, icon and place.
     fn shortcuts(&self) -> [(&'static str, icons::Icon, Option<Place>); 4] {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
+        let documents = || folder(self.documents.clone());
         let photos = self.gallery.as_ref().map(|gallery| gallery.join("Photos"));
         [
-            ("My Pictures", icons::pictures_folder, folder(self.pictures.clone())),
+            ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
             ("Gallery", icons::gallery, folder(photos).or(folder(self.gallery.clone()))),
-            ("My Documents", icons::documents_folder, folder(self.documents.clone())),
+            ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]
     }

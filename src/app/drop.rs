@@ -132,17 +132,22 @@ fn begin(app: &mut App, files: Vec<PathBuf>, at: Option<Pos2>) {
 /// Ask about the first of these files, or add them all when nothing is to be asked.
 fn next(app: &mut App, files: Vec<PathBuf>, at: Option<(f64, f64)>) {
     let mut files = files.into_iter();
+    let mut failed = None;
     while let Some(file) = files.next() {
         let Some(choice) = app.drops.always else {
             let rest = files.collect();
             let dropped = Dropped { file, rest, at, picked: 0, always: false };
             return app.save.show(Dialog::Dropped(dropped));
         };
+        // One that cannot be added does not keep the others out.
         if let Err(why) = add(app, choice, &file, at) {
-            return app.save.notice(&why, None);
+            failed.get_or_insert(why);
         }
     }
-    app.save.close();
+    match failed {
+        Some(why) => app.save.notice(&why, None),
+        None => app.save.close(),
+    }
 }
 
 fn add(app: &mut App, choice: AddAs, file: &Path, at: Option<(f64, f64)>) -> Result<(), String> {
@@ -167,7 +172,13 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut dropped: Dropped, fre
         Some(true) => {
             let choice = CHOICES[dropped.picked].1;
             if let Err(why) = add(app, choice, &dropped.file, dropped.at) {
-                return app.save.notice(&why, None);
+                // Then the next one is asked about.
+                let mut rest = dropped.rest.into_iter();
+                let back = rest.next().map(|file| {
+                    let (rest, at) = (rest.collect(), dropped.at);
+                    Dialog::Dropped(Dropped { file, rest, at, picked: 0, always: false })
+                });
+                return app.save.notice(&why, back);
             }
             if dropped.always {
                 app.drops.always = Some(choice);

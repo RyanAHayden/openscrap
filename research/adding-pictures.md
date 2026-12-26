@@ -100,7 +100,6 @@ Measured (kind, picture, page, result):
 - Adds the item at once. No Properties window (F45 is that window).
 - Fills an Empty photo frame at once, with the centred crop. Undo takes it back.
 - Paper Scraps keep their exact aspect, from the menu too.
-- Drops use the menu's size rule, without the 1024 px step.
 - Dropped items keep their own kind's name, not "PhotoN".
 - No Help button and no Views buttons in the picker.
 - My Computer shows Home, File System and the mounted drives off Windows.
@@ -119,3 +118,4 @@ Measured (kind, picture, page, result):
   pointer (wlr-virtual-pointer).
   - sway's headless seat has no pointer until such a device exists. `swaymsg seat ... cursor` alone starts no drag.
   - openscrap needs a GPU renderer there.
+- Live test on X11: Xwayland as a window inside that sway, the same drag source with GDK_BACKEND=x11, and xdotool.

@@ -22,7 +22,7 @@ fills it. A picture file dropped on the page adds an item. Findings are in `rese
 - Adds at once, with no Properties window. The original opens Properties first. That window is F45.
 - An empty photo frame is filled at once, with a centred crop. The original opens "Adjust to Fit" so the person picks the crop. That is a follow-up (see Follow-up).
 - Paper scraps always keep their exact aspect. The original's menu gives an enlarged one (w+1)/(h+1), which looks like a slip, so it is not copied.
-- Dropped pictures use the menu's size rule, without the original's 1024 px first step.
+- Dropped pictures get the original's size too, with its 1024 px step (added after the review).
 - Items keep their own kind's name. The original names every dropped item "PhotoN".
 - "Don't ask me this anymore" lasts until the app closes. F49 moves it to the settings.
 - Pictures are copied into the scrapbook. Name clashes get _1, _2 and so on.
@@ -37,7 +37,7 @@ fills it. A picture file dropped on the page adds an item. Findings are in `rese
 ## Checks
 
 - The tests in `tests/app_add_pictures.rs`.
-- A real drag from a GTK window on headless sway landed at the pointer. Setup is in `research/adding-pictures.md`.
+- A real drag from a GTK window on headless sway landed at the pointer. So did one on X11, in a private Xwayland. Setup is in `research/adding-pictures.md`.
 
 ## What failed
 
@@ -54,7 +54,7 @@ fills it. A picture file dropped on the page adds an item. Findings are in `rese
 
 ## Not verified
 
-- Drops on Windows, macOS and X11. There is no such window here. Those go through winit's events, which the tests imitate.
+- Drops on Windows and macOS. There is no such system here. Those go through winit's events, which the tests imitate.
 - A drop at another screen scale than 100% on Wayland.
 - What the original does with non-pictures dropped among pictures.
 - The Photo picker's look on Windows drives.

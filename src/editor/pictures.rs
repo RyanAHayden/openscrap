@@ -27,6 +27,13 @@ pub fn new_picture_size(kind: PictureKind, picture: (f64, f64), page: (f64, f64)
     (picture.0 * scale, picture.1 * scale)
 }
 
+/// The size a dropped picture counts as having: the original takes one of more than 1024 pixels a
+/// side as one of 1024.
+fn dropped_size(picture: (f64, f64)) -> (f64, f64) {
+    let scale = (1024.0 / picture.0.max(picture.1)).min(1.0);
+    (picture.0 * scale, picture.1 * scale)
+}
+
 /// The middle part of a picture of this size that has the shape of a frame of that size.
 pub fn fitting_crop(picture: (f64, f64), frame: Size) -> Crop {
     let wider = (picture.0 / picture.1) / (frame.width / frame.height);
@@ -52,7 +59,8 @@ fn read(file: &Path) -> Result<Read, String> {
 
 impl Editor {
     /// Put this picture file on the page as a new item, on top of the others, and select it. Its
-    /// top-left corner is `at` (inches), or the page's own. The file is copied into the project.
+    /// top-left corner is `at` (inches) when it was dropped there, or the page's own. The file is
+    /// copied into the project.
     pub fn add_picture(
         &mut self,
         kind: PictureKind,
@@ -63,6 +71,7 @@ impl Editor {
         let source = self.take_in(file, picture)?;
         let dpi = self.shown_page_dpi().unwrap_or(DEFAULT_DPI);
         let page = (self.page.size.width * dpi, self.page.size.height * dpi);
+        let size = if at.is_some() { dropped_size(size) } else { size };
         let (width, height) = new_picture_size(kind, size, page);
         let (x, y) = at.unwrap_or((0.0, 0.0));
         let kind = match kind {
