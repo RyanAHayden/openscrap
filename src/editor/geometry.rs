@@ -4,7 +4,7 @@
 use egui::{Pos2, Rect, Vec2, vec2};
 
 use super::scroll::BAR;
-use crate::model::{ItemKind, Placement};
+use crate::model::{ItemKind, Placement, Size};
 
 /// The least stage left free on each side of the page, in screen points, as in the original.
 pub const STAGE_MARGIN: f32 = 6.0;
@@ -81,6 +81,33 @@ pub fn contains(p: &Placement, point: (f64, f64)) -> bool {
     // Turn the point back by the rotation, into the item's own frame.
     let (lx, ly) = (dx * cos + dy * sin, -dx * sin + dy * cos);
     lx.abs() <= w / 2.0 && ly.abs() <= h / 2.0
+}
+
+/// How far a page point is from a placement's turned frame, in inches: 0 inside it.
+pub fn distance(p: &Placement, point: (f64, f64)) -> f64 {
+    let (w, h) = (p.size.width, p.size.height);
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    let (dx, dy) = (point.0 - p.x - w / 2.0, point.1 - p.y - h / 2.0);
+    // The point turned back by the rotation, into the item's own frame.
+    let (lx, ly) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+    (lx.abs() - w / 2.0).max(0.0).hypot((ly.abs() - h / 2.0).max(0.0))
+}
+
+/// Whether the upright rectangle between two page points (inches) touches a placement's turned
+/// frame.
+pub fn touches(p: &Placement, from: (f64, f64), to: (f64, f64)) -> bool {
+    let frame = corners(p);
+    let rect = [from, (to.0, from.1), to, (from.0, to.1)];
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    // Two such shapes are apart only when they are apart along a side of one of them.
+    [(1.0, 0.0), (0.0, 1.0), (cos, sin), (-sin, cos)].into_iter().all(|(ax, ay)| {
+        let reach = |points: [(f64, f64); 4]| {
+            let along = points.map(|(x, y)| x * ax + y * ay);
+            (along.into_iter().fold(f64::MAX, f64::min), along.into_iter().fold(f64::MIN, f64::max))
+        };
+        let (a, b) = (reach(frame), reach(rect));
+        a.0 <= b.1 && b.0 <= a.1
+    })
 }
 
 /// Radius of a drawn resize handle (a white circle), in screen points. The original's handles
@@ -282,4 +309,49 @@ pub fn rotated(start: &Placement, from: (f64, f64), to: (f64, f64)) -> Placement
     let a0 = (from.1 - cy).atan2(from.0 - cx);
     let a1 = (to.1 - cy).atan2(to.0 - cx);
     start.rotated(start.rotation + (a1 - a0).to_degrees())
+}
+
+/// Where items placed at `starts` go when `handle` of the box `frame` round them is dragged to the
+/// page point `to` (inches). They all grow or shrink by one scale and keep their turn. The box's
+/// opposite corner stays where it was; for a side, the box's top or left end of the opposite one.
+pub fn resized_together(
+    frame: &Placement,
+    starts: &[Placement],
+    handle: Handle,
+    to: (f64, f64),
+) -> Vec<Placement> {
+    let wanted = resized(frame, handle, to, true).size.width / frame.size.width;
+    // No item gets smaller than one resized alone can.
+    let least = starts.iter().map(|p| MIN_SIDE / p.size.width.min(p.size.height));
+    let scale = wanted.max(least.fold(0.0, f64::max).min(1.0));
+    let (sx, sy) = handle.signs();
+    let fixed_x = if sx < 0.0 { frame.x + frame.size.width } else { frame.x };
+    let fixed_y = if sy < 0.0 { frame.y + frame.size.height } else { frame.y };
+    let place = |p: &Placement| Placement {
+        x: fixed_x + (p.x - fixed_x) * scale,
+        y: fixed_y + (p.y - fixed_y) * scale,
+        size: Size::new(p.size.width * scale, p.size.height * scale),
+        rotation: p.rotation,
+    };
+    starts.iter().map(place).collect()
+}
+
+/// Where items placed at `starts` go when they are turned as one about the centre of `frame`,
+/// grabbed at the page point `from` and dragged to `to` (inches).
+pub fn turned_together(
+    frame: &Placement,
+    starts: &[Placement],
+    from: (f64, f64),
+    to: (f64, f64),
+) -> Vec<Placement> {
+    let degrees = rotated(frame, from, to).rotation - frame.rotation;
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (cx, cy) = (frame.x + frame.size.width / 2.0, frame.y + frame.size.height / 2.0);
+    let place = |p: &Placement| {
+        let (w, h) = (p.size.width, p.size.height);
+        let (dx, dy) = (p.x + w / 2.0 - cx, p.y + h / 2.0 - cy);
+        let (x, y) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+        Placement::new(x - w / 2.0, y - h / 2.0, w, h).rotated(p.rotation + degrees)
+    };
+    starts.iter().map(place).collect()
 }

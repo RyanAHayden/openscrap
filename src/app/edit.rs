@@ -31,24 +31,30 @@ pub static DELETE: Command = Command::new("Delete", "Delete selected object(s)")
     .key(Modifiers::NONE, Key::Delete)
     .icon(icons::delete);
 
-pub static SELECT_ALL: Command =
-    Command::new("All", "Select all objects on the page").key(CTRL, Key::A).icon(icons::select_all);
-pub static DESELECT: Command =
-    Command::new("Deselect", "Deselect all selected objects").key(CTRL_SHIFT, Key::A);
+pub static SELECT_ALL: Command = Command::new("All", "Select all objects on the page")
+    .key(CTRL, Key::A)
+    .icon(icons::select_all)
+    .on_editor(Editor::select_all, any_items);
+pub static DESELECT: Command = Command::new("Deselect", "Deselect all selected objects")
+    .key(CTRL_SHIFT, Key::A)
+    .on_editor(Editor::deselect, |editor| editor.selected.is_some());
 pub static SELECT_INVERSE: Command =
-    Command::new("Inverse", "Reverse the selection state of all objects on the page");
+    Command::new("Inverse", "Reverse the selection state of all objects on the page")
+        .on_editor(Editor::select_inverse, any_items);
 pub static NEXT_BELOW: Command = Command::new(
     "Next Object Below",
     "Select the next object below the current object in the Z-order",
 )
 .key(Modifiers::NONE, Key::Tab)
-.icon(icons::next_below);
+.icon(icons::next_below)
+.on_editor(Editor::select_below, any_items);
 pub static NEXT_ABOVE: Command = Command::new(
     "Next Object Above",
     "Select the next object above the current object in the Z-order",
 )
 .key(Modifiers::SHIFT, Key::Tab)
-.icon(icons::next_above);
+.icon(icons::next_above)
+.on_editor(Editor::select_above, any_items);
 
 pub static BRING_TO_FRONT: Command =
     Command::new("Bring to Front", "Bring the selected object to the front of the Z-order")
@@ -124,6 +130,10 @@ pub static MENU: &[Entry] = &[
     Entry::Line,
     Entry::Command(&PREFERENCES),
 ];
+
+fn any_items(editor: &Editor) -> bool {
+    !editor.page.is_empty()
+}
 
 fn undo(editor: &mut Editor) {
     editor.undo();

@@ -558,6 +558,7 @@ R18 drove the original (2.0.7.0, under Wine) and saved one project, `r18-nest`, 
   member's pin. (One sample.)
 - A Ctrl+click on a pinned or locked object did **not** add it to the selection (Group stayed greyed). A rubber-band selection did add
   the pinned object, but not the locked one.
+- Correction (F31): a Ctrl+click on a pinned object did add it; the outline was drawn round both objects. Group staying greyed is not proof.
 - Locked member: a locked object (`Locked="1"`) is not picked up by Ctrl+click or by rubber-band selection, so it could not be put in a
   group. It stayed outside as `Locked="1"` (Caption3) at page level. A saved group with a locked member was therefore not produced by
   this route. The `Locked` attribute of member objects exists in the format, but the UI route to one was not found.

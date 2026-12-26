@@ -1,19 +1,44 @@
 //! The editor's input: keys (Undo, Redo, page switching) and the pointer (select, move, resize,
 //! turn).
 
-use egui::Pos2;
+use egui::{FocusDirection, Key, Modifiers, Pos2};
 
-use super::{Editor, Handle, handle_point, keeps_aspect, resized, rotated};
+use super::{
+    Editor, Handle, handle_point, keeps_aspect, resized, resized_together, rotated, turned_together,
+};
 use crate::app::commands::run_editor_shortcuts;
 use crate::model::{ItemId, Placement};
 
 /// A drag in progress.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Gesture {
-    /// Moving an item: the page point (inches) it was at last frame.
-    Move { item: ItemId, last: (f64, f64) },
+    /// Moving the selected items: the page point (inches) the pointer was at last frame.
+    Move { items: Vec<ItemId>, last: (f64, f64) },
+    /// Dragging a rectangle to select what it touches, between these page points.
+    Rectangle { from: (f64, f64), to: (f64, f64) },
+    /// Resizing or turning several items by a handle: the frame it is on, and where the items
+    /// were placed and the handle grabbed at the start.
+    Together {
+        items: Vec<ItemId>,
+        starts: Vec<Placement>,
+        handle: Handle,
+        frame: Placement,
+        from: (f64, f64),
+        /// Whether the frame is the box round them all, not the dominant item.
+        boxed: bool,
+    },
     /// Resizing or turning an item by a handle: where it was placed and grabbed at the start.
     Handle { item: ItemId, handle: Handle, start: Placement, from: (f64, f64) },
+}
+
+/// Keep Tab and Shift+Tab for Next Object Below and Above: egui would move the keyboard focus to a
+/// button. Called before any widget is shown, as each takes the focus in its turn. A text field
+/// and a dialog keep their Tab.
+pub(crate) fn keep_tab(ctx: &egui::Context) {
+    let theirs = ctx.text_edit_focused() || ctx.memory(|memory| memory.top_modal_layer().is_some());
+    if !theirs && ctx.input(|input| input.key_pressed(Key::Tab)) {
+        ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
+    }
 }
 
 impl Editor {
@@ -30,9 +55,28 @@ impl Editor {
     fn drag_to(&mut self, at: Pos2, shift: bool) {
         let point = self.to_page(at);
         match self.gesture.clone() {
-            Some(Gesture::Move { item, last }) => {
-                self.move_by(item, point.0 - last.0, point.1 - last.1);
-                self.gesture = Some(Gesture::Move { item, last: point });
+            Some(Gesture::Move { items, last }) => {
+                for item in &items {
+                    self.move_by(*item, point.0 - last.0, point.1 - last.1);
+                }
+                self.gesture = Some(Gesture::Move { items, last: point });
+            }
+            Some(Gesture::Rectangle { from, .. }) => {
+                self.gesture = Some(Gesture::Rectangle { from, to: point });
+            }
+            Some(Gesture::Together { items, starts, handle, frame, from, .. }) => {
+                let placed = if point == from {
+                    starts
+                } else if handle == Handle::Rotate {
+                    turned_together(&frame, &starts, from, point)
+                } else {
+                    let at = handle_point(&frame, handle);
+                    let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
+                    resized_together(&frame, &starts, handle, to)
+                };
+                for (item, placement) in items.into_iter().zip(placed) {
+                    self.place(item, placement);
+                }
             }
             // Back where the drag started: the item is as it was.
             Some(Gesture::Handle { item, start, from, .. }) if point == from => {
@@ -53,26 +97,57 @@ impl Editor {
         }
     }
 
+    /// Whether the drag in progress is on the box round the selected items.
+    pub(super) fn drags_box(&self) -> bool {
+        matches!(self.gesture, Some(Gesture::Together { boxed: true, .. }))
+    }
+
+    /// Start the drag of a button pressed at this screen point with these keys held.
+    fn press(&mut self, at: Pos2, held: Modifiers) -> Option<Gesture> {
+        let from = self.to_page(at);
+        if let Some((handle, item)) = self.handle_at(at).zip(self.selected) {
+            if !self.several() {
+                let start = self.page.get(item)?.placement;
+                return Some(Gesture::Handle { item, handle, start, from });
+            }
+            let starts = self.selected_items().map(|item| item.placement).collect();
+            return Some(Gesture::Together {
+                items: self.selection(),
+                starts,
+                handle,
+                frame: self.handle_frame()?,
+                from,
+                boxed: self.boxed(),
+            });
+        }
+        if self.click_at(at, held) {
+            return Some(Gesture::Move { items: self.selection(), last: from });
+        }
+        // With Shift or Ctrl held a selection stays as it is, and there is no rectangle.
+        (self.selected.is_none() && self.hit_test(from).is_none())
+            .then_some(Gesture::Rectangle { from, to: from })
+    }
+
+    /// Click this screen point with these keys held. Returns whether a drag from there moves the
+    /// selection.
+    fn click_at(&mut self, at: Pos2, held: Modifiers) -> bool {
+        // On the dominant item's outline, a little outside it, the selection stays too.
+        let on_outline = !held.command && !held.shift && self.on_idle_handle(at);
+        on_outline || self.click_with(self.to_page(at), held)
+    }
+
     pub(super) fn handle_pointer(&mut self, response: &egui::Response) {
-        let shift = response.ctx.input(|i| i.modifiers.shift);
+        let held = response.ctx.input(|i| i.modifiers);
+        let shift = held.shift;
         if response.drag_started() {
             // egui starts a drag only after the pointer has moved a little: grab the item (or
             // handle) where the button went down, so the change is not short by that distance.
             let pressed = response.ctx.input(|i| i.pointer.press_origin());
             if let Some(at) = pressed.or(response.interact_pointer_pos()) {
-                let grabbed = self.to_page(at);
-                let on_handle = self.handle_at(at).zip(self.selected);
-                self.gesture = match on_handle {
-                    Some((handle, item)) => {
-                        let start = self.page.get(item).map(|it| it.placement);
-                        start.map(|start| Gesture::Handle { item, handle, start, from: grabbed })
-                    }
-                    None => {
-                        self.click(grabbed);
-                        self.selected.map(|item| Gesture::Move { item, last: grabbed })
-                    }
-                };
-                self.before_gesture = self.gesture.as_ref().map(|_| self.page.clone());
+                self.gesture = self.press(at, held);
+                let changes =
+                    self.gesture.as_ref().is_some_and(|g| !matches!(g, Gesture::Rectangle { .. }));
+                self.before_gesture = changes.then(|| self.page.clone());
             }
             if let Some(at) = response.interact_pointer_pos() {
                 self.drag_to(at, shift);
@@ -82,15 +157,16 @@ impl Editor {
                 self.drag_to(at, shift);
             }
         } else if response.drag_stopped() {
-            self.gesture = None;
+            if let Some(Gesture::Rectangle { from, to }) = self.gesture.take() {
+                self.select_touching(from, to);
+            }
             if let Some(before) = self.before_gesture.take() {
                 self.remember(before);
             }
         } else if response.clicked()
             && let Some(at) = response.interact_pointer_pos()
         {
-            let point = self.to_page(at);
-            self.click(point);
+            self.click_at(at, held);
         }
     }
 }

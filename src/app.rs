@@ -38,12 +38,7 @@ pub struct App {
 impl App {
     /// The app on this page editor.
     pub fn new(editor: Editor) -> App {
-        App {
-            status_bar: true,
-            rulers: false,
-            editor,
-            toolbars: toolbars::Toolbars::default(),
-        }
+        App { status_bar: true, rulers: false, editor, toolbars: toolbars::Toolbars::default() }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
@@ -62,6 +57,7 @@ impl App {
         // The original has one look, a light one.
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
+        crate::editor::keep_tab(ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
         let picked = ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;

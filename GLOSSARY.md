@@ -167,3 +167,10 @@ _Said_: ruler
 _On screen_: Ruler (View menu), the strips along the top and left
 _In code_: app::rulers
 _Avoid_: scale
+
+**Dominant object**:
+Of several selected objects, the last one selected; aligning and sizing follow it
+_Said_: the last one selected
+_On screen_: the object with the solid outline and the handles
+_In code_: Editor::selected, Editor::selection
+_Avoid_: primary, active object
