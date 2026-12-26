@@ -58,6 +58,20 @@ impl Editor {
         self.view.is_some()
     }
 
+    /// A picture of this page of the project, its longer side this many pixels; `None` when there is
+    /// no such page or no GPU to draw it.
+    pub fn page_picture(
+        &mut self,
+        index: usize,
+        side: u32,
+    ) -> Option<Result<image::RgbaImage, String>> {
+        let view = self.view.clone()?;
+        let mut view = view.lock().ok()?;
+        let page = self.as_project().pages.get(index)?.page.clone();
+        let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
+        Some(page_render::render_page(&mut view.gpu, &page, &mut self.images, pixels_per_inch))
+    }
+
     /// Have the page drawn anew, whatever was drawn before.
     pub(super) fn forget_drawn_page(&mut self) {
         if let Some(Ok(mut view)) = self.view.as_ref().map(|view| view.lock()) {

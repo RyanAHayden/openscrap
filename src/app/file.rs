@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
 use super::save::{self, Next};
-use super::{App, icons};
+use super::{App, icons, open, recent};
 
 pub static NEW: Command = Command::new("New", "Create a new scrapbook")
     .key(Modifiers::COMMAND, Key::N)
@@ -13,7 +13,7 @@ pub static NEW: Command = Command::new("New", "Create a new scrapbook")
 pub static OPEN: Command = Command::new("Open...", "Open an existing scrapbook")
     .key(Modifiers::COMMAND, Key::O)
     .icon(icons::open)
-    .on_app(save::open, |_| true);
+    .on_app(open::open, |_| true);
 pub static SAVE: Command = Command::new("Save", "Save the scrapbook")
     .key(Modifiers::COMMAND, Key::S)
     .icon(icons::save)
@@ -78,7 +78,7 @@ pub static PUBLISH_TO: &[Entry] = &[
     Entry::Command(&SCREENSAVER),
 ];
 
-/// The File menu. The recent projects list goes above Exit once there is one.
+/// The File menu, with the recent projects list above Exit once there is one.
 pub static MENU: &[Entry] = &[
     Entry::Command(&NEW),
     Entry::Command(&OPEN),
@@ -96,5 +96,6 @@ pub static MENU: &[Entry] = &[
     Entry::Command(&EXPORT_TEMPLATE),
     Entry::Command(&IMPORT_TEMPLATE),
     Entry::Line,
+    Entry::Recent(&recent::ROWS),
     Entry::Command(&EXIT),
 ];

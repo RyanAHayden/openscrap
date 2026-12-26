@@ -9,10 +9,12 @@ use egui::{
     Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
-use super::App;
+use super::open::{self, Chooser};
+use super::{App, thumbnails};
 use crate::editor::Editor;
 
 mod files;
+pub(super) use files::replace_file;
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 const FIRST_NAME: &str = "My Scrapbook";
@@ -33,15 +35,17 @@ pub enum Next {
 
 /// The box that is open over the app.
 #[derive(Debug, Clone, PartialEq)]
-enum Dialog {
+pub(super) enum Dialog {
     /// "Save changes to <name>.sbm?"
     Changes,
     /// The new scrapbook's name, for Save As.
     Name(String),
     /// Whether to replace the scrapbook that has this name.
     Overwrite(String),
-    /// The project file to open.
-    File(String),
+    /// The scrapbooks, to open one.
+    Open(Chooser),
+    /// Whether to delete the scrapbook picked there.
+    Delete(Chooser),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -83,19 +87,33 @@ impl Save {
         }
     }
 
-    fn show(&mut self, dialog: Dialog) {
+    pub(super) fn show(&mut self, dialog: Dialog) {
         self.dialog = Some(dialog);
         self.fresh = true;
+    }
+
+    /// Keep the box that is open, as it is now.
+    pub(super) fn keep(&mut self, dialog: Dialog) {
+        self.dialog = Some(dialog);
+    }
+
+    pub(super) fn close(&mut self) {
+        self.dialog = None;
     }
 }
 
 /// The user's scrapbooks folder: `openscrap/Projects` in their documents.
 fn scrapbooks_folder() -> Option<PathBuf> {
+    Some(user_documents()?.join(crate::NAME).join("Projects"))
+}
+
+/// The user's documents folder; `None` when they have no home.
+pub(super) fn user_documents() -> Option<PathBuf> {
     let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let home = set("HOME").or_else(|| set("USERPROFILE"))?;
     let config = set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
     let dirs = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
-    Some(documents_folder(&home, &dirs).join(crate::NAME).join("Projects"))
+    Some(documents_folder(&home, &dirs))
 }
 
 /// The documents folder in this home. `user_dirs` is the text of the desktop's `user-dirs.dirs`,
@@ -134,11 +152,6 @@ pub fn save_as(app: &mut App) {
     app.save.show(Dialog::Name(offered));
 }
 
-/// Ask which project file to open.
-pub fn open(app: &mut App) {
-    app.save.show(Dialog::File(String::new()));
-}
-
 /// Go on with this, once the person said what to do with unsaved changes, if there are any.
 pub fn ask(app: &mut App, next: Next) {
     app.editor.end_drag();
@@ -157,8 +170,14 @@ fn go(app: &mut App, next: Next) {
             app.editor.show_instead(blank);
         }
         Next::Open(file) => match Editor::open(&file, app.editor.extras.clone()) {
-            Ok(editor) => app.editor.show_instead(editor),
+            Ok(editor) => {
+                app.editor.show_instead(editor);
+                app.recent.add(&file);
+            }
             Err(why) => {
+                if !file.exists() {
+                    app.recent.remove(&file);
+                }
                 let text = format!("The scrapbook could not be opened.\n{why}");
                 app.save.show(Dialog::Notice(text, None));
             }
@@ -173,6 +192,11 @@ fn go(app: &mut App, next: Next) {
 /// The scrapbook is in this file now: go on with what waited for it.
 fn saved(app: &mut App, file: &Path) {
     app.editor.saved_to(file);
+    app.recent.add(file);
+    // The scrapbook is saved, with or without its picture.
+    if let Err(why) = thumbnails::write(&mut app.editor, file) {
+        eprintln!("the scrapbook's thumbnail could not be saved: {why}");
+    }
     if let Some(next) = app.save.next.take() {
         go(app, next);
     }
@@ -289,7 +313,21 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
             }
-            Dialog::Notice(ref text, _) => {
+            Dialog::Open(chooser) => {
+                open::show(app, ctx, chooser, fresh);
+                None
+            }
+            Dialog::Delete(ref chooser) => {
+                open::behind(ctx, chooser);
+                let text = chooser.delete_question();
+                let buttons = ["OK", "Cancel"];
+                message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::Notice(ref text, ref back) => {
+                if let Some(Dialog::Open(chooser)) = back.as_deref() {
+                    open::behind(ctx, chooser);
+                }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
                     .map(|picked| (dialog, picked))
             }
@@ -298,11 +336,6 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     line(ctx, "Save Scrapbook As", "New scrapbook name:", &mut text, fresh);
                 app.save.dialog = Some(Dialog::Name(text.clone()));
                 picked.map(|picked| (Dialog::Name(text), picked))
-            }
-            Dialog::File(mut text) => {
-                let picked = line(ctx, "Open Scrapbook", "Scrapbook file:", &mut text, fresh);
-                app.save.dialog = Some(Dialog::File(text.clone()));
-                picked.map(|picked| (Dialog::File(text), picked))
             }
         };
         if let Some((dialog, picked)) = answer {
@@ -329,13 +362,9 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Changes | Dialog::Name(_), _) => app.save.next = None,
         (Dialog::Overwrite(text), 0) => save_named(app, text, true),
         (Dialog::Overwrite(text), _) => app.save.show(Dialog::Name(text)),
-        (Dialog::File(text), 0) => {
-            let text = text.trim();
-            if !text.is_empty() {
-                ask(app, Next::Open(PathBuf::from(text)));
-            }
-        }
-        (Dialog::File(_), _) => {}
+        (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
+        (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
+        (Dialog::Open(_), _) => {}
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);

@@ -94,7 +94,7 @@ fn help_covers_every_window_and_every_command() {
     fn check(h: &Harness<'_>, entries: &[Entry]) {
         for entry in entries {
             match entry {
-                Entry::Line => {}
+                Entry::Line | Entry::Recent(_) => {}
                 Entry::Command(command) => {
                     assert!(says(h, command.name), "{} is not in the help", command.name);
                     assert!(says(h, command.help), "{} has no help line shown", command.name);

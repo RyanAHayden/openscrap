@@ -1,19 +1,26 @@
 //! Save, Save As and the "Save changes to <name>.sbm?" question on New, Open and Exit, driven in
 //! the app's window. What the original does is in research/saving.md.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::channel;
 
 use egui::{Key, Modifiers, Role, ViewportCommand, ViewportEvent, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use openscrap::app::open::Browsing;
 use openscrap::app::save::documents_folder;
 use openscrap::app::{App, file};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Placement};
+
+thread_local! {
+    /// The file the test picks in the system's file window.
+    static BROWSED: Cell<Option<PathBuf>> = const { Cell::new(None) };
+}
 
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
@@ -56,6 +63,11 @@ impl Folder {
             None => App::blank(Extras::none()),
         };
         app.save.folder = Some(self.scrapbooks());
+        app.open.browse = |_| {
+            let (tell, answer) = channel();
+            tell.send(BROWSED.take()).unwrap();
+            Browsing::new(answer)
+        };
         RefCell::new(app)
     }
 }
@@ -90,6 +102,13 @@ fn press(h: &mut Harness<'_>, button: &str) {
 fn save_as(h: &mut Harness<'_>) {
     press(h, "File");
     h.get_by_role_and_label(Role::MenuItem, "Save As...").click();
+    h.run();
+}
+
+/// Pick this file with the Open window's Browse.
+fn browse(h: &mut Harness<'_>, file: &Path) {
+    BROWSED.set(Some(file.to_path_buf()));
+    press(h, "Browse...");
     h.run();
 }
 
@@ -506,8 +525,7 @@ fn open_asks_once_the_file_is_picked() {
     let mut h = harness(&app);
     app.borrow_mut().editor.add_caption();
     ctrl(&mut h, Key::O);
-    write(&mut h, trip.to_str().unwrap());
-    press(&mut h, "OK");
+    browse(&mut h, &trip);
     assert!(shows(&h, "Save changes to My Scrapbook.sbm?"));
     press(&mut h, "Yes");
     // A page never saved needs a name first. Cancel there stops the opening, too.
@@ -517,8 +535,7 @@ fn open_asks_once_the_file_is_picked() {
     assert_eq!(app.borrow().editor.page.len(), 1);
 
     ctrl(&mut h, Key::O);
-    write(&mut h, trip.to_str().unwrap());
-    press(&mut h, "OK");
+    browse(&mut h, &trip);
     press(&mut h, "Yes");
     press(&mut h, "OK");
     assert_eq!(app.borrow().editor.file(), Some(trip.as_path()));
@@ -528,16 +545,14 @@ fn open_asks_once_the_file_is_picked() {
     // No drops the changes and opens.
     edit(&app);
     ctrl(&mut h, Key::O);
-    write(&mut h, trip.to_str().unwrap());
-    press(&mut h, "OK");
+    browse(&mut h, &trip);
     press(&mut h, "No");
     assert!(!asked(&h));
     assert_eq!(app.borrow().editor.page, open(&trip).page);
 
     // One that is no scrapbook leaves the open one open.
     ctrl(&mut h, Key::O);
-    write(&mut h, "/nowhere/none.sbm");
-    press(&mut h, "OK");
+    browse(&mut h, Path::new("/nowhere/none.sbm"));
     assert!(shows(&h, "The scrapbook could not be opened."));
     assert_eq!(app.borrow().editor.file(), Some(trip.as_path()));
 }
