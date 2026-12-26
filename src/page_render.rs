@@ -24,7 +24,8 @@
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
 //! masks), [`shadow`] (a picture's shadow), [`fonts`] (fonts and
 //! text layout), [`text`] (drawing a text item), [`ribbon`] (the curve and letters along it),
-//! [`frames`] (an empty photo frame's prompt) and [`gpu`] (rendering and readback). This file draws
+//! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
+//! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
 
 use std::cell::RefCell;
@@ -38,6 +39,7 @@ use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
 mod fonts;
 mod frames;
 mod gpu;
+mod ink;
 mod pictures;
 mod ribbon;
 mod shadow;
@@ -46,6 +48,7 @@ mod text;
 pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;
+pub use ink::text_ink;
 pub use pictures::*;
 pub use ribbon::*;
 pub use shadow::shadow_offset;

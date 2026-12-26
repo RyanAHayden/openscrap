@@ -711,6 +711,32 @@ fn ribbon_placement(points: &[Point], dpi: f64) -> (Placement, Vec<(f64, f64)>) 
     (placement, curve_in_box(&local))
 }
 
+/// Ribbon text's control points on the page, in inches, from its box and its curve (fractions of
+/// the box; empty: the default arch).
+pub(crate) fn ribbon_points(p: &Placement, curve: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let arch = [(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)];
+    let curve = if curve.len() >= 2 { curve } else { &arch };
+    let (w, h) = (p.size.width, p.size.height);
+    let (cx, cy) = centre(*p, 1.0);
+    let place = |&(across, down): &(f64, f64)| {
+        let (x, y) = turn((across - 0.5) * w, (down - 0.5) * h, p.rotation.to_radians());
+        (cx + x, cy + y)
+    };
+    curve.iter().map(place).collect()
+}
+
+/// The box and curve of ribbon text with these control points on the page, in inches.
+pub(crate) fn ribbon_box(points: &[(f64, f64)]) -> (Placement, Vec<(f64, f64)>) {
+    let points: Vec<Point> = points.iter().map(|&(x, y)| Point { x, y }).collect();
+    ribbon_placement(&points, 1.0)
+}
+
+/// Ribbon text's control points as its object keeps them, in page pixels.
+fn ribbon_pixels(p: &Placement, curve: &[(f64, f64)], dpi: f64) -> Vec<Point> {
+    let points = ribbon_points(p, curve).into_iter();
+    points.map(|(x, y)| Point { x: as_written(x * dpi), y: as_written(y * dpi) }).collect()
+}
+
 /// A caption's box: the ends of its top line, then of its bottom line.
 fn caption_corners(c: &crate::project::Caption) -> Vec<Point> {
     let (top, bottom) = (&c.top.points, &c.bottom.points);
@@ -866,6 +892,13 @@ impl Saver<'_> {
             if item.placement != src.placement {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
                 map.object(&mut object);
+            }
+            // A curve of another shape is more than its old one moved.
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
+                && was.curve != now.curve
+                && let ObjectBody::RibbonText(r) = &mut object.body
+            {
+                r.curve.points = ribbon_pixels(&item.placement, &now.curve, self.dpi);
             }
             write_look(&mut object, &src.look, &item.look, self.dpi);
             let global = self.page.page.global_shadow;
@@ -1234,7 +1267,7 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
             ("Caption", new_caption(t, item.placement, points, dpi))
         }
         ItemKind::Text(t) if t.kind == TextKind::Ribbon => {
-            ("Ribbon Text", new_ribbon_text(t, &points, dpi))
+            ("Ribbon Text", new_ribbon_text(t, &item.placement, &points, dpi))
         }
         ItemKind::Text(t) => {
             let rectangle = InteractiveRectangle {
@@ -1420,9 +1453,10 @@ fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64
 
 /// New ribbon text: an arch across the item's box, from its bottom-left corner
 /// up to the middle of its top edge and down to its bottom-right corner, the
-/// shape the original gives new ribbon text (Ribbon Text, then OK).
-fn new_ribbon_text(t: &TextItem, corners: &[Point], dpi: f64) -> ObjectBody {
+/// shape the original gives new ribbon text (Ribbon Text, then OK), or along its own curve.
+fn new_ribbon_text(t: &TextItem, placement: &Placement, corners: &[Point], dpi: f64) -> ObjectBody {
     let curve = match corners {
+        _ if t.curve.len() >= 2 => ribbon_pixels(placement, &t.curve, dpi),
         [a, b, c, d] => {
             let top = Point { x: as_written((a.x + b.x) / 2.0), y: as_written((a.y + b.y) / 2.0) };
             vec![*d, top, *c]
