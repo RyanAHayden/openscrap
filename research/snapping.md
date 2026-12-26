@@ -1,4 +1,4 @@
-# Resize rules and snapping [seen F36]
+# Resize rules and snapping [seen F36 on Wine, T38 on Windows]
 
 Measured on the original 2.0.7 under Wine, on a 2400x2400 px page (12 in, 200 dpi). Positions were read from the saved .sbm after each drag. Most facts come from one or two tries each.
 
@@ -54,6 +54,61 @@ Measured on the original 2.0.7 under Wine, on a 2400x2400 px page (12 in, 200 dp
 - Texts snap by their letters, not by their frame or curve. This covers caption, journal text, ribbon text and bendable caption.
 - Several selected: the one box round them all snaps, whichever object is dominant. An inner object reaching the edge does not snap.
 - No snapping seen to another object's edge (a photo 3 px off a caption's left edge stayed) or to the page's middle.
+
+## Same drags on Windows [seen T38]
+
+- Original 2.0.7 on Windows Server 2025, in the windows-vm container (1280x800 screen).
+- F36's test page was made again with its script. Page zoom 25% (0.2531 screen px per page px).
+- Each drag was saved, the Project file read, then undone.
+- Every rule below gave the same as under Wine. No difference between Wine and Windows was found.
+
+Resize (600x400 photo at 300,300):
+- Corner +60,0 screen px: 837x558. With Shift: 837x400.
+- Right side +40: 758x400. With Shift: 758x505.
+- Sides upright, and sides and a corner of a photo turned 30 degrees: all follow the rules, including which corner stays.
+- Shift pressed after the button: same.
+- Shift let go halfway through a corner: keeps the shape of that moment (837x479).
+
+Captions and journal text:
+- Corner, right and bottom are free. With Shift they keep the aspect.
+- Journal text's font height stays 33.33.
+- With Shift, a caption's side keeps the opposite corner, as a photo's does: right and bottom keep top-left; top keeps bottom-left.
+
+Ribbon text and bendable caption:
+- Same picture as Wine. Without Shift, only the line or lines with control dots show. With Shift, eight handles show round the letters.
+- With Shift, corner, right and bottom keep the aspect.
+- Ribbon font height goes 66.67 to 90.8. Bendable caption's font height stays 100.
+- Letting go of Shift keeps the aspect for both. (Bendable was not recorded before.)
+- A dot drag bends the text. Dragging a bendable caption's bottom line moves that line. Dragging ribbon letters moves the object.
+
+All selected, with Shift:
+- One factor (0.966): journal text 32.21, ribbon text 64.43, captions stay 100.
+
+Snapping:
+- All four edges snap, inside and outside. In a corner, both axes snap.
+- Ctrl pressed after the button stops it. Ctrl held before the button deselects the object and nothing moves.
+- Alt held before the button, and Shift during the move, do not stop it.
+- A turned photo snaps by its upright box.
+- Caption, journal text, ribbon text and bendable caption snap by their letters, not their frame or curve. Caption frame ends at -7.38, journal text at -156.56, bendable caption at -2.65. Ribbon text's curve starts at 21.6 when its letters are on the edge.
+- Several selected: one box round them all snaps. An inner photo does not snap.
+- Resizing does not snap: a left side stayed at 11.6 and at -8.15.
+- No snap at another object's edge or at the page's middle.
+
+Reach, from the largest gap that snapped to the smallest that did not:
+- 25%: 3.95 / 4.05 px
+- 28%: 3.72 / 4.28 px
+- 50%: 3.65 / 4.35 px
+- 99%: 3.68 / 4.32 px
+- Together, the edge is between 3.95 and 4.05 px. This narrows F36's 3.84 / 4.16. openscrap's 4 px (a gap under 4 snaps) fits all of them.
+
+Traps for later runs:
+- A side's exact middle is a Rotate zone on its outer half. Grab 1-2 px inside it.
+- A grab within 6 px of a corner gets the corner handle. A caption is only 24 px high at 25%.
+- A ribbon text is grabbed on solid ink only.
+- Ctrl+A stays selected through later clicks, so start the app again after it.
+- Click the page before Ctrl+wheel.
+
+Driver: `journal/2026-12-26-T38-resize-snapping-on-windows/drv.py`. It runs in the VM's console session, started by a scheduled task. The container is on the user's desktop machine (`agent-runner hosts` names it), reached by ssh; it is often stopped.
 
 ## openscrap
 
