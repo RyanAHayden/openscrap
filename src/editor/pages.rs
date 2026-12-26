@@ -28,18 +28,24 @@ pub(super) struct OpenProject {
 #[derive(Debug, Clone, Default)]
 pub(super) struct PageState {
     uses: Vec<(ItemId, Extra)>,
-    /// The page's selected item, selected again when the page is shown, as the original keeps
-    /// it. An Undo or Redo made while the page was not shown selects the item it put back
+    /// The page's selected items, selected again when the page is shown, as the original keeps
+    /// them. An Undo or Redo made while the page was not shown selects the items it put back
     /// (research/page-tabs.md, Undo across pages).
-    selected: Option<ItemId>,
+    selection: Vec<ItemId>,
     /// The page's zoom and scroll; `None` until the page was shown once.
     look: Option<Look>,
 }
 
-/// The item an Undo or Redo put back: the first item of the restored page that is not the same
-/// on the page it replaced (moved, resized, turned or changed), or one the replaced page lacks.
-fn restored_item(restored: &Page, replaced: &Page) -> Option<ItemId> {
-    restored.items().iter().find(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id)
+/// The items an Undo or Redo put back: those of the items the change was made to (`made_to`, in
+/// that order) that are not the same on the page it replaced (moved, resized, turned or changed)
+/// or that the replaced page lacks. When there is none of them, the first such item of the
+/// restored page.
+fn restored_items(restored: &Page, replaced: &Page, made_to: &[ItemId]) -> Vec<ItemId> {
+    let items = restored.items().iter();
+    let changed: Vec<ItemId> =
+        items.filter(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id).collect();
+    let made_to: Vec<ItemId> = made_to.iter().copied().filter(|id| changed.contains(id)).collect();
+    if made_to.is_empty() { changed.into_iter().take(1).collect() } else { made_to }
 }
 
 impl Editor {
@@ -120,18 +126,28 @@ impl Editor {
         }
     }
 
-    /// An Undo or Redo put `restored` in place of `replaced` on page `index`. The item it put
-    /// back becomes that page's selection, as the original does: selected at once on the page
-    /// shown (or a lone page), and when the page is shown again on any other page.
-    pub(super) fn note_restored(&mut self, index: usize, restored: &Page, replaced: &Page) {
-        let item = restored_item(restored, replaced);
+    /// An Undo or Redo put `restored` in place of `replaced` on page `index`, taking back or
+    /// doing again a change made to the items `made_to`. The items it put back become that page's
+    /// selection, as the original does: selected at once on the page shown (or a lone page), and
+    /// when the page is shown again on any other page.
+    pub(super) fn note_restored(
+        &mut self,
+        index: usize,
+        restored: &Page,
+        replaced: &Page,
+        made_to: &[ItemId],
+    ) {
+        let items = restored_items(restored, replaced, made_to);
+        if items.is_empty() {
+            return;
+        }
         match self.project.as_mut() {
             Some(open) if index != open.current => {
                 if let Some(state) = open.kept.get_mut(index) {
-                    state.selected = item.or(state.selected);
+                    state.selection = items;
                 }
             }
-            _ => self.selected = item.or(self.selected),
+            _ => self.select(items),
         }
     }
 
@@ -140,6 +156,7 @@ impl Editor {
     /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
         let look = self.look();
+        let selection = self.selection();
         let Some(open) = self.project.as_mut() else { return index == 0 };
         if index >= open.pages.pages.len() {
             return false;
@@ -150,15 +167,13 @@ impl Editor {
         let leaving = open.current;
         open.pages.pages[leaving].page =
             std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] = PageState {
-            uses: std::mem::take(&mut self.uses),
-            selected: self.selected.take(),
-            look: Some(look),
-        };
+        open.kept[leaving] =
+            PageState { uses: std::mem::take(&mut self.uses), selection, look: Some(look) };
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
-        self.selected = state.selected.filter(|id| self.page.get(*id).is_some());
+        self.select(state.selection);
+        self.select(self.selection());
         self.look_as(state.look);
         self.gesture = None;
         self.before_gesture = None;

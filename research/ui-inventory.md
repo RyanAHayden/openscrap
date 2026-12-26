@@ -57,12 +57,12 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 ### Edit
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
 - [ ] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del)
-- [ ] Select >
-  - [ ] All (Ctrl+A)
-  - [ ] Deselect (Ctrl+Shift+A)
-  - [ ] Inverse
-  - [ ] Next Object Below (Tab)
-  - [ ] Next Object Above (Shift+Tab)
+- [x] Select > [openscrap F31: all five built. All, Inverse and Tab grey on an empty page; the original's greying was not checked. Locked objects are not skipped yet: the page model has no lock.]
+  - [x] All (Ctrl+A)
+  - [x] Deselect (Ctrl+Shift+A)
+  - [x] Inverse
+  - [x] Next Object Below (Tab)
+  - [x] Next Object Above (Shift+Tab)
 - [ ] Arrange >
   - [ ] Bring to Front (Ctrl+Shift+Up)
   - [ ] Bring Forward (Ctrl+Up)
@@ -315,7 +315,7 @@ Measured on the original 2.0.7 under Wine: 1580 x 980 desktop, crafty template, 
 - A number every 1 inch at 25% and up. Every 2 at 20%. Every 4 at 10%.
 - Eight steps between numbers. The original cuts each step to whole pixels, so its short marks drift from the inch marks. openscrap does not.
 - Both rulers show a full-width line at the pointer.
-- Both rulers show a band in (239, 213, 226), about 6 px deep, over the selected object's bounding box.
+- Both rulers show a band in (239, 213, 226), about 6 px deep, over the selected object's bounding box. With several selected, every selected object gets a band [seen F31].
 - Status bar: 23 px high. Face grey 245. Cells 89 px wide. Lines grey 174.
 - Hovering a menu row shows the command's help in the status bar. openscrap does this for a greyed row too. The original's greyed rows were not checked.
 - Pointer cell: page pixels, negative left of or above the page. It keeps its last value when the pointer leaves the stage.
@@ -337,11 +337,11 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
-- [ ] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help]
+- [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
 - [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"]
-- [ ] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help]
+- [ ] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31: the Tab and Shift+Tab part is built; the arrow keys were not part of F31]
 - [ ] Del deletes the selection.
-- [ ] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help]
+- [ ] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below]
 - [x] Rotate handle (curved arrow) on a corner circle. [help; seen T21: there is no knob, see "Selection handles" below]
 - [ ] Objects snap to the page edge; a modifier suppresses it (key not identified). [help]
 - [ ] Bendable text: drag control dots; right-click the box edge to add a dot. [help]
@@ -448,6 +448,39 @@ named by a hash of the image. Scanned at 1 px steps in a 45x45 px box round each
   `all.sh`, `check.py`, `drag.py`, `sway.conf`). Journal: `journal/2026-12-25-T34-side-zones-under-wine/README.md`.
 - Not verified: captions, text and embellishments; corner handles' 6 px reach and corner zones; very small items; angles
   other than the seven above; a real mouse.
+
+### Selecting several objects [seen F31]
+
+Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight empty frames: one turned 30 degrees, one pinned, one locked. Most facts come from one or two tries. Screenshots were read by eye; pointer shapes were read with XFixes.
+
+- Dominant object (the last one selected): solid outline and the eight handles.
+- Other selected objects: same colour, dashed (4 px on, 3 px off), no handles.
+- Pinned ones: maroon. Solid with no handles when dominant, dashed otherwise.
+- Shift+click adds. On an object already selected it changes nothing (only tried on the dominant one). Shift+click or Ctrl+click on the empty page changes nothing.
+- Ctrl+click adds, or takes out a selected object. Taking out the dominant one makes the one selected before it dominant.
+- Plain click on a selected object keeps the selection and makes it dominant.
+- Plain click on the empty page deselects. Plain click on a locked object acts as the empty page.
+- A click or drag inside a selected object acts on it, even where another object covers it. So an object reached with Tab can be dragged.
+- Shift+drag or Ctrl+drag that starts on an unselected object only adds it; nothing moves. Ctrl+drag on a selected one only takes it out.
+- Rectangle: thin grey (128,128,128) line. Nothing is outlined during the drag.
+- The rectangle selects every object it touches, by the turned outline itself, not its bounding box. It acts when the button is let go.
+- Dominant after a rectangle: the one whose outline is nearest where the drag ended. This fits about eight drags; it is not z-order or the order of touching.
+- The rectangle takes pinned objects, not locked ones.
+- With Shift or Ctrl held and something selected, a rectangle is not drawn and nothing changes. With nothing selected, Shift makes no difference.
+- Select All: every object but locked ones, top one dominant. Inverse: also picks up locked ones, bottom one dominant.
+- Deselect is greyed with nothing selected. All, Inverse, Next Object Below and Next Object Above are not.
+- Tab selects only the object below the dominant one. It wraps from bottom to top. With nothing selected it starts at the top. It skips locked objects, not pinned ones. Shift+Tab is the reverse and starts at the bottom.
+- Several selected, no key: a drag on any of them, or on the dominant one's handles or sides, moves all. The pointer there is the four-way arrow.
+- The dominant one's rotate zones turn all of them as one, about the dominant one's centre.
+- Several selected, Shift held: the outlines are replaced by one upright box round all, with eight handles.
+- Its corners and sides scale everything by one factor, aspect kept. The opposite corner stays. For a side: the top side keeps the bottom left corner; the right and bottom sides keep the top left; the left side keeps the top right.
+- Its rotate zones turn all of them about the box's centre. A drag inside the box, also between the objects, moves all.
+- Letting go of Shift during a resize changes nothing until the drag ends.
+- Shift during a move keeps it to one direction (sideways or up-down), apart from a first small step. [not built in openscrap]
+- Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
+- The Edit menu names the step ("Redo object move"). [not built in openscrap]
+- Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
+- Not built in openscrap: skipping locked objects, and the maroon outline of pinned ones (no lock or pin in the page model yet).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 

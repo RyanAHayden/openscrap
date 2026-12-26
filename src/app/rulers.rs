@@ -1,5 +1,5 @@
 //! The rulers along the top and left of the page, in inches from the page's top-left corner. They
-//! show where the pointer is and how far the selected object reaches
+//! show where the pointer is and how far each selected object reaches
 //! (`research/ui-inventory.md`, section 5).
 
 use egui::epaint::TextShape;
@@ -50,10 +50,13 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
     let stage = editor.stage();
     let corner = stage.min - vec2(WIDTH, WIDTH);
     let pointer = ui.ctx().pointer_latest_pos().filter(|at| stage.contains(*at));
-    let selected = editor.selected.and_then(|id| editor.page.get(id)).map(|item| {
-        let [from, to] = bounds(&item.placement);
-        Rect::from_min_max(editor.to_screen(from), editor.to_screen(to))
-    });
+    let items = editor.selection().into_iter().filter_map(|id| editor.page.get(id));
+    let selected: Vec<Rect> = items
+        .map(|item| {
+            let [from, to] = bounds(&item.placement);
+            Rect::from_min_max(editor.to_screen(from), editor.to_screen(to))
+        })
+        .collect();
     for down in [false, true] {
         let strip = if down {
             Rect::from_min_max(pos2(corner.x, stage.top()), stage.left_bottom())
@@ -62,7 +65,7 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
         };
         let ruler = Ruler { ui, strip, down };
         ruler.face();
-        if let Some(object) = selected {
+        for object in &selected {
             ruler.band(if down { object.y_range() } else { object.x_range() });
         }
         let (from, to) = (editor.to_page(strip.min), editor.to_page(strip.max));

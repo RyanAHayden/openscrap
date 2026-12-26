@@ -174,3 +174,10 @@ _Said_: help page, help
 _On screen_: openscrap Help
 _In code_: app::help::Help, help::page, docs/help.md
 _Avoid_: manual, User's Guide (that is the original's own book)
+
+**Dominant object**:
+Of several selected objects, the last one selected; aligning and sizing follow it
+_Said_: the last one selected
+_On screen_: the object with the solid outline and the handles
+_In code_: Editor::selected, Editor::selection
+_Avoid_: primary, active object

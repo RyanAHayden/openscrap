@@ -73,7 +73,7 @@ fn an_item_using_an_extra_is_highlighted_only_while_the_extra_is_on() {
         .into_iter()
         .filter_map(|o| match o.kind {
             OutlineKind::Extra(h) => Some((o.item, h)),
-            OutlineKind::Selected => None,
+            _ => None,
         })
         .collect();
     assert_eq!(extra.len(), 1);

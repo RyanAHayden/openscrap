@@ -66,6 +66,7 @@ impl App {
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
         help::hold_keys(self, ui.ctx());
+        crate::editor::keep_tab(ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
         let picked = ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
