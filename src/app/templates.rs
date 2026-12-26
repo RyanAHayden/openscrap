@@ -82,18 +82,9 @@ fn own_folder(app: &App, name: &str) -> Option<PathBuf> {
     Some(app.save.folder.as_ref()?.parent()?.join(name))
 }
 
-/// The folders with themes: the install's, the user's own, and those of the original.
+/// The folders with themes: the install's and the user's own.
 pub(super) fn theme_folders(app: &App) -> Vec<PathBuf> {
-    let originals = app.open.originals.iter().filter_map(|folder| folder.parent());
-    let originals = originals.map(|folder| folder.join("Templates"));
-    let own = app.new.templates.clone().into_iter().chain(own_folder(app, "Templates"));
-    let mut folders: Vec<PathBuf> = Vec::new();
-    for folder in own.chain(originals) {
-        if !folders.contains(&folder) {
-            folders.push(folder);
-        }
-    }
-    folders
+    app.new.templates.clone().into_iter().chain(own_folder(app, "Templates")).collect()
 }
 
 fn open(app: &mut App, dialog: TemplateDialog) {
@@ -168,7 +159,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: TemplateDialog, f
         }
         TemplateDialog::ReplacePictures(file, count) => {
             let text = format!(
-                "{count} of the files in \"{}\" are already in your gallery, and are not the same. \
+                "{count} of the files in \"{}\" are already there, and are not the same. \
                  Do you want to overwrite them?",
                 stem(&file)
             );
@@ -352,14 +343,9 @@ const NO_FOLDER: &str = "There is no documents folder to put it in.";
 
 fn import_template(app: &App, file: &Path, overwrite: bool) -> Result<TemplateDialog, String> {
     let bytes = fs::read(file).map_err(|e| not_valid(file, &e.into()))?;
-    Template::from_bytes(&bytes)
-        .and_then(|mut template| template.check())
-        .map_err(|e| not_valid(file, &e))?;
+    check(file, &stem(file), &bytes)?;
     let folder = own_folder(app, "Templates").ok_or(NO_FOLDER)?;
     let name = stem(file);
-    if let Some(wrong) = kept_name(&name) {
-        return Err(wrong);
-    }
     // A template under any other ending is still one: it is listed by the ending.
     let end = if template::is_template(file) { file.extension() } else { None };
     let end = end.map_or("sm2t".to_string(), |end| end.to_string_lossy().into_owned());
@@ -380,6 +366,13 @@ fn import_template(app: &App, file: &Path, overwrite: bool) -> Result<TemplateDi
         details: vec![format!("Template: \"{name}.{end}\" is in \"{}\"", folder.display())],
         shown: false,
     })
+}
+
+/// Whether a template of this name can be taken from this file, which is it or has it in it.
+fn check(file: &Path, name: &str, template: &[u8]) -> Result<(), String> {
+    let good = Template::from_bytes(template).and_then(|mut template| template.check());
+    good.map_err(|e| not_valid(file, &e))?;
+    kept_name(name).map_or(Ok(()), Err)
 }
 
 fn put(to: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -408,6 +401,9 @@ fn import_pack(app: &App, file: &Path, overwrite: bool) -> Result<TemplateDialog
     for one in &files {
         let bytes = pack.read(one).map_err(|e| not_valid(file, &e))?;
         let to = place(one);
+        if one.place == Place::Templates && template::is_template(&to) {
+            check(file, &stem(&to), &bytes)?;
+        }
         if to.exists() {
             if fs::read(&to).is_ok_and(|there| there == bytes) {
                 continue;
@@ -429,7 +425,7 @@ fn import_pack(app: &App, file: &Path, overwrite: bool) -> Result<TemplateDialog
     let left = pack.fonts().iter();
     details.extend(left.map(|font| format!("Font: \"{font}\" was not installed")));
     let count = files.len();
-    let mut text = format!("{count} file(s) were added to your gallery.");
+    let mut text = format!("{count} file(s) were added. Details shows where each is.");
     if !pack.fonts().is_empty() {
         text += " Its fonts were not installed.";
     }
@@ -445,6 +441,7 @@ fn form(ctx: &egui::Context, choices: &mut Choices, fresh: bool) -> Option<usize
     // Before a field sees it: Escape would only leave the field.
     let escape = !fresh && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
     let enter = !fresh && ctx.input(|input| input.key_pressed(Key::Enter));
+    let mut on_box = false;
     let picked = save::boxed(ctx, "Export Template", |ui| {
         let caption = ui.label(label("Template name:"));
         ui.add_space(4.0);
@@ -464,13 +461,14 @@ fn form(ctx: &egui::Context, choices: &mut Choices, fresh: bool) -> Option<usize
             (&mut choices.optimize, "Optimize embellishment sizes"),
             (&mut choices.ungroup, "Ungroup/unpin/unlock objects"),
         ] {
-            ui.add(Checkbox::new(ticked, label(text)));
+            on_box |= ui.add(Checkbox::new(ticked, label(text))).has_focus();
         }
         details(ui, choices);
         save::button_row(ui, &["OK", "Cancel", "Help"], false)
     });
-    // Enter on a focused button is that button's.
-    picked.or(escape.then_some(1)).or(enter.then_some(0))
+    // Enter on a focused button is that button's, and on a checkbox it ticks: it must not also
+    // export what it just changed.
+    picked.or(escape.then_some(1)).or((enter && !on_box).then_some(0))
 }
 
 /// The group of the form that says who made the template.
@@ -523,18 +521,20 @@ fn told(
 ) -> Option<usize> {
     save::boxed(ctx, title, |ui| {
         ui.label(label(text));
-        answer(ui, buttons, fresh)
+        answer(ui, buttons, fresh, false)
     })
 }
 
-/// The buttons under what was said. Enter and Escape are the first.
-fn answer(ui: &mut Ui, buttons: &[&str], fresh: bool) -> Option<usize> {
+/// The buttons under what was said. Enter and Escape are the first; not Enter while a checkbox has
+/// the focus (`on_box`), which it ticks.
+fn answer(ui: &mut Ui, buttons: &[&str], fresh: bool, on_box: bool) -> Option<usize> {
     let picked = save::button_row(ui, buttons, fresh);
     if fresh {
         return picked;
     }
     let pressed = ui.input_mut(|input| {
-        input.consume_key(Modifiers::NONE, Key::Escape) || input.key_pressed(Key::Enter)
+        input.consume_key(Modifiers::NONE, Key::Escape)
+            || (!on_box && input.key_pressed(Key::Enter))
     });
     picked.or(pressed.then_some(0))
 }
@@ -546,8 +546,8 @@ fn exported(ctx: &egui::Context, open_folder: &mut bool, fresh: bool) -> bool {
     let picked = save::boxed(ctx, "Export Complete", |ui| {
         ui.label(label(text));
         ui.add_space(10.0);
-        ui.add(Checkbox::new(open_folder, label("Open templates folder")));
-        answer(ui, &["OK"], fresh)
+        let on_box = ui.add(Checkbox::new(open_folder, label("Open templates folder"))).has_focus();
+        answer(ui, &["OK"], fresh, on_box)
     });
     picked.is_some()
 }
@@ -562,7 +562,7 @@ fn imported_details(ctx: &egui::Context, details: &[String], fresh: bool) -> boo
                 ui.label(label(line));
             }
         });
-        answer(ui, &["OK"], fresh)
+        answer(ui, &["OK"], fresh, false)
     });
     picked.is_some()
 }

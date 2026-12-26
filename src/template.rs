@@ -296,9 +296,10 @@ impl<R: Read + Seek> Template<R> {
     /// Whether this is a template that can be used: its pages can be read, and no file in it has a
     /// name that leads out of a folder it is put in.
     pub fn check(&mut self) -> Result<(), TemplateError> {
-        let names = self.entries().into_iter();
+        // The folders among them too, which `entries` leaves out.
+        let names: Vec<String> = self.zip.file_names().map(str::to_string).collect();
         let others = self.other_names()?.into_iter().flat_map(|(from, to)| [from, to]);
-        if let Some(bad) = names.chain(others).find(|name| inside(name).is_none()) {
+        if let Some(bad) = names.into_iter().chain(others).find(|name| inside(name).is_none()) {
             return Err(TemplateError::BadName(bad));
         }
         if self.new_project("")?.pages.is_empty() {

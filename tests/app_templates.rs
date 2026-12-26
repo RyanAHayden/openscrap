@@ -345,6 +345,7 @@ fn a_file_that_leads_out_of_the_folder_is_refused() {
         ("Resources/AutoPlay/Images/../../../../up.png", &b"x"[..]),
         (r"Resources\AutoPlay\Images\..\..\..\..\up.png", b"x"),
         ("/up.png", b"x"),
+        ("../../up/", b""),
         ("C:/up.png", b"x"),
         ("_filemap.xml", map),
     ]
@@ -426,9 +427,10 @@ fn a_gallery_pack_goes_in_the_users_own_gallery() {
     let app = folder.app();
     let mut h = window(&app);
     let pack = folder.0.join("Sea.smb");
-    let files: [(&str, &[u8]); 6] = [
+    let files: [(&str, &[u8]); 7] = [
         ("install.ini", LIST.as_bytes()),
         ("Embellishments/Sea/shell.png", b"shell"),
+        ("Embellishments/Sea/deep/", b""),
         ("Embellishments/Sea/deep/not.png", b"in a folder the list does not name"),
         ("extra/sill 1.png", b"sill"),
         ("extra/other.png", b"other"),
@@ -436,7 +438,10 @@ fn a_gallery_pack_goes_in_the_users_own_gallery() {
     ];
     fs::write(&pack, zipped(&files)).unwrap();
     import(&app, &mut h, &pack);
-    assert!(shows(&h, "2 file(s) were added to your gallery. Its fonts were not installed."));
+    assert!(shows(
+        &h,
+        "2 file(s) were added. Details shows where each is. Its fonts were not installed."
+    ));
     press(&mut h, "Details...");
     assert!(shows(&h, "Font: \"sea.ttf\" was not installed"));
     key(&mut h, Key::Enter);
@@ -453,12 +458,58 @@ fn a_gallery_pack_goes_in_the_users_own_gallery() {
     key(&mut h, Key::Enter);
     fs::write(&shell, b"mine").unwrap();
     import(&app, &mut h, &pack);
-    assert!(shows(&h, "1 of the files in \"Sea\" are already in your gallery"));
+    assert!(shows(&h, "1 of the files in \"Sea\" are already there"));
     press(&mut h, "No");
     assert_eq!(fs::read(&shell).unwrap(), b"mine");
     import(&app, &mut h, &pack);
     press(&mut h, "Yes");
     assert_eq!(fs::read(&shell).unwrap(), b"shell");
+}
+
+#[test]
+fn enter_on_a_checkbox_ticks_it_and_exports_nothing() {
+    let folder = Folder::new();
+    let app = folder.app_with_scrapbook();
+    let mut h = window(&app);
+    export(&app, &mut h);
+    h.get_by_role_and_label(Role::CheckBox, "Remove photos").focus();
+    h.run();
+    key(&mut h, Key::Enter);
+    assert!(!ticked(&h, "Remove photos"), "the form is still there");
+    assert!(!folder.template("Trip.sm2t").exists());
+    press(&mut h, "OK");
+    h.get_by_role_and_label(Role::CheckBox, "Open templates folder").focus();
+    h.run();
+    key(&mut h, Key::Enter);
+    assert!(!ticked(&h, "Open templates folder"), "the box is still there");
+}
+
+#[test]
+fn a_pack_keeps_files_of_one_name_and_its_templates_are_checked() {
+    let list = b"[Information]\nFormat=1\n[GalleryFiles]\nA\\*.*=#GALLERY#\\Sea\n\
+        B\\*.*=#GALLERY#\\Sea\nA\\*.png=#GALLERY#\\Sea\nT\\*.*=#TEMPLATES#\n";
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = window(&app);
+    let blank = zipped(&[("_sbm_template.sbm", &fs::read(fixture("blank.sbm")).unwrap())]);
+    let pack = folder.0.join("Sea.smb");
+    for (name, template, good) in [
+        ("T/Sea.sm2t", &b"no ZIP"[..], false),
+        ("T/Blank Scrapbook.sm2t", &blank, false),
+        ("T/Sea.sm2t", &blank, true),
+    ] {
+        let files =
+            [("install.ini", &list[..]), ("A/1.png", b"a"), ("B/1.PNG", b"b"), (name, template)];
+        fs::write(&pack, zipped(&files)).unwrap();
+        import(&app, &mut h, &pack);
+        assert_eq!(shows(&h, "3 file(s) were added."), good, "{name}");
+        assert_eq!(folder.documents().exists(), good, "all or nothing");
+        key(&mut h, Key::Enter);
+    }
+    let sea = folder.documents().join("Gallery/Sea");
+    assert_eq!(fs::read(sea.join("1.png")).unwrap(), b"a");
+    assert_eq!(fs::read(sea.join("1_2.PNG")).unwrap(), b"b");
+    assert!(folder.template("Sea.sm2t").is_file());
 }
 
 #[test]

@@ -66,11 +66,20 @@ impl<R: Read + Seek> Pack<R> {
         for (which, to) in section(&text, "GalleryFiles").filter(|(_, to)| !to.is_empty()) {
             let (place, folder) =
                 folder(to).ok_or_else(|| TemplateError::BadName(to.to_string()))?;
-            for entry in names.iter().filter(|name| matches(which, name)) {
+            let packed = names.iter().filter(|name| !name.ends_with(['/', '\\']));
+            for entry in packed.filter(|name| matches(which, name)) {
                 let own = entry.rsplit(['/', '\\']).next().unwrap_or_default();
-                let file = PackFile { entry: entry.clone(), place, path: folder.join(own) };
-                if !files.contains(&file) {
-                    files.push(file);
+                let there = |path: &Path| {
+                    let other =
+                        files.iter().find(|one| one.place == place && same(&one.path, path));
+                    other.map(|one| one.entry.as_str())
+                };
+                // Two files of one name from two folders: the later gets a name of its own.
+                let paths = (1..).map(|n| folder.join(numbered(own, n)));
+                let mut free = paths.skip_while(|path| there(path).is_some_and(|by| by != entry));
+                let path = free.next().unwrap_or_default();
+                if there(&path).is_none() {
+                    files.push(PackFile { entry: entry.clone(), place, path });
                 }
             }
         }
@@ -94,6 +103,20 @@ impl<R: Read + Seek> Pack<R> {
         let mut bytes = Vec::new();
         self.zip.by_name(&file.entry)?.read_to_end(&mut bytes)?;
         Ok(bytes)
+    }
+}
+
+/// Whether these are one place on a disk that takes `A` and `a` as the same.
+fn same(one: &Path, other: &Path) -> bool {
+    one.to_string_lossy().to_lowercase() == other.to_string_lossy().to_lowercase()
+}
+
+/// This file name, or from the second on with a number: `shell_2.png`.
+fn numbered(name: &str, n: usize) -> String {
+    match name.rsplit_once('.') {
+        _ if n == 1 => name.to_string(),
+        Some((stem, end)) => format!("{stem}_{n}.{end}"),
+        None => format!("{name}_{n}"),
     }
 }
 
