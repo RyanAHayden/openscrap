@@ -267,7 +267,9 @@ fn view_toolbars_brings_back_a_hidden_toolbar() {
     h.run();
     h.get_by_role_and_label(Role::MenuItem, "Toolbars").hover();
     h.run_steps(8);
-    let ticks: Vec<_> = rows(&h).into_iter().filter(|r| r.1.is_some()).collect();
+    // Status Bar and Ruler, in the View menu beside this one, are ticked or not too.
+    let toolbar = |name: &str| ["Standard", "Common", "Align"].contains(&name);
+    let ticks: Vec<_> = rows(&h).into_iter().filter(|r| toolbar(&r.0)).collect();
     assert!(ticks.len() == 3 && ticks.iter().all(|r| r.1 == Some(false)), "{ticks:?}");
     pick(&mut h, "Common");
     assert_eq!(names(&h), COMMON_TIPS);
