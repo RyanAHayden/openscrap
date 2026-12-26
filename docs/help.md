@@ -1,0 +1,61 @@
+# openscrap Help
+
+The app shows this text in Help > openscrap Help (F1). Each heading is a topic. After these topics the app lists every menu's commands, taken from the command table, so they are not repeated here.
+
+## Getting started
+
+openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
+
+It opens on one empty page, 8 by 8 inches. Add text to it from the Object menu or the toolbar, then drag it where you want it.
+
+openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. Save is one of them, so what you make now is gone when you close the app.
+
+The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts.
+
+## The app window
+
+- At the top is the menu bar, with eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
+- Under it are the toolbars.
+- The rest is the page editor: your page on a grey stage.
+- When a project file is open, a row of page tabs above the page shows its pages.
+
+## Toolbars
+
+There are three toolbars: Standard, Common and Align. Standard and Common are shown at the start.
+
+- Rest the pointer on a button to see what it does.
+- To show or hide a toolbar, use View > Toolbars, or right-click a toolbar.
+- The Publish button (F7) opens the same list as File > Publish To.
+- The Help button opens this window.
+
+## The page editor
+
+- Click an item to select it. It gets an outline with eight round handles.
+- Click an empty part of the page to select nothing.
+- Drag an item to move it.
+- Drag a handle, or a side of the outline, to resize the item.
+- Drag just outside a corner, or just outside a side's middle handle, to turn the item. The pointer is a curved arrow there.
+- Hold Shift while you drag a handle to switch between keeping the item's proportions and not.
+- Edit > Undo (Ctrl+Z) takes back the last change, and Edit > Redo (Ctrl+Y) puts it back.
+
+## Pages
+
+- Click a page tab to show that page.
+- Page Down shows the next page and Page Up the previous one.
+
+## Help window
+
+- Pick a topic on the left to read it on the right.
+- The menu topics list every command with its shortcut and what it does.
+- You can keep this window open while you work. Drag its title to move it and its edges to resize it.
+- Close it with the cross at its top right.
+
+## User's Guide
+
+Help > Scrapbook MAX! User's Guide opens the original's own book, a PDF file, in your PDF reader. It is read from your own copy of Scrapbook MAX! 2. The command is grey when openscrap finds no copy, or the copy has no guide.
+
+The guide describes the original, so not everything in it works in openscrap yet.
+
+## About box
+
+Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it.

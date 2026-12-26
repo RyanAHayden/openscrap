@@ -548,19 +548,6 @@ pub fn users_guide(p: &Pen) {
     p.words(9.5, 7.5, 9.0, "?", WHITE);
 }
 
-pub fn ordering(p: &Pen) {
-    p.boxed(1.0, 4.0, 14.0, 9.0, SKY, BLUE);
-    p.line(&[(1.5, 6.8), (14.5, 6.8)], 1.8, DARK);
-    p.line(&[(3.0, 10.5), (7.0, 10.5)], 1.0, WHITE);
-}
-
-pub fn buy_online(p: &Pen) {
-    p.line(&[(1.0, 2.5), (3.5, 2.5), (5.5, 10.5), (13.0, 10.5)], 1.4, DARK);
-    p.fill(&[(4.0, 4.0), (15.0, 4.0), (13.0, 9.0), (5.2, 9.0)], YELLOW);
-    p.disc(6.5, 13.2, 1.5, DARK);
-    p.disc(12.0, 13.2, 1.5, DARK);
-}
-
 pub fn home_page(p: &Pen) {
     p.globe();
 }
@@ -570,11 +557,6 @@ pub fn community(p: &Pen) {
         p.disc(x, 5.0, 2.7, SKIN);
         p.fill(&[(x - 1.8, 8.5), (x + 1.8, 8.5), (x + 3.4, 14.0), (x - 3.4, 14.0)], ink);
     }
-}
-
-pub fn check_update(p: &Pen) {
-    p.globe();
-    p.block_arrow(11.5, 15.5, false, ORANGE);
 }
 
 pub fn about(p: &Pen) {

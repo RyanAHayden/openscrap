@@ -129,12 +129,13 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 - Previous Page and Next Page are both lit on page 1 of a project with several pages (R8's picture m.png).
 
 ### Help
-- [ ] Scrapbook MAX! Help (CHM help file), F1 [seen R8]
-- [ ] Scrapbook MAX! User's Guide (PDF)
-- [ ] Ordering Information (help topic)
-- [ ] Buy Online, Home Page, Online Community (open a web browser)
-- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8]
-- [ ] About Scrapbook MAX! (version and copyright), F12 [seen R8]
+- [x] Scrapbook MAX! Help (CHM help file), F1 [seen R8] [openscrap F63: a Help window with topics on the left and text on the right; the topics are docs/help.md, then one per menu from the command table]
+- [x] Scrapbook MAX! User's Guide (PDF) [openscrap F63: opens Docs/User Guide.pdf from the user's own install in the system's PDF program; greyed when there is no install or guide]
+- [ ] Ordering Information (help topic) [openscrap F63: left out; openscrap is not sold and the vendor sells the original]
+- [ ] Buy Online [openscrap F63: left out, as Ordering Information]
+- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open]
+- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8] [openscrap F63: left out; it asks the vendor's server for a newer version of the original, not of openscrap]
+- [x] About Scrapbook MAX! (version and copyright), F12 [seen R8] [openscrap F63: shows openscrap's name and version, and who owns the original's name and content; a click or Escape closes it]
 
 ## 3. Toolbars [seen R8: tooltips and shortcuts; icons seen by R4]
 
@@ -287,8 +288,8 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 
 ### Other dialogs
 - [ ] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help]
-- [ ] Update wizard (Check for Update) [seen R8, first page only]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
-- [ ] About [seen R8]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
+- [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
+- [x] About [seen R8] [openscrap F63: a box with openscrap's name and version; it dims the app behind and holds the keyboard until closed; no copyright line, as the repo has none to quote]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
 - [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
 
 ### Status bar and ruler [seen R8]

@@ -125,3 +125,10 @@ _Said_: command, menu item
 _On screen_: the item's name in its menu, with its shortcut, e.g. Undo (Ctrl+Z)
 _In code_: app::commands::Command, MENUS
 _Avoid_: action, menu action
+
+**Help window**:
+openscrap's own help, opened with F1: topics about each part of the app, and every command with its shortcut and what it does
+_Said_: help page, help
+_On screen_: openscrap Help
+_In code_: app::help::Help, help::page, docs/help.md
+_Avoid_: manual, User's Guide (that is the original's own book)
