@@ -17,6 +17,8 @@ pub struct Group {
     pub placement: Placement,
     /// The items and groups directly inside it, bottom first.
     pub members: Vec<ItemId>,
+    /// Whether it was resized or turned since it was made or read.
+    pub reshaped: bool,
 }
 
 impl Page {
@@ -148,7 +150,7 @@ impl Page {
     ) -> ItemId {
         let id = ItemId(self.next_id);
         self.next_id += 1;
-        self.groups.push(Group { id, name, placement, members });
+        self.groups.push(Group { id, name, placement, members, reshaped: false });
         id
     }
 
@@ -262,6 +264,11 @@ impl Page {
             }
         }
         self.set_group_box(id, to);
+        // Back where a drag began, it is as it was.
+        let reshaped = !only_moved || start.group(id).is_some_and(|group| group.reshaped);
+        if let Some(group) = self.groups.iter_mut().find(|group| group.id == id) {
+            group.reshaped = reshaped;
+        }
     }
 
     /// Put an item or a group's box alone here.

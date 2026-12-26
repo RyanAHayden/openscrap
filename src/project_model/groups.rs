@@ -279,26 +279,44 @@ impl Saver<'_> {
         Ok(object)
     }
 
-    /// The object of a group made here, as the original writes one, but for `AspectRatio`: the
-    /// original leaves that at 1 until the group is resized.
+    /// The object of a group made here, as the original writes one: its `AspectRatio` is 1 until
+    /// the group is resized or turned.
     fn new_group(&self, group: &model::Group, objects: Vec<Object>) -> Object {
         let points = placement_corners(group.placement, self.dpi);
         let mut settings =
             RectangleSettings { aspect_ratio: 1.0, maintain_aspect_ratio: Some(true) };
-        set_aspect(&mut settings, &points);
+        if group.reshaped {
+            set_aspect(&mut settings, &points);
+        }
         let mut shadow = self.page.source.shadow.clone();
         write_shadow_style(&mut shadow, &self.page.page.global_shadow, self.dpi);
         shadow.enabled = false;
         let segments = Segments { closed: Some(true), children: Vec::new() };
         let rectangle = InteractiveRectangle { points, handles: Vec::new(), segments, settings };
         Object {
-            name: group.name.clone(),
+            name: self.new_group_name(group),
             locked: false,
             pinned: false,
             global_shadow_enabled: true,
             body: ObjectBody::Group(SavedGroup { shadow, rectangle, objects }),
             extra: Vec::new(),
         }
+    }
+
+    /// A new group's name, or the next free one when an object the page model does not show has it.
+    fn new_group_name(&self, group: &model::Group) -> String {
+        let page = &self.page.page;
+        let shown = |name: &str| {
+            page.groups().iter().any(|g| g.name == name && page.parent(g.id).is_none())
+        };
+        let kept = |name: &str| {
+            self.page.kept.iter().any(|kept| kept.parent.is_none() && kept.object.name == name)
+        };
+        if page.parent(group.id).is_some() || !kept(&group.name) {
+            return group.name.clone();
+        }
+        let mut names = (1..).map(|n| format!("Group{n}"));
+        names.find(|name| !shown(name) && !kept(name)).unwrap_or_else(|| group.name.clone())
     }
 
     /// Whether any item in the group (or a group inside it) was moved, removed or changed its

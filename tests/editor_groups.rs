@@ -206,6 +206,18 @@ fn a_group_takes_the_layer_of_its_lowest_object_and_is_selected() {
     let points = group.rectangle.points.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
     assert_eq!(points, [(200.0, 200.0), (1100.0, 200.0), (1100.0, 1500.0), (200.0, 1500.0)]);
 
+    // The original leaves the ratio at 1 until the group is resized.
+    let ratio = |document: &Document| match &document.pages[0].objects[0].body {
+        ObjectBody::Group(group) => group.rectangle.settings.aspect_ratio,
+        _ => panic!("a group"),
+    };
+    assert_eq!(ratio(&document), 1.0);
+    let grouped = page(&app);
+    let half = at(200.0, 200.0, 450.0, 650.0, 0.0);
+    app.borrow_mut().editor.page.place_group(&grouped, g, half);
+    assert!((ratio(&saved(&app)) - 450.0 / 650.0).abs() < 1e-9);
+    app.borrow_mut().editor.page = grouped;
+
     run(&app, &edit::UNDO);
     assert_eq!(page(&app), before);
     assert_eq!(selection(&app), [s.e, s.a], "the same one is dominant");
@@ -711,6 +723,23 @@ fn undo_of_a_change_to_a_group_on_another_page_selects_it_there() {
     run(&app, &edit::REDO);
     app.borrow_mut().editor.show_page(0);
     assert_eq!(selection(&app), [g]);
+}
+
+#[test]
+fn a_new_group_does_not_take_the_name_of_an_empty_group() {
+    let (app, _) = measured();
+    let first = {
+        let ids = page(&app).ids();
+        [ids[0], ids[1]]
+    };
+    group(&app, &first);
+    let mut document = saved(&app);
+    let ObjectBody::Group(empty) = &mut document.pages[0].objects[0].body else { panic!() };
+    empty.objects.clear();
+    let app = open(&document);
+    let ids = page(&app).ids();
+    group(&app, &[ids[0], ids[1]]);
+    assert_saved(&app, "Group1[] Group2[Photo3 Photo4] Photo5 Photo6 Photo7");
 }
 
 #[test]
