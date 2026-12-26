@@ -29,7 +29,7 @@
 //!   spacing, a ribbon's smoothness, connected ends and overlap mode; and its shadow, as a
 //!   picture's. What changed is written back. A shown outline has an `<OutlinePipeline>` element
 //!   beside `<Outline>`: journal and ribbon text keep the thickness there, a caption draws by
-//!   `<Outline>`'s own `Thickness`, a hundredth of it.
+//!   `<Outline>`'s own `Thickness`, a part of the font's height.
 //! - The page's global shadow, which each object marked global has a copy of.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
@@ -714,8 +714,6 @@ const BOLD_ABOVE: i32 = 550;
 /// The element a shown outline's thickness is in, and the thickness with none.
 const OUTLINE_PIPELINE: &str = "OutlinePipeline";
 const OUTLINE_THICKNESS: f64 = 5.0;
-/// Pixels of outline for a `Thickness` of 1.
-const CAPTION_OUTLINE_SCALE: f64 = 100.0;
 
 /// How a text object's letters look, in the page model's units.
 fn text_style(object: &Object, dpi: f64) -> TextStyle {
@@ -727,7 +725,7 @@ fn text_style(object: &Object, dpi: f64) -> TextStyle {
         ObjectBody::Picture(_) | ObjectBody::Group(_) | ObjectBody::Other { .. } => return default,
     };
     let thickness = if let ObjectBody::Caption(_) = &object.body {
-        outline.thickness * CAPTION_OUTLINE_SCALE
+        outline.thickness * font.height.abs()
     } else {
         let pipeline = object.extra.iter().find(|e| e.name == OUTLINE_PIPELINE);
         let width = pipeline.and_then(|e| e.attributes.iter().find(|(n, _)| n == "ContourWidth"));
@@ -786,11 +784,8 @@ fn text_style(object: &Object, dpi: f64) -> TextStyle {
     style
 }
 
-/// Write what changed in the look of a text object's letters into it.
+/// Write what changed in the look of a text object's letters into it, once its font has its size.
 fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: f64) {
-    if was == now {
-        return;
-    }
     let caption = matches!(object.body, ObjectBody::Caption(_));
     let Some((fill, outline, font)) = text_parts(&mut object.body) else { return };
     if now.fill != was.fill {
@@ -815,8 +810,11 @@ fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: 
         outline.color = HexColour::from_rgba(line.colour);
     }
     outline.visible = line.visible;
-    if caption && line.thickness != was.outline.thickness {
-        outline.thickness = as_written(line.thickness * dpi / CAPTION_OUTLINE_SCALE);
+    // A part of the font's height, which may have changed too.
+    let height = font.height.abs();
+    let drawn = outline.thickness * height / dpi;
+    if caption && height > 0.0 && (line.thickness - drawn).abs() > 1e-9 {
+        outline.thickness = as_written(line.thickness * dpi / height);
     }
     if now.bold != was.bold {
         font.weight = if now.bold { 700 } else { 400 };

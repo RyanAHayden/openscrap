@@ -382,6 +382,31 @@ fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
     assert_eq!(again.save().unwrap(), saved, "saved untouched, nothing changes");
 }
 
+/// A caption's outline is a part of its font's height in the file: with a font half as high it is
+/// saved as twice that part, and is as thick as before.
+#[test]
+fn a_captions_outline_keeps_its_thickness_when_its_font_size_changes() {
+    let mut pages = ProjectPages::load(&project().save().unwrap());
+    let page = &mut pages.pages[0].page;
+    let id = page.ids()[0];
+    let Some(ItemKind::Text(t)) = page.kind_mut(id) else { unreachable!() };
+    t.style.outline = TextOutline { visible: true, colour: BLUE, thickness: 0.05 };
+    let pages = ProjectPages::load(&pages.save().unwrap());
+    let thickness = |pages: &ProjectPages| {
+        let saved = pages.save().unwrap();
+        let ObjectBody::Caption(c) = &saved.pages[0].objects[0].body else { panic!("a caption") };
+        assert_eq!(styles(&ProjectPages::load(&saved))[0].1.outline.thickness, 0.05);
+        c.outline.thickness
+    };
+    assert_eq!(thickness(&pages), 0.1);
+    let mut smaller = pages;
+    let page = &mut smaller.pages[0].page;
+    let id = page.ids()[0];
+    let Some(ItemKind::Text(t)) = page.kind_mut(id) else { unreachable!() };
+    t.point_size /= 2.0;
+    assert_eq!(thickness(&smaller), 0.2);
+}
+
 /// F46's projects, exported by the original with Save As Image (Full Size, PNG) under Wine
 /// (`context/dumps/f46`; skipped where they are missing). Every page is drawn at the export's size
 /// and compared pixel by pixel.
@@ -400,6 +425,9 @@ fn pages_match_the_originals_own_export() {
         ("t2", 2, 0.008, 0..0),
         ("t3", 0, 0.021, 0..0),
         ("t3", 1, 0.013, 0..0),
+        // Written by openscrap, then opened by the original. It has "gypsy" in every text, whose p
+        // and s the original sets closer (`research/text-look.md`), and a caption is stretched.
+        ("t4", 0, 0.025, 0..0),
     ];
     if !root.join("dumps/f46/t1/out").is_dir() {
         return eprintln!("skipped: no exports of the original here");
