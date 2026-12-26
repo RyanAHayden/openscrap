@@ -4,6 +4,7 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Role, vec2};
@@ -197,17 +198,27 @@ fn a_command_that_moves_nothing_is_no_undo_step() {
 }
 
 /// A folder with a font, so letters are the same size on every machine.
+///
+/// The font is put there once, before any test looks, and left alone when it is there already:
+/// a folder listed while a file in it is being replaced can come out empty, and the text would
+/// then be measured in another font of this machine.
 fn fonts() -> PathBuf {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("editor-align-fonts");
-    std::fs::create_dir_all(root.join("Fonts")).unwrap();
-    let file = root.join("Fonts").join("Ubuntu-Light.ttf");
-    if !file.is_file() {
-        // Written aside first: tests run side by side.
-        let mine = root.join(format!("{:?}.part", std::thread::current().id()));
-        std::fs::write(&mine, epaint_default_fonts::UBUNTU_LIGHT).unwrap();
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
+    let make = || {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("editor-align-fonts");
+        let file = root.join("Fonts").join("Ubuntu-Light.ttf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let font = epaint_default_fonts::UBUNTU_LIGHT;
+        if std::fs::read(&file).is_ok_and(|there| there == font) {
+            return root;
+        }
+        // Written aside first: another run of these tests never sees half a font.
+        let mine = root.join(format!("{}.part", std::process::id()));
+        std::fs::write(&mine, font).unwrap();
         std::fs::rename(&mine, &file).unwrap();
-    }
-    root
+        root
+    };
+    ROOT.get_or_init(make).clone()
 }
 
 /// An upright frame, and a turned text of this kind that is selected first.
