@@ -230,3 +230,10 @@ _Said_: thumbnail, small picture
 _On screen_: the pictures in the Select A Scrapbook window
 _In code_: app::thumbnails, thumbnail.dat
 _Avoid_: preview, icon
+
+**Cut-out**:
+A mask of a photo's subject: it shows the subject and hides the background round it
+_Said_: remove background, cut the subject out
+_On screen_: Remove Background
+_In code_: cutout::cut_out_subject, src/cutout.rs
+_Avoid_: segmentation, matte, select subject

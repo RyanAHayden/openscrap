@@ -1,6 +1,7 @@
 //! openscrap: a Rust remake of Scrapbook MAX! 2.
 
 pub mod app;
+pub mod cutout;
 pub mod editor;
 pub mod effects;
 pub mod features;
