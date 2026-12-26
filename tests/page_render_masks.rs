@@ -165,6 +165,7 @@ fn the_eraser_flips_with_the_picture_and_the_shape_does_not() {
         flip_y: true,
         shape: files.mask("left.png", false),
         eraser: files.mask("top.png", false),
+        ..PictureLook::default()
     };
     // Mirrored both ways the photo shows yellow, blue / green, red. The eraser's kept top half
     // is mirrored to the bottom; the shape keeps the left half where it is.

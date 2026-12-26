@@ -165,7 +165,7 @@ journal) `<InteractiveRectangle>`.
 
 - `<Shadow Enabled Angle Distance BlurRadius Color>`: the object's own shadow, same fields as `GlobalShadow`. `Enabled="0"` in all
   new objects here; ticking "Shadow" in the caption dialog wrote `Enabled="1"` with the same default angle/distance/blur/colour
-  (R12). `GlobalShadowEnabled` stayed `1` either way; exact interplay of the two: **not verified**.
+  (R12). With `GlobalShadowEnabled="1"` and the object's own `Enabled="0"`, the page draws no shadow: only the object's own `<Shadow>` is drawn (see `research/picture-look.md`).
 - `Locked` and `Pinned` (R12): Edit > Lock wrote `Locked="1"` on that object; Edit > Pin wrote `Pinned="1"`. Everything else on the object
   was unchanged. A locked object is skipped by Select All, so it is not pulled into a Group made from a Select All.
 
@@ -188,6 +188,7 @@ journal) `<InteractiveRectangle>`.
 - `ImageTransforms`: `SourceWidth/SourceHeight` are the picture's own pixel size (100x100 paper, 300x200 photo, 400x390 embellishment).
   Identity matrix `sx=1 shy=0 shx=0 sy=1 tx=0 ty=0` and Zoom 1, offsets 0, scale 1 in every sample before R12. Matrix attribute meaning
   follows the usual 2D affine order (sx, shy, shx, sy, tx, ty), as the names say.
+- Flips are drawn from the Preadjust matrix, not from `FlipX`/`FlipY` alone: see `research/picture-look.md`.
 - **Flip** (R12, Effects > Flip Horizontal): `ImageTransforms FlipX="1"` and the `Preadjust` matrix becomes `sx="-1" shy="-0" shx="0" sy="1"
   tx="<SourceWidth>" ty="0"` (300 for a 300-wide picture): the flip is mirrored about the picture's own width. Note the text `-0`.
 - **Crop** (R12, Crop button in the Photo dialog, one corner dragged in): the corner points of the object become the new frame and

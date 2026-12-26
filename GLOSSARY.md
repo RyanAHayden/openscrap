@@ -106,11 +106,18 @@ _In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
 _Avoid_: button bar, ribbon
 
 **Picture look**:
-How a picture is shown in its frame: mirrored, and cut by its shape and by the eraser
+How a picture is shown in its frame: mirrored, cropped, see-through, with a shadow and changed colours, and cut by its shape and by the eraser
 _Said_: a picture's flips, shape and eraser
-_On screen_: Flip Horizontal, Flip Vertical, Custom shape, Invert shape, Eraser
-_In code_: PictureLook, Mask, draw_with_look
+_On screen_: Flip Horizontal, Flip Vertical, Crop, Transparency, Shadow, Adjust color, Custom shape, Invert shape, Eraser
+_In code_: PictureLook, Crop, Shadow, ShadowStyle, AdjustColour, Mask, draw_with_look, draw_shadow
 _Avoid_: style, effects
+
+**Global shadow**:
+The shadow settings a page keeps for all its items whose shadow is marked Global
+_Said_: the global shadow, the page's shadow
+_On screen_: Global in Shadow Settings
+_In code_: Page::global_shadow, Page::set_shadow
+_Avoid_: page shadow, shared shadow
 
 **App window**:
 The main window: the menu bar over the page editor, which is the part under the menus.
