@@ -98,9 +98,9 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Settings...
 
 ### Object
-- [ ] Photo (Ctrl+1)
-- [ ] Embellishment (Ctrl+2)
-- [ ] Paper Scrap (Ctrl+3)
+- [x] Photo (Ctrl+1) [openscrap F42: built; opens the Picture picker, then adds the item; see research/adding-pictures.md]
+- [x] Embellishment (Ctrl+2) [openscrap F42: built; as Photo; see research/adding-pictures.md]
+- [x] Paper Scrap (Ctrl+3) [openscrap F42: built; as Photo; see research/adding-pictures.md]
 - [x] Caption (Ctrl+4) [openscrap F18: adds it with the defaults; no Properties dialog yet]
 - [x] Ribbon Text (Ctrl+5) [openscrap F18: same]
 - [ ] Journal Text (Ctrl+6)
@@ -149,9 +149,9 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Common toolbar, left to right [seen R8]
-- [x] "Add a Photo to the page" (Ctrl+1) [openscrap F29: button with this tooltip and our icon; greyed until built]
-- [x] "Add an Embellishment to the page" (Ctrl+2) [openscrap F29: as Photo]
-- [x] "Add a Paper Scrap to the page" (Ctrl+3) [openscrap F29: as Photo]
+- [x] "Add a Photo to the page" (Ctrl+1) [openscrap F29: button with this tooltip and our icon] [openscrap F42: built; works from the button; see research/adding-pictures.md]
+- [x] "Add an Embellishment to the page" (Ctrl+2) [openscrap F29: as Photo] [openscrap F42: built; see research/adding-pictures.md]
+- [x] "Add a Paper Scrap to the page" (Ctrl+3) [openscrap F29: as Photo] [openscrap F42: built; see research/adding-pictures.md]
 - [x] "Add a Caption to the page" (Ctrl+4) [openscrap F29: works from its button]
 - [x] "Add Ribbon Text to the page" (Ctrl+5) [openscrap F29: works from its button]
 - [x] "Add Journal Text to the page" (Ctrl+6) [openscrap F29: button with this tooltip; greyed until built]
@@ -185,12 +185,12 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [ ] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings...
 - [ ] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown).
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
-- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5]
+- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
 ## 5. Dialogs
 
 Ones opened and seen are marked [seen] (R4) or [seen R8] (R8). Fields come from the help text unless noted.
-Two dialog styles: artwork dialogs (lilac frame with a tab-shaped caption: New, Open, Add Page, Import Page, Select Paper Scrap / Shape) and plain Windows-style dialogs (everything else).
+Two dialog styles: artwork dialogs (lilac frame with a tab-shaped caption: New, Open, Add Page, Import Page, Select Shape) and plain Windows-style dialogs (everything else, including Select Photo, Select Embellishment and Select Paper Scrap: measured by F42, see research/adding-pictures.md).
 The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferences default to 8 x 8 in at 200 dpi.
 
 ### Object properties (all have OK, Cancel, Help; Settings tab then Advanced tab)
@@ -202,10 +202,10 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Paper Scrap Properties [seen R8]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
 - [ ] Shadow Settings [seen R8] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
 - [ ] Select dialogs [seen R8]:
-  - [ ] Paper Scrap: artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help.
+  - [x] Paper Scrap: plain Windows style, not an artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help. [openscrap F42: built; see research/adding-pictures.md]
   - [ ] Shape (Custom shape > Select...): same layout; categories Fancy and Objects; files "photoshape-NNNN".
-  - [ ] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder.
-  - [ ] Embellishment: not seen (presumably as Paper Scrap).
+  - [x] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder. [openscrap F42: built; goes straight to the file picker; see research/adding-pictures.md]
+  - [x] Embellishment: seen by F42, plain Windows style, as Paper Scrap. [openscrap F42: built; see research/adding-pictures.md]
 - [ ] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8]
 - [ ] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills). [help]
 - [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
@@ -289,7 +289,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 
 ### Other dialogs
-- [ ] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help]
+- [x] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help] [openscrap F42: built; no Properties window after the drop; see research/adding-pictures.md]
 - [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
 - [x] About [seen R8] [openscrap F63: a box with openscrap's name and version; it dims the app behind and holds the keyboard until closed; no copyright line, as the repo has none to quote]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
 - [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
@@ -340,14 +340,14 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
 - [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
-- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"]
+- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is not built (F45).]
 - [x] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31 built Tab and Shift+Tab; F32 the arrow keys]
 - [x] Del deletes the selection. [openscrap F32: built; see "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
 - [x] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below] [openscrap F36: built; see snapping.md]
 - [x] Rotate handle (curved arrow) on a corner circle. [help; seen T21: there is no knob, see "Selection handles" below]
 - [x] Objects snap to the page edge; a modifier suppresses it (key not identified). [help] [openscrap F36: built; the key is Ctrl; see snapping.md]
 - [ ] Bendable text: drag control dots; right-click the box edge to add a dot. [help]
-- [ ] Drag a file from Explorer onto the page. [help]
+- [x] Drag a file from Explorer onto the page. [help] [openscrap F42: built; a picture file adds an item, see research/adding-pictures.md]
 - [x] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help] [openscrap F30: the wheel zooms about the pointer; clicking the zoom cell opens the zoom list]
 
 ### Selection handles [seen T21]
@@ -566,7 +566,7 @@ Checked by R16:
 - Windows run: only the apple embellishment was used there; photo, Red Eye and the small embellishment were Wine only. The Windows app was unactivated (full installer, no key entered).
 
 Not seen by R8:
-- Order Prints Online, Ordering Information, the send-mail form, the Drag and Drop Assistant, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the Select Embellishment dialog (presumably as Paper Scrap), the crop box behaviour itself.
+- Order Prints Online, Ordering Information, the send-mail form, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the crop box behaviour itself. [openscrap F42: the Drag and Drop Assistant and the Select Embellishment dialog were seen by F42; see research/adding-pictures.md]
 - Caption properties and Page Settings were seen by R4, not R8.
 - Checked by R17: the Photo CD and Slideshow CD dialogs (above). Still not seen: the burn run itself, the drive list with a real burner, the Page time limits.
 
