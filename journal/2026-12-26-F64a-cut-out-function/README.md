@@ -50,5 +50,5 @@ Task F64a adds a function that takes a picture and returns a mask of its subject
 ## Not verified
 
 - Other people's photos. Only the install's ten samples were tried.
-- How long a cancel takes to be heeded. It was not timed. The step that scores the superpixels does not ask while it runs.
+- How long a cancel takes to be heeded. It was not timed. It is asked for each superpixel, in each min cut and between the other steps, more often than in PhotoCraft.
 - Times on a slower computer.

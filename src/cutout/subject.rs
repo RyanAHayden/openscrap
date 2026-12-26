@@ -65,7 +65,7 @@ pub fn select_subject(picture: &RgbaImage, cancel: &Cancel) -> Result<Option<Vec
     let img = Samples::read_scaled(picture, step);
     let (w, h) = (img.w, img.h);
     check(cancel)?;
-    let sal = saliency(&img);
+    let sal = saliency(&img, cancel)?;
     check(cancel)?;
     let t = otsu(&sal).clamp(0.15, 0.85);
     if !sal.iter().any(|s| *s >= t) {
@@ -217,6 +217,7 @@ fn backdrop_pass(
     };
     // The subject running out of the picture is neither backdrop to learn nor fixed background.
     let released = subject_at_edge(img, blob, frame, near, &edge);
+    check(cancel)?;
     let samples: Vec<[f32; 3]> =
         (0..w * h).filter(|i| edge(*i) && !released[*i]).map(|i| img.px[i]).collect();
     let Some((backdrop, limit)) = fit_backdrop(&samples) else { return Ok(None) };
@@ -515,7 +516,7 @@ fn subject_at_edge(
 }
 
 /// Per-pixel saliency in `0..=1` (see the module docs).
-fn saliency(img: &Samples) -> Vec<f32> {
+fn saliency(img: &Samples, cancel: &Cancel) -> Result<Vec<f32>, Cancelled> {
     let (w, h) = (img.w, img.h);
     let lab: Vec<[f32; 3]> = img.px.iter().map(|p| rgb_to_lab(*p)).collect();
     let target = ((w * h) / 150).clamp(16, 400);
@@ -568,6 +569,7 @@ fn saliency(img: &Samples) -> Vec<f32> {
     let mut wbg = vec![0.0f32; n];
     let mut geo = vec![f32::INFINITY; n];
     for (p, wb) in wbg.iter_mut().enumerate() {
+        check(cancel)?;
         dijkstra(p, &adj, &dapp, &mut geo);
         let (mut area, mut len) = (0.0f32, 0.0f32);
         for q in 0..n {
@@ -639,7 +641,7 @@ fn saliency(img: &Samples) -> Vec<f32> {
     for v in &mut out {
         *v = (*v - lo) / r;
     }
-    out
+    Ok(out)
 }
 
 /// How much of the saliency the sharpness map may take (an equal share with the colour terms).

@@ -74,6 +74,12 @@ fn finds_nothing_in_a_flat_picture() {
 }
 
 #[test]
+fn finds_nothing_in_plain_noise() {
+    let picture = noisy(400, 300, |_, _| [120, 120, 120]);
+    assert_eq!(cut_out_subject(&picture, &|| false), Ok(None));
+}
+
+#[test]
 fn finds_nothing_in_a_tiny_picture() {
     for (w, h) in [(0, 0), (3, 40), (40, 3)] {
         assert_eq!(cut_out_subject(&RgbaImage::new(w, h), &|| false), Ok(None), "{w} x {h}");
