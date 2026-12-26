@@ -212,9 +212,11 @@ fn harness(app: &RefCell<App>) -> Harness<'_> {
     h
 }
 
-/// A menu's title in the menu bar ("Page" and "Align" are also names elsewhere).
+/// A menu's title in the menu bar ("Page" and "Align" are also names elsewhere). The Help toolbar
+/// button has a menu's name too: the menu bar is above it.
 fn open_menu(h: &mut Harness<'_>, name: &str) {
-    h.get_by_role_and_label(Role::Button, name).click();
+    let named = h.query_all_by_role_and_label(Role::Button, name);
+    named.min_by(|a, b| a.rect().top().total_cmp(&b.rect().top())).unwrap().click();
     h.run();
 }
 
@@ -305,7 +307,9 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     app.borrow_mut().editor.undo();
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
-    assert_eq!(lit, ["Undo", "Redo", "Caption", "Ribbon Text", "Previous Page", "Next Page"]);
+    let edits = ["Undo", "Redo", "Caption", "Ribbon Text"];
+    let views = ["Standard", "Common", "Align", "Previous Page", "Next Page"];
+    assert_eq!(lit, [&edits[..], &views].concat());
 }
 
 #[test]

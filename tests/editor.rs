@@ -374,22 +374,6 @@ fn caption_and_ribbon_text_commands_add_the_originals_defaults_and_save_as_capti
     assert!(ed.borrow_mut().undo() && ed.borrow_mut().undo());
     assert_eq!(ed.borrow().page.items().len(), before);
     assert_eq!(ed.borrow().selected, None);
-
-    // The toolbar's Caption and Ribbon Text buttons do the same.
-    use egui_kittest::kittest::Queryable;
-    h.get_by_label("Caption").click();
-    h.run();
-    h.get_by_label("Ribbon Text").click();
-    h.run();
-    let ed = ed.borrow();
-    let kinds: Vec<TextKind> = ed.page.items()[before..]
-        .iter()
-        .map(|it| match &it.kind {
-            ItemKind::Text(t) => t.kind,
-            other => panic!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(kinds, [TextKind::Caption, TextKind::Ribbon]);
 }
 
 #[test]

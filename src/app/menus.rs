@@ -26,12 +26,14 @@ const GREYED: Color32 = Color32::from_gray(120);
 /// A row's height, and a line's.
 const ROW: f32 = 20.0;
 const LINE: f32 = 8.0;
+/// The box a tick is in, as wide as this, at the row's left end.
+const TICK: f32 = 20.0;
 /// Where the names start, left of which are the icons.
 const NAME_AT: f32 = 26.0;
 /// The least space between the names and the shortcuts, and right of the shortcuts.
 const GAP: f32 = 14.0;
 const AFTER: f32 = 20.0;
-const FONT: FontId = FontId::proportional(12.0);
+pub(super) const FONT: FontId = FontId::proportional(12.0);
 
 /// Show the menu bar. Returns the command picked from it, if any.
 pub(super) fn bar(app: &App, ui: &mut Ui) -> Option<&'static Command> {
@@ -75,7 +77,7 @@ fn bar_look(style: &mut Style) {
 }
 
 /// A menu's own look.
-fn menu_look(style: &mut Style) {
+pub(super) fn menu_look(style: &mut Style) {
     style.spacing.menu_margin = Margin::same(2);
     style.spacing.item_spacing = vec2(0.0, 0.0);
     style.visuals.menu_corner_radius = CornerRadius::ZERO;
@@ -85,7 +87,12 @@ fn menu_look(style: &mut Style) {
 }
 
 /// A menu's rows, submenus opening beside theirs.
-fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>) {
+pub(super) fn rows(
+    entries: &[Entry],
+    app: &App,
+    ui: &mut Ui,
+    picked: &mut Option<&'static Command>,
+) {
     ui.set_width(width(entries, ui));
     for entry in entries {
         match entry {
@@ -98,7 +105,11 @@ fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static 
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
                 let shortcut = command.shortcut_text();
-                if row(ui, command.name, &shortcut, command.icon, enabled, false).clicked() {
+                let response = row(ui, command.name, &shortcut, command.icon, enabled, false);
+                if let Some(ticked) = command.ticked {
+                    tick(ui, &response, ticked(app));
+                }
+                if response.clicked() {
                     *picked = Some(command);
                     ui.close();
                 }
@@ -109,6 +120,19 @@ fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static 
             }
         }
     }
+}
+
+/// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box.
+fn tick(ui: &Ui, row: &Response, ticked: bool) {
+    ui.ctx().accesskit_node_builder(row.id, |node| node.set_toggled(ticked.into()));
+    if !ticked {
+        return;
+    }
+    let at = egui::Rect::from_min_size(row.rect.min, vec2(TICK, row.rect.height()));
+    ui.painter().rect_filled(at, CornerRadius::ZERO, PICKED);
+    let middle = at.center();
+    let mark = vec![middle + vec2(-3.5, 0.0), middle + vec2(-1.0, 3.0), middle + vec2(4.0, -3.5)];
+    ui.painter().add(egui::Shape::line(mark, Stroke::new(1.5, TEXT)));
 }
 
 /// How wide a menu is: its longest name beside its longest shortcut.

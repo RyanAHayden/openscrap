@@ -1,4 +1,4 @@
-//! The app window: the menu bar over the page editor.
+//! The app window: the menu bar and the toolbars over the page editor.
 //!
 //! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
 //! and what they do are in a file of their own; [`commands`] puts them together.
@@ -17,6 +17,7 @@ pub mod icons;
 mod menus;
 pub mod object;
 pub mod page;
+pub mod toolbars;
 pub mod view;
 
 /// The app's state: what its window shows.
@@ -24,12 +25,14 @@ pub mod view;
 pub struct App {
     /// The page editor under the menus.
     pub editor: Editor,
+    /// Which toolbars are shown.
+    pub toolbars: toolbars::Toolbars,
 }
 
 impl App {
     /// The app on this page editor.
     pub fn new(editor: Editor) -> App {
-        App { editor }
+        App { editor, toolbars: toolbars::Toolbars::default() }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
@@ -43,7 +46,12 @@ impl App {
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
         commands::run_app_shortcuts(self, ui.ctx());
-        if let Some(command) = menus::bar(self, ui) {
+        let picked = ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let menu = menus::bar(self, ui);
+            menu.or(toolbars::show(self, ui))
+        });
+        if let Some(command) = picked.inner {
             command.run(self);
         }
         self.editor.ui(ui);

@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::{App, icons};
 use crate::editor::Editor;
 
 pub static ZOOM_IN: Command = Command::new("Zoom In", "Zoom to the next higher magnification");
@@ -23,9 +23,15 @@ pub static ZOOM_300: Command = Command::new("300%", "Set the magnification to 30
 pub static ZOOM_400: Command = Command::new("400%", "Set the magnification to 400%");
 
 pub static STANDARD_TOOLBAR: Command =
-    Command::new("Standard", "Show or hide the Standard toolbar");
-pub static COMMON_TOOLBAR: Command = Command::new("Common", "Show or hide the Common toolbar");
-pub static ALIGN_TOOLBAR: Command = Command::new("Align", "Show or hide the Align toolbar");
+    Command::new("Standard", "Show or hide the Standard toolbar")
+        .on_app(|app| app.toolbars.standard ^= true, always)
+        .ticked(|app| app.toolbars.standard);
+pub static COMMON_TOOLBAR: Command = Command::new("Common", "Show or hide the Common toolbar")
+    .on_app(|app| app.toolbars.common ^= true, always)
+    .ticked(|app| app.toolbars.common);
+pub static ALIGN_TOOLBAR: Command = Command::new("Align", "Show or hide the Align toolbar")
+    .on_app(|app| app.toolbars.align ^= true, always)
+    .ticked(|app| app.toolbars.align);
 
 pub static STATUS_BAR: Command = Command::new("Status Bar", "Show or hide the status bar");
 pub static RULER: Command = Command::new("Ruler", "Show or hide the ruler bars");
@@ -78,6 +84,10 @@ pub static MENU: &[Entry] = &[
     Entry::Command(&PREVIOUS_PAGE),
     Entry::Command(&NEXT_PAGE),
 ];
+
+fn always(_: &App) -> bool {
+    true
+}
 
 fn several_pages(editor: &Editor) -> bool {
     editor.page_count() > 1

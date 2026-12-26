@@ -356,7 +356,6 @@ impl Editor {
 
     /// Draw the editor into this UI and handle clicks and drags on the page.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
-        self.add_toolbar(ui);
         if self.project.is_some() {
             self.page_tabs(ui);
         }
