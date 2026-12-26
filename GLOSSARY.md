@@ -132,3 +132,10 @@ _Said_: command, menu item
 _On screen_: the item's name in its menu, with its shortcut, e.g. Undo (Ctrl+Z)
 _In code_: app::commands::Command, MENUS
 _Avoid_: action, menu action
+
+**Picture effect**:
+A change to a picture's pixels, such as Blur or Mosaic, that gives a new picture file; its settings are not kept.
+_Said_: effect
+_On screen_: Image Effects
+_In code_: effects, effects::basic
+_Avoid_: filter
