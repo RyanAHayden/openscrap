@@ -9,3 +9,4 @@ slots = 2
 notes = ".runner"            # the runner's own files here: git-ignore it
 mode = "rapid"
 rules = "AGENTS.md"
+ci_watch = false             # gh cannot see the GitHub repo; turned off by the person
