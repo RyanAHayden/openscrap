@@ -305,7 +305,11 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     app.borrow_mut().editor.undo();
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
-    assert_eq!(lit, ["Undo", "Redo", "Caption", "Ribbon Text", "Previous Page", "Next Page"]);
+    let mut built =
+        vec!["Undo", "Redo", "Caption", "Ribbon Text", "Zoom In", "Zoom Out", "Fit All"];
+    built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
+    built.extend(["Status Bar", "Ruler", "Previous Page", "Next Page"]);
+    assert_eq!(lit, built);
 }
 
 #[test]

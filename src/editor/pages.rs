@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::Editor;
+use super::zoom::Look;
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
 use crate::project::Document;
@@ -31,6 +32,8 @@ pub(super) struct PageState {
     /// it. An Undo or Redo made while the page was not shown selects the item it put back
     /// (research/page-tabs.md, Undo across pages).
     selected: Option<ItemId>,
+    /// The page's zoom and scroll; `None` until the page was shown once.
+    look: Option<Look>,
 }
 
 /// The item an Undo or Redo put back: the first item of the restored page that is not the same
@@ -86,6 +89,12 @@ impl Editor {
         self.project.as_ref().map_or(1, |p| p.pages.pages.len())
     }
 
+    /// The shown page's pixels per inch, when it is a project's.
+    pub(super) fn shown_page_dpi(&self) -> Option<f64> {
+        let open = self.project.as_ref()?;
+        open.pages.pages.get(open.current).map(|page| page.dpi())
+    }
+
     /// The index of the page shown, from 0.
     pub fn page_index(&self) -> usize {
         self.project.as_ref().map_or(0, |p| p.current)
@@ -130,6 +139,7 @@ impl Editor {
     /// it is shown again, and the page shown gets back its own selection, as the original keeps
     /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
+        let look = self.look();
         let Some(open) = self.project.as_mut() else { return index == 0 };
         if index >= open.pages.pages.len() {
             return false;
@@ -140,12 +150,16 @@ impl Editor {
         let leaving = open.current;
         open.pages.pages[leaving].page =
             std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] =
-            PageState { uses: std::mem::take(&mut self.uses), selected: self.selected.take() };
+        open.kept[leaving] = PageState {
+            uses: std::mem::take(&mut self.uses),
+            selected: self.selected.take(),
+            look: Some(look),
+        };
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
         self.selected = state.selected.filter(|id| self.page.get(*id).is_some());
+        self.look_as(state.look);
         self.gesture = None;
         self.before_gesture = None;
         true

@@ -1,7 +1,62 @@
 //! The editor's geometry: turned frames, hit tests and what resizing and turning do to a
 //! placement. Plain functions on [`Placement`], with no window or GPU, so they are tested alone.
 
+use egui::{Pos2, Rect, Vec2, vec2};
+
+use super::scroll::BAR;
 use crate::model::{ItemKind, Placement};
+
+/// The least stage left free on each side of the page, in screen points, as in the original.
+pub const STAGE_MARGIN: f32 = 6.0;
+
+/// Where the page stands on the stage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StageLayout {
+    /// The part of the window the page is seen through, scroll bars left out.
+    pub view: Rect,
+    /// The page's top-left corner on the screen.
+    pub origin: Pos2,
+    /// How far right and down the page is scrolled, in screen points.
+    pub scroll: Vec2,
+    /// How far it can be scrolled.
+    pub reach: Vec2,
+    /// Whether there is a horizontal and a vertical scroll bar.
+    pub bars: [bool; 2],
+}
+
+/// Put a page of this size (screen points) on the part of the window `room`: in the middle where
+/// it fits, else scrolled this far, as far as it goes, with a scroll bar that takes room itself.
+pub fn lay_out_stage(room: Rect, page: Vec2, scroll: Vec2) -> StageLayout {
+    let whole = page + Vec2::splat(2.0 * STAGE_MARGIN);
+    // A hair too big is no reason to scroll: Fit All comes out so by rounding.
+    let over = |whole: f32, room: f32| whole > room + 0.5;
+    let mut across = over(whole.x, room.width());
+    let down = over(whole.y, room.height() - if across { BAR } else { 0.0 });
+    across = across || (down && over(whole.x, room.width() - BAR));
+    let bars = vec2(if down { BAR } else { 0.0 }, if across { BAR } else { 0.0 });
+    let view = Rect::from_min_size(room.min, (room.size() - bars).max(Vec2::ZERO));
+    let reach = (whole - view.size()).max(Vec2::ZERO);
+    let scroll = scroll.clamp(Vec2::ZERO, reach);
+    let before = ((view.size() - page) / 2.0).max(Vec2::splat(STAGE_MARGIN));
+    StageLayout { view, origin: view.min + before - scroll, scroll, reach, bars: [across, down] }
+}
+
+/// The screen points per inch at which a page of this size (inches) just fits a room of this size.
+pub fn fit_scale(room: Vec2, page: Vec2) -> f32 {
+    let free = room - Vec2::splat(2.0 * STAGE_MARGIN);
+    (free.x / page.x).min(free.y / page.y).max(0.01)
+}
+
+/// The upright box round a placement's turned frame, in inches: its top-left and bottom-right.
+pub fn bounds(p: &Placement) -> [(f64, f64); 2] {
+    let c = corners(p);
+    let ends = |v: [f64; 4]| {
+        (v.into_iter().fold(f64::MAX, f64::min), v.into_iter().fold(f64::MIN, f64::max))
+    };
+    let (left, right) = ends(c.map(|c| c.0));
+    let (top, bottom) = ends(c.map(|c| c.1));
+    [(left, top), (right, bottom)]
+}
 
 /// The four corners of a placement, in inches, turned clockwise about its centre.
 pub fn corners(p: &Placement) -> [(f64, f64); 4] {

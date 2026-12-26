@@ -87,16 +87,22 @@ mod geometry;
 mod input;
 mod pages;
 mod render;
+mod scroll;
+mod zoom;
 
 pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
 use geometry::handle_point;
 pub use geometry::{
-    EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, UNDO_LEVELS, contains,
-    corners, handle_under, keeps_aspect, resize_cursor, resized, rotated,
+    EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
+    StageLayout, UNDO_LEVELS, bounds, contains, corners, fit_scale, handle_under, keeps_aspect,
+    lay_out_stage, resize_cursor, resized, rotated,
 };
 use input::Gesture;
 use pages::OpenProject;
 use render::PageView;
+pub use scroll::BAR;
+use zoom::Zoom;
+pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
 
 /// The editor's state: the page, the selection and the extras turned on.
 #[derive(Debug, Clone)]
@@ -107,8 +113,20 @@ pub struct Editor {
     pub selected: Option<ItemId>,
     /// The extras the user turned on.
     pub extras: Extras,
-    /// Screen points per inch at zoom 1.
+    /// Screen points per inch of the page: the zoom. Fit All sets it anew on every frame.
     pub points_per_inch: f32,
+    /// Room left free above and left of the stage, in screen points, for the app's rulers.
+    pub ruler_room: f32,
+    /// What set the zoom.
+    zoom: Zoom,
+    /// How far right and down the page is scrolled, in screen points.
+    scroll: Vec2,
+    /// Where the page was seen last frame, scroll bars left out.
+    stage: Rect,
+    /// The screen's pixels per point, once drawn.
+    pixels_per_point: Option<f32>,
+    /// The page point (inches) the pointer was last over.
+    pointer_on_page: Option<(f64, f64)>,
     /// Items that use an extra (e.g. their background was removed), in the order marked.
     uses: Vec<(ItemId, Extra)>,
     gesture: Option<Gesture>,
@@ -130,13 +148,20 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// An editor on this page, nothing selected.
+    /// An editor on this page, nothing selected, at 40 points per inch until a zoom is picked (the
+    /// app picks Fit All).
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
             page,
             selected: None,
             extras,
             points_per_inch: 40.0,
+            ruler_room: 0.0,
+            zoom: Zoom::Unset,
+            scroll: Vec2::ZERO,
+            stage: Rect::ZERO,
+            pixels_per_point: None,
+            pointer_on_page: None,
             uses: Vec::new(),
             gesture: None,
             before_gesture: None,
@@ -360,31 +385,31 @@ impl Editor {
         if self.project.is_some() {
             self.page_tabs(ui);
         }
-        let full = ui.available_rect_before_wrap();
-        let response = ui.allocate_rect(full, Sense::click_and_drag());
-        let painter = ui.painter_at(full);
-        painter.rect_filled(full, CornerRadius::ZERO, colour(STAGE));
-
-        let page_size =
-            vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
-        let margin = 16.0;
-        let left_top = pos2(
-            full.left() + ((full.width() - page_size.x) / 2.0).max(margin),
-            full.top() + ((full.height() - page_size.y) / 2.0).max(margin),
-        );
-        self.origin = left_top;
-        let page_rect = Rect::from_min_size(left_top, page_size);
+        let mut room = ui.available_rect_before_wrap();
+        room.min += Vec2::splat(self.ruler_room);
+        let response = ui.allocate_rect(room, Sense::click_and_drag());
 
         self.handle_keys(ui.ctx());
+        self.handle_wheel(&response);
+        self.lay_out(ui, room);
+        let painter = ui.painter_at(self.stage);
+        painter.rect_filled(self.stage, CornerRadius::ZERO, colour(STAGE));
+        let page_size =
+            vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
+        let page_rect = Rect::from_min_size(self.origin, page_size);
+
         self.handle_pointer(&response);
         let pointer = response
             .hover_pos()
             .or(response.interact_pointer_pos())
             .map(|at| (at, self.pointer_of_gesture().unwrap_or_else(|| self.pointer_at(at))));
+        if let Some((at, _)) = pointer {
+            self.pointer_on_page = Some(self.to_page(at));
+        }
 
         // The page with its pictures, through vello, when the editor has a GPU; else egui's
         // painter draws plain stand-ins.
-        let on_gpu = self.paint_page_texture(ui.ctx(), &painter, page_rect);
+        let on_gpu = self.paint_page_texture(&painter);
         if !on_gpu {
             painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
         }

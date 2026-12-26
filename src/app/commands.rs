@@ -28,6 +28,8 @@ pub struct Command {
     pub icon: Option<Icon>,
     /// What it does, and when it can.
     pub action: Action,
+    /// Whether what it shows or hides is shown, when it is such a command: a tick in its menu.
+    pub ticked: Option<fn(&App) -> bool>,
 }
 
 /// What a command does.
@@ -54,7 +56,15 @@ pub enum Action {
 impl Command {
     /// A command that is not built yet.
     pub const fn new(name: &'static str, help: &'static str) -> Command {
-        Command { name, shortcut: None, also: None, help, icon: None, action: Action::NotBuilt }
+        Command {
+            name,
+            shortcut: None,
+            also: None,
+            help,
+            icon: None,
+            action: Action::NotBuilt,
+            ticked: None,
+        }
     }
 
     /// With this shortcut.
@@ -88,6 +98,12 @@ impl Command {
     /// Doing this to the app, whenever `enabled` says it can.
     pub const fn on_app(mut self, run: fn(&mut App), enabled: fn(&App) -> bool) -> Command {
         self.action = Action::OnApp { run, enabled };
+        self
+    }
+
+    /// With a tick in its menu while `ticked` says so.
+    pub const fn ticked(mut self, ticked: fn(&App) -> bool) -> Command {
+        self.ticked = Some(ticked);
         self
     }
 
