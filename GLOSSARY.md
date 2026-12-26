@@ -181,3 +181,10 @@ _Said_: the last one selected
 _On screen_: the object with the solid outline and the handles
 _In code_: Editor::selected, Editor::selection
 _Avoid_: primary, active object
+
+**To Page**:
+A switch: while it is on, the Align commands go by the page instead of the dominant object, and one selected object is enough
+_Said_: to page, align to the page
+_On screen_: To Page (Align menu, Ctrl+Alt+9)
+_In code_: Editor::align_to_page
+_Avoid_: page mode, snap to page

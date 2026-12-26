@@ -96,6 +96,7 @@ pub enum OutlineKind {
 }
 
 mod add;
+mod align;
 mod geometry;
 mod input;
 mod pages;
@@ -105,6 +106,7 @@ mod selection;
 mod zoom;
 
 pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
+pub use align::{Direction, Edge, Same};
 use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
@@ -142,6 +144,8 @@ pub struct Editor {
     pub selected: Option<ItemId>,
     /// The items selected beside it.
     others: Others,
+    /// Align > To Page: whether the Align menu's commands go by the page, not the dominant item.
+    pub align_to_page: bool,
     /// Whether Shift was held last frame.
     shift: bool,
     /// The extras the user turned on.
@@ -188,6 +192,7 @@ impl Editor {
             page,
             selected: None,
             others: Others::default(),
+            align_to_page: false,
             shift: false,
             extras,
             points_per_inch: 40.0,

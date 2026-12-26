@@ -166,6 +166,9 @@ pub(super) fn show(app: &App, ui: &mut Ui) -> Option<&'static Command> {
                 }
                 Tool::Button(command, tip) => {
                     let response = button(ui, place, command, tip, command.enabled(app), false);
+                    if let Some(on) = command.ticked {
+                        stay_boxed(ui, &response, on(app));
+                    }
                     if response.clicked() {
                         picked = Some(command);
                     }
@@ -280,6 +283,16 @@ fn button(
         tooltip.show(|ui| ui.label(egui::RichText::new(tip).font(menus::FONT)));
     }
     response
+}
+
+/// Say whether a button that turns something on or off is on, and keep the blue box round it while
+/// it is.
+fn stay_boxed(ui: &Ui, button: &Response, on: bool) {
+    ui.ctx().accesskit_node_builder(button.id, |node| node.set_toggled(on.into()));
+    if on {
+        let edge = Stroke::new(1.0, PICKED);
+        ui.painter().rect_stroke(button.rect, CornerRadius::same(2), edge, StrokeKind::Inside);
+    }
 }
 
 /// A tooltip's look: a small white box with a thin grey edge.

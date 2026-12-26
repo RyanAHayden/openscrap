@@ -108,7 +108,7 @@ pub(super) fn rows(
                 let shortcut = command.shortcut_text();
                 let response = row(ui, command.name, &shortcut, command.icon, enabled, false);
                 if let Some(ticked) = command.ticked {
-                    tick(ui, &response, ticked(app));
+                    tick(ui, &response, ticked(app), command.icon);
                 }
                 if response.clicked() {
                     *picked = Some(command);
@@ -124,14 +124,19 @@ pub(super) fn rows(
     }
 }
 
-/// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box.
-fn tick(ui: &Ui, row: &Response, ticked: bool) {
+/// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box, or its icon in
+/// that box when it has one.
+fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
     ui.ctx().accesskit_node_builder(row.id, |node| node.set_toggled(ticked.into()));
     if !ticked {
         return;
     }
     let at = egui::Rect::from_min_size(row.rect.min, vec2(TICK, row.rect.height()));
     ui.painter().rect_filled(at, CornerRadius::ZERO, PICKED);
+    if let Some(icon) = icon {
+        icons::draw(ui.painter(), icon_place(row.rect), icon, true);
+        return;
+    }
     let middle = at.center();
     let mark = vec![middle + vec2(-3.5, 0.0), middle + vec2(-1.0, 3.0), middle + vec2(4.0, -3.5)];
     ui.painter().add(egui::Shape::line(mark, Stroke::new(1.5, TEXT)));
@@ -153,6 +158,12 @@ fn width(entries: &[Entry], ui: &Ui) -> f32 {
         }
     }
     (NAME_AT + name + GAP + shortcut + AFTER).ceil()
+}
+
+/// Where a row's icon goes.
+fn icon_place(row: egui::Rect) -> egui::Rect {
+    let corner = pos2(row.left() + 2.0, row.center().y - icons::SIZE / 2.0);
+    egui::Rect::from_min_size(corner, vec2(icons::SIZE, icons::SIZE))
 }
 
 /// One row: icon, name, and its shortcut or the arrow of a menu that opens beside it.
@@ -182,11 +193,7 @@ fn row(
     let text = if enabled { TEXT } else { GREYED };
     let middle = rect.center().y;
     if let Some(icon) = icon {
-        let at = egui::Rect::from_min_size(
-            pos2(rect.left() + 2.0, middle - icons::SIZE / 2.0),
-            vec2(icons::SIZE, icons::SIZE),
-        );
-        icons::draw(painter, at, icon, enabled);
+        icons::draw(painter, icon_place(rect), icon, enabled);
     }
     painter.text(pos2(rect.left() + NAME_AT, middle), Align2::LEFT_CENTER, name, FONT, text);
     if opens {
