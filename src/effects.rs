@@ -4,7 +4,7 @@
 //! The original writes the result of an effect into a new picture file, so an effect is run once
 //! and its settings are not kept (see `research/effects.md`). Nothing here reads or writes files.
 //!
-//! [`basic`] has the effects. This file has the steps several of them share.
+//! [`basic`] and [`more`] have the effects. This file has the steps several of them share.
 //!
 //! See-through pictures: some effects work on the colours and leave the see-through part alone.
 //! Others first lay the picture on white ([`on_white`]), as the original does, so the colours of
@@ -14,6 +14,7 @@
 //! functions here return an opaque picture on white.
 
 pub mod basic;
+pub mod more;
 
 use image::{Rgba, RgbaImage};
 

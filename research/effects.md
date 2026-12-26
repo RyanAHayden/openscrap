@@ -1,7 +1,7 @@
 # Picture effects: how the original stores and runs them
 
 Scrapbook MAX! 2.0.7.0 on Windows, seen live on 2026-12-26, unless a line says otherwise.
-The code is in `src/effects.rs` and `src/effects/basic.rs`. The tests are in `tests/effects_basic.rs`.
+The code is in `src/effects.rs`, `src/effects/basic.rs` and `src/effects/more.rs`. The tests are in `tests/effects_basic.rs` and `tests/effects_more.rs`.
 
 ## 1. How a project stores an effect
 
@@ -75,32 +75,33 @@ Defaults and limits of the 14 effects of this task. Default values were checked 
 
 - Oil Painting's Blend edges default is ticked. An earlier note in `research/ui-inventory.md` said unticked. That was a remembered or first-run state.
 
-Other effects, read from the live window. Their results were not looked at. The defaults were read before we knew settings are remembered. They agree with `research/ui-inventory.md`, but press Default to be sure.
+Other 17 effects, in `src/effects/more.rs`. The values are the code's. Each one was run through the original and compared (section 5).
 
 | Effect | Settings (default, range) |
 | --- | --- |
-| Edge Detector | Detail 3 (0-10), Low 50, High 80 (1-100) |
-| Elliptical | X and Y radius 100 (1-1000), offsets 0 (+-1000), mode Horizontal, Vertical or Both |
-| Gaussian Noise | Intensity 2000 (1-32767), monochromatic |
-| Halftone | Dot size 3 (1-10), smooth dots |
+| Edge Detector | Detail 3 (0-10), Low 50 (1-100), High 80 (1-100) |
+| Elliptical | X and Y radius 100 (1-1000), offsets 0 (+-1000), mode Horizontal, Vertical or Both (default Horizontal) |
+| Gaussian Noise | Intensity 2000 (1-32767), monochromatic on |
+| Halftone | Dot size 3 (1-10), smooth dots on |
 | Lens | Radius 100 (1-1000), offsets 0 (+-1000) |
-| Motion Blur | Style Linear, Radial or Zoom, angle 45 (0-360), distance 5, steps 5 (0-1000) |
-| Negative Noise | Intensity 1000 |
+| Motion Blur | Style Linear, Radial or Zoom (default Linear), angle 45 (0-360), distance 5 (0-1000), steps 5 (0-1000) |
+| Negative Noise | Intensity 1000 (1-32767), monochromatic on |
 | Offset | X and Y 50 (+-1000), mode No Wrap, Wrap Both, Wrap X or Wrap Y (default Wrap Both) |
-| Perlin | Amount 10, X and Y scale 15 (1-100) |
-| Pinch | Radius 100, intensity 10 (1-100), offsets (values not noted) |
+| Perlin | Amount 10 (1-100), X and Y scale 15 (1-100) |
+| Pinch | Radius 100 (1-1000), intensity 10 (1-100), offsets 0 (+-1000) |
 | Random | Amount 5 (1-50) |
 | Scribble | Mode 0 (0-3), line darkness 90 (0-100), filter first off |
-| Spin | Radius 150, angle 45 (+-180), offsets (values not noted) |
-| Spin Wave | Radius 350, angle 45, waves 3 (1-1000), offsets (values not noted) |
+| Spin | Radius 150 (1-1000), angle 45 (+-180), offsets 0 (+-1000) |
+| Spin Wave | Radius 350 (1-1000), angle 45 (+-180), waves 3 (1-1000), offsets 0 (+-1000) |
 | Stipple | Spot size 50 (0-100), filter 0 (0-4), noise first on |
-| Uniform Noise | Intensity 500 (1-32767), monochromatic |
-| Wow | Style Wow or Stretch, radius 500 (1-1000) |
+| Uniform Noise | Intensity 500 (1-32767), monochromatic on |
+| Wow | Style Wow or Stretch (default Wow), radius 500 (1-1000) |
 
 ## 4. How each effect works
 
 Described from the code, in words.
 
+- Chance: Gaussian, Negative and Uniform Noise, Perlin and Stipple take a noise row. It starts the same way each time the program starts, and goes on where the last effect stopped. Random takes one too, but starts from the clock (see Random).
 - Blur: each colour is mixed with the average of the square of pixels round it.
   - An even filter size works as the next odd one. Past an edge, the edge pixel counts again.
   - Intensity is the share of the average in the mix. The rest is the pixel itself.
@@ -112,9 +113,17 @@ Described from the code, in words.
   - The cracks are sharpened by Depth and lit from one side as a relief. Each colour is scaled by the light.
   - Brightness is then spread evenly over 0 to 255, counting only pixels from 20 to 230.
   - The outer 1-pixel ring is not lit.
+- Edge Detector: finds the edges in the picture's brightness and draws them as black lines on white.
+  - Detail smooths the picture first. A higher value gives fewer lines.
+  - High sets how strong a jump in brightness must be to start a line. Low is how strong a line's weaker parts must be, as a share of that.
+  - The original looks round the pixel to the right of the one it found, not round the one itself. The code does the same.
+- Elliptical: squeezes the picture into an ellipse. Mode says which way: Horizontal, Vertical or Both.
+  - Radius sets the size of the ellipse, and the offsets move its middle.
+  - Parts outside the ellipse come out see-through.
 - Emboss: the picture is laid on white and made grey. Brightness is treated as height.
   - Each pixel's slope comes from its 3 x 3 neighbours. Light angle and height set the light, and Depth scales the bumps.
   - The result is a grey relief. The outer 1-pixel ring keeps its colours and is not lit.
+- Gaussian Noise: grain, mostly weak and now and then strong. Intensity sets how big the grain gets. Monochromatic gives all three colours the same grain.
 - Gauze: the picture is laid on white. A soft copy is made with a Gaussian blur of Blur % x 30 pixels (sigma), colour by colour.
   - The blur's weights are added up in double precision, then rounded to single precision.
   - Blur 0 makes the soft copy black, so the result is dark.
@@ -122,38 +131,71 @@ Described from the code, in words.
   - Desaturated and High Contrast mix a grey copy of the clear picture instead. High Contrast first applies a curve.
   - Only these two modes use Sharpen. Sharpen is sharpened over a 3 x 3 square.
 - Grayscale: each pixel's brightness, weighted about 59 % green, 30 % red and 11 % blue, is used for all three colours. Alpha stays.
+- Halftone: black dots on white, as in a newspaper. The picture is shrunk to one pixel per dot, and each pixel is made black or white.
+  - Each pixel's error, at most 20, is shared out over the pixels after it, as in Floyd and Steinberg's method.
+  - Dot size is in pixels. A picture smaller than one dot comes back unchanged.
+  - Smooth dots gives soft dots. Unticked gives squares.
+- Lens: swells the middle, as seen through a magnifying glass. Radius sets how far it reaches, and the offsets move the middle. Outside the radius the picture is left as it is.
 - Mosaic: the picture is cut into square tiles of Square size.
   - Tiles across and down are the picture size divided by the square size, cut to a whole number. A picture smaller than one square comes back unchanged.
   - When the tiles divide the picture exactly, each tile averages only a square of its shorter side. The rest is ignored.
   - Otherwise each tile is an area average, counting the part-pixels at its edges.
   - Each tile's end is its start plus the tile width, in double precision, rounded up with a tiny aid added first. The fraction of the average is dropped.
   - Alpha is averaged too.
+- Motion Blur: smears the picture. Each pixel becomes the average of itself and the pixels its steps reach, stopping at the first step outside the picture.
+  - Style is Linear, Radial or Zoom. Linear smears along the angle (0 down, 90 to the right). Radial turns round the middle. Zoom runs towards the middle.
+  - Distance is how far one step goes: pixels for Linear, percent of the way to the middle for Zoom, about 1.8 degrees per unit for Radial.
+  - With no steps, the original repeats the top row all the way down, and so does this.
+  - Alpha is averaged too.
+- Negative Noise: grain that only makes lighter. Intensity sets how big the grain gets. Monochromatic works as for Gaussian Noise.
+- Offset: slides the picture by X and Y. What falls off one side comes back at the other, depending on Mode.
+  - No Wrap leaves the gap empty. Wrap Both wraps both ways; Wrap X and Wrap Y only across or only down.
+  - The picture comes back once: slid further than its own size, the rest stays empty.
 - Oil Painting: the picture is laid on white. Each pixel gets a shade from its brightness, with Density shades.
   - Brush size is how far to look, in pixels. Above 10 works as 10.
   - In the square round each pixel, the shade seen most takes the average colour of its pixels.
   - With Blend edges ticked, the colour is also mixed with the average of the shade that led just before it in the count.
+- Perlin: ripples the picture, as seen through uneven glass. Amount sets how far pixels move. X and Y scale set the size of the ripples in pixels.
+- Pinch: pulls the picture in towards its middle. Radius sets how far it reaches. Intensity is how many pixels the middle is pulled. The offsets move the middle.
+  - The pull fades to nothing at the picture's corners. Outside the radius nothing moves.
+- Random: each pixel shows one from somewhere near it. Amount is how far, from one side to the other.
+  - The original starts this one from the clock, so it never gives the same picture twice. The code takes its start from the caller, so pass the seconds since 1970 to match.
 - Remove Scratches: each colour's middle value in the square round the pixel replaces the pixel, but only when the pixel differs from it by more than Detail.
   - Blend percent is how far the pixel moves towards that middle value.
   - Detail 0 replaces every pixel, and the blend is not used.
   - An even filter size works as the next odd one.
+- Scribble: softens the picture, then draws its edges in as dark lines. Mode 0 blurs it. Mode 1 takes the value halfway between the lightest and the darkest near each pixel. Mode 2 leaves only eight clear colours. Mode 3 changes nothing.
+  - Line darkness is a percent: how dark the lines are.
+  - Filter first looks for edges in the softened picture instead of the picture itself.
+  - The original means to take out specks in mode 3, but does not say in which colours, so the code does nothing there.
 - Sepia: each pixel's brightness sets its value, and its saturation is one minus that. The hue is the chosen colour's hue, so only the hue of Sepia's colour counts. Alpha stays.
   - Black has no hue. The original gives it a hue one degree below 0 and uses that as a hue, which takes a little green out. Grey and white use hue 0.
   - Checked against the original with 10 colours on the opaque test picture, 3 on the see-through one, the default colour on both photos, and 00c878 on the large photo. All match.
 - Sharpen: the differences between the pixel and every pixel in the square round it are added up. Intensity is the share of that sum added to the pixel. It is a sum, not an average, so a bigger square sharpens much more.
   - An even filter size works as the next odd one. Values are held to 0 to 255.
 - Solarize: colour values below 127 stay. From 127 up they are turned over (255 minus the value).
+- Spin: twists the picture round its middle. The turn is biggest at the middle (the angle) and falls to nothing at the radius. Outside the radius nothing moves.
+  - The original forgets the X offset between uses. It saves it as XCenterOffset but reads back m_nXCenterOffset. Its Y offset is remembered. The typed X value itself works.
+- Spin Wave: twists the picture to and fro in rings. Like Spin, but the turn follows a wave, and Waves sets how many.
+- Stipple: soft spots of light and dark, as if dabbed on. Spot size sets how big the spots are, and the size of the filter's square: 3 x 3 up to 50, 5 x 5 from 51 to 80, 7 x 7 above 80.
+  - Filter 0 and 4 take the average of the square. 1 takes the darkest, 2 the lightest and 3 the geometric mean.
+  - The Noise first box works the wrong way round. Ticked (the default), the spots come after the filter. Unticked, they come before it.
 - Tint: the picture is laid on white. Each colour is turned round a colour wheel by the slider's angle, keeping each pixel's light.
   - The slider runs from -180 (Red) to 180 (Green).
+- Uniform Noise: grain of all strengths alike. Each grain is any value evenly from minus to plus the square root of three times Intensity. Monochromatic works as for Gaussian Noise.
 - Watercolor: the picture is laid on white. Its brightness is blurred with a Gaussian of Blur % x 30 pixels.
   - Increase contrast stretches the blurred shades to fill 0 to 255, letting the darkest and lightest 5 % run out.
   - The picture is then mixed with that blurred grey, keeping the darker value of each pair. Lighten image keeps the lighter one.
   - The result is opaque.
+- Wow: throws the middle outwards. Style is Wow or Stretch, which bends the throw along another curve. Radius sets how far it reaches. Outside it nothing moves.
 
 See-through handling:
 
-- Work on the colours and keep alpha: Blur, Sharpen, Remove Scratches, Sepia, Brightness/Contrast, Solarize, Grayscale.
-- Mosaic averages alpha as well.
-- Lay the picture on white first, then put alpha back: Crackle, Gauze, Tint, Emboss.
+- Work on the colours and keep alpha: Blur, Sharpen, Remove Scratches, Sepia, Brightness/Contrast, Solarize, Grayscale, and Edge Detector (on its brightness).
+- Grain adds to the colours only, so alpha stays: Gaussian, Negative and Uniform Noise.
+- Mosaic and Motion Blur average alpha as well.
+- Lay the picture on white first, then put alpha back: Crackle, Gauze, Tint, Emboss, Halftone, Scribble, Stipple.
+- Colours and alpha move together: Elliptical, Lens, Offset, Perlin, Pinch, Random, Spin, Spin Wave, Wow. A place outside the picture comes out see-through, and so does a place outside Elliptical's ellipse.
 - Refused for see-through pictures: Oil Painting and Watercolor. Given one anyway, they return an opaque picture on white.
 
 ## 5. How it was measured
@@ -169,7 +211,14 @@ See-through handling:
   - 32 photo runs in all. Every one matches the original, value for value.
   - The photo results are not in git. They are in `context/dumps/f51/out4`. The Sepia results are in `context/dumps/f50/original`.
 - Speed, release build, large photo: most effects under 0.2 s. Remove Scratches 0.7 s, Oil Painting 1.1 s, Watercolor 1.2 s, Gauze about 3.5 s.
-- The pictures are in `context/dumps/f50/original`. That folder is git-ignored. Only checksums are in git: the original's, except for the one result in section 7, where the checksum is ours.
+- The second half was measured the same way, on the same two 120 x 80 pictures: 97 runs on the opaque one and 23 on the see-through one. Their results are in `context/dumps/f51/original`.
+- Second half, two real photos (640 x 480 lake, 2880 x 1800 desert), 21 runs each:
+  - all 17 effects with the default settings;
+  - Motion Blur Radial and Zoom, Wow Stretch, and Spin with offset -20 / 10 (results in `context/dumps/f51/out5`).
+  - Spin with the X offset really set: lake photo only, in `context/dumps/f51/out6`.
+- Random was checked by trying the seconds just before its picture file was written. One seed matched exactly on each photo.
+- Second half speed, release build, large photo: all under 1.1 s. Perlin 1.0 s, Motion Blur Radial 0.8 s, Scribble 0.7 s, the rest under 0.4 s.
+- The pictures are in `context/dumps/f50/original` (first half) and `context/dumps/f51/original` (second half). Both folders are git-ignored. Only checksums are in git: the original's, except for the two results in section 7 where the checksum is ours (Mosaic 7 on the see-through picture, and Spin at 0 on the opaque one).
 
 ## 6. Where in the program
 
@@ -186,4 +235,10 @@ Research note. Addresses are in the full 2.0.7.0 exe.
 
 - Mosaic 7 on the see-through picture: 679 alpha values, each off by 1.
   - The original gets 254 for fully opaque tiles, by a rounding slip. Ours keeps 255. This is on purpose.
-- Everything else is identical, including the 32 photo runs and the 13 Sepia runs.
+- Spin with angle 0 on the small opaque picture: 6 values differ, by 24 at most. The checksum in the test is ours.
+- Motion Blur Radial: identical on the small pictures.
+  - On the lake photo, 132 of 1,228,800 values differ, by 10 at most.
+  - On the large photo, 1,984 of 20,736,000 values differ, by 9 at most.
+  - Cause: last-digit rounding in sine, cosine and arctangent, where a place lands on a whole pixel. The exact rule was not pinned down. Several rounding models were tried, and the best still missed 34 of the 71 wrong pixels.
+  - Not visible.
+- Everything else is identical, including the 32 first-half photo runs and the 13 Sepia runs. Of the second half's photo runs, only Motion Blur Radial differs.
