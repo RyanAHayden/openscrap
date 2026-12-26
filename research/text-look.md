@@ -15,7 +15,7 @@ Caption, Journal text, Ribbon text, Bendable caption, Overlap mode, Picture look
 ## Letters
 
 - Each letter's outline is made at 100 px em, unhinted.
-- Advances are rounded up to whole pixels.
+- Advances are rounded up to whole pixels. These are pixels of the 100 px em, not of the page. B15 checked it with "words" at 12 pt: 0.056 of 255 off with rounding up, 0.395 with rounding to nearest, 0.763 with exact advances.
 - Kerning comes from the font's kern table, in whole pixels. Then the whole line is scaled to the text's size.
 - A font with no bold face: Wine thickens the outline by em / 24.
 - A font with no italic face: Wine leans the outline 0.25 to the right.
