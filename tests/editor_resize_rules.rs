@@ -184,6 +184,19 @@ fn ribbon_text_goes_on_keeping_its_aspect_when_shift_is_let_go() {
 }
 
 #[test]
+fn shift_counts_when_the_button_goes_down_on_ribbon_text() {
+    for (first, then, x, w) in [(SHIFT, NONE, 3.0, 5.0), (NONE, SHIFT, 4.0, 4.0)] {
+        let (app, ids) = app(&[(ribbon(), BOX)]);
+        let mut h = harness(&app);
+        let at = app.borrow().editor.to_screen((7.0, 5.0));
+        let scale = app.borrow().editor.points_per_inch;
+        drag(&mut h, at, first, &[(vec2(1.0, 0.0) * scale, then)]);
+        let p = item(&app, ids[0]).placement;
+        assert!((p.x - x).abs() < 0.01 && (p.size.width - w).abs() < 0.01, "{p:?}");
+    }
+}
+
+#[test]
 fn the_pointer_over_ribbon_texts_corner_resizes_only_with_shift() {
     let (app, _) = app(&[(ribbon(), BOX)]);
     let mut h = harness(&app);

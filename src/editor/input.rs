@@ -214,8 +214,11 @@ impl Editor {
             // handle) where the button went down, so the change is not short by that distance.
             let pressed = response.ctx.input(|i| i.pointer.press_origin());
             if let Some(at) = pressed.or(response.interact_pointer_pos()) {
-                // With the keys held then, too: Ctrl pressed since only stops the snapping.
+                // With the keys held then, too: Ctrl pressed since only stops the snapping, and
+                // Shift since does not change what the handles do.
+                let shift = std::mem::replace(&mut self.shift, self.pressed_with.shift);
                 self.gesture = self.press(at, self.pressed_with);
+                self.shift = shift;
                 let changes =
                     self.gesture.as_ref().is_some_and(|g| !matches!(g, Gesture::Rectangle { .. }));
                 self.before_gesture = changes.then(|| self.page.clone());
