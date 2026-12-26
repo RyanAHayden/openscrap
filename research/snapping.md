@@ -7,7 +7,7 @@ Measured on the original 2.0.7 under Wine, on a 2400x2400 px page (12 in, 200 dp
 - Empty photo frame:
   - Corner: keeps the aspect. The larger of the two scales wins. Example: a 600x400 frame dragged +60,0 screen px at 35% gives 772x515; dragged -40,-60 gives 485x323.
   - Side: changes that one side only.
-  - Shift flips this: both keep the aspect.
+  - Shift flips both: the corner is free, the side keeps the aspect.
   - Shift pressed after the button went down works the same.
 - A side that keeps the aspect does not grow about its middle. It keeps the corner opposite it:
   - top keeps the bottom-left corner;

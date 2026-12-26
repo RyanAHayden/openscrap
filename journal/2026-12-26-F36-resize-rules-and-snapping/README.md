@@ -5,7 +5,7 @@ Resizing now follows the original's rules: photos keep their aspect, and Shift c
 ## What was built
 
 - `src/editor/snap.rs`: new. Snaps a moved object to the page edges.
-- `src/editor/input.rs`, `src/editor/geometry.rs`, `src/editor/selection.rs`, `src/editor.rs`: the resize rules, the Shift box with eight handles, and the snap during a move.
+- `src/editor/input.rs`, `src/editor/geometry.rs`, `src/editor/selection.rs`, `src/editor.rs`: the resize rules, which items resize only with Shift, and the snap during a move.
 - `src/project_model.rs` and `src/model.rs`: `TextItem` gets `bendable`, read from the project file. The editor could not tell a bendable caption from a plain one before.
 - Ribbon and journal letters grow with a resize.
 - `tests/editor_resize_rules.rs`: new. `tests/editor_handles.rs` also changed, four lines.
