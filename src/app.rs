@@ -25,6 +25,7 @@ pub mod recent;
 pub mod rulers;
 pub mod save;
 pub mod status_bar;
+pub mod templates;
 pub mod thumbnails;
 pub mod toolbars;
 pub mod view;
@@ -53,6 +54,8 @@ pub struct App {
     pub no_pictures: bool,
     /// Where a new scrapbook's themes come from.
     pub new: new_scrapbook::New,
+    /// Exporting and importing templates.
+    pub templates: templates::Templates,
     /// The pictures of theme pages added, until a save copies them into the scrapbook.
     theme_pictures: Option<page_dialogs::ThemePictures>,
 }
@@ -71,6 +74,7 @@ impl App {
             recent: recent::Recent::default(),
             no_pictures: false,
             new: new_scrapbook::New::default(),
+            templates: templates::Templates::default(),
             theme_pictures: None,
         }
     }

@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
 use super::save::{self, Next};
-use super::{App, icons, open, recent};
+use super::{App, icons, open, recent, templates};
 
 pub static NEW: Command = Command::new("New", "Create a new scrapbook")
     .key(Modifiers::COMMAND, Key::N)
@@ -35,9 +35,11 @@ pub static PRINT: Command =
 pub static ORDER_PRINTS: Command =
     Command::new("Order Prints Online...", "Order prints of your scrapbook online");
 pub static EXPORT_TEMPLATE: Command =
-    Command::new("Export Template...", "Export your scrapbook project to a template");
+    Command::new("Export Template...", "Export your scrapbook project to a template")
+        .on_app(templates::export, |_| true);
 pub static IMPORT_TEMPLATE: Command =
-    Command::new("Import Template...", "Import a project template");
+    Command::new("Import Template...", "Import a project template")
+        .on_app(templates::import, |_| true);
 pub static EXIT: Command = Command::new("Exit", "Quit the application")
     .key(Modifiers::COMMAND, Key::Q)
     .on_app(|app| save::ask(app, Next::Exit), |_| true);

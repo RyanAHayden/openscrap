@@ -11,7 +11,7 @@ use egui::{
 
 use super::new_scrapbook::{self, Answer, Themes};
 use super::save::{self, Dialog, Sign};
-use super::{App, help};
+use super::{App, help, templates};
 use crate::editor::MAX_PAGES;
 
 mod theme_page;
@@ -82,7 +82,7 @@ pub(super) fn add(app: &mut App) {
     }
     app.new.stop_finding();
     let name = app.editor.new_page_name();
-    let themes = Themes::of_pages(app.new.templates.as_deref(), name);
+    let themes = Themes::of_pages(&templates::theme_folders(app), name);
     open(app, PageDialog::Add(themes));
 }
 

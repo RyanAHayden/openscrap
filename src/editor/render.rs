@@ -72,6 +72,15 @@ impl Editor {
         Some(page_render::render_page(&mut view.gpu, &page, &mut self.images, pixels_per_inch))
     }
 
+    /// Draw with another editor's page renderer, and look pictures up where it does, after this
+    /// one's own places.
+    pub(crate) fn draw_as(&mut self, other: &Editor) {
+        self.view = other.view.clone();
+        for root in other.images.roots() {
+            self.images.add_root(root.clone());
+        }
+    }
+
     /// Have the page drawn anew, whatever was drawn before.
     pub(super) fn forget_drawn_page(&mut self) {
         if let Some(Ok(mut view)) = self.view.as_ref().map(|view| view.lock()) {

@@ -12,12 +12,13 @@ use egui::{
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
+use super::templates::{self, TemplateDialog};
 use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
 pub(crate) use files::replace_file;
-pub(super) use files::{create, picture_files};
+pub(super) use files::{create, picture_files, save_copy};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
@@ -59,6 +60,8 @@ pub(super) enum Dialog {
     Replace(Themes),
     /// Whether to delete the theme picked there.
     DeleteTheme(Themes),
+    /// One of the boxes of Export Template and Import Template.
+    Template(TemplateDialog),
     /// One of the Page menu's boxes.
     Page(PageDialog),
     /// Something to know. Then the box it came from is back.
@@ -190,7 +193,7 @@ pub fn documents_folder(home: &Path, user_dirs: &str) -> PathBuf {
 }
 
 /// The open scrapbook's name; `None` when it was never saved.
-fn name(editor: &Editor) -> Option<String> {
+pub(super) fn name(editor: &Editor) -> Option<String> {
     editor.file()?.file_stem().map(|name| name.to_string_lossy().into_owned())
 }
 
@@ -419,6 +422,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::Template(dialog) => {
+                templates::show(app, ctx, dialog, fresh);
+                None
+            }
             Dialog::Page(page) => {
                 page_dialogs::show(app, ctx, page, fresh);
                 None
@@ -474,6 +481,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Replace(themes), _) => app.save.show(Dialog::New(themes)),
         (Dialog::DeleteTheme(themes), 0) => new_scrapbook::delete_theme(app, themes),
         (Dialog::DeleteTheme(themes), _) => app.save.show(Dialog::New(themes)),
+        (Dialog::Template(_), _) => {}
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);

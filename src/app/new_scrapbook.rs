@@ -15,7 +15,7 @@ use super::artwork::{self, Lean};
 use super::open::{self, Browsing, Picture};
 use super::page_dialogs::PageDialog;
 use super::save::{self, Dialog};
-use super::{App, menus, thumbnails};
+use super::{App, menus, templates, thumbnails};
 use crate::editor::Editor;
 use crate::install::{self, ContentKind, Install, SearchEnv};
 use crate::project::Document;
@@ -121,9 +121,9 @@ impl std::fmt::Debug for Themes {
 }
 
 impl Themes {
-    /// The templates in this folder. The blank one is always there.
-    fn new(templates: Option<&Path>, name: String) -> Themes {
-        let found = templates.map(template::themes).unwrap_or_default();
+    /// The templates in these folders. The blank one is always there.
+    fn new(folders: &[PathBuf], name: String) -> Themes {
+        let found = template::themes_in(folders);
         let mut themes: Vec<Theme> = found
             .into_iter()
             .map(|one| Theme {
@@ -152,8 +152,8 @@ impl Themes {
         picked.file.as_deref().filter(|_| !picked.name.eq_ignore_ascii_case(template::BLANK))
     }
 
-    /// The pages of the templates in this folder, for Page > Add. The blank one is always there.
-    pub(super) fn of_pages(templates: Option<&Path>, name: String) -> Themes {
+    /// The pages of the templates in these folders, for Page > Add. The blank one is always there.
+    pub(super) fn of_pages(folders: &[PathBuf], name: String) -> Themes {
         let blank = Theme {
             name: "Blank Page".to_string(),
             file: None,
@@ -161,7 +161,7 @@ impl Themes {
             picture: Picture::Missing,
         };
         let mut themes = vec![blank];
-        for one in templates.map(template::themes).unwrap_or_default() {
+        for one in template::themes_in(folders) {
             // A template that cannot be read has no pages to offer.
             let map = Template::open(&one.file).and_then(|mut t| t.page_map()).unwrap_or_default();
             themes.extend(map.into_iter().enumerate().map(|(at, page)| Theme {
@@ -193,7 +193,7 @@ impl Themes {
 /// Show the themes, the first one picked.
 pub(super) fn show_themes(app: &mut App) {
     app.new.browsing = None;
-    let themes = Themes::new(app.new.templates.as_deref(), save::FIRST_NAME.to_string());
+    let themes = Themes::new(&templates::theme_folders(app), save::FIRST_NAME.to_string());
     app.save.show(Dialog::New(themes));
 }
 
@@ -220,10 +220,10 @@ pub(super) fn find_answered(app: &mut App, ctx: &egui::Context, back: &Dialog) -
     app.use_install(&found);
     let back = match back {
         Dialog::New(old) => {
-            Dialog::New(Themes::new(app.new.templates.as_deref(), old.name.clone()))
+            Dialog::New(Themes::new(&templates::theme_folders(app), old.name.clone()))
         }
         Dialog::Page(PageDialog::Add(old)) => {
-            let themes = Themes::of_pages(app.new.templates.as_deref(), old.name.clone());
+            let themes = Themes::of_pages(&templates::theme_folders(app), old.name.clone());
             Dialog::Page(PageDialog::Add(themes))
         }
         other => other.clone(),
@@ -363,7 +363,7 @@ pub(super) fn delete_theme(app: &mut App, themes: Themes) {
 
 /// The themes as they are on the disk now, the one in this file picked. The name typed is kept.
 fn listed_again(app: &App, old: &Themes, picked: Option<&Path>) -> Themes {
-    let mut themes = Themes::new(app.new.templates.as_deref(), old.name.clone());
+    let mut themes = Themes::new(&templates::theme_folders(app), old.name.clone());
     let at = themes.themes.iter().position(|one| picked.is_some() && one.file.as_deref() == picked);
     if let Some(at) = at {
         (themes.picked, themes.follow) = (at, true);
