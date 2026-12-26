@@ -196,8 +196,9 @@ fn the_handles_resize_and_turn_and_undo_goes_back_to_the_start_page() {
     h.run();
     let ppi = f64::from(ed.borrow().points_per_inch);
 
-    // The right side handle, one inch further right: wider, same height.
-    let from = handle_pos(&ed.borrow(), Handle::Side(1));
+    // The right side handle's inner half (its outer half turns), one inch further right: wider,
+    // same height.
+    let from = handle_pos(&ed.borrow(), Handle::Side(1)) - vec2(2.0, 0.0);
     drag(&mut h, from, from + vec2(ppi as f32, 0.0));
     let after_side = ed.borrow().page.get(id).unwrap().placement;
     assert!((after_side.size.width - 5.0).abs() < 0.02, "{after_side:?}");
@@ -279,8 +280,9 @@ fn a_handle_grabbed_off_its_centre_does_not_jump() {
         .with_size(vec2(560.0, 560.0))
         .build_ui(|ui| ed.borrow_mut().ui(ui));
     h.run();
-    // Two points right of the right side's handle, then one inch (40 points) further.
-    let from = handle_pos(&ed.borrow(), Handle::Side(1)) + vec2(2.0, 1.0);
+    // Two points inside the right side's handle (outside it turns), then one inch (40 points)
+    // further right.
+    let from = handle_pos(&ed.borrow(), Handle::Side(1)) + vec2(-2.0, 1.0);
     drag(&mut h, from, from + vec2(40.0, 0.0));
     let p = ed.borrow().page.get(id).unwrap().placement;
     assert!((p.size.width - 5.0).abs() < 1e-3, "{p:?}");
@@ -305,21 +307,24 @@ fn the_pointer_finds_handles_sides_and_the_rotate_zone_as_in_the_original() {
     assert_eq!(handle_under(c, Pos2::new(150.0, 104.0)), Some(Handle::Side(0)));
     // The whole side grabs, not only its middle handle.
     assert_eq!(handle_under(c, Pos2::new(120.0, 100.0 + EDGE_REACH)), Some(Handle::Side(0)));
-    assert_eq!(handle_under(c, Pos2::new(203.0, 130.0)), Some(Handle::Side(1)));
+    assert_eq!(handle_under(c, Pos2::new(203.0, 110.0)), Some(Handle::Side(1)));
     assert_eq!(handle_under(c, Pos2::new(120.0, 157.0)), Some(Handle::Side(2)));
-    assert_eq!(handle_under(c, Pos2::new(97.0, 140.0)), Some(Handle::Side(3)));
+    assert_eq!(handle_under(c, Pos2::new(97.0, 150.0)), Some(Handle::Side(3)));
     // Just outside a corner, beyond both sides: the rotate zone, out to ROTATE_REACH.
     assert_eq!(handle_under(c, Pos2::new(208.0, 168.0)), Some(Handle::Rotate));
     assert_eq!(handle_under(c, Pos2::new(92.0, 92.0)), Some(Handle::Rotate));
     assert_eq!(handle_under(c, Pos2::new(200.0 + ROTATE_REACH - 1.0, 161.0)), Some(Handle::Rotate));
     assert_eq!(handle_under(c, Pos2::new(214.0, 174.0)), None, "past the reach");
-    // Beside a side but outside its band, or inside the box: no handle.
-    assert_eq!(handle_under(c, Pos2::new(150.0, 90.0)), None);
+    // Beside a side but outside its band and away from its middle, or inside the box: no handle.
+    assert_eq!(handle_under(c, Pos2::new(120.0, 90.0)), None);
     assert_eq!(handle_under(c, Pos2::new(150.0, 130.0)), None);
-    // A handle grabs a little beyond its drawn circle.
-    let just_past_drawn = Pos2::new(200.0 + HANDLE_REACH - 0.5, 130.0);
-    assert!(just_past_drawn.x - 200.0 > HANDLE_RADIUS);
-    assert!(just_past_drawn.x - 200.0 > EDGE_REACH, "outside the side's band");
+    // Outside a side's middle handle, even on it: the rotate half disc (B7).
+    assert_eq!(handle_under(c, Pos2::new(150.0, 90.0)), Some(Handle::Rotate));
+    assert_eq!(handle_under(c, Pos2::new(203.0, 130.0)), Some(Handle::Rotate));
+    // A handle's inner half grabs a little beyond its drawn circle.
+    let just_past_drawn = Pos2::new(200.0 - HANDLE_REACH + 0.5, 130.0);
+    assert!(200.0 - just_past_drawn.x > HANDLE_RADIUS);
+    assert!(200.0 - just_past_drawn.x > EDGE_REACH, "outside the side's band");
     assert_eq!(handle_under(c, just_past_drawn), Some(Handle::Side(1)));
 }
 
@@ -330,8 +335,99 @@ fn the_zones_turn_with_the_item() {
     let centre = c[0] + (c[2] - c[0]) / 2.0;
     let out = (c[1] - centre).normalized();
     assert_eq!(handle_under(c, c[1] + out * 10.0), Some(Handle::Rotate));
-    let side = c[1] + (c[2] - c[1]) / 3.0;
+    // On the right side's band, just inside (just outside, near the middle, it turns).
+    let side =
+        c[1] + (c[2] - c[1]) / 3.0 + (centre - c[1] - (c[2] - c[1]) / 2.0).normalized() * 2.0;
     assert_eq!(handle_under(c, side), Some(Handle::Side(1)));
+    let mid = c[1] + (c[2] - c[1]) / 2.0;
+    assert_eq!(handle_under(c, mid + (mid - centre).normalized() * 10.0), Some(Handle::Rotate));
+}
+
+/// The screen corners of the 1038 x 519 frame of `research/ui-inventory.md` ("Rotate zones round
+/// the side handles"), centred at (1700, 600) on the 2400 px page and turned `degrees` clockwise,
+/// as the original drew it at 25% zoom (0.25314 screen px per page px, page at (336.03, 117.03)).
+fn measured_frame(degrees: f64) -> [Pos2; 4] {
+    let p = Placement::new((1700.0 - 519.2) / 200.0, (600.0 - 259.6) / 200.0, 5.192, 2.596)
+        .rotated(degrees);
+    corners(&p).map(|(x, y)| {
+        Pos2::new((x * 200.0 * 0.25314 + 336.03) as f32, (y * 200.0 * 0.25314 + 117.03) as f32)
+    })
+}
+
+/// Points read in the original (Windows, B7): for each side middle, (x, y, what it does), with
+/// `None` for the move or plain pointer. `out` is about 10 px outside the middle handle, `aside`
+/// 10 px out and 9 px along the side, `past` 20 px out, beyond the half disc.
+fn assert_measured(degrees: f64, points: &[(f32, f32, Option<Handle>)]) {
+    let c = measured_frame(degrees);
+    for &(x, y, want) in points {
+        assert_eq!(handle_under(c, Pos2::new(x, y)), want, "{degrees} degrees, ({x}, {y})");
+    }
+}
+
+#[test]
+fn every_side_handle_has_a_rotate_half_disc_outside_as_in_the_original() {
+    use Handle::{Rotate, Side};
+    // Upright: out, aside and past for the top, right, bottom and left middles.
+    #[rustfmt::skip]
+    assert_measured(0.0, &[
+        (766.0, 193.0, Some(Rotate)), (776.0, 195.0, Some(Rotate)), (766.0, 183.0, None),
+        (908.0, 269.0, Some(Rotate)), (908.0, 277.0, Some(Rotate)), (918.0, 269.0, None),
+        (766.0, 345.0, Some(Rotate)), (758.0, 345.0, Some(Rotate)), (766.0, 355.0, None),
+        (625.0, 269.0, Some(Rotate)), (625.0, 261.0, Some(Rotate)), (615.0, 269.0, None),
+    ]);
+    // Turned 30 degrees clockwise (T33's case, where all four middles have the zone too).
+    #[rustfmt::skip]
+    assert_measured(30.0, &[
+        (805.0, 204.0, Some(Rotate)), (811.0, 210.0, Some(Rotate)), (809.0, 194.0, None),
+        (888.0, 339.0, Some(Rotate)), (884.0, 347.0, Some(Rotate)), (898.0, 345.0, None),
+        (728.0, 334.0, Some(Rotate)), (720.0, 330.0, Some(Rotate)), (724.0, 344.0, None),
+        (643.0, 199.0, Some(Rotate)), (649.0, 191.0, Some(Rotate)), (635.0, 193.0, None),
+    ]);
+    #[rustfmt::skip]
+    assert_measured(10.0, &[
+        (780.0, 194.0, Some(Rotate)), (788.0, 196.0, Some(Rotate)), (782.0, 184.0, None),
+        (906.0, 294.0, Some(Rotate)), (904.0, 302.0, Some(Rotate)), (916.0, 296.0, None),
+        (753.0, 344.0, Some(Rotate)), (745.0, 342.0, Some(Rotate)), (751.0, 354.0, None),
+        (627.0, 244.0, Some(Rotate)), (629.0, 236.0, Some(Rotate)), (617.0, 242.0, None),
+    ]);
+    #[rustfmt::skip]
+    assert_measured(45.0, &[
+        (819.0, 216.0, Some(Rotate)), (825.0, 222.0, Some(Rotate)), (827.0, 208.0, None),
+        (867.0, 368.0, Some(Rotate)), (861.0, 374.0, Some(Rotate)), (873.0, 376.0, None),
+        (712.0, 323.0, Some(Rotate)), (706.0, 317.0, Some(Rotate)), (706.0, 331.0, None),
+        (667.0, 168.0, Some(Rotate)), (673.0, 164.0, Some(Rotate)), (659.0, 162.0, None),
+    ]);
+    #[rustfmt::skip]
+    assert_measured(60.0, &[
+        (831.0, 232.0, Some(Rotate)), (835.0, 238.0, Some(Rotate)), (841.0, 226.0, None),
+        (838.0, 391.0, Some(Rotate)), (830.0, 395.0, Some(Rotate)), (842.0, 401.0, None),
+        (703.0, 306.0, Some(Rotate)), (697.0, 298.0, Some(Rotate)), (691.0, 312.0, None),
+        (695.0, 147.0, Some(Rotate)), (703.0, 143.0, Some(Rotate)), (691.0, 137.0, None),
+    ]);
+    #[rustfmt::skip]
+    assert_measured(90.0, &[
+        (842.0, 269.0, Some(Rotate)), (840.0, 277.0, Some(Rotate)), (852.0, 269.0, None),
+        (766.0, 410.0, Some(Rotate)), (758.0, 410.0, Some(Rotate)), (766.0, 420.0, None),
+        (691.0, 269.0, Some(Rotate)), (691.0, 259.0, Some(Rotate)), (681.0, 269.0, None),
+        (766.0, 127.0, Some(Rotate)), (776.0, 129.0, Some(Rotate)), (766.0, 117.0, None),
+    ]);
+    #[rustfmt::skip]
+    assert_measured(120.0, &[
+        (831.0, 306.0, Some(Rotate)), (827.0, 314.0, Some(Rotate)), (841.0, 312.0, None),
+        (695.0, 391.0, Some(Rotate)), (687.0, 387.0, Some(Rotate)), (691.0, 401.0, None),
+        (701.0, 232.0, Some(Rotate)), (705.0, 224.0, Some(Rotate)), (691.0, 226.0, None),
+        (838.0, 147.0, Some(Rotate)), (842.0, 151.0, Some(Rotate)), (842.0, 137.0, None),
+    ]);
+    // The inner half of each middle handle still resizes, at every angle measured.
+    for degrees in [0.0, 10.0, 30.0, 45.0, 60.0, 90.0, 120.0] {
+        let c = measured_frame(degrees);
+        let centre = c[0] + (c[2] - c[0]) / 2.0;
+        for i in 0..4 {
+            let mid = c[i] + (c[(i + 1) % 4] - c[i]) / 2.0;
+            let inner = mid + (centre - mid).normalized() * 2.5;
+            assert_eq!(handle_under(c, inner), Some(Side(i)), "{degrees} degrees, side {i}");
+        }
+    }
 }
 
 #[test]
@@ -361,7 +457,8 @@ fn the_editor_shows_the_original_pointers() {
     assert_eq!(at(&ed, 4.0, 4.0), Pointer::Move);
     assert_eq!(at(&ed, 4.0, 9.0), Pointer::Arrow, "another item: {other:?}");
     assert_eq!(at(&ed, 7.0, 5.0), Pointer::Resize(egui::CursorIcon::ResizeNwSe));
-    assert_eq!(at(&ed, 7.0, 4.0), Pointer::Resize(egui::CursorIcon::ResizeHorizontal));
+    assert_eq!(at(&ed, 6.95, 4.0), Pointer::Resize(egui::CursorIcon::ResizeHorizontal));
+    assert_eq!(at(&ed, 7.1, 4.0), Pointer::Rotate, "outside the right side's middle handle");
     let corner = ed.to_screen((7.0, 5.0));
     assert_eq!(ed.pointer_at(corner + vec2(9.0, 9.0)), Pointer::Rotate);
     // Eight round handles, no rotate knob.
