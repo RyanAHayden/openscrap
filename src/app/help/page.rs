@@ -42,13 +42,20 @@ fn topics() -> Vec<(String, Topic)> {
     found
 }
 
+/// The place of the topic with this title.
+pub(super) fn topic_named(title: &str) -> Option<usize> {
+    topics().iter().position(|(name, _)| name == title)
+}
+
 /// Show the Help window, on the topic at `picked`. It closes when `picked` becomes `None`.
-pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context) {
+pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bool) {
     let Some(mut at) = *picked else { return };
     let mut open = true;
     egui::Window::new(super::HELP.name)
         .open(&mut open)
         .collapsible(false)
+        // One opened from a box is over it.
+        .order(if over_box { egui::Order::Foreground } else { egui::Order::Middle })
         .default_size(SIZE)
         // In the middle, clear of the menu bar and toolbars.
         .default_pos(ctx.content_rect().center() - vec2(SIZE.x / 2.0, SIZE.y / 2.0 - 30.0))

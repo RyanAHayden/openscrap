@@ -2,12 +2,16 @@
 
 use std::path::{Path, PathBuf};
 
-use super::Editor;
 use super::zoom::Look;
+use super::{Editor, Step};
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
 use crate::project::Document;
 use crate::project_model::{CopiedItem, DEFAULT_DPI, LoadedPage, ProjectPages};
+
+mod list;
+pub use list::MAX_PAGES;
+pub(super) use list::PageChange;
 
 /// A project file open in the editor: its pages, the folder it is kept in, and which page is shown.
 #[derive(Debug, Clone)]
@@ -36,6 +40,14 @@ pub(super) struct PageState {
     selection: Vec<ItemId>,
     /// The page's zoom and scroll; `None` until the page was shown once.
     look: Option<Look>,
+}
+
+/// The name of a scrapbook's first page.
+pub(super) const FIRST_PAGE: &str = "Page 1";
+
+/// Each page as it is now, with its name, to tell later what changed.
+fn names_and_pages(pages: &ProjectPages) -> Vec<(String, Page)> {
+    pages.pages.iter().map(|page| (page.name().to_string(), page.page.clone())).collect()
 }
 
 /// The objects to select after an Undo or Redo; `None` leaves the selection as it is. They are
@@ -113,7 +125,7 @@ impl Editor {
             editor.images.add_project(folder);
         }
         let kept = vec![PageState::default(); pages.pages.len()];
-        editor.saved = pages.pages.iter().map(|page| page.page.clone()).collect();
+        editor.saved = names_and_pages(&pages);
         editor.project = Some(OpenProject { pages, folder, file: None, current: 0, kept });
         Ok(editor)
     }
@@ -123,27 +135,34 @@ impl Editor {
         self.project.as_ref()?.file.as_deref()
     }
 
-    /// Whether a page is not as it was when opened or last saved. A change that was undone is
-    /// none.
+    /// Whether a page, its name or the pages' order is not as it was when opened or last saved. A
+    /// change that was undone is none.
     pub fn changed(&self) -> bool {
-        let Some(open) = &self.project else { return self.saved != [self.page.clone()] };
+        let Some(open) = &self.project else {
+            return !matches!(&self.saved[..], [(_, page)] if *page == self.page);
+        };
         let pages = open.pages.pages.iter().enumerate();
-        let mut now = pages.map(|(i, p)| if i == open.current { &self.page } else { &p.page });
-        self.saved.len() != self.page_count() || !self.saved.iter().all(|s| now.next() == Some(s))
+        let mut now =
+            pages.map(|(i, p)| (p.name(), if i == open.current { &self.page } else { &p.page }));
+        let same = |(name, page): &(String, Page)| now.next() == Some((name.as_str(), page));
+        self.saved.len() != self.page_count() || !self.saved.iter().all(same)
     }
 
     /// The pages as a project: the one that is open, or a new one with the lone page.
     pub fn as_project(&self) -> ProjectPages {
         self.project().unwrap_or_else(|| {
             let mut pages = ProjectPages::load(&Document::new_blank(""));
-            pages.pages = vec![LoadedPage::new("Page 1", self.page.clone())];
+            pages.pages = vec![LoadedPage::new(FIRST_PAGE, self.page.clone())];
             pages
         })
     }
 
     /// The pages Undo and Redo can bring back.
     pub(crate) fn pages_in_history(&self) -> impl Iterator<Item = &Page> {
-        self.undo.iter().chain(&self.redo).map(|step| &step.page)
+        self.undo.iter().chain(&self.redo).filter_map(|step| match step {
+            Step::Page { page, .. } => Some(page),
+            Step::List(change) => change.page().map(|page| &page.page),
+        })
     }
 
     /// The pages were saved to this project file: it is the open one from now on, and its folder
@@ -157,7 +176,7 @@ impl Editor {
             self.images.move_project(old.as_deref(), folder);
         }
         let pages = self.as_project();
-        self.saved = pages.pages.iter().map(|page| page.page.clone()).collect();
+        self.saved = names_and_pages(&pages);
         let file = Some(file.to_path_buf());
         match &mut self.project {
             Some(open) => (open.folder, open.file) = (folder, file),
@@ -216,7 +235,7 @@ impl Editor {
     pub fn page_name(&self, index: usize) -> Option<String> {
         match &self.project {
             Some(p) => p.pages.pages.get(index).map(|lp| lp.name().to_string()),
-            None => (index == 0).then(|| "Page 1".to_string()),
+            None => (index == 0).then(|| FIRST_PAGE.to_string()),
         }
     }
 
@@ -288,20 +307,32 @@ impl Editor {
     /// it is shown again, and the page shown gets back its own selection, as the original keeps
     /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
-        let look = self.look();
-        let selection = self.selection();
-        let Some(open) = self.project.as_mut() else { return index == 0 };
+        let Some(open) = &self.project else { return index == 0 };
         if index >= open.pages.pages.len() {
             return false;
         }
         if index == open.current {
             return true;
         }
-        let leaving = open.current;
-        open.pages.pages[leaving].page =
-            std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] =
-            PageState { uses: std::mem::take(&mut self.uses), selection, look: Some(look) };
+        self.put_away_page();
+        self.take_out_page(index);
+        true
+    }
+
+    /// Put the page shown back among the project's, with its edits, its selection and how it is
+    /// looked at, before another one is shown.
+    fn put_away_page(&mut self) {
+        let (look, selection) = (Some(self.look()), self.selection());
+        let Some(open) = self.project.as_mut() else { return };
+        open.pages.pages[open.current].page = self.page.clone();
+        let uses = std::mem::take(&mut self.uses);
+        open.kept[open.current] = PageState { uses, selection, look };
+    }
+
+    /// Show this page of the project; the one shown before was put away.
+    fn take_out_page(&mut self, index: usize) {
+        let Some(open) = self.project.as_mut() else { return };
+        self.page = open.pages.pages[index].page.clone();
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
@@ -310,7 +341,6 @@ impl Editor {
         self.look_as(state.look);
         self.gesture = None;
         self.before_gesture = None;
-        true
     }
 
     /// Show the next page (Page Down). Returns false on the last page.

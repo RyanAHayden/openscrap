@@ -264,6 +264,27 @@ impl LoadedPage {
         loaded
     }
 
+    /// A new empty white page of another page's size and resolution.
+    pub fn blank_like(name: &str, other: &LoadedPage) -> LoadedPage {
+        let size = other.page.size;
+        LoadedPage::load(&crate::project::Page::new(name, size.width, size.height, other.dpi))
+    }
+
+    /// How many pixels the page has.
+    pub fn area(&self) -> f64 {
+        self.page.size.width * self.page.size.height * self.dpi * self.dpi
+    }
+
+    /// Give the page this name.
+    pub fn set_name(&mut self, name: &str) {
+        self.source.name = name.to_string();
+    }
+
+    /// Name no thumbnail for the page: the one it names is another page's.
+    pub fn forget_thumbnail(&mut self) {
+        self.source.thumbnail.clear();
+    }
+
     /// A copy of an object of the page, with all it holds. `folder` is the project's, to
     /// read a new picture's size from, as [`ProjectPages::save_in`] does.
     pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {

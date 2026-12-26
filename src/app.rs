@@ -20,6 +20,7 @@ pub mod new_scrapbook;
 pub mod object;
 pub mod open;
 pub mod page;
+mod page_dialogs;
 pub mod recent;
 pub mod rulers;
 pub mod save;
@@ -52,6 +53,8 @@ pub struct App {
     pub no_pictures: bool,
     /// Where a new scrapbook's themes come from.
     pub new: new_scrapbook::New,
+    /// The pictures of theme pages added, until a save copies them into the scrapbook.
+    theme_pictures: Option<page_dialogs::ThemePictures>,
 }
 
 impl App {
@@ -68,6 +71,7 @@ impl App {
             recent: recent::Recent::default(),
             no_pictures: false,
             new: new_scrapbook::New::default(),
+            theme_pictures: None,
         }
     }
 
