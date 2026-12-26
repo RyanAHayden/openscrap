@@ -13,7 +13,7 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 
 ## 1. Window layout [seen]
 
-- [ ] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order).
+- [x] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order). [openscrap F28: the eight menus, in that order; most items are greyed until built]
 - [ ] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default).
 - [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
 - [ ] Design area: grey stage around one white page; scrollbars when the page is bigger than the view.
@@ -25,6 +25,8 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1]
 
 ## 2. Menus (all [seen] unless marked; shortcut in brackets; the dialogs behind the items are in section 5)
+
+Status-bar help texts were read from the exe's string table by F28, and openscrap's table (src/app/commands.rs and the menu files) holds them. The table has no text for Adjust Color, Reset Menu and the three Toolbars items, so those are our own words; a few others are lightly reworded (grammar).
 
 ### File
 - [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8]
@@ -53,7 +55,7 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [ ] Exit (Ctrl+Q)
 
 ### Edit
-- [ ] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1).
+- [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
 - [ ] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del)
 - [ ] Select >
   - [ ] All (Ctrl+A)
@@ -123,7 +125,8 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 - [ ] Status Bar (ticked by default)
 - [ ] Ruler (unticked by default)
 - [ ] Reset Menu (Ctrl+Alt+R): restores the menu bar if it is not visible.
-- [ ] Previous Page (Page Up), Next Page (Page Down): greyed on a one-page project.
+- [x] Previous Page (Page Up), Next Page (Page Down): greyed on a one-page project. [openscrap F28: both work on the page editor; they are lit on every page of a multi-page project]
+- Previous Page and Next Page are both lit on page 1 of a project with several pages (R8's picture m.png).
 
 ### Help
 - [ ] Scrapbook MAX! Help (CHM help file), F1 [seen R8]

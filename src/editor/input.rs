@@ -4,6 +4,7 @@
 use egui::Pos2;
 
 use super::{Editor, Handle, handle_point, keeps_aspect, resized, rotated};
+use crate::app::commands::run_editor_shortcuts;
 use crate::model::{ItemId, Placement};
 
 /// A drag in progress.
@@ -16,36 +17,12 @@ pub(super) enum Gesture {
 }
 
 impl Editor {
-    /// Ctrl+Z undoes, Ctrl+Y (or Ctrl+Shift+Z) redoes, as in the original's Edit menu; Page Up
-    /// and Page Down show the previous and next page, as in its Page menu.
+    /// Run the editor's commands whose shortcuts were pressed, as the command table has them
+    /// ([`crate::app::commands`]).
     pub(super) fn handle_keys(&mut self, ctx: &egui::Context) {
         // A text field being typed in keeps its own keys (and its own undo).
-        if ctx.egui_wants_keyboard_input() {
-            return;
-        }
-        self.add_keys(ctx);
-        let (previous, next) = ctx.input_mut(|i| {
-            let previous = i.consume_key(egui::Modifiers::NONE, egui::Key::PageUp);
-            let next = i.consume_key(egui::Modifiers::NONE, egui::Key::PageDown);
-            (previous, next)
-        });
-        if previous {
-            self.previous_page();
-        }
-        if next {
-            self.next_page();
-        }
-        let (undo, redo) = ctx.input_mut(|i| {
-            let redo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Y)
-                || i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
-            let undo = i.consume_key(egui::Modifiers::COMMAND, egui::Key::Z);
-            (undo, redo)
-        });
-        if undo {
-            self.undo();
-        }
-        if redo {
-            self.redo();
+        if !ctx.text_edit_focused() {
+            run_editor_shortcuts(self, ctx);
         }
     }
 

@@ -1,0 +1,92 @@
+//! The View menu: its commands and what they do.
+
+use egui::{Key, Modifiers};
+
+use super::commands::{Command, Entry};
+use super::icons;
+use crate::editor::Editor;
+
+pub static ZOOM_IN: Command = Command::new("Zoom In", "Zoom to the next higher magnification");
+pub static ZOOM_OUT: Command = Command::new("Zoom Out", "Zoom out to the next lower magnification");
+
+pub static FIT_ALL: Command =
+    Command::new("Fit All", "Show the whole page at once").key(Modifiers::COMMAND, Key::Num0);
+pub static ZOOM_10: Command = Command::new("10%", "Set the magnification to 10%");
+pub static ZOOM_20: Command = Command::new("20%", "Set the magnification to 20%");
+pub static ZOOM_25: Command = Command::new("25%", "Set the magnification to 25%");
+pub static ZOOM_50: Command = Command::new("50%", "Set the magnification to 50%");
+pub static ZOOM_75: Command = Command::new("75%", "Set the magnification to 75%");
+pub static ZOOM_100: Command = Command::new("100%", "Set the magnification to 100%");
+pub static ZOOM_150: Command = Command::new("150%", "Set the magnification to 150%");
+pub static ZOOM_200: Command = Command::new("200%", "Set the magnification to 200%");
+pub static ZOOM_300: Command = Command::new("300%", "Set the magnification to 300%");
+pub static ZOOM_400: Command = Command::new("400%", "Set the magnification to 400%");
+
+pub static STANDARD_TOOLBAR: Command =
+    Command::new("Standard", "Show or hide the Standard toolbar");
+pub static COMMON_TOOLBAR: Command = Command::new("Common", "Show or hide the Common toolbar");
+pub static ALIGN_TOOLBAR: Command = Command::new("Align", "Show or hide the Align toolbar");
+
+pub static STATUS_BAR: Command = Command::new("Status Bar", "Show or hide the status bar");
+pub static RULER: Command = Command::new("Ruler", "Show or hide the ruler bars");
+pub static RESET_MENU: Command = Command::new("Reset Menu", "Put the menu bar back as it was")
+    .key(Modifiers::COMMAND.plus(Modifiers::ALT), Key::R);
+// Both page commands are lit on every page of a project with more than one, the first and last
+// too, as in the original.
+pub static PREVIOUS_PAGE: Command = Command::new("Previous Page", "View the previous page")
+    .key(Modifiers::NONE, Key::PageUp)
+    .icon(icons::previous_page)
+    .on_editor(previous_page, several_pages);
+pub static NEXT_PAGE: Command = Command::new("Next Page", "View the next page")
+    .key(Modifiers::NONE, Key::PageDown)
+    .icon(icons::next_page)
+    .on_editor(next_page, several_pages);
+
+/// View > Zoom Level, also the status bar's zoom list.
+pub static ZOOM_LEVEL: &[Entry] = &[
+    Entry::Command(&FIT_ALL),
+    Entry::Command(&ZOOM_10),
+    Entry::Command(&ZOOM_20),
+    Entry::Command(&ZOOM_25),
+    Entry::Command(&ZOOM_50),
+    Entry::Command(&ZOOM_75),
+    Entry::Command(&ZOOM_100),
+    Entry::Command(&ZOOM_150),
+    Entry::Command(&ZOOM_200),
+    Entry::Command(&ZOOM_300),
+    Entry::Command(&ZOOM_400),
+];
+
+/// View > Toolbars.
+pub static TOOLBARS: &[Entry] = &[
+    Entry::Command(&STANDARD_TOOLBAR),
+    Entry::Command(&COMMON_TOOLBAR),
+    Entry::Command(&ALIGN_TOOLBAR),
+];
+
+/// The View menu.
+pub static MENU: &[Entry] = &[
+    Entry::Command(&ZOOM_IN),
+    Entry::Command(&ZOOM_OUT),
+    Entry::Menu("Zoom Level", ZOOM_LEVEL),
+    Entry::Line,
+    Entry::Menu("Toolbars", TOOLBARS),
+    Entry::Command(&STATUS_BAR),
+    Entry::Command(&RULER),
+    Entry::Command(&RESET_MENU),
+    Entry::Line,
+    Entry::Command(&PREVIOUS_PAGE),
+    Entry::Command(&NEXT_PAGE),
+];
+
+fn several_pages(editor: &Editor) -> bool {
+    editor.page_count() > 1
+}
+
+fn previous_page(editor: &mut Editor) {
+    editor.previous_page();
+}
+
+fn next_page(editor: &mut Editor) {
+    editor.next_page();
+}

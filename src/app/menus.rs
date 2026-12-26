@@ -1,0 +1,175 @@
+//! The menu bar and its menus, drawn from the command table with the original's look: a white bar,
+//! light grey menus with a square grey edge, an icon column, shortcuts flush right, greyed
+//! commands, and a blue row under the pointer.
+
+use egui::containers::menu::{MenuBar, MenuButton, MenuConfig, MenuState, SubMenu};
+use egui::{
+    Align2, Color32, CornerRadius, FontId, Margin, PopupCloseBehavior, Response, Role, Sense,
+    Shadow, Stroke, StrokeKind, Style, Ui, WidgetInfo, pos2, vec2,
+};
+
+use super::App;
+use super::commands::{Command, Entry, MENUS};
+use super::icons::{self, Icon};
+
+/// A menu's face.
+const FACE: Color32 = Color32::from_gray(245);
+/// A menu's edge, the lines in it and the line under the menu bar.
+const EDGE: Color32 = Color32::from_gray(174);
+/// The row under the pointer.
+const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
+/// The box round the open menu's title.
+const OPEN_TITLE: Color32 = Color32::from_rgb(41, 121, 255);
+/// The text of a command that can be done, and of one that cannot.
+const TEXT: Color32 = Color32::BLACK;
+const GREYED: Color32 = Color32::from_gray(120);
+/// A row's height, and a line's.
+const ROW: f32 = 20.0;
+const LINE: f32 = 8.0;
+/// Where the names start, left of which are the icons.
+const NAME_AT: f32 = 26.0;
+/// The least space between the names and the shortcuts, and right of the shortcuts.
+const GAP: f32 = 14.0;
+const AFTER: f32 = 20.0;
+const FONT: FontId = FontId::proportional(12.0);
+
+/// Show the menu bar. Returns the command picked from it, if any.
+pub(super) fn bar(app: &App, ui: &mut Ui) -> Option<&'static Command> {
+    let mut picked = None;
+    let config = MenuConfig::new()
+        // A click on a greyed row leaves the menu open; picking a command closes it.
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .style(menu_look as fn(&mut Style))
+        .submenu_gap(0.0);
+    let bar = MenuBar::new().config(config).style(bar_look as fn(&mut Style)).ui(ui, |ui| {
+        ui.add_space(6.0);
+        for menu in &MENUS {
+            let title = egui::RichText::new(menu.name).font(FONT).color(TEXT);
+            let (title, open) =
+                MenuButton::new(title).ui(ui, |ui| rows(menu.entries, app, ui, &mut picked));
+            if open.is_some() {
+                let edge = Stroke::new(1.0, OPEN_TITLE);
+                ui.painter().rect_stroke(title.rect, CornerRadius::ZERO, edge, StrokeKind::Inside);
+            }
+        }
+    });
+    let under = bar.response.rect;
+    ui.painter().hline(under.x_range(), under.bottom() - 0.5, Stroke::new(1.0, EDGE));
+    picked
+}
+
+/// The menu bar's titles: plain text, light grey under the pointer.
+fn bar_look(style: &mut Style) {
+    style.spacing.button_padding = vec2(8.0, 3.0);
+    style.spacing.item_spacing.x = 0.0;
+    let widgets = &mut style.visuals.widgets;
+    for look in
+        [&mut widgets.inactive, &mut widgets.hovered, &mut widgets.active, &mut widgets.open]
+    {
+        look.weak_bg_fill = FACE;
+        look.bg_stroke = Stroke::NONE;
+        look.corner_radius = CornerRadius::ZERO;
+        look.expansion = 0.0;
+    }
+    widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+}
+
+/// A menu's own look.
+fn menu_look(style: &mut Style) {
+    style.spacing.menu_margin = Margin::same(2);
+    style.spacing.item_spacing = vec2(0.0, 0.0);
+    style.visuals.menu_corner_radius = CornerRadius::ZERO;
+    style.visuals.popup_shadow = Shadow::NONE;
+    style.visuals.window_fill = FACE;
+    style.visuals.window_stroke = Stroke::new(1.0, EDGE);
+}
+
+/// A menu's rows, submenus opening beside theirs.
+fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>) {
+    ui.set_width(width(entries, ui));
+    for entry in entries {
+        match entry {
+            Entry::Line => {
+                let (rect, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
+                let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
+                ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+            }
+            Entry::Command(command) => {
+                let enabled = command.enabled(app);
+                let shortcut = command.shortcut_text();
+                if row(ui, command.name, &shortcut, command.icon, enabled, false).clicked() {
+                    *picked = Some(command);
+                    ui.close();
+                }
+            }
+            Entry::Menu(name, entries) => {
+                let response = row(ui, name, "", None, true, true);
+                SubMenu::new().show(ui, &response, |ui| rows(entries, app, ui, picked));
+            }
+        }
+    }
+}
+
+/// How wide a menu is: its longest name beside its longest shortcut.
+fn width(entries: &[Entry], ui: &Ui) -> f32 {
+    let measure =
+        |text: String| ui.painter().layout_no_wrap(text, FONT, Color32::PLACEHOLDER).size().x;
+    let (mut name, mut shortcut) = (0.0_f32, 0.0_f32);
+    for entry in entries {
+        match entry {
+            Entry::Line => {}
+            Entry::Command(command) => {
+                name = name.max(measure(command.name.to_string()));
+                shortcut = shortcut.max(measure(command.shortcut_text()));
+            }
+            Entry::Menu(title, _) => name = name.max(measure(title.to_string())),
+        }
+    }
+    (NAME_AT + name + GAP + shortcut + AFTER).ceil()
+}
+
+/// One row: icon, name, and its shortcut or the arrow of a menu that opens beside it.
+fn row(
+    ui: &mut Ui,
+    name: &str,
+    shortcut: &str,
+    icon: Option<Icon>,
+    enabled: bool,
+    opens: bool,
+) -> Response {
+    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::MenuItem, enabled, name));
+    if !shortcut.is_empty() {
+        ui.ctx().accesskit_node_builder(response.id, |node| node.set_keyboard_shortcut(shortcut));
+    }
+
+    let shown = opens
+        && MenuState::from_ui(ui, |state, _| {
+            state.open_item == Some(SubMenu::id_from_widget_id(response.id))
+        });
+    let painter = ui.painter();
+    if shown || (enabled && (response.hovered() || response.has_focus())) {
+        painter.rect_filled(rect, CornerRadius::ZERO, PICKED);
+    }
+    let text = if enabled { TEXT } else { GREYED };
+    let middle = rect.center().y;
+    if let Some(icon) = icon {
+        let at = egui::Rect::from_min_size(
+            pos2(rect.left() + 2.0, middle - icons::SIZE / 2.0),
+            vec2(icons::SIZE, icons::SIZE),
+        );
+        icons::draw(painter, at, icon, enabled);
+    }
+    painter.text(pos2(rect.left() + NAME_AT, middle), Align2::LEFT_CENTER, name, FONT, text);
+    if opens {
+        let tip = pos2(rect.right() - 5.0, middle);
+        let arrow = vec![tip, tip + vec2(-4.0, -4.0), tip + vec2(-4.0, 4.0)];
+        painter.add(egui::Shape::convex_polygon(arrow, text, Stroke::NONE));
+    } else {
+        let end = pos2(rect.right() - AFTER, middle);
+        painter.text(end, Align2::RIGHT_CENTER, shortcut, FONT, text);
+    }
+    response
+}

@@ -128,14 +128,6 @@ fn find_install_lists_the_places_it_looked_when_none_is_found() {
 }
 
 #[test]
-fn no_arguments_still_prints_the_version() {
-    let tmp = TempDir::new("version");
-    let out = run(&[], &[], &tmp.0);
-    assert!(out.status.success());
-    assert!(text(&out.stdout).starts_with("openscrap "), "{}", text(&out.stdout));
-}
-
-#[test]
 fn unknown_option_prints_usage_and_fails() {
     let tmp = TempDir::new("unknown");
     let out = run(&["--nope"], &[], &tmp.0);

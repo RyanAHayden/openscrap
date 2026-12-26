@@ -31,6 +31,17 @@ cargo build
 cargo test --workspace
 ```
 
+## Open the app
+
+```
+cargo run                          # the app window, on one empty 8 x 8 inch page
+cargo run -- --editor FILE.sbm     # the same window, on a project file's first page
+cargo run -- --editor              # the same window, on the sample page
+cargo run -- --version             # print the version
+```
+
+The window has the original's eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
+
 ## Status
 
 Early. So far:
@@ -38,7 +49,12 @@ Early. So far:
 - Finding the original's install and listing its content folders.
 - Scanning the content galleries.
 - Reading project files (`.sbm`) and template pages.
+- The app window opens with all eight menus.
+- Undo, Redo, Caption, Ribbon Text, Previous Page and Next Page work.
+- Other menu items are greyed until they are built.
+- The page editor can select, move, resize and turn items.
+- Saving is not there yet.
 
-The editor itself is not built yet. Findings about the original's file formats and behaviour are in `research/`.
+Findings about the original's file formats and behaviour are in `research/`.
 Features beyond the original are called extras: all off by default, and turned on in the settings file
 (`extras = a, b`) or with `OPENSCRAP_FEATURES=a,b`.

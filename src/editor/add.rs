@@ -7,6 +7,7 @@
 //! with its default font (see `research/project-writer.md`, "New captions and ribbon text").
 
 use super::Editor;
+use crate::app::object;
 use crate::model::{ItemId, ItemKind, Placement, TextItem};
 use crate::text_metrics;
 
@@ -98,31 +99,12 @@ impl Editor {
     /// original's tooltips.
     pub(super) fn add_toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let caption = ui.button("Caption").on_hover_text("Add a Caption to the page (Ctrl+4)");
-            if caption.clicked() {
-                self.add_caption();
-            }
-            let ribbon =
-                ui.button("Ribbon Text").on_hover_text("Add Ribbon Text to the page (Ctrl+5)");
-            if ribbon.clicked() {
-                self.add_ribbon_text();
+            for command in [&object::CAPTION, &object::RIBBON_TEXT] {
+                let tip = format!("{} ({})", command.help, command.shortcut_text());
+                if ui.button(command.name).on_hover_text(tip).clicked() {
+                    command.run_on_editor(self);
+                }
             }
         });
-    }
-
-    /// Ctrl+4 adds a caption and Ctrl+5 ribbon text, as in the original's Object menu.
-    pub(super) fn add_keys(&mut self, ctx: &egui::Context) {
-        let (caption, ribbon) = ctx.input_mut(|i| {
-            (
-                i.consume_key(egui::Modifiers::COMMAND, egui::Key::Num4),
-                i.consume_key(egui::Modifiers::COMMAND, egui::Key::Num5),
-            )
-        });
-        if caption {
-            self.add_caption();
-        }
-        if ribbon {
-            self.add_ribbon_text();
-        }
     }
 }

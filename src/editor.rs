@@ -8,7 +8,7 @@
 //! Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up to
 //! [`UNDO_LEVELS`] of them. [`Editor::open`] shows a project file's pages, one page tab each.
 //!
-//! With a GPU ([`Editor::attach_gpu`], done by [`run`]) the page, its papers, photos and
+//! With a GPU ([`Editor::attach_gpu`], done by [`crate::app::run`]) the page, its papers, photos and
 //! embellishments are drawn by the page renderer ([`crate::page_render`], vello) into a texture
 //! egui shows, text too, each in its layer order; outlines and handles are drawn by egui on top.
 //! Without one (tests with no renderer), papers are plain colours, pictures warm stand-ins with
@@ -575,35 +575,4 @@ fn paper_colour(p: &Paper) -> Color32 {
         // A paper's image is not loaded yet: a neutral paper tone stands in.
         Paper::Image(_) => Color32::from_rgb(236, 228, 210),
     }
-}
-
-/// Open the editor in a window on this page. Returns when the window closes.
-pub fn run(editor: Editor) -> Result<(), String> {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(format!("{} editor", crate::NAME))
-            .with_inner_size([600.0, 560.0]),
-        ..Default::default()
-    };
-    let mut editor = editor;
-    // Papers and embellishments named from the user's install are found there.
-    if let Ok(install) = crate::install::find_user_install(None) {
-        editor.images.add_root(install.root);
-    }
-    let mut tried_gpu = false;
-    eframe::run_ui_native(&format!("{} editor", crate::NAME), options, move |ui, frame| {
-        if !tried_gpu {
-            tried_gpu = true;
-            match frame.wgpu_render_state() {
-                Some(rs) => {
-                    if let Err(e) = editor.attach_gpu(rs) {
-                        eprintln!("the page renderer cannot start, pictures are not shown: {e}");
-                    }
-                }
-                None => eprintln!("no GPU renderer: pictures are not shown"),
-            }
-        }
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| editor.ui(ui));
-    })
-    .map_err(|e| e.to_string())
 }
