@@ -84,7 +84,7 @@ impl Editor {
     }
 
     /// Put an item on top of the page, select it and remember the page before, for Undo.
-    fn add_item(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
+    pub(super) fn add_item(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
         let before = self.page.clone();
         let id = self.page.add(kind, placement);
         self.selected = Some(id);

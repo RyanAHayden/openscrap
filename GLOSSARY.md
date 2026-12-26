@@ -293,3 +293,17 @@ _Said_: top and bottom lines
 _On screen_: no words: the lines a bendable caption's letters stand between
 _In code_: TextItem::lines, CaptionLines, page_render::bend
 _Avoid_: envelope, warp path
+
+**Picture picker**:
+The plain Windows-style window that asks for the picture a new Photo, Embellishment or Paper Scrap is made from: a category list and a file grid, with Browse... to the file picker.
+_Said_: select window
+_On screen_: Select Photo / Select Embellishment / Select Paper Scrap
+_In code_: picture_picker::Picker
+_Avoid_: select dialog, file dialog, picture window
+
+**Drag and Drop Assistant**:
+The window that asks what to make from a picture file dropped on the page: Photo, Embellishment, Paper Scrap, Background or Background (tile).
+_Said_: which object question
+_On screen_: Drag and Drop Assistant
+_In code_: drop::Dropped, drop::AddAs
+_Avoid_: drop dialog, drop prompt, which object window

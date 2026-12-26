@@ -10,6 +10,7 @@ use crate::model::{Page, Size};
 pub mod align;
 mod artwork;
 pub mod commands;
+pub mod drop;
 pub mod edit;
 pub mod effects;
 pub mod file;
@@ -21,6 +22,9 @@ pub mod object;
 pub mod open;
 pub mod page;
 mod page_dialogs;
+mod picture_loader;
+pub mod picture_picker;
+mod plain_window;
 pub mod recent;
 pub mod rulers;
 pub mod save;
@@ -55,6 +59,10 @@ pub struct App {
     pub new: new_scrapbook::New,
     /// The pictures of theme pages added, until a save copies them into the scrapbook.
     theme_pictures: Option<page_dialogs::ThemePictures>,
+    /// Where pictures to add are looked for.
+    pub pictures: picture_picker::Pictures,
+    /// The picture files dropped on the window.
+    pub drops: drop::Drops,
 }
 
 impl App {
@@ -72,6 +80,8 @@ impl App {
             no_pictures: false,
             new: new_scrapbook::New::default(),
             theme_pictures: None,
+            pictures: picture_picker::Pictures::default(),
+            drops: drop::Drops::default(),
         }
     }
 
@@ -88,6 +98,7 @@ impl App {
         self.help.find_users_guide(&install.root);
         self.editor.images.add_root(install.root.clone());
         self.new.use_install(install);
+        self.pictures.use_install(install);
     }
 
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
@@ -103,6 +114,7 @@ impl App {
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
         help::hold_keys(self, ui.ctx());
         save::watch_close(self, ui.ctx());
+        drop::take(self, ui.ctx());
         let held = save::hold_keys(self, ui.ctx());
         crate::editor::keep_tab(ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
@@ -129,6 +141,10 @@ impl App {
                 rulers::draw(&self.editor, ui);
             }
         });
+        if let Some(frame) = self.editor.take_clicked_frame() {
+            picture_picker::fill(self, frame);
+            ui.ctx().request_repaint();
+        }
         if let Some(command) = foot.and_then(|bar| status_bar::show(self, ui, bar)) {
             command.run(self);
             ui.ctx().request_repaint();
@@ -169,6 +185,7 @@ pub fn run(mut app: App) -> Result<(), String> {
                 None => eprintln!("no GPU renderer: pictures are not shown"),
             }
             app.no_pictures = !app.editor.on_gpu();
+            app.drops.listen(frame, ui.ctx());
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
     })

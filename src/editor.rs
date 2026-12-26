@@ -117,6 +117,7 @@ mod geometry;
 mod groups;
 mod input;
 mod pages;
+mod pictures;
 mod render;
 mod scroll;
 mod selection;
@@ -139,6 +140,7 @@ use input::Gesture;
 pub(crate) use input::keep_tab;
 pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
+pub use pictures::{fitting_crop, new_picture_size};
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
@@ -208,6 +210,8 @@ pub struct Editor {
     clipboard: Option<Clipboard>,
     /// Whether that was since the last frame: the system's clipboard is not told yet.
     just_copied: bool,
+    /// The empty photo frame that was double-clicked, until the app asks for it.
+    clicked_frame: Option<ItemId>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
@@ -247,6 +251,7 @@ impl Editor {
             redo: Vec::new(),
             clipboard: None,
             just_copied: false,
+            clicked_frame: None,
             origin: Pos2::ZERO,
             project: None,
             images: Images::new(),
@@ -496,6 +501,11 @@ impl Editor {
         (d.x as f64, d.y as f64)
     }
 
+    /// Whether this screen point is on the page or the grey stage round it, as drawn last frame.
+    pub(crate) fn on_stage(&self, screen: Pos2) -> bool {
+        self.stage.contains(screen)
+    }
+
     /// The screen point (as drawn last frame) of a page point in inches.
     pub fn to_screen(&self, page: (f64, f64)) -> Pos2 {
         self.origin + vec2(page.0 as f32, page.1 as f32) * self.points_per_inch
@@ -523,6 +533,7 @@ impl Editor {
         let page_rect = Rect::from_min_size(self.origin, page_size);
 
         self.handle_pointer(&response);
+        self.note_double_click(&response);
         let pointer = response
             .hover_pos()
             .or(response.interact_pointer_pos())
