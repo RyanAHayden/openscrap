@@ -88,11 +88,14 @@ fn line_path(text: &TextItem, letters: &Letters, line: std::ops::Range<usize>) -
         x += letters.step(i, i + 1 == line.end);
     }
     let from = if text.kind == TextKind::Caption { 0.0 } else { start };
+    // PostScript fonts' outlines run the other way round than TrueType's: a bar must run as its
+    // letters do, or it cuts holes where it crosses them.
+    let turned = path.area() < 0.0;
     let mut rule = |on: bool, rule: Rule| {
         if on && rule.thickness > 0.0 {
             let bar = Rect::new(from, -rule.above, x, -rule.above + rule.thickness);
-            // Turned the way the letters' outlines are, to fill with them.
-            path.extend(bar.path_elements(0.1));
+            let bar = bar.to_path(0.1);
+            path.extend(if turned { bar.reverse_subpaths() } else { bar });
         }
     };
     rule(text.style.underline, letters.underline);
@@ -175,7 +178,10 @@ fn journal_line(
             break;
         }
         if space(i) {
-            word_end = Some(i);
+            // Spaces the line starts with end no word: a break there would get nowhere.
+            if (from..i).any(|j| !space(j)) {
+                word_end = Some(i);
+            }
         } else if letters.width(from..i + 1, false) > width {
             end = word_end.unwrap_or(i);
             next = end;

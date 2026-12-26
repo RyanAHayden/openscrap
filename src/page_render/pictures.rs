@@ -12,7 +12,7 @@ use vello::peniko::{
 };
 
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
-use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook};
+use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook, TextFill};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
 /// blue-grey selected outline.
@@ -205,6 +205,10 @@ fn named_sources(page: &Page) -> Vec<String> {
                 out.push(source.clone())
             }
             ItemKind::Paper { paper: Paper::Image(s) } => out.push(s.clone()),
+            // The picture its letters are filled with.
+            ItemKind::Text(text) if text.style.fill == TextFill::Image => {
+                out.extend(Some(text.style.fill_image.clone()).filter(|s| !s.is_empty()));
+            }
             ItemKind::Paper { paper: Paper::Solid(_) } | ItemKind::Text(_) => {}
         }
     }

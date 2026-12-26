@@ -11,7 +11,7 @@ The task gave text the rest of its look. The page now draws a text's fill, outli
 - `src/page_render/shadow.rs`: text shadows, taken from the letters and their outline, in ColorOne's alpha.
 - `src/page_render/ink.rs`: 67 lines removed.
 - `src/page_render.rs`: calls the new drawing code.
-- `tests/page_render_text_look.rs` (new): 11 tests.
+- `tests/page_render_text_look.rs` (new): 14 tests.
 - `tests/editor_align.rs`: a same-width allowance for ribbon's fixed distance.
 
 ## How the original was run
@@ -45,8 +45,10 @@ Share of pixels more than 16 of 255 off:
 - The overlap hulls were first made from flattened curves. They are now made from the outline's raw points, control points included.
 - A caption's outline was first taken as Thickness x 100. It is Thickness x the font's Height in px.
 - An export did not overwrite the old file, so one comparison ran on the old picture. It was exported again.
+- The review found three faults, now fixed and tested: a word too long for its line vanished when a space came before it; a line through a PostScript font's letters cut holes in them; Save As did not copy a text's fill picture.
 
 ## Not verified
+- How the original draws those first two cases: ours are the sensible reading, not measured.
 - Real Windows. All runs were under Wine 11.
 - Which kerning other fonts get through the ANSI call.
 - The image fill's tilt on a turned ribbon was read from the code, not exported.

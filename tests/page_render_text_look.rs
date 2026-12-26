@@ -10,7 +10,7 @@ use openscrap::model::{
     ItemId, ItemKind, OverlapMode, Page, Placement, Rgba, Shadow, ShadowStyle, Size, TextAlign,
     TextFill, TextItem, TextKind, TextOutline, TextStyle,
 };
-use openscrap::page_render::{Gpu, Images, render_page, smooth_ribbon_path, text_ink};
+use openscrap::page_render::{Gpu, Images, render_page, smooth_ribbon_path, sources, text_ink};
 use openscrap::project::{Document, ObjectBody};
 use openscrap::project_model::{LoadedPage, ProjectPages};
 
@@ -267,6 +267,50 @@ fn overlap_modes_move_a_ribbons_letters_apart() {
     assert!(modes[0] >= free, "{free} {modes:?}");
     assert!(modes.windows(2).all(|m| m[1] >= m[0] - 0.5), "{modes:?}");
     assert!(modes[3] > free + 5.0, "{free} {modes:?}");
+}
+
+#[test]
+fn a_word_too_long_for_its_line_is_split_after_a_space_too() {
+    let of = |words: &str| ink(text(TextKind::Journal, words, 24.0, TextStyle::default()));
+    let (plain, spaced) = (of(&"long".repeat(9)), of(&format!(" {}", "long".repeat(9))));
+    assert!(plain[3] - plain[1] > 45.0 && spaced[3] - spaced[1] > 45.0, "{plain:?} {spaced:?}");
+}
+
+/// A PostScript font's outlines run the other way round: a line through its letters must still
+/// fill with them. Drawn in a font of the user's install (skipped where there is none).
+#[test]
+fn a_line_through_a_postscript_fonts_letters_cuts_no_holes() {
+    let install = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("context/wine-full/drive_c/windows/Fonts/Miama.otf");
+    if !install.is_file() {
+        return eprintln!("skipped: no install of the original here");
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("text-look-otf");
+    std::fs::create_dir_all(root.join("Fonts")).unwrap();
+    std::fs::copy(&install, root.join("Fonts/Miama.otf")).unwrap();
+    let mut images = images();
+    images.add_root(root);
+    let mut dark = |strikethrough| {
+        let style = TextStyle { strikethrough, ..TextStyle::default() };
+        let item = TextItem { font: "Miama".into(), ..text(TextKind::Caption, "HHH", 36.0, style) };
+        let out = render_page(&mut gpu, &page(item).0, &mut images, PPI).unwrap();
+        out.pixels().map(|p| p.0[1] < 128).collect::<Vec<bool>>()
+    };
+    let (plain, through) = (dark(false), dark(true));
+    assert!(through.iter().filter(|d| **d).count() > plain.iter().filter(|d| **d).count());
+    let holes = plain.iter().zip(&through).filter(|(p, t)| **p && !**t).count();
+    assert!(holes < 20, "{holes} pixels of the letters are gone");
+}
+
+#[test]
+fn a_fill_picture_is_one_of_the_pages_pictures() {
+    let style =
+        TextStyle { fill: TextFill::Image, fill_image: "a.png".into(), ..TextStyle::default() };
+    let (page, _) = page(text(TextKind::Journal, "x", 20.0, style.clone()));
+    assert_eq!(sources(&page), ["a.png"]);
+    let plain = TextStyle { fill: TextFill::Solid, ..style };
+    assert!(sources(&self::page(text(TextKind::Journal, "x", 20.0, plain)).0).is_empty());
 }
 
 /// A look with nothing left at what a new text has.
