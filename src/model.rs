@@ -140,6 +140,7 @@ pub struct TextItem {
     /// Whether a caption is bendable: its top and bottom lines can be bent. Other kinds of text
     /// leave it off.
     pub bendable: bool,
+    pub style: TextStyle,
 }
 
 impl TextItem {
@@ -153,13 +154,15 @@ impl TextItem {
             kind: TextKind::Journal,
             curve: Vec::new(),
             bendable: false,
+            style: TextStyle::default(),
         }
     }
 
     /// A caption with these words, in the default font at the size the
-    /// original gives every caption (36 pt: its caption dialog has no size).
+    /// original gives every caption (36 pt: its caption dialog has no size), bold.
     pub fn caption(text: impl Into<String>) -> Self {
-        Self { kind: TextKind::Caption, ..Self::new(text, "", 36.0) }
+        let style = TextStyle { bold: true, ..TextStyle::default() };
+        Self { kind: TextKind::Caption, style, ..Self::new(text, "", 36.0) }
     }
 
     /// Ribbon text with these words, in the default font at the original's
@@ -167,6 +170,121 @@ impl TextItem {
     pub fn ribbon(text: impl Into<String>) -> Self {
         Self { kind: TextKind::Ribbon, ..Self::new(text, "", 24.0) }
     }
+}
+
+/// How a text box's letters are drawn and set, beside their font, size and first colour. Each kind
+/// of text uses what its dialog has: only journal text aligns and spaces its lines, only ribbon
+/// text has a smoothness, connected ends and overlap modes. A text's shadow is in its item's
+/// look, as a picture's is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextStyle {
+    pub fill: TextFill,
+    /// The colour a [`TextFill::Blend`] ends in.
+    pub colour_two: Rgba,
+    /// The picture of a [`TextFill::Image`], named as a picture's source is. Empty, or not
+    /// found: the plain colour.
+    pub fill_image: String,
+    /// How that picture is scaled, turned and moved before it is repeated, in its own pixels (each
+    /// a 200th of an inch): x' = a x + c y + e, y' = b x + d y + f.
+    pub fill_place: [f64; 6],
+    pub outline: TextOutline,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strikethrough: bool,
+    pub align: TextAlign,
+    /// Room between letters: 1 is the font's own, 2 adds a space's width after each letter.
+    pub character_spacing: f64,
+    /// Journal text: from one line to the next, times the height of the text's letters.
+    pub line_spacing: f64,
+    /// Ribbon text: how round its curve goes through its points, 0 for straight lines.
+    pub smoothness: f64,
+    /// Ribbon text: its curve goes on from its last point to its first (connected ends).
+    pub closed: bool,
+    /// Ribbon text: letters move on along the curve until they do not overlap.
+    pub prevent_overlapping: bool,
+    /// Which letters are kept from overlapping, when any are.
+    pub overlap_mode: OverlapMode,
+    /// Ribbon text: how far below its curve the letters stand, in inches (above it when negative).
+    pub below_curve: f64,
+}
+
+impl Default for TextStyle {
+    /// What the original gives a new text: its plain first colour, no outline, plain letters.
+    fn default() -> Self {
+        TextStyle {
+            fill: TextFill::Solid,
+            colour_two: Rgba { r: 0, g: 0, b: 255, a: 255 },
+            fill_image: String::new(),
+            fill_place: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            outline: TextOutline::default(),
+            bold: false,
+            italic: false,
+            underline: false,
+            strikethrough: false,
+            align: TextAlign::Left,
+            character_spacing: 1.0,
+            line_spacing: 1.2,
+            smoothness: 1.0,
+            closed: false,
+            prevent_overlapping: false,
+            overlap_mode: OverlapMode::AdjacentCharacters,
+            below_curve: -0.015,
+        }
+    }
+}
+
+/// What a text's letters are filled with. The alpha of the text's colour is 1 less the dialog's
+/// Transparency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextFill {
+    /// The text's colour.
+    #[default]
+    Solid,
+    /// From the text's colour at the top of the letters to its second colour at their bottom.
+    Blend,
+    /// A picture or pattern, repeated at its own size, as see-through as the text's colour.
+    Image,
+}
+
+/// The line round a text's letters: outside them, never under a see-through fill.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TextOutline {
+    pub visible: bool,
+    pub colour: Rgba,
+    /// The dialog's Thickness, in inches; half of it shows outside the letters.
+    pub thickness: f64,
+}
+
+impl Default for TextOutline {
+    /// The original's: none, and 5 pixels of pink at 200 pixels per inch once shown.
+    fn default() -> Self {
+        let colour = Rgba { r: 255, g: 153, b: 204, a: 255 };
+        TextOutline { visible: false, colour, thickness: 0.025 }
+    }
+}
+
+/// Where journal text's lines sit across its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Centre,
+    Right,
+}
+
+/// Which of a ribbon text's letters are kept from overlapping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OverlapMode {
+    /// Each letter and the one before it.
+    #[default]
+    AdjacentCharacters,
+    /// Each letter and those before it in its word.
+    WithinWords,
+    /// Each letter and those before it in its word and the word before.
+    AdjacentWords,
+    /// Each letter and all those before it.
+    WholeText,
 }
 
 /// An item's id: unique on its page, never reused once removed.
@@ -179,8 +297,8 @@ pub struct Item {
     pub id: ItemId,
     pub kind: ItemKind,
     pub placement: Placement,
-    /// How its picture is shown in its frame (photos, papers and embellishments; plain for the
-    /// rest).
+    /// How its picture is shown in its frame (photos, papers and embellishments). A text box has
+    /// only its shadow here; how its letters look is in its [`TextStyle`].
     pub look: PictureLook,
 }
 

@@ -150,8 +150,7 @@ impl Fonts {
     /// Wine's own Tahoma, which Wine keeps out of the system's fonts.
     fn load_fallback(&mut self, weight: f32) -> Option<Loaded> {
         self.load(&FALLBACK_FAMILIES, weight).or_else(|| {
-            let [regular, bold] = &*WINE_TAHOMA;
-            let blob = if weight > 550.0 { bold } else { regular }.clone()?;
+            let blob = wine_tahoma(weight > 550.0)?;
             Some(Loaded { blob, index: 0, fake_bold: false })
         })
     }
@@ -179,6 +178,13 @@ static WINE_TAHOMA: LazyLock<[Option<Blob<u8>>; 2]> = LazyLock::new(|| {
     ["tahoma.ttf", "tahomabd.ttf"]
         .map(|file| std::fs::read(folder.as_ref()?.join(file)).ok().map(Blob::from))
 });
+
+/// Wine's own Tahoma, which it keeps out of the system's fonts: where it finds a letter that a
+/// text's own font lacks.
+pub(crate) fn wine_tahoma(bold: bool) -> Option<Blob<u8>> {
+    let [regular, heavy] = &*WINE_TAHOMA;
+    if bold { heavy } else { regular }.clone()
+}
 
 /// The fonts folder of the first Wine on this `PATH` that has one: `share/wine/fonts` beside the
 /// `bin` folder the `wine` command is really in (it is often a link).

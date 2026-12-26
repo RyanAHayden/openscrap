@@ -255,11 +255,15 @@ fn same_width_scales_text_about_the_middle_of_its_letters() {
         let before = ink(&app, words);
         align::SAME_WIDTH.run(&mut app);
         let now = ink(&app, words);
-        assert!((now[2] - now[0] - 600.0).abs() < 1.0, "{kind:?}: {now:?}");
+        // Ribbon text keeps its 3 pixels between curve and letters, whatever their size, as the
+        // original does (its file's `DistBelowPath` stays): they are that much less than grown.
+        let grown = 600.0 / (before[2] - before[0]);
+        let near = if kind == TextKind::Ribbon { 3.0 * (grown - 1.0) } else { 1.0 };
+        assert!((now[2] - now[0] - 600.0).abs() < near, "{kind:?}: {now:?}");
         let middle = |i: [f64; 4]| (i[0] + i[2], i[1] + i[3]);
         let (was, is) = (middle(before), middle(now));
-        assert!((was.0 - is.0).abs() < 2.0 && (was.1 - is.1).abs() < 2.0, "{kind:?}: {is:?}");
-        let grown = 600.0 / (before[2] - before[0]);
+        let off = (was.0 - is.0).abs().max((was.1 - is.1).abs());
+        assert!(off < 2.0 * near, "{kind:?}: {was:?} {is:?}");
         // A caption's letters fill its box whatever their size.
         let expected = if kind == TextKind::Caption { 20.0 } else { 20.0 * grown };
         assert!((point_size(&app, words) - expected).abs() < 0.05, "{kind:?}");

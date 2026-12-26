@@ -520,6 +520,10 @@ pub struct Font {
     pub height: f64,
     pub width: f64,
     pub weight: i32,
+    /// Each written only when on.
+    pub italic: bool,
+    pub underline: bool,
+    pub strikeout: bool,
     /// Written by captions, not by journal or ribbon text.
     pub charset: Option<i32>,
 }
@@ -1180,11 +1184,15 @@ fn read_outline(n: Node<'_, '_>) -> Result<Outline, ProjectError> {
 }
 
 fn read_font(n: Node<'_, '_>) -> Result<Font, ProjectError> {
+    let flag = |name| n.attribute(name).map_or(Ok(false), |_| boolean(n, name));
     Ok(Font {
         typeface: string(n, "Typeface")?,
         height: num(n, "Height")?,
         width: num(n, "Width")?,
         weight: int(n, "Weight")?,
+        italic: flag("Italic")?,
+        underline: flag("Underline")?,
+        strikeout: flag("Strikeout")?,
         charset: n.attribute("CharSet").map(|_| int(n, "CharSet")).transpose()?,
     })
 }
@@ -1691,6 +1699,12 @@ fn write_font(w: &mut Writer, f: &Font) {
         ("Width", number(f.width)),
         ("Weight", f.weight.to_string()),
     ];
+    for (name, on) in [("Italic", f.italic), ("Underline", f.underline), ("Strikeout", f.strikeout)]
+    {
+        if on {
+            attrs.push((name, b(true)));
+        }
+    }
     if let Some(c) = f.charset {
         attrs.push(("CharSet", c.to_string()));
     }

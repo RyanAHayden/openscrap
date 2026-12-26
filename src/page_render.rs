@@ -38,6 +38,7 @@ use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
 
 mod fonts;
 mod frames;
+mod glyphs;
 mod gpu;
 mod ink;
 mod pictures;
@@ -50,14 +51,13 @@ pub use frames::*;
 pub use gpu::*;
 pub use ink::text_ink;
 pub use pictures::*;
-pub use ribbon::*;
+pub use ribbon::{ribbon_path, smooth_ribbon_path};
 pub use shadow::shadow_offset;
-pub use text::*;
 
 use frames::draw_prompt;
 use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
-use shadow::draw_shadow;
-use text::draw_text;
+use shadow::{draw_shadow, draw_text_shadow};
+use text::{draw_text, text_units};
 
 /// Points per inch: text sizes are in points.
 const POINTS_PER_INCH: f64 = 72.0;
@@ -144,7 +144,11 @@ pub fn scene_with(
                 let look = embellishment_look(&item.look);
                 draw_with_look(&mut s, t, w, h, &look, images, &content);
             }
-            ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
+            ItemKind::Text(text) => {
+                let units = text_units(text, w, h, text_layouts);
+                draw_text_shadow(&mut s, p, pixels_per_inch, &item.look.shadow, text, &units);
+                draw_text(&mut s, t, p, text, &units, images);
+            }
         }
     }
     s
