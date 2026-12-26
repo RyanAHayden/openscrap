@@ -11,7 +11,12 @@
 use std::fmt;
 use std::fs::File;
 use std::io::{Read, Seek};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::project::{
+    Document, Eraser, MasterPipelineSettings, Object, ObjectBody, PRODUCT_VERSION, ProjectError,
+    PublishLocations, Transforms,
+};
 
 /// The entry that holds the template's pages, as project XML.
 pub const PAGES_ENTRY: &str = "_sbm_template.sbm";
@@ -39,6 +44,10 @@ pub enum TemplateError {
         entry: String,
         message: String,
     },
+    /// The pages are XML, but no pages of a scrapbook.
+    Pages(ProjectError),
+    /// A resource's name leads out of the folder it is to be put in.
+    BadName(String),
 }
 
 impl fmt::Display for TemplateError {
@@ -49,6 +58,10 @@ impl fmt::Display for TemplateError {
             TemplateError::Missing(name) => write!(f, "the template has no {name}"),
             TemplateError::Xml { entry, message } => {
                 write!(f, "the template's {entry} is not readable XML: {message}")
+            }
+            TemplateError::Pages(e) => write!(f, "the template's pages cannot be read: {e}"),
+            TemplateError::BadName(name) => {
+                write!(f, "the template holds a file with a name that is not safe: {name}")
             }
         }
     }
@@ -89,6 +102,48 @@ pub struct AuthorInfo {
     pub designer: String,
     pub email: String,
     pub website: String,
+}
+
+/// A template in the install's Templates folder, as the New window lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Theme {
+    /// Its file's name, without `.sm2t`.
+    pub name: String,
+    pub file: PathBuf,
+}
+
+/// The name of the theme with one empty page.
+pub const BLANK: &str = "Blank Scrapbook";
+
+/// The templates in this folder: Blank Scrapbook first, the others by name.
+pub fn themes(folder: &Path) -> Vec<Theme> {
+    let mut found: Vec<Theme> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|end| end.eq_ignore_ascii_case("sm2t")))
+        .filter(|path| path.is_file())
+        .map(|file| {
+            let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            Theme { name, file }
+        })
+        .collect();
+    found.sort_by_cached_key(|one| {
+        (!one.name.eq_ignore_ascii_case(BLANK), one.name.to_lowercase(), one.file.clone())
+    });
+    found
+}
+
+/// A path as a project file names it: one on a Wine prefix's drive as Windows knows it
+/// (`C:\Program Files\...`), any other as it is.
+pub fn windows_path(path: &Path) -> String {
+    let mut parts = path.components().map(|part| part.as_os_str().to_string_lossy());
+    if parts.by_ref().any(|part| part.eq_ignore_ascii_case("drive_c")) {
+        let rest: Vec<_> = parts.collect();
+        return format!("C:\\{}", rest.join("\\"));
+    }
+    path.display().to_string()
 }
 
 /// An open template. Generic over the reader so a template can be read from a
@@ -250,11 +305,74 @@ impl<R: Read + Seek> Template<R> {
         self.read(&resource_entry(path))
     }
 
+    /// The pages as a new project's document, written the way the original's New does: the
+    /// program's own version, and every part a template leaves out. `name` is the template's path.
+    pub fn new_project(&mut self, name: &str) -> Result<Document, TemplateError> {
+        let bytes = self.read(PAGES_ENTRY)?;
+        let mut document = Document::parse(&bytes).map_err(TemplateError::Pages)?;
+        document.declaration = true;
+        document.product_version = PRODUCT_VERSION.into();
+        document.project_info.template_name = name.into();
+        document.project_info.lowercase_tags = false;
+        document.publish_locations.get_or_insert_with(PublishLocations::default);
+        document.master_pipeline_settings.get_or_insert_with(MasterPipelineSettings::default);
+        for page in &mut document.pages {
+            page.shadow_spelled_short = false;
+            page.objects.iter_mut().for_each(complete);
+        }
+        Ok(document)
+    }
+
+    /// Put the resources in this project folder, under `Resources`, as the pages name them.
+    pub fn unpack(&mut self, folder: &Path) -> Result<(), TemplateError> {
+        for own in ["Audio", "Images/Resized"] {
+            std::fs::create_dir_all(folder.join("Resources/AutoPlay").join(own))?;
+        }
+        for path in self.resource_files() {
+            let entry = format!("{RESOURCES_FOLDER}{path}");
+            let parts: Vec<&str> =
+                path.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
+            if parts.iter().any(|part| [".", ".."].contains(part) || part.contains(':')) {
+                return Err(TemplateError::BadName(entry));
+            }
+            // As the original spells it, whatever the ZIP does.
+            let to = parts[1..].iter().fold(folder.join("Resources/AutoPlay"), |to, p| to.join(p));
+            if let Some(parent) = to.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let index = self.find(&entry).ok_or(TemplateError::Missing(entry))?;
+            let mut out = File::create(&to)?;
+            std::io::copy(&mut self.zip.by_index(index)?, &mut out)?;
+            out.sync_all()?;
+        }
+        Ok(())
+    }
+
     fn find(&self, name: &str) -> Option<usize> {
         self.zip.index_for_name(name).or_else(|| {
             (0..self.zip.len())
                 .find(|&i| self.zip.name_for_index(i).is_some_and(|n| n.eq_ignore_ascii_case(name)))
         })
+    }
+}
+
+/// Give a template's object what a 2.0.7 project writes and a template does not: the eraser, and
+/// where the eraser and the shape sit; and each font's character set.
+fn complete(object: &mut Object) {
+    match &mut object.body {
+        ObjectBody::Picture(picture) => {
+            let image = &mut picture.image;
+            image.transforms_spelled_short = false;
+            image.eraser.get_or_insert(Eraser { apply: false, invert: false, file: String::new() });
+            for unset in [&mut image.eraser_transforms, &mut image.shape_transforms] {
+                unset.get_or_insert_with(|| Transforms::identity("0000", 0.0, 0.0));
+            }
+        }
+        ObjectBody::Group(group) => group.objects.iter_mut().for_each(complete),
+        ObjectBody::Caption(text) => _ = text.font.charset.get_or_insert(1),
+        ObjectBody::JournalText(text) => _ = text.font.charset.get_or_insert(1),
+        ObjectBody::RibbonText(text) => _ = text.font.charset.get_or_insert(1),
+        _ => {}
     }
 }
 

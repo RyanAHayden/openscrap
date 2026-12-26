@@ -251,3 +251,17 @@ _Said_: ribbon's overlap modes
 _On screen_: Prevent overlapping
 _In code_: model::OverlapMode, TextStyle.prevent_overlapping
 _Avoid_: collision mode
+
+**Theme**:
+A ready-made set of pages with pictures and fonts that a new scrapbook starts from; the original install brings some, and Blank Scrapbook is one empty page
+_Said_: theme, template
+_On screen_: Select a Theme
+_In code_: template::Theme, themes, new_scrapbook::Themes
+_Avoid_: style, skin
+
+**Welcome screen**:
+The first screen of the app: make a new scrapbook or open a saved one
+_Said_: welcome screen, start screen
+_On screen_: What would you like to do?
+_In code_: app::welcome
+_Avoid_: splash, launcher

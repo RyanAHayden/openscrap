@@ -11,10 +11,13 @@ reads them at runtime from your own install of Scrapbook MAX! 2. Without one, th
 Where it looks, in order:
 
 1. The path in the `OPENSCRAP_INSTALL` environment variable. It may name the install folder, a Wine prefix, or a
-   Windows drive root. If it is set but holds no install, that is an error (no quiet fallback).
-2. Wine prefixes: `$WINEPREFIX`, `~/.wine`, winetricks' prefixes in `~/.local/share/wineprefixes/`, and
+   Windows drive root. If it is set but holds no install, only step 2 is tried, else that is an error.
+2. The `install = <folder>` line in the settings file, `~/.config/openscrap/settings`. Find It... on the welcome
+   screen or the New window writes it, and keeps the other lines. When that folder is gone, the
+   search goes on.
+3. Wine prefixes: `$WINEPREFIX`, `~/.wine`, winetricks' prefixes in `~/.local/share/wineprefixes/`, and
    Bottles' in `~/.local/share/bottles/bottles/`.
-3. Windows' Program Files folders, for an install folder named like `Scrapbook MAX! 2.0` (letter case ignored).
+4. Windows' Program Files folders, for an install folder named like `Scrapbook MAX! 2.0` (letter case ignored).
 
 Check what it finds:
 

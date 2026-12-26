@@ -37,7 +37,12 @@ pub fn read(project: &Path) -> Option<RgbaImage> {
     if shared(project) {
         return None;
     }
-    let mut reader = ImageReader::open(beside(project)).ok()?.with_guessed_format().ok()?;
+    from_bytes(&std::fs::read(beside(project)).ok()?)
+}
+
+/// The thumbnail in these bytes, a JPEG or PNG, [`SIDE`] pixels at most each way.
+pub fn from_bytes(bytes: &[u8]) -> Option<RgbaImage> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);

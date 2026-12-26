@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::editor::Editor;
 use crate::page_render;
+use crate::project::Document;
 
 /// What a project's folder keeps beside its project file.
 const KEPT: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
@@ -22,10 +23,35 @@ pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
 /// with the pictures and other files of the project open now. A folder of that name is replaced.
 /// Gives back the new project file.
 pub fn save_copy(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
+    make(folder, |new, file| write_copy(editor, new, file))
+}
+
+/// Make a scrapbook of this project file and what `fill` puts beside it, in the folder `folder`,
+/// named as the project file. A folder of that name is replaced. Gives back the new project file.
+pub fn create(
+    document: &Document,
+    folder: &Path,
+    fill: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    make(folder, |new, file| {
+        clear(new)?;
+        fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
+        fill(new)?;
+        let file = new.join(file);
+        write_whole(&file, &document.to_bytes()).map_err(|e| at(&file, e))
+    })
+}
+
+/// Have a scrapbook's folder written under another name, given with its project file's name, and
+/// put it in place once it is whole.
+fn make(
+    folder: &Path,
+    write: impl FnOnce(&Path, &str) -> Result<(), String>,
+) -> Result<PathBuf, String> {
     let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let new = beside(folder, "saving");
-    let copied = write_copy(editor, &new, &format!("{name}.sbm"));
-    let placed = copied.and_then(|()| {
+    let written = write(&new, &format!("{name}.sbm"));
+    let placed = written.and_then(|()| {
         put_in_place(&new, folder).map_err(|e| format!("{}: {e}", folder.display()))
     });
     if let Err(why) = placed {
@@ -36,12 +62,18 @@ pub fn save_copy(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
     Ok(folder.join(format!("{name}.sbm")))
 }
 
+/// What went wrong, and with which file.
+fn at(path: &Path, e: io::Error) -> String {
+    format!("{}: {e}", path.display())
+}
+
+/// Remove what a save that was cut off left under this name.
+fn clear(new: &Path) -> Result<(), String> {
+    if new.exists() { fs::remove_dir_all(new).map_err(|e| at(new, e)) } else { Ok(()) }
+}
+
 fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
-    let at = |path: &Path, e: io::Error| format!("{}: {e}", path.display());
-    if new.exists() {
-        // Left by a save that was cut off.
-        fs::remove_dir_all(new).map_err(|e| at(new, e))?;
-    }
+    clear(new)?;
     fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
     // Pages whose folder is gone can still be saved.
     if let Some(old) = editor.folder().filter(|old| old.is_dir()) {
