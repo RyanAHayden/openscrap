@@ -109,12 +109,27 @@ Mean difference is out of 255. The second column is the share of pixels more tha
 - Mixed page: nearly all the difference is from the shaped embellishment above.
 - Empty frames page: mostly our missing-photo placeholder and the letter edges of the prompt.
 
+## A project saved by openscrap
+
+- A project with crop, flip, transparency, shadow and Adjust color, saved by openscrap, opens and draws the same in the original.
+- Whole page mean difference 0.056. Share of pixels more than 16 off: 0.025%.
+- Without the text box, mean 0.032 and 0.000% off.
+- The journal text is the one mismatch: the original's word is 89 px wide, ours 88. Filed as B15.
+- The original's own File > Save changed three things:
+  - Thumbnail path filled in.
+  - FlipX went from 1 to 0 beside the mirrored matrix (as in F44).
+  - Empty Typeface on the text became "Arial".
+- Every look number we wrote came back unchanged.
+
 ## Files
 
 - `context/dumps/f44/look` and `context/dumps/f44/look2`: the two projects, with exports `p1.png` to `p4.png`.
 - `context/dumps/f44/look-saved.sbm`: the project as saved by the original.
 - Wine prefix: `context/wine-f44`.
+- `context/dumps/f44a`: the project saved by openscrap (`save.sbm`), the file the original saved (`save-by-original.sbm`), the export `p1.png`, and the strip `ours-theirs-difference.png`.
+- Wine prefix: `context/wine-f44a`.
 - All are git-ignored.
+- Test: `a_project_we_saved_looks_the_same_in_the_original` in `tests/page_render_picture_look.rs`. Skips when `context/dumps/f44a` is missing.
 
 ## Not verified
 
@@ -125,4 +140,5 @@ Mean difference is out of 255. The second column is the share of pixels more tha
 - Erasers of another size than the picture.
 - The enlarging sharpness, which is not matched.
 - The look2 project was not re-saved by the original.
-- Files we save with new looks were not reopened in the original.
+- Look combinations we save, other than the crop, flip, transparency, shadow and Adjust color project, were not reopened in the original: vertical flip, absolute hue and saturation, global shadow, eraser, shape, paper scraps, and embellishments.
+- Whether the original rounds each letter's advance to whole pixels (B15).

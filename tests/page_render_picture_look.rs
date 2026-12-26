@@ -292,11 +292,10 @@ fn project(name: &str) -> (PathBuf, ProjectPages, ItemId) {
     (dir, ProjectPages::load(&saved), id)
 }
 
-#[test]
-fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
-    let (dir, mut pages, _) = project("save");
-    let id = pages.pages[0].page.ids()[0];
-    let look = PictureLook {
+/// The look the save tests give the photo: a crop, a flip, transparency, its own shadow and Adjust
+/// color.
+fn changed_look() -> PictureLook {
+    PictureLook {
         crop: Crop { x: 0.25, y: 0.5, width: 0.5, height: 0.5 },
         opacity: 0.7,
         shadow: Shadow {
@@ -318,7 +317,14 @@ fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
         },
         flip_x: true,
         ..PictureLook::default()
-    };
+    }
+}
+
+#[test]
+fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
+    let (dir, mut pages, _) = project("save");
+    let id = pages.pages[0].page.ids()[0];
+    let look = changed_look();
     pages.pages[0].page.set_look(id, look.clone()).unwrap();
     let saved = pages.save_in(&dir).unwrap();
     // Left in the test's folder, to open in the original.
@@ -409,6 +415,26 @@ fn a_mirrored_matrix_is_a_flip_whatever_the_flag_says() {
     assert!(look.flip_y && !look.flip_x);
 }
 
+/// The mean difference of two pages, out of 255, and the share of pixels more than 16 off. A box
+/// (left, top, right, bottom) is left out.
+fn difference(
+    ours: &RgbaImage,
+    theirs: &image::RgbImage,
+    [left, top, right, bottom]: [u32; 4],
+) -> (f64, f64) {
+    let (mut sum, mut far) = (0u64, 0u64);
+    for ((x, y, a), b) in ours.enumerate_pixels().zip(theirs.pixels()) {
+        if (left..right).contains(&x) && (top..bottom).contains(&y) {
+            continue;
+        }
+        let d: Vec<u8> = (0..3).map(|i| a.0[i].abs_diff(b.0[i])).collect();
+        sum += d.iter().map(|&v| u64::from(v)).sum::<u64>();
+        far += u64::from(d.iter().any(|&v| v > 16));
+    }
+    let n = f64::from(ours.width() * ours.height());
+    (sum as f64 / n / 3.0, far as f64 / n)
+}
+
 /// F44's two projects, exported by the original with Save As Image (Full Size, PNG) under Wine
 /// (`context/dumps/f44`; skipped where they are missing). Every page is drawn at the export's size
 /// and compared pixel by pixel.
@@ -448,21 +474,44 @@ fn pages_match_the_originals_own_export() {
         ours.save(folder("export").join(format!("{name}-{}.png", index + 1))).unwrap();
         let theirs = image::open(dir.join(format!("p{}.png", index + 1))).unwrap().to_rgb8();
         assert_eq!(ours.dimensions(), theirs.dimensions(), "{name} page {}", index + 1);
-        let (mut sum, mut far) = (0u64, 0u64);
-        for ((x, y, a), b) in ours.enumerate_pixels().zip(theirs.pixels()) {
-            if (left..right).contains(&x) && (top..bottom).contains(&y) {
-                continue;
-            }
-            let d: Vec<u8> = (0..3).map(|i| a.0[i].abs_diff(b.0[i])).collect();
-            sum += d.iter().map(|&v| u64::from(v)).sum::<u64>();
-            far += u64::from(d.iter().any(|&v| v > 16));
-        }
-        let n = f64::from(ours.width() * ours.height());
-        let (mean, far) = (sum as f64 / n / 3.0, far as f64 / n);
+        let (mean, far) = difference(&ours, &theirs, [left, top, right, bottom]);
         eprintln!("{name} page {}: mean {mean:.3} of 255, {:.3}% far off", index + 1, far * 100.0);
         if mean > 0.5 || far > far_allowed {
             bad.push(format!("{name} page {}: mean {mean:.3}, far {far:.5}", index + 1));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// A project openscrap saved with a changed look, opened by the original and exported with Save As
+/// Image (Full Size, PNG) under Wine (`context/dumps/f44a`; skipped where it is missing). The file
+/// must still be what openscrap writes, and its page must look as the original's export does.
+#[test]
+fn a_project_we_saved_looks_the_same_in_the_original() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/f44a");
+    if !root.join("p1.png").exists() {
+        eprintln!("skipped: F44a's project and export are not on this machine");
+        return;
+    }
+    let (dir, mut pages, id) = project("reopened");
+    pages.pages[0].page.set_look(id, changed_look()).unwrap();
+    let opened = Document::read(&root.join("save.sbm")).unwrap();
+    assert_eq!(pages.save_in(&dir).unwrap(), opened, "the file the original opened");
+
+    let Some(mut gpu) = gpu() else { return };
+    let loaded = ProjectPages::load(&opened);
+    let page = &loaded.pages[0];
+    let mut images = Images::new();
+    images.add_project(&root);
+    let ours = render_page(&mut gpu, &page.page, &mut images, page.dpi()).unwrap();
+    ours.save(dir.join("ours.png")).unwrap();
+    let theirs = image::open(root.join("p1.png")).unwrap().to_rgb8();
+    assert_eq!(ours.dimensions(), theirs.dimensions());
+    // The photo with its shadow, and then the text, which has its own small differences.
+    let (page_mean, page_far) = difference(&ours, &theirs, [0; 4]);
+    let (mean, far) = difference(&ours, &theirs, [800, 800, 1200, 1000]);
+    eprintln!("whole page: mean {page_mean:.3} of 255, {:.3}% far off", page_far * 100.0);
+    eprintln!("without the text: mean {mean:.3} of 255, {:.3}% far off", far * 100.0);
+    // The photo is a twentieth of the page, so the page's mean must be small to say anything.
+    assert!(mean < 0.1 && far < 0.0005, "mean {mean:.3}, far {far:.5}");
 }
