@@ -106,18 +106,20 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwawa
   - A folder with another file (notes.txt) in it: only the project file and Pages go. notes.txt stays.
   - The open scrapbook is refused with the Notice "That scrapbook is open...".
   - A scrapbook another program holds open: a Notice, and nothing is deleted. The raw error text is B21.
+- Documents moved to a network share: its scrapbooks are listed. Windows keeps a Recycle Bin there, and Delete uses it.
+- A share with no Recycle Bin: Delete is refused with a Notice, and the scrapbook stays.
 - Flaws filed:
+  - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened.
   - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap.
   - B19: openscrap crashes at start with no graphics card. Windows then uses its software renderer (WARP), and the page renderer crashes on it.
 - Not tried on Windows:
-  - A scrapbook on a drive with no Recycle Bin (such as a network share), or too big for it. The trash code refuses rather than deleting for good.
-  - Double-click in the list.
+  - A scrapbook too big for the Recycle Bin. The trash code says it refuses rather than deleting for good.
   - The unchanged build with a real graphics card.
 - macOS Browse and Trash are not checked. The trash code deletes through Finder by osascript, so macOS may ask once to let openscrap control Finder. A refusal should give the "could not be deleted" Notice. That comes from reading the code, not from a run.
 
 ## Not checked
 
-- macOS.
+- macOS. What is left on Windows is in the section above.
 - How the original draws the thumbnail of a page that is not square.
 - Whether the original keeps the recent list in the registry.
 - Pages (`*.ptn`) are still not redrawn on save.

@@ -1,6 +1,7 @@
 """T39: drives openscrap in the Windows VM's console session. Watches C:\\t39\\job.txt, one step a line; writes log.txt and done.txt.
 
-launch [FILE] / click X Y / rclick X Y / dbl X Y / key VK / chord VK VK / type TEXT / shot NAME / sleep S / wins / kill / end
+launch [FILE] / click X Y / rclick X Y / dbl X Y [GAP_MS] / key VK / chord VK VK / type TEXT / shot NAME / sleep S / wins / where / front / kill / end
+Needs C:\\t39\\probe.exe: openscrap built with its page renderer off (see README.md).
 """
 import ctypes, os, subprocess, time, traceback
 from ctypes import wintypes
@@ -69,11 +70,15 @@ def step(line):
         args = [B + "probe.exe"] + (["--editor", rest] if rest else [])
         P = subprocess.Popen(args, stdout=open(B + "app.txt", "a"), stderr=subprocess.STDOUT)
     elif w in ("click", "rclick", "dbl"):
-        x, y = map(int, rest.split())
+        x, y, *gap = map(int, rest.split())
         d = (8, 16) if w == "rclick" else (2, 4)
         click(x, y, *d)
         if w == "dbl":
-            click(x, y, *d)
+            start = time.time()
+            for what in (2, 4):
+                time.sleep((gap[0] if gap else 60) / 1000)
+                u.mouse_event(what, 0, 0, 0, 0)
+            log("second click took ms", round((time.time() - start) * 1000))
     elif w == "key":
         key(int(rest, 0), True)
         key(int(rest, 0), False)
