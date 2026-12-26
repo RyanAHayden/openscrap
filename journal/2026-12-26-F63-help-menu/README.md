@@ -31,7 +31,7 @@
 - The help covers the windows that exist today. Later dialogs are not described yet.
 - Help is a window inside the app window. The original uses a separate CHM viewer.
 - About dims the app behind it and holds the keyboard until it closes.
-- About has no copyright line. The repo has no licence or copyright statement to quote.
+- About has no copyright line. The repo has no licence or copyright statement to quote. Its help line no longer promises one (found by the review).
 - F1 does not yet open the topic of the dialog in use.
 
 ## Checked in the real app
@@ -40,6 +40,12 @@
 - F1 opened the Help window. Help > Scrapbook MAX! User's Guide was lit, and a click gave the stand-in `xdg-open` the install's `Docs/User Guide.pdf`. F12 showed About with Version 0.1.0.
 - Pictures from there and from `tests/app_help.rs` were looked at. The first ones had the Help window over the menu bar, so it now opens in the middle.
 - What failed: `wtype` and `swaymsg` clicks, and `xdotool` on sway's own Xwayland, never reached the app. Only the rootful Xwayland did.
+
+## Tests
+
+- `cargo test --workspace`: all pass but the two that B9 is about (no Tahoma or DejaVu Sans on this machine): `new_ribbon_text_in_another_font_gets_the_box_the_original_gives_it_when_present` and `builder_marker_measures_as_the_originals_when_present`.
+- After that run only About's help line changed; `tests/app_help.rs` and `tests/app_menus.rs` were run again and pass.
+- Follow-up D2: help topics for the windows built later, and F1 in each of them.
 
 ## Not verified
 

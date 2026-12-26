@@ -32,7 +32,7 @@ pub static HOME_PAGE: Command =
 pub static COMMUNITY: Command =
     Command::new("Online Community", "Visit our web based community").icon(icons::community);
 pub static ABOUT: Command =
-    Command::new("About openscrap", "Display program information, version number and copyright")
+    Command::new("About openscrap", "Display program information and version number")
         .key(Modifiers::NONE, Key::F12)
         .icon(icons::about)
         .on_app(|app| app.help.about = true, |_| true);
