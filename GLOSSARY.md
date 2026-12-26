@@ -92,9 +92,9 @@ _In code_: EMPTY_FRAME, ItemKind::Photo with an empty source
 _Avoid_: placeholder, empty slot
 
 **Rotate zone**:
-The area just outside each corner of the selected item where a drag turns it about its centre; the pointer becomes a curved arrow there. Nothing is drawn for it.
+The area just outside each corner of the selected item, and in a half disc just outside the middle handle of each side, where a drag turns the item about its centre; the pointer becomes a curved arrow there. Nothing is drawn for it.
 _Said_: rotate handle
-_On screen_: curved-arrow pointer outside a corner
+_On screen_: curved-arrow pointer outside a corner or a side's middle handle
 _In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
 _Avoid_: rotate knob
 

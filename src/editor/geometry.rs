@@ -39,8 +39,9 @@ pub const HANDLE_REACH: f32 = 6.0;
 /// points: in the original the whole side resizes, not only its middle handle.
 pub const EDGE_REACH: f32 = 4.0;
 
-/// How far out from a corner the pointer turns the item, in screen points. The original has no
-/// rotate knob: just outside each corner, beyond both sides, the pointer turns the item.
+/// How far out from a corner or a side's middle handle the pointer turns the item, in screen
+/// points. The original has no rotate knob: just outside each corner, beyond both sides, and in a
+/// half disc outside each middle handle, the pointer turns the item.
 pub const ROTATE_REACH: f32 = 16.0;
 
 /// How many moves, resizes and rotations Undo can take back: the original's default undo levels
@@ -58,7 +59,8 @@ pub enum Handle {
     Corner(usize),
     /// The middle of a side: 0 top, 1 right, 2 bottom, 3 left. Resizes from the opposite side.
     Side(usize),
-    /// Just outside a corner: turns the item about its centre. Not drawn.
+    /// Just outside a corner, or outside a side's middle handle: turns the item about its
+    /// centre. Not drawn.
     Rotate,
 }
 
@@ -95,27 +97,40 @@ impl Handle {
 
 /// The handle under the screen point `p` of an item whose turned corners are drawn at `c`
 /// (top-left, top-right, bottom-right, bottom-left), as the original's selection answers the
-/// pointer: a corner or side handle within [`HANDLE_REACH`] of its centre, else a side within
-/// [`EDGE_REACH`] of the outline, else [`Handle::Rotate`] just outside a corner, beyond both of
-/// its sides and within [`ROTATE_REACH`] of it.
+/// pointer: a corner handle within [`HANDLE_REACH`] of its centre; else [`Handle::Rotate`] in the
+/// half disc outside each side's middle handle, within [`ROTATE_REACH`] of it (this covers the
+/// handle's outer half, upright or turned); else a side handle within [`HANDLE_REACH`], else a
+/// side within [`EDGE_REACH`] of the outline, else [`Handle::Rotate`] just outside a corner,
+/// beyond both of its sides and within [`ROTATE_REACH`] of it.
 pub fn handle_under(c: [egui::Pos2; 4], p: egui::Pos2) -> Option<Handle> {
     let mid = |a: egui::Pos2, b: egui::Pos2| a + (b - a) / 2.0;
     if let Some(i) = c.iter().position(|corner| (p - *corner).length() <= HANDLE_REACH) {
         return Some(Handle::Corner(i));
+    }
+    // The point in the item's own frame, from its top-left corner, in screen points.
+    let (across, down) = (c[1] - c[0], c[3] - c[0]);
+    let (w, h) = (across.length(), down.length());
+    let local = (w > 0.0 && h > 0.0).then(|| {
+        let d = p - c[0];
+        (d.dot(across / w), d.dot(down / h))
+    });
+    if let Some((a, b)) = local {
+        // On or beyond each side's outline (top, right, bottom, left), with a little slack so
+        // the middle handle's centre counts as on the outline.
+        const ON: f32 = 1e-3;
+        let beyond = [b <= ON, a >= w - ON, b >= h - ON, a <= ON];
+        for i in 0..4 {
+            if beyond[i] && (p - mid(c[i], c[(i + 1) % 4])).length() <= ROTATE_REACH {
+                return Some(Handle::Rotate);
+            }
+        }
     }
     for i in 0..4 {
         if (p - mid(c[i], c[(i + 1) % 4])).length() <= HANDLE_REACH {
             return Some(Handle::Side(i));
         }
     }
-    // The point in the item's own frame, from its top-left corner, in screen points.
-    let (across, down) = (c[1] - c[0], c[3] - c[0]);
-    let (w, h) = (across.length(), down.length());
-    if w <= 0.0 || h <= 0.0 {
-        return None;
-    }
-    let d = p - c[0];
-    let (a, b) = (d.dot(across / w), d.dot(down / h));
+    let (a, b) = local?;
     let along_w = (0.0..=w).contains(&a);
     let along_h = (0.0..=h).contains(&b);
     if along_w && b.abs() <= EDGE_REACH {

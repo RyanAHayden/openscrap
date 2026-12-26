@@ -326,7 +326,11 @@ They did not change with the zoom tried (one zoom only, so this is not proven).
 - Handles: 8 white circles (4 corners, 4 side middles), about 9 px across. Fill (247, 250, 246), edge about (193, 208, 215).
   The same on photos, embellishments and captions. **There is no rotate knob.**
 - What the pointer grabs, first match wins:
-  - a corner or side handle, within about 6 px of its centre;
+  - a corner handle, within about 6 px of its centre;
+  - the **rotate zone** on a side: a half disc of about 16 px radius outside each side's middle handle, on the outer
+    side of that side's outline. Seen on Windows only, at every side and angle tried; T21 did not see it under Wine.
+    See "Rotate zones round the side handles" below;
+  - a side handle (the middle one), within about 6 px of its centre, on the inner half that the rotate zone leaves;
   - a side, anywhere along it, within about 4 px either side of the outline (a resize, same as its middle handle);
   - the **rotate zone**: just outside a corner, beyond both of its sides, out to about 16 px from the corner (a
     quarter ring). Every corner has one. A drag there turns the item about its centre; the handles turn with it.
@@ -336,7 +340,7 @@ They did not change with the zoom tried (one zoom only, so this is not proven).
   - top and bottom sides: up-down; left and right sides: left-right;
   - inside the selected item: the four-way move arrow;
   - the rotate zone: a curved arrow with a head at each end, drawn differently for each corner (hot spot towards
-    the item);
+    the item). The side rotate zones show a curved arrow too (B7, Windows);
   - an unselected item, the page and the stage: the plain arrow (no move pointer before selecting).
 - Holding Ctrl, Alt or Shift over a corner handle does not change its pointer.
 - Screenshots and cursor images: `context/screenshots/t21/` (git-ignored).
@@ -354,12 +358,38 @@ and 50% (1 px steps).
   corner of a long frame), plus the turn, snapped to the nearest of the four two-way pointers. Example, 30 degrees:
   top-left corner up-down, top-right left-right, top and bottom sides NE-SW, left and right sides NW-SE.
 - Inside: move. Outside: plain arrow. Each corner keeps its quarter-ring rotate zone, with its own curved pointer.
-- **New, not seen on an upright item:** three of the four side-middle handles have a rotate zone instead of a
-  resize: a half disc of about 16 px radius on the outer side, covering the handle itself. On the 1038x519 frame these
-  were the left, top and bottom middles; the right middle stayed a resize (NW-SE). Seen at both zooms. Why one
-  side is left out was not found.
+- **Corrected by B7: all four side-middle handles have a rotate zone, upright too.** This section first said three of
+  four, with the right middle left out. That was a colour-map wrap in the scan, not a real difference. See
+  "Rotate zones round the side handles" below.
 - Apart from the plain arrow, the app uses its own cursor images, not the shared system ones: 13 different pointers
   round one turned item, 8 of them curved rotate arrows. Captures: `context/screenshots/t33/vm-out/s25-cur*.png` (git-ignored).
+
+#### Rotate zones round the side handles [seen B7, Windows]
+
+Measured on the `windows-vm` container (Windows Server 2025, 1280x800), Scrapbook MAX! 2.0.7, at 25% zoom. Copies of
+T30's `turnedbare.sbm` with the 1038x519 frame (page px) moved to centre (1700, 600) and turned 0, 10, 30, 45, 60, 90
+and 120 degrees clockwise. The pointer was read with `GetCursorInfo` every 2 px in a 48x48 px box round each of the
+8 handles. Screen = page px x 0.25314 + (336.03, 117.03), fitted to the drawn handles within 0.1 px.
+
+- Every side-middle handle has a rotate zone, on all four sides, upright and at every angle tried.
+- The zone is a half disc of about 16 px radius (`ROTATE_REACH`) round the handle's centre, on the outer side of that
+  side's outline. The flat side follows the turned outline.
+- It covers the handle's outer half and its centre. The handle's inner half still resizes, and so does the side band
+  inside the outline.
+- The zone wins over the side handle and the side band. The corner handles are far away on these frames. The order
+  with the corners on tiny items was not checked.
+- Why T33 saw three: its colour map had 12 colours for 14 pointers. The 13th pointer, a curved rotate arrow (legend
+  entry 12), was drawn white, the same as the plain arrow. So the right middle's zone was there but invisible.
+  B7's scan names each pointer by its image instead.
+- Why T21 missed it on the upright item (Wine, 52%): not found. The Windows scan shows it upright too. Wine was not
+  rescanned.
+- The scan reads the pointer about one 2 px step late along each row (seen on the upright frame), so points were moved
+  2 px left before comparing. The rule matches 9581 of 9584 scan points whose 3x3 neighbours agree, with or without
+  that 2 px shift. The misses sit 1 px off the handle's 6 px edge.
+- Exactly on the outline the original is not consistent within 1 px. Top, left and right middles: the outline pixel
+  turns. Bottom: it resizes. openscrap counts the outline, and so the handle centre, as outside.
+- Data, driver and test files: `context/screenshots/b7/` (git-ignored): `out/log.jsonl`, `out/cur-*.png`, `tools/`
+  (`drv.py`, `gen.py`, `mkjob.py`, `runjob.sh`, `check.py`, `pick.py`, `show.py`), `files/` (the turned `.sbm` copies).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
