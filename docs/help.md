@@ -6,11 +6,15 @@ The app shows this text in Help > openscrap Help (F1). Each heading is a topic. 
 
 openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
 
-It opens on one empty page, 8 by 8 inches. Add text to it from the Object menu or the toolbar, then drag it where you want it.
+openscrap opens on the welcome screen. It asks what you want to do: make a new scrapbook, or open a saved one.
+
+To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
+
+Add text to a page from the Object menu or the toolbar, then drag it where you want it.
 
 openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
-The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts.
+The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts. If it cannot find it, the welcome screen and the theme window say so, and only Blank Scrapbook is listed. Press Find It... and pick the folder Scrapbook MAX! 2 is installed in. openscrap keeps that folder for the next start.
 
 ## The app window
 
@@ -56,7 +60,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The name cannot be empty or hold these characters: \ / : * ? " < > |
 - If the name is taken, openscrap asks before it replaces that scrapbook.
 - New, Open and Exit ask first when there are changes you have not saved. Yes saves and carries on, No drops the changes and carries on, and Cancel stops.
-- A new scrapbook has no name until you save it. Save then asks for one.
+- A new scrapbook has a name and is saved from the start. Save keeps your changes in its project file.
 
 ## Opening a scrapbook
 

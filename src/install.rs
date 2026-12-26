@@ -7,10 +7,12 @@
 //! Where it looks, in order (see `research/install-layout.md`):
 //!
 //! 1. A configured path: the one passed in, else the `OPENSCRAP_INSTALL`
-//!    environment variable, else the folder kept in the settings file. It may name the install folder itself, a Wine
+//!    environment variable. It may name the install folder itself, a Wine
 //!    prefix, or a Windows drive root (anything holding `Program Files`).
 //!    When it is set but holds no install, that is an error: the search does
-//!    not quietly fall back to another copy.
+//!    not quietly fall back to another copy. Only the folder the person kept in
+//!    the settings file ([`find_user_install`]) stands in for it; with nothing
+//!    configured that folder comes before the places below.
 //! 2. Wine prefixes: `$WINEPREFIX`, `~/.wine`, winetricks' prefixes under
 //!    `~/.local/share/wineprefixes/`, and Bottles' under
 //!    `~/.local/share/bottles/bottles/`.
@@ -179,7 +181,7 @@ impl fmt::Display for InstallError {
             InstallError::NotAnInstall(p) => {
                 write!(
                     f,
-                    "no Scrapbook MAX! 2 install in {} (set by {INSTALL_ENV} or the settings file, or passed in)",
+                    "no Scrapbook MAX! 2 install in {} (set by {INSTALL_ENV} or passed in)",
                     p.display()
                 )
             }
@@ -276,14 +278,19 @@ pub fn find_install(configured: Option<&Path>, env: &SearchEnv) -> Result<Instal
     Err(InstallError::NotFound { searched })
 }
 
-/// Finds the install with the running process's environment and the user's settings file.
+/// Finds the install with the running process's environment and the user's settings file. The
+/// folder in the settings counts when nothing that is configured holds an install; when it is
+/// gone, the usual places are searched.
 pub fn find_user_install(configured: Option<&Path>) -> Result<Install, InstallError> {
     let env = SearchEnv::from_process();
-    let kept = match env.var(INSTALL_ENV) {
-        Some(_) => None,
-        None => crate::features::settings_path().and_then(|file| kept_install(&file)),
+    let kept = || {
+        let folder = kept_install(&crate::features::settings_path()?)?;
+        find_in_configured(&folder)
     };
-    find_install(configured.or(kept.as_deref()), &env)
+    if configured.is_some() || env.var(INSTALL_ENV).is_some() {
+        return find_install(configured, &env).or_else(|why| kept().ok_or(why));
+    }
+    kept().map_or_else(|| find_install(None, &env), Ok)
 }
 
 /// The install folder this settings file names.
