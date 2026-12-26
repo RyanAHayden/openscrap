@@ -3,6 +3,7 @@
 Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the original's projects and uses the user's own installed content. Now: recreate the original's whole interface and everything it does, so a person can make, edit, save, print and publish a scrapbook without the original. research/ui-inventory.md is the checklist: done means every box is ticked, or has a written reason why not. Parity first, then improvements (extras).
 
 ### Next
+- [ ] **F28** Real app window: `openscrap` with no arguments opens it (today it prints the version; keep that as --version), with the original's eight menus. One command table holds every menu item's name, shortcut, status help and whether it is enabled; menus, toolbars and shortcuts all read it. Each menu's actions live in a file of their own (file, edit, align, page, object, effects, view, help) so later tasks do not share files; items not built yet are greyed. Undo, Redo, Caption, Ribbon Text, Previous and Next Page work now. Fields, order and defaults: research/ui-inventory.md sections 1 and 2. Look: compare a picture of ours with context/screenshots/R4 and R8; draw our own icons, never copy the original's artwork into git. Check: tests/app_menus.rs opens each menu with egui_kittest, finds every item in order with its shortcut, and runs Undo by menu and by key. | files: src/main.rs, src/lib.rs, src/app.rs, src/app/**, src/editor.rs, src/editor/add.rs, tests/app_menus.rs, tests/smoke.rs, README.md | ui: yes
 
 ### Follow-ups
 
