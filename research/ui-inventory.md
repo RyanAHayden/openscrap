@@ -523,6 +523,7 @@ Measured on the original 2.0.7 under Wine, by saving after each step and reading
 - openscrap F32: built as above. Differences:
   - The clipboard is the app's own. Only one short line goes on the system's clipboard.
   - Pinned objects still move, as the page model has no pin yet (F33).
+  - New and Open empty the clipboard, so nothing can be pasted into another scrapbook yet (F67).
 
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 

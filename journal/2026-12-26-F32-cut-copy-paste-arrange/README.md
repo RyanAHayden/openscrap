@@ -44,9 +44,20 @@ Cut, Copy, Paste and Delete work in the page editor. The four Arrange commands w
 
 - The first version gave every Global shadow the new page's settings. The comparison showed that the original does so only when the shadow is on. Fixed.
 
+## Second session
+
+Opened again on 2026-12-26. F32 was built in 533862e but never ticked, so a second session checked it on today's main.
+
+- Passed: all 15 tests in `tests/editor_clipboard.rs`. The full gate passed too: all tests, format and clippy.
+- A spec review, reading code only, found two things nobody had written down:
+  - New and Open empty the clipboard, so Paste is grey after opening another scrapbook. The cause is the code in `src/editor/pages.rs` that shows another scrapbook (added by F37). It is not fixed here. A copied picture names a file in the first scrapbook's Resources folder. Carrying the clipboard over without that file would show a missing picture, or another one with the same name. Noted on F67.
+  - An object of a group that is brought above an object outside the group shows there. Saving puts the whole group at its lowest member's layer (`src/project_model.rs`, about line 1042). So the object is back down after a reload. Noted on F33.
+
 ## Not verified
 
 - Names of embellishments, journal text and ribbon text after a paste. Assumed to follow photos, captions and paper scraps.
 - Objects inside a group. The page model lays groups out flat (F33).
+- The layer of a group's object after save. This was found by reading the code, not run.
+- Whether the original can paste into another scrapbook. Not tried. Its clipboard is the system's, so it is expected to.
 - The original on Windows. Only Wine was used.
 - Our window on Wayland. It ran on a private X display.
