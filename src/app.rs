@@ -17,12 +17,18 @@ pub mod icons;
 mod menus;
 pub mod object;
 pub mod page;
+pub mod rulers;
+pub mod status_bar;
 pub mod toolbars;
 pub mod view;
 
 /// The app's state: what its window shows.
 #[derive(Debug, Clone)]
 pub struct App {
+    /// Whether the status bar is shown.
+    pub status_bar: bool,
+    /// Whether the rulers are shown.
+    pub rulers: bool,
     /// The page editor under the menus.
     pub editor: Editor,
     /// Which toolbars are shown.
@@ -32,7 +38,12 @@ pub struct App {
 impl App {
     /// The app on this page editor.
     pub fn new(editor: Editor) -> App {
-        App { editor, toolbars: toolbars::Toolbars::default() }
+        App {
+            status_bar: true,
+            rulers: false,
+            editor,
+            toolbars: toolbars::Toolbars::default(),
+        }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
@@ -42,6 +53,12 @@ impl App {
 
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        ui.ctx().options_mut(|options| {
+            // Ctrl+0 is Fit All, not egui's own zoom of the whole window.
+            options.zoom_with_keyboard = false;
+            // One notch of the wheel scrolls as far as in the original.
+            options.input_options.line_scroll_speed = 72.0;
+        });
         // The original has one look, a light one.
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
@@ -54,7 +71,25 @@ impl App {
         if let Some(command) = picked.inner {
             command.run(self);
         }
-        self.editor.ui(ui);
+        self.editor.fit_all_at_first();
+        self.editor.ruler_room = if self.rulers { rulers::WIDTH } else { 0.0 };
+        let mut room = ui.available_rect_before_wrap();
+        let mut foot = None;
+        if self.status_bar {
+            let (above, bar) = room.split_top_bottom_at_y(room.bottom() - status_bar::HEIGHT);
+            room = above;
+            foot = Some(bar);
+        }
+        ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
+            self.editor.ui(ui);
+            if self.rulers {
+                rulers::draw(&self.editor, ui);
+            }
+        });
+        if let Some(command) = foot.and_then(|bar| status_bar::show(self, ui, bar)) {
+            command.run(self);
+            ui.ctx().request_repaint();
+        }
     }
 }
 

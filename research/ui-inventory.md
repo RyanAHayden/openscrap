@@ -16,9 +16,9 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [x] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order). [openscrap F28: the eight menus, in that order; most items are greyed until built]
 - [x] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default). [openscrap F29: the three rows sit under the menu bar; Standard and Common on, Align off; their buttons are in section 3]
 - [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
-- [ ] Design area: grey stage around one white page; scrollbars when the page is bigger than the view.
-- [ ] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8]
-- [ ] Rulers (View > Ruler, off by default). [seen R8]
+- [x] Design area: grey stage around one white page; scrollbars when the page is bigger than the view. [openscrap F30: the stage and page; scroll bars only when needed; see "Zoom, scrolling and rulers" below]
+- [x] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8] [openscrap F30: the bar and its zoom list; see below]
+- [x] Rulers (View > Ruler, off by default). [seen R8] [openscrap F30: built; see "Zoom, scrolling and rulers" below]
 - [ ] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog).
 - [ ] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help]
 - [ ] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen]
@@ -119,11 +119,11 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 - [ ] Advanced...: Image Effects dialog (section 5) [seen R8]
 
 ### View
-- [ ] Zoom In, Zoom Out (also Ctrl + mouse wheel)
-- [ ] Zoom Level >: Fit All (Ctrl+0, default, ticked), 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%
+- [x] Zoom In, Zoom Out (also Ctrl + mouse wheel) [openscrap F30: both menu items step the zoom; the wheel is in section 6]
+- [x] Zoom Level >: Fit All (Ctrl+0, default, ticked), 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% [openscrap F30: the list, with Fit All ticked by default; Ctrl+0 is Fit All]
 - [x] Toolbars >: Standard (ticked), Common (ticked), Align (unticked) [openscrap F29: each item shows or hides its toolbar, with ticks as in the original]
-- [ ] Status Bar (ticked by default)
-- [ ] Ruler (unticked by default)
+- [x] Status Bar (ticked by default) [openscrap F30: built, with its tick]
+- [x] Ruler (unticked by default) [openscrap F30: built, with its tick]
 - [ ] Reset Menu (Ctrl+Alt+R): restores the menu bar if it is not visible.
 - [x] Previous Page (Page Up), Next Page (Page Down): greyed on a one-page project. [openscrap F28: both work on the page editor; they are lit on every page of a multi-page project]
 - Previous Page and Next Page are both lit on page 1 of a project with several pages (R8's picture m.png).
@@ -292,8 +292,35 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
 
 ### Status bar and ruler [seen R8]
-- [ ] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page.
-- [ ] Status bar (View > Status Bar): bottom bar with "Press F1 for Help" (or the help text of the command under the mouse). Right-aligned cells: zoom % with a chevron (list: Fit All Ctrl+0 ticked, 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%); cursor position in page pixels; selected object position; selected object size (2400x2400 for the background). The cells have no tooltips.
+- [x] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page. [openscrap F30: built; the numbers and marks are in "Zoom, scrolling and rulers" below]
+- [x] Status bar (View > Status Bar): bottom bar with "Press F1 for Help" (or the help text of the command under the mouse). Right-aligned cells: zoom % with a chevron (list: Fit All Ctrl+0 ticked, 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%); cursor position in page pixels; selected object position; selected object size (2400x2400 for the background). The cells have no tooltips. [openscrap F30: built; the cells are in "Zoom, scrolling and rulers" below]
+
+### Zoom, scrolling and rulers [seen F30]
+
+Measured on the original 2.0.7 under Wine: 1580 x 980 desktop, crafty template, 12 x 12 in page at 200 pixels per inch.
+
+- 100% is one page pixel per screen pixel. Fit All leaves about 6 px of stage round the page.
+- Zoom In and Zoom Out go to the next level in the list. 36% goes to 50%. Down to 25%.
+- They stop at 400% and 10%.
+- A menu zoom keeps the middle of the view in place.
+- Ctrl + wheel: each notch is a step of x1.05, about the pointer. Example from 100%: up, up, down, down, down gives 100, 105, 110, 105, 100, 95.
+- Ctrl + wheel has no limits. Five notches from 400% give 511%. It goes on to 2816%, and down to 0%.
+- After a wheel zoom off the list, no level is ticked in the zoom list.
+- Plain wheel: 72 px per notch (only tried downwards). Shift + wheel down did nothing.
+- Each page keeps its own zoom. A page shown for the first time is at Fit All.
+- Ruler strips are 17 px, white, with black edges.
+- Long mark across the ruler, with the number just right of it. On the left ruler the number is just above the mark, turned to read upwards.
+- A number every 1 inch at 25% and up. Every 2 at 20%. Every 4 at 10%.
+- Eight steps between numbers. The original cuts each step to whole pixels, so its short marks drift from the inch marks. openscrap does not.
+- Both rulers show a full-width line at the pointer.
+- Both rulers show a band in (239, 213, 226), about 6 px deep, over the selected object's bounding box.
+- Status bar: 23 px high. Face grey 245. Cells 89 px wide. Lines grey 174.
+- Hovering a menu row shows the command's help in the status bar. openscrap does this for a greyed row too. The original's greyed rows were not checked.
+- Pointer cell: page pixels, negative left of or above the page. It keeps its last value when the pointer leaves the stage.
+- Selected object position: the top-left of the bounding box of the turned object, cut to whole pixels.
+- Selected object size: the unturned size, cut to whole pixels. Example: T34's 30 degree frame at 1120.56,115.58, 1038.4 x 519.2 shows 1120,115 and 1038x519.
+- Position and size change live during a drag.
+- With nothing selected: 0,0 and the page's size.
 
 ### Preferences (Edit > Preferences...) [seen R8: all eight pages]
 The left tree lists all eight pages. OK, Cancel and Help sit at the left under the tree. Each page's title is drawn in a black-to-grey bar.
@@ -317,7 +344,7 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 - [ ] Objects snap to the page edge; a modifier suppresses it (key not identified). [help]
 - [ ] Bendable text: drag control dots; right-click the box edge to add a dot. [help]
 - [ ] Drag a file from Explorer onto the page. [help]
-- [ ] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help]
+- [x] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help] [openscrap F30: the wheel zooms about the pointer; clicking the zoom cell opens the zoom list]
 
 ### Selection handles [seen T21]
 

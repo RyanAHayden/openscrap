@@ -11,6 +11,7 @@ use egui::{
 use super::App;
 use super::commands::{Command, Entry, MENUS};
 use super::icons::{self, Icon};
+use super::status_bar;
 
 /// A menu's face.
 const FACE: Color32 = Color32::from_gray(245);
@@ -113,6 +114,7 @@ pub(super) fn rows(
                     *picked = Some(command);
                     ui.close();
                 }
+                status_bar::explain(&response, command);
             }
             Entry::Menu(name, entries) => {
                 let response = row(ui, name, "", None, true, true);

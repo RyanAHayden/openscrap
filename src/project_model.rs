@@ -54,7 +54,7 @@ use crate::text_metrics;
 const POINTS_PER_INCH: f64 = 72.0;
 
 /// The resolution a page gets when its file gives none.
-const DEFAULT_DPI: f64 = 200.0;
+pub const DEFAULT_DPI: f64 = 200.0;
 
 /// What can stop a page model from being saved to a project file.
 #[derive(Debug, Clone, PartialEq)]
