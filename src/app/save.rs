@@ -12,7 +12,6 @@ use egui::{
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
-use super::templates::{self, TemplateDialog};
 use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
@@ -61,7 +60,7 @@ pub(super) enum Dialog {
     /// Whether to delete the theme picked there.
     DeleteTheme(Themes),
     /// One of the boxes of Export Template and Import Template.
-    Template(TemplateDialog),
+    Template(super::templates::TemplateDialog),
     /// One of the Page menu's boxes.
     Page(PageDialog),
     /// Something to know. Then the box it came from is back.
@@ -423,7 +422,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     .map(|picked| (dialog, picked))
             }
             Dialog::Template(dialog) => {
-                templates::show(app, ctx, dialog, fresh);
+                super::templates::show(app, ctx, dialog, fresh);
                 None
             }
             Dialog::Page(page) => {
