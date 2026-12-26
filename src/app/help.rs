@@ -107,7 +107,8 @@ pub(super) fn hold_keys(app: &App, ctx: &egui::Context) {
     ctx.input_mut(|input| {
         input.events.retain(|event| match event {
             Event::Key { key, .. } => *key == Key::Escape,
-            Event::Copy | Event::Cut | Event::Paste(_) | Event::Text(_) => false,
+            Event::Copy | Event::Cut | Event::Paste(_) | Event::PasteImage(_) => false,
+            Event::Text(_) => false,
             _ => true,
         });
     });

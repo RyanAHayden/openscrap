@@ -332,7 +332,7 @@ impl fmt::Display for ModelError {
 impl std::error::Error for ModelError {}
 
 /// A scrapbook page: size, background paper and its items, bottom to top.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Page {
     pub size: Size,
     pub background: Paper,
@@ -340,6 +340,16 @@ pub struct Page {
     pub global_shadow: ShadowStyle,
     items: Vec<Item>,
     next_id: u64,
+}
+
+impl PartialEq for Page {
+    /// Whether they show the same. The ids their next items get do not count.
+    fn eq(&self, other: &Page) -> bool {
+        self.size == other.size
+            && self.background == other.background
+            && self.global_shadow == other.global_shadow
+            && self.items == other.items
+    }
 }
 
 impl Page {
@@ -409,6 +419,12 @@ impl Page {
         let look = PictureLook { shadow, ..PictureLook::default() };
         self.items.push(Item { id, kind, placement, look });
         id
+    }
+
+    /// Never gives a new item an id that this other state of the page gave to one. For a page that
+    /// goes back to how it was.
+    pub fn keep_ids_of(&mut self, other: &Page) {
+        self.next_id = self.next_id.max(other.next_id);
     }
 
     /// Takes the item off the page and gives it back.

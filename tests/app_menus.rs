@@ -304,7 +304,8 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     app.borrow_mut().editor.undo();
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
-    let mut built = vec!["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"];
+    let mut built =
+        vec!["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"];
     built.extend(["Caption", "Ribbon Text", "Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
@@ -427,7 +428,8 @@ fn a_command_on_the_app_runs_only_while_it_is_lit() {
     assert!(TWICE.run(&mut app) && !TWICE.run(&mut app));
     assert_eq!(app.editor.page.items().len(), 2);
     assert!(edit::UNDO.run(&mut app) && object::CAPTION.run(&mut app));
-    assert!(matches!(edit::CUT.action, Action::NotBuilt) && !edit::CUT.run(&mut app));
+    let not_built = &edit::PREFERENCES;
+    assert!(matches!(not_built.action, Action::NotBuilt) && !not_built.run(&mut app));
 }
 
 /// Runs `ui` with a renderer of its own, or `None` when this machine has no GPU. Set

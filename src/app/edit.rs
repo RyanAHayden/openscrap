@@ -20,16 +20,20 @@ pub static REDO: Command = Command::new("Redo", "Redo the previously undone acti
     .on_editor(redo, Editor::can_redo);
 pub static CUT: Command = Command::new("Cut", "Cut the selection and put it on the Clipboard")
     .key(CTRL, Key::X)
-    .icon(icons::cut);
+    .icon(icons::cut)
+    .on_editor(Editor::cut, any_selected);
 pub static COPY: Command = Command::new("Copy", "Copy the selection and put it on the Clipboard")
     .key(CTRL, Key::C)
-    .icon(icons::copy);
+    .icon(icons::copy)
+    .on_editor(Editor::copy, any_selected);
 pub static PASTE: Command = Command::new("Paste", "Paste objects onto the page from the clipboard")
     .key(CTRL, Key::V)
-    .icon(icons::paste);
+    .icon(icons::paste)
+    .on_editor(Editor::paste, Editor::can_paste);
 pub static DELETE: Command = Command::new("Delete", "Delete selected object(s)")
     .key(Modifiers::NONE, Key::Delete)
-    .icon(icons::delete);
+    .icon(icons::delete)
+    .on_editor(Editor::delete, any_selected);
 
 pub static SELECT_ALL: Command = Command::new("All", "Select all objects on the page")
     .key(CTRL, Key::A)
@@ -59,19 +63,23 @@ pub static NEXT_ABOVE: Command = Command::new(
 pub static BRING_TO_FRONT: Command =
     Command::new("Bring to Front", "Bring the selected object to the front of the Z-order")
         .key(CTRL_SHIFT, Key::ArrowUp)
-        .icon(icons::bring_to_front);
+        .icon(icons::bring_to_front)
+        .on_editor(Editor::bring_to_front, Editor::can_bring_forward);
 pub static BRING_FORWARD: Command =
     Command::new("Bring Forward", "Bring the selected object forward one level in the Z-order")
         .key(CTRL, Key::ArrowUp)
-        .icon(icons::bring_forward);
+        .icon(icons::bring_forward)
+        .on_editor(Editor::bring_forward, Editor::can_bring_forward);
 pub static SEND_BACKWARD: Command =
     Command::new("Send Backward", "Send the selected object back one level in the Z-order")
         .key(CTRL, Key::ArrowDown)
-        .icon(icons::send_backward);
+        .icon(icons::send_backward)
+        .on_editor(Editor::send_backward, Editor::can_send_backward);
 pub static SEND_TO_BACK: Command =
     Command::new("Send to Back", "Move the selected object to the bottom of the Z-order")
         .key(CTRL_SHIFT, Key::ArrowDown)
-        .icon(icons::send_to_back);
+        .icon(icons::send_to_back)
+        .on_editor(Editor::send_to_back, Editor::can_send_backward);
 
 pub static GROUP: Command =
     Command::new("Group", "Group the selected objects").key(CTRL, Key::G).icon(icons::group);
@@ -130,6 +138,10 @@ pub static MENU: &[Entry] = &[
     Entry::Line,
     Entry::Command(&PREFERENCES),
 ];
+
+fn any_selected(editor: &Editor) -> bool {
+    !editor.selection().is_empty()
+}
 
 fn any_items(editor: &Editor) -> bool {
     !editor.page.is_empty()

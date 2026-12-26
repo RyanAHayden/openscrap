@@ -111,7 +111,7 @@ pub struct LoadedPage {
     loaded_size: Size,
     loaded_background: Paper,
     loaded_global_shadow: model::ShadowStyle,
-    /// Each loaded item's object as read, and its kind and placement at load.
+    /// Each loaded or pasted item's object as read, and its kind and placement then.
     sources: BTreeMap<ItemId, Source>,
     /// Each loaded group as read, by index in `groups`.
     group_sources: Vec<GroupSource>,
@@ -125,6 +125,8 @@ struct Source {
     kind: ItemKind,
     placement: Placement,
     look: model::PictureLook,
+    /// The page's global shadow then, which its object has if it uses it.
+    global_shadow: model::ShadowStyle,
 }
 
 /// A group's object as read (without its members), and its placement and items at load.
@@ -143,6 +145,51 @@ enum Node {
     Group(usize, Vec<Node>),
     /// An object the page model does not show, kept as read.
     Kept(Box<Object>),
+}
+
+/// An item copied from a page, to paste on that page or another.
+#[derive(Debug, Clone)]
+pub struct CopiedItem {
+    item: Item,
+    /// Its object as the project file would hold it, with what the page model does not show;
+    /// `None` for one from a lone page, or that no file can hold.
+    object: Option<Object>,
+    /// The pixels per inch of the page it is from.
+    dpi: f64,
+}
+
+impl CopiedItem {
+    /// A copy of an item of a page that is in no project.
+    pub fn new(item: &Item) -> CopiedItem {
+        CopiedItem { item: item.clone(), object: None, dpi: DEFAULT_DPI }
+    }
+
+    /// Put it on top of a page of `dpi` pixels per inch, `shift` pixels right and down of where it
+    /// was. Like the original, it keeps its place and size in pixels, and a global shadow that is
+    /// on takes the page's settings.
+    pub fn paste_on(&self, page: &mut model::Page, dpi: f64, shift: f64) -> ItemId {
+        let (was, scale) = (self.item.placement, self.dpi / dpi);
+        let placement = Placement {
+            x: was.x * scale + shift / dpi,
+            y: was.y * scale + shift / dpi,
+            size: Size::new(was.size.width * scale, was.size.height * scale),
+            rotation: was.rotation,
+        };
+        let mut kind = self.item.kind.clone();
+        if let ItemKind::Text(text) = &mut kind {
+            text.point_size *= scale;
+        }
+        let mut look = self.item.look.clone();
+        if look.shadow.global && look.shadow.enabled {
+            look.shadow.style = page.global_shadow;
+        } else {
+            look.shadow.style.distance *= scale;
+            look.shadow.style.blur *= scale;
+        }
+        let id = page.add(kind, placement);
+        let _ = page.set_look(id, look);
+        id
+    }
 }
 
 /// A whole project as page models.
@@ -212,6 +259,77 @@ impl LoadedPage {
     pub fn place_group(&mut self, index: usize, placement: Placement) {
         if let Some(g) = self.groups.get_mut(index) {
             g.placement = placement.rotated(placement.rotation);
+        }
+    }
+
+    /// A copy of an item of the page, with all its object holds. `folder` is the project's, to
+    /// read a new picture's size from, as [`ProjectPages::save_in`] does.
+    pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {
+        let item = self.page.get(id)?;
+        let mut names = Names::default();
+        collect_names(&self.layout, self, &mut names);
+        let saver = Saver { page: self, z: &BTreeMap::new(), dpi: self.dpi, index: 0, folder };
+        let object = saver.item_object(item, &mut names).ok();
+        Some(CopiedItem { item: item.clone(), object, dpi: self.dpi })
+    }
+
+    /// Put a copied item on top of the page, `shift` page pixels right and down of where it was,
+    /// and give back its new id. Like the original, it keeps its name when no other object of the
+    /// page has it, its place and size in pixels, and a global shadow that is on takes the page's
+    /// settings.
+    pub fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
+        let Some(mut object) = copied.object.clone() else {
+            return copied.paste_on(&mut self.page, self.dpi, shift);
+        };
+        if shift != 0.0 {
+            Mapping::shift(shift, shift).object(&mut object);
+        }
+        object.name = self.free_name(&object);
+        let global = self.page.global_shadow;
+        if object.global_shadow_enabled
+            && let Some(shadow) = object_shadow(&mut object.body)
+            && shadow.enabled
+            && shadow_style(shadow, self.dpi) != global
+        {
+            write_shadow_style(shadow, &global, self.dpi);
+        }
+        let Some((id, source)) = add_object(&mut self.page, &object, self.dpi) else {
+            return copied.paste_on(&mut self.page, self.dpi, shift);
+        };
+        self.sources.insert(id, source);
+        self.layout.push(Node::Item(id));
+        id
+    }
+
+    /// The object's own name, or when the page has an object of that name, its kind's default
+    /// name with the lowest free number.
+    fn free_name(&self, object: &Object) -> String {
+        let mut taken = BTreeSet::new();
+        self.names_on_page(&self.layout, &mut taken);
+        if !taken.contains(object.name.as_str()) {
+            return object.name.clone();
+        }
+        let kind = default_name(&object.body);
+        let free = (1..).map(|n| format!("{kind}{n}")).find(|name| !taken.contains(name.as_str()));
+        free.unwrap_or_else(|| object.name.clone())
+    }
+
+    /// The names of the objects still on the page.
+    fn names_on_page<'a>(&'a self, nodes: &'a [Node], names: &mut BTreeSet<&'a str>) {
+        for node in nodes {
+            match node {
+                Node::Item(id) if self.page.get(*id).is_none() => {}
+                Node::Item(id) => {
+                    names.extend(self.sources.get(id).map(|source| source.object.name.as_str()));
+                }
+                Node::Group(at, children) => {
+                    names.insert(&self.group_sources[*at].shell.name);
+                    self.names_on_page(children, names);
+                }
+                Node::Kept(object) => {
+                    names.insert(&object.name);
+                }
+            }
         }
     }
 
@@ -335,20 +453,27 @@ impl Loader {
             self.group_sources[at].items = items;
             return Node::Group(at, children);
         }
-        let Some((kind, placement)) = item_of(object, self.dpi) else {
+        let Some((id, source)) = add_object(&mut self.page, object, self.dpi) else {
             return Node::Kept(Box::new(object.clone()));
         };
-        let id = self.page.add(kind.clone(), placement);
-        if let ObjectBody::Picture(p) = &object.body {
-            let look = picture_look(p, object.global_shadow_enabled, self.dpi);
-            let _ = self.page.set_look(id, look);
-        }
-        let item = self.page.get(id);
-        let placement = item.map(|i| i.placement).unwrap_or(placement);
-        let look = item.map(|i| i.look.clone()).unwrap_or_default();
-        self.sources.insert(id, Source { object: object.clone(), kind, placement, look });
+        self.sources.insert(id, source);
         Node::Item(id)
     }
+}
+
+/// Add the item an object is to a page, on top. `None` for a kind the page model does not show.
+fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(ItemId, Source)> {
+    let (kind, placement) = item_of(object, dpi)?;
+    let id = page.add(kind.clone(), placement);
+    if let ObjectBody::Picture(p) = &object.body {
+        let look = picture_look(p, object.global_shadow_enabled, dpi);
+        let _ = page.set_look(id, look);
+    }
+    let item = page.get(id);
+    let placement = item.map(|i| i.placement).unwrap_or(placement);
+    let look = item.map(|i| i.look.clone()).unwrap_or_default();
+    let global_shadow = page.global_shadow;
+    Some((id, Source { object: object.clone(), kind, placement, look, global_shadow }))
 }
 
 fn leaf_items(nodes: &[Node], out: &mut Vec<ItemId>) {
@@ -472,6 +597,30 @@ fn text_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
         ObjectBody::JournalText(j) => Some(&mut j.shadow),
         ObjectBody::RibbonText(r) => Some(&mut r.shadow),
         _ => None,
+    }
+}
+
+/// An object's shadow, a picture's or a text's.
+fn object_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
+    match body {
+        ObjectBody::Picture(p) => Some(&mut p.shadow),
+        text => text_shadow(text),
+    }
+}
+
+/// The name a new object of this kind gets, before its number.
+fn default_name(body: &ObjectBody) -> &'static str {
+    match body {
+        ObjectBody::Caption(_) => "Caption",
+        ObjectBody::JournalText(_) => "Journal Text",
+        ObjectBody::RibbonText(_) => "Ribbon Text",
+        ObjectBody::Picture(p) => match p.image.kind {
+            PictureKind::Embellishment => "Embellishment",
+            PictureKind::PaperScrap => "Paper Scrap",
+            _ => "Photo",
+        },
+        ObjectBody::Group(_) => "Group",
+        ObjectBody::Other { .. } => "Object",
     }
 }
 
@@ -721,7 +870,7 @@ impl Saver<'_> {
             write_look(&mut object, &src.look, &item.look, self.dpi);
             let global = self.page.page.global_shadow;
             if object.global_shadow_enabled
-                && global != self.page.loaded_global_shadow
+                && global != src.global_shadow
                 && let Some(shadow) = text_shadow(&mut object.body)
             {
                 write_shadow_style(shadow, &global, self.dpi);
@@ -877,6 +1026,12 @@ impl Mapping {
             scale: (ratio(to.size.width, from.size.width), ratio(to.size.height, from.size.height)),
             shift,
         }
+    }
+
+    /// Only a shift, by this many page pixels.
+    fn shift(dx: f64, dy: f64) -> Mapping {
+        let at = Placement::new(0.0, 0.0, 0.0, 0.0);
+        Mapping { shift: Some((dx, dy)), ..Mapping::new(at, at, DEFAULT_DPI) }
     }
 
     fn point(&self, p: &mut Point) {
