@@ -134,8 +134,8 @@ Described from the code, in words.
   - Blend percent is how far the pixel moves towards that middle value.
   - Detail 0 replaces every pixel, and the blend is not used.
   - An even filter size works as the next odd one.
-- Sepia: each pixel's brightness sets its value, and its saturation is one minus that. The hue is the chosen colour's hue, so only the hue of Sepia's colour counts. Alpha stays.
-- Sharpen: each pixel is pushed away from the average of the square of neighbours round it, by Intensity.
+- Sepia: each pixel's brightness sets its value, and its saturation is one minus that. The hue is the chosen colour's hue, so only the hue of Sepia's colour counts (read in the program; only the default colour was compared). Alpha stays.
+- Sharpen: the differences between the pixel and every pixel in the square round it are added up. Intensity is the share of that sum added to the pixel. It is a sum, not an average, so a bigger square sharpens much more.
   - An even filter size works as the next odd one. Values are held to 0 to 255.
 - Solarize: colour values below 127 stay. From 127 up they are turned over (255 minus the value).
 - Tint: the picture is laid on white. Each colour is turned round a colour wheel by the slider's angle, keeping each pixel's light.
@@ -159,7 +159,7 @@ See-through handling:
   - a see-through one, fading to see-through at the edges.
 - Each was run through the original's Image Effects window by a script. Default was pressed first, then the result files were copied.
 - Runs: 64 on the opaque picture (`o-` names) and 14 on the see-through one (`a-` names).
-- The pictures are in `context/dumps/f50/original`. That folder is git-ignored. Only checksums are in git.
+- The pictures are in `context/dumps/f50/original`. That folder is git-ignored. Only checksums are in git: the original's, except for the two results in section 7, where the checksum is ours.
 
 ## 6. Where in the program
 

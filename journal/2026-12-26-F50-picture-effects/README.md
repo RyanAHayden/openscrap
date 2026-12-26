@@ -8,7 +8,7 @@ The 14 effects of the Image Effects window and menu now exist as plain functions
   - `src/effects.rs`: the steps several effects share (lay on white, alpha, window sums, mixing).
   - `src/effects/basic.rs`: the 14 effects, each with its settings, defaults and limits.
   - `src/lib.rs`: lists the new module.
-- Tests: `tests/effects_basic.rs` runs 64 results on an opaque picture and 14 on a see-through one, against checksums of the original's results.
+- Tests: `tests/effects_basic.rs` runs 64 results on an opaque picture and 14 on a see-through one, against checksums. 76 are of the original's results. Two are of ours (`o-gauze-20-90-10` and `a-mosaic-7`, see the table below), so the test does not catch those two differences.
 - Research: `research/effects.md`. It says how a project stores an effect, the settings, how each effect works, and how it was measured.
   - Storage finding: an effect writes a new picture file, and its settings are not kept.
   - Grayscale and Sepia from the menu only set the colour adjustment.
@@ -54,7 +54,7 @@ Runs are opaque + see-through.
 ## Not verified
 
 - Large real photos through the original. Only the 120 x 80 test pictures were run.
-- Sepia with another colour than the default. Not compared with the original.
+- Sepia with another colour than the default. That only its hue counts was read in the program, not compared.
 - See-through pictures at settings other than the default, for most effects.
 - Whether an alpha channel without any see-through pixels is also refused by Oil Painting and Watercolor.
 - Whether menu Blur is 20 or 21 (the same picture either way).
