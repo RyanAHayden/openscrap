@@ -14,16 +14,19 @@
 //! and cropped with it) and by its shape (stretched over the frame), each a mask ([`Images::mask`]).
 //! Its shadow is drawn under it. Embellishments never show their shape, though their shadow does.
 //!
-//! Text items are drawn here too, in their layer order among the pictures: parley lays the words
-//! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
+//! Text items are drawn here too, in their layer order among the pictures. Their letters are the
+//! fonts' outlines, set one by one as the original sets them and painted with the text's fill,
+//! outline and shadow ([`crate::model::TextStyle`], `research/text-look.md`). Journal text wraps
 //! inside its box; a caption is one line stretched to fill its box; ribbon text stands
-//! along its curve ([`ribbon_path`]) from its start. An empty photo frame shows the original's prompt.
+//! along its curve ([`smooth_ribbon_path`]) from its start. An empty photo frame shows the
+//! original's prompt, laid out with parley ([`TextLayouts`]).
 //! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
 //! drawn in the font it names.
 //!
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
-//! masks), [`shadow`] (a picture's shadow), [`fonts`] (fonts and
-//! text layout), [`text`] (drawing a text item), [`ribbon`] (the curve and letters along it),
+//! masks), [`shadow`] (a picture's or a text's shadow), [`fonts`] (finding fonts, and the prompt's
+//! layout), [`glyphs`] (a text's letters and their sizes), [`text`] (setting and drawing a text
+//! item), [`ribbon`] (the curve and letters along it),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -38,6 +41,7 @@ use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
 
 mod fonts;
 mod frames;
+mod glyphs;
 mod gpu;
 mod ink;
 mod pictures;
@@ -50,14 +54,13 @@ pub use frames::*;
 pub use gpu::*;
 pub use ink::text_ink;
 pub use pictures::*;
-pub use ribbon::*;
+pub use ribbon::{ribbon_path, smooth_ribbon_path};
 pub use shadow::shadow_offset;
-pub use text::*;
 
 use frames::draw_prompt;
 use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
-use shadow::draw_shadow;
-use text::draw_text;
+use shadow::{draw_shadow, draw_text_shadow};
+use text::{draw_text, text_units};
 
 /// Points per inch: text sizes are in points.
 const POINTS_PER_INCH: f64 = 72.0;
@@ -144,7 +147,11 @@ pub fn scene_with(
                 let look = embellishment_look(&item.look);
                 draw_with_look(&mut s, t, w, h, &look, images, &content);
             }
-            ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
+            ItemKind::Text(text) => {
+                let units = text_units(text, w, h, text_layouts);
+                draw_text_shadow(&mut s, p, pixels_per_inch, &item.look.shadow, text, &units);
+                draw_text(&mut s, t, p, text, &units, images);
+            }
         }
     }
     s

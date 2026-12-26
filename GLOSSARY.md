@@ -237,3 +237,17 @@ _Said_: remove background, cut the subject out
 _On screen_: Remove Background
 _In code_: cutout::cut_out_subject, src/cutout.rs
 _Avoid_: segmentation, matte, select subject
+
+**Text look**:
+How a text's letters are drawn and set: fill, outline, bold, italic, underline, strikethrough, alignment, spacing and, for ribbon text, its curve and overlap settings
+_Said_: text fill, outline, bold, spacing
+_On screen_: Fill, Outline, Spacing, Options in a text's Properties
+_In code_: model::TextStyle, TextItem.style
+_Avoid_: text format, font style
+
+**Overlap mode**:
+Which letters of a ribbon text are kept from running into each other: neighbours, those of a word, of two words, or all
+_Said_: ribbon's overlap modes
+_On screen_: Prevent overlapping
+_In code_: model::OverlapMode, TextStyle.prevent_overlapping
+_Avoid_: collision mode

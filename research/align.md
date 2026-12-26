@@ -121,7 +121,7 @@ B's result after each command (page px):
 | Journal text | 1184.6, 1291.6, 248.9, 104.0 | 1246.2, 1267.9, 251.5, 106.8 |
 | Ribbon text | 1634.8, 873.5, 318.1, 129.6 | 1620.8, 861.4, 336.6, 132.3 |
 
-- The journal sample is centred text. Our renderer draws all journal text left-aligned until F46.
+- The journal sample is centred text. Since F46 our renderer aligns journal text, so the table above was measured before that.
 
 ## Data and tools
 

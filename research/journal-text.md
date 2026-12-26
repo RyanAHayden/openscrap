@@ -1,5 +1,13 @@
 # Journal text: where its lines go down the box (B5)
 
+**F46 update.** The line rule below is superseded. The rules now in use are in [text-look.md](text-look.md).
+
+- First baseline: the larger of the height of "H" and the typographic ascender, below the box's top.
+- Line pitch: `LineSpacing` x the height of the text's ink, with "|y" counted in. Not the typo ascender plus descender.
+- A line that does not fit whole in the box is dropped.
+- openscrap's `journal_baselines` and `JOURNAL_LINE_SPACING` are gone. The text is laid out by the F46 rules.
+- The sample and the measurements below are kept as B5 made them.
+
 Measured on the crafty template's page 1 (`Journal Text1`: Arial, `Height="69.44"` = 25 pt at 200 dpi,
 `LineSpacing="1.2"`, box top at page y 1643.89, box 295.57 px tall) against T26's screenshot of the running
 original at 100% zoom (`context/screenshots/t26/ribbon-100.png`, page pixel = screenshot pixel + (823, 1061)).

@@ -1,77 +1,41 @@
 //! Drawing a text item: journal text, a caption, ribbon text.
+//!
+//! A text is laid out as one or more [`Unit`]s, as the original paints it: each line of journal
+//! text, each letter of ribbon text, a whole caption. A unit's fill covers its outline, and a
+//! see-through fill shows no outline under it (`research/text-look.md`).
 
-use parley::{Alignment, Layout, PositionedLayoutItem};
-use vello::kurbo::Affine;
-use vello::peniko::{Color, Fill};
+use parley::{Layout, PositionedLayoutItem};
+use vello::kurbo::{Affine, BezPath, Join, Point, Rect, Shape, Stroke};
+use vello::peniko::{
+    BlendMode, Brush, Color, Compose, Extend, Fill, Gradient, ImageBrush, ImageQuality, Mix,
+};
 use vello::{Glyph, Scene};
 
-use crate::model::{TextItem, TextKind};
+use crate::model::{Placement, TextAlign, TextFill, TextItem, TextKind};
 
-use super::POINTS_PER_INCH;
-use super::color;
 use super::fonts::TextLayouts;
-use super::ribbon::{draw_on_path, ribbon_path};
+use super::glyphs::{EM, Letters, Rule};
+use super::pictures::Images;
+use super::ribbon::{ribbon_units, smooth_ribbon_path};
+use super::{PAPER_TILE_DPI, POINTS_PER_INCH, color};
 
-/// Journal text's line spacing, a multiple of the font size: the original's default
-/// (`<Spacing LineSpacing="1.2"/>`).
-pub const JOURNAL_LINE_SPACING: f32 = 1.2;
+/// How far an outline, of any width, moves journal text right and down, in letter pixels.
+const OUTLINED_TEXT_INSET: f64 = 2.5;
+
+/// Letters painted as one, in the item's frame (inches), and where a colour blend starts and ends.
+#[derive(Debug, Clone)]
+pub(super) struct Unit {
+    pub path: BezPath,
+    pub top: Point,
+    pub bottom: Point,
+    /// From the highest to the lowest of the text's letters.
+    pub height: f64,
+}
+
 /// Draw a laid-out text's glyph runs, placed by `t` (from layout points to page pixels).
 pub(super) fn draw_layout(s: &mut Scene, t: Affine, layout: &Layout<()>, colour: Color) {
-    for line in layout.lines() {
-        draw_line(s, t, &line, colour);
-    }
-}
-
-/// A font's typographic ascender and descender (OS/2 `sTypoAscender` and `-sTypoDescender`), as
-/// fractions of its em; the ascent and descent skrifa reads when the font has no OS/2 table.
-fn typo_ascent_descent(data: &[u8], index: u32) -> Option<(f32, f32)> {
-    use skrifa::raw::TableProvider;
-    let font = skrifa::FontRef::from_index(data, index).ok()?;
-    let em = f32::from(font.head().ok()?.units_per_em().max(1));
-    if let Ok(os2) = font.os2() {
-        let (a, d) = (f32::from(os2.s_typo_ascender()), -f32::from(os2.s_typo_descender()));
-        if a + d > 0.0 {
-            return Some((a / em, d / em));
-        }
-    }
-    use skrifa::MetadataProvider;
-    let m =
-        font.metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
-    Some((m.ascent / em, -m.descent / em))
-}
-
-/// Where the original puts journal text's lines down its box, in layout points from the box's
-/// top: each line's baseline and how far its descent reaches below it. The first baseline is
-/// the font's typographic ascender below the top, and each next one `spacing` times the font's
-/// typographic ascender plus descender lower (`research/journal-text.md`). A line with no glyphs
-/// takes the line before's font.
-fn journal_baselines(layout: &Layout<()>, spacing: f32) -> Vec<(f32, f32)> {
-    let mut out: Vec<(f32, f32)> = Vec::new();
-    let (mut ascent, mut descent) = (0.8, 0.2);
-    for line in layout.lines() {
-        let run = line.items().find_map(|item| match item {
-            PositionedLayoutItem::GlyphRun(run) => Some(run),
-            _ => None,
-        });
-        if let Some(run) = run {
-            let font_run = run.run();
-            let font = font_run.font();
-            let size = font_run.font_size();
-            let (a, d) = typo_ascent_descent(font.data.data(), font.index).unwrap_or((0.8, 0.2));
-            (ascent, descent) = (a * size, d * size);
-        }
-        let baseline = match out.last() {
-            None => ascent,
-            Some(&(previous, _)) => previous + spacing * (ascent + descent),
-        };
-        out.push((baseline, descent));
-    }
-    out
-}
-
-/// Draw one laid-out line's glyph runs, placed by `t`.
-fn draw_line(s: &mut Scene, t: Affine, line: &parley::Line<'_, ()>, colour: Color) {
-    for item in line.items() {
+    let runs = layout.lines().flat_map(|line| line.items().collect::<Vec<_>>());
+    for item in runs {
         let PositionedLayoutItem::GlyphRun(run) = item else { continue };
         let font_run = run.run();
         let coords: Vec<i16> = font_run.normalized_coords().iter().map(|c| c.to_bits()).collect();
@@ -87,62 +51,229 @@ fn draw_line(s: &mut Scene, t: Affine, line: &parley::Line<'_, ()>, colour: Colo
     }
 }
 
-/// Draw a text item over its w x h box (inches) placed by `t`: journal text wrapped inside the
-/// box from its top, only the lines that end inside the box (the original's page images
-/// show whole lines, the words that do not fit left out), a caption
-/// stretched to fill the box, ribbon text along its curve.
+/// A text's letters laid out over its w x h box (inches): journal text wrapped inside the box
+/// from its top, only the lines that end inside the box, a caption stretched to fill the box,
+/// ribbon text along its curve.
+pub(super) fn text_units(text: &TextItem, w: f64, h: f64, layouts: &mut TextLayouts) -> Vec<Unit> {
+    // Ribbon text's box may be flat: its curve is then a straight line.
+    let flat = w <= 0.0 || h <= 0.0;
+    if text.text.trim().is_empty() || (flat && text.kind != TextKind::Ribbon) {
+        return Vec::new();
+    }
+    let letters = layouts.letters(text);
+    // Inches on the page per pixel of the letters.
+    let scale = text.point_size.max(0.1) / POINTS_PER_INCH / EM;
+    match text.kind {
+        TextKind::Journal => journal_units(text, &letters, scale, w, h),
+        TextKind::Caption => caption_unit(text, &letters, w, h).into_iter().collect(),
+        TextKind::Ribbon => {
+            let style = &text.style;
+            let path = smooth_ribbon_path(&text.curve, w, h, style.smoothness, style.closed);
+            ribbon_units(text, &letters, scale, &path)
+        }
+    }
+}
+
+/// The letters of `line` in one path, in letter pixels, starting at x 0 on the baseline at y 0,
+/// with the lines through and under them; and how far the line runs.
+fn line_path(text: &TextItem, letters: &Letters, line: std::ops::Range<usize>) -> BezPath {
+    let mut path = BezPath::new();
+    let start = letters.indent(line.start);
+    let mut x = start;
+    for i in line.clone() {
+        if i > line.start {
+            x += letters.kerning[i];
+        }
+        path.extend(Affine::translate((x, 0.0)) * &letters.letters[i].path);
+        x += letters.step(i, i + 1 == line.end);
+    }
+    let from = if text.kind == TextKind::Caption { 0.0 } else { start };
+    // PostScript fonts' outlines run the other way round than TrueType's: a bar must run as its
+    // letters do, or it cuts holes where it crosses them.
+    let turned = path.area() < 0.0;
+    let mut rule = |on: bool, rule: Rule| {
+        if on && rule.thickness > 0.0 {
+            let bar = Rect::new(from, -rule.above, x, -rule.above + rule.thickness);
+            let bar = bar.to_path(0.1);
+            path.extend(if turned { bar.reverse_subpaths() } else { bar });
+        }
+    };
+    rule(text.style.underline, letters.underline);
+    rule(text.style.strikethrough, letters.strikethrough);
+    path
+}
+
+fn caption_unit(text: &TextItem, letters: &Letters, w: f64, h: f64) -> Option<Unit> {
+    let all = 0..letters.letters.len();
+    let width = letters.width(all.clone(), true);
+    if width <= 0.0 || letters.height <= 0.0 {
+        return None;
+    }
+    // Stretched so that the highest and lowest of the letters (and `|y`) reach the box's edges.
+    let place = Affine::scale_non_uniform(w / width, h / letters.height)
+        * Affine::translate((0.0, letters.height - letters.below));
+    let path = place * line_path(text, letters, all);
+    Some(Unit { path, top: Point::ORIGIN, bottom: Point::new(0.0, h), height: h })
+}
+
+fn journal_units(text: &TextItem, letters: &Letters, scale: f64, w: f64, h: f64) -> Vec<Unit> {
+    let style = &text.style;
+    let pitch = letters.height * style.line_spacing;
+    let baseline = letters.cap_height.max(letters.ascent);
+    let align = match style.align {
+        TextAlign::Left => 0.0,
+        TextAlign::Centre => 0.5,
+        TextAlign::Right => 1.0,
+    };
+    let edge = if style.outline.visible { OUTLINED_TEXT_INSET } else { 0.0 };
+    let count = letters.letters.len();
+    let mut units = Vec::new();
+    let (mut at, mut y) = (0, 0.0);
+    while at < count {
+        let Some((line, next)) = journal_line(letters, at, w / scale) else { break };
+        let boxes = line.clone().map(|i| letters.letters[i].bounds);
+        let (top, bottom) = boxes.fold((0.0_f64, 0.0_f64), |(t, b), l| (t.min(l[1]), b.max(l[3])));
+        if (y + bottom - top) * scale > h {
+            break;
+        }
+        if !line.is_empty() {
+            let x = w * align - letters.width(line.clone(), true) * scale * align;
+            let place = Affine::translate((x, 0.0))
+                * Affine::scale(scale)
+                * Affine::translate((edge, edge + y + baseline));
+            // The blend counts the lines drawn, not the empty ones between them.
+            let start = units.len() as f64 * pitch * scale;
+            units.push(Unit {
+                path: place * line_path(text, letters, line),
+                top: Point::new(0.0, start),
+                bottom: Point::new(0.0, start + letters.height * scale),
+                height: letters.height * scale,
+            });
+        }
+        y += pitch;
+        at = next;
+        if y * scale > h {
+            break;
+        }
+    }
+    units
+}
+
+/// The letters of the line that starts at `from`, no wider than `width` letter pixels, and where
+/// the next one starts. It ends at a line break, else after the last whole word that fits, else
+/// inside a word too long for a line. `None` when not one letter fits.
+fn journal_line(
+    letters: &Letters,
+    from: usize,
+    width: f64,
+) -> Option<(std::ops::Range<usize>, usize)> {
+    let count = letters.letters.len();
+    let space = |i: usize| letters.letters[i].character.is_whitespace();
+    let mut word_end = None;
+    let mut end = count;
+    let mut next = count;
+    for i in from..count {
+        if letters.letters[i].character == '\n' {
+            (end, next) = (i, i + 1);
+            break;
+        }
+        if space(i) {
+            // Spaces the line starts with end no word: a break there would get nowhere.
+            if (from..i).any(|j| !space(j)) {
+                word_end = Some(i);
+            }
+        } else if letters.width(from..i + 1, false) > width {
+            end = word_end.unwrap_or(i);
+            next = end;
+            break;
+        }
+    }
+    if end == from && next == from {
+        return None;
+    }
+    // The space a line breaks at belongs to neither line, nor does one after a line break.
+    if next < count && letters.letters[next].character == ' ' {
+        next += 1;
+    }
+    while end > from && space(end - 1) {
+        end -= 1;
+    }
+    Some((from..end, next))
+}
+
+/// The outline drawn round a unit: twice as wide as what shows, the inner half under the fill.
+pub(super) fn outline_stroke(text: &TextItem) -> Option<Stroke> {
+    let outline = &text.style.outline;
+    (outline.visible && outline.thickness > 0.0 && outline.colour.a > 0)
+        .then(|| Stroke::new(outline.thickness).with_join(Join::Round))
+}
+
+/// Draw a text item placed at `p`: `t` takes its frame (inches) to page pixels.
 pub(super) fn draw_text(
     s: &mut Scene,
     t: Affine,
-    w: f64,
-    h: f64,
+    p: &Placement,
     text: &TextItem,
-    tl: &mut TextLayouts,
+    units: &[Unit],
+    images: &mut Images,
 ) {
-    if text.text.trim().is_empty() {
-        return;
-    }
-    let points = text.point_size.max(0.1) as f32;
+    let style = &text.style;
     let colour = color(text.colour);
-    // From layout points to the item's frame in inches.
-    let to_inches = Affine::scale(1.0 / POINTS_PER_INCH);
-    match text.kind {
-        TextKind::Journal => {
-            let wrap = (w * POINTS_PER_INCH) as f32;
-            let l = tl.layout(
-                &text.text,
-                &text.font,
-                points,
-                false,
-                Some(JOURNAL_LINE_SPACING),
-                Some(wrap),
-                Alignment::Start,
-            );
-            // Each line moved to the original's baseline. Lines that end inside the box, their
-            // descent too, are drawn whole (the first always); the rest of the words are not shown.
-            let bottom = (h * POINTS_PER_INCH) as f32;
-            let baselines = journal_baselines(&l, JOURNAL_LINE_SPACING);
-            for (n, (line, (baseline, descent))) in l.lines().zip(baselines).enumerate() {
-                if n > 0 && baseline + descent > bottom {
-                    break;
-                }
-                let down = f64::from(baseline - line.metrics().baseline);
-                draw_line(s, t * to_inches * Affine::translate((0.0, down)), &line, colour);
+    let image = (style.fill == TextFill::Image && !style.fill_image.is_empty())
+        .then(|| images.get(&style.fill_image))
+        .flatten();
+    let image = image.map(|pic| {
+        let alpha = f32::from(text.colour.a) / 255.0;
+        let brush = ImageBrush::new(pic.data)
+            .with_quality(ImageQuality::Medium)
+            .with_extend(Extend::Repeat)
+            .with_alpha(alpha);
+        (Brush::from(brush), image_place(text, p, units))
+    });
+    let blend = style.fill == TextFill::Blend && style.colour_two != text.colour;
+    let solid = image.is_none() && !blend && text.colour.a == 255;
+    for unit in units {
+        if let Some(line) = outline_stroke(text) {
+            let around = color(style.outline.colour);
+            if solid {
+                s.stroke(&line, t, around, None, &unit.path);
+            } else {
+                // The outline with the letters cut out of it.
+                let room = unit.path.bounding_box().inflate(line.width, line.width);
+                s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &room);
+                s.stroke(&line, t, around, None, &unit.path);
+                let cut = BlendMode::new(Mix::Normal, Compose::DestOut);
+                s.push_layer(Fill::NonZero, cut, 1.0, t, &room);
+                s.fill(Fill::NonZero, t, Color::BLACK, None, &unit.path);
+                s.pop_layer();
+                s.pop_layer();
             }
         }
-        TextKind::Caption => {
-            let l = tl.layout(&text.text, &text.font, points, true, None, None, Alignment::Start);
-            let (lw, lh) = (f64::from(l.width()), f64::from(l.height()));
-            if lw <= 0.0 || lh <= 0.0 {
-                return;
+        match &image {
+            Some((brush, place)) => s.fill(Fill::NonZero, t, brush, Some(*place), &unit.path),
+            None if blend => {
+                let stops = [colour, color(style.colour_two)];
+                let brush = Gradient::new_linear(unit.top, unit.bottom).with_stops(stops);
+                s.fill(Fill::NonZero, t, &brush, None, &unit.path);
             }
-            let fill = Affine::scale_non_uniform(w / lw, h / lh);
-            draw_layout(s, t * fill, &l, colour);
-        }
-        TextKind::Ribbon => {
-            let l = tl.layout(&text.text, &text.font, points, false, None, None, Alignment::Start);
-            let path = ribbon_path(&text.curve, w, h);
-            draw_on_path(s, t, &l, colour, &path);
+            None => s.fill(Fill::NonZero, t, colour, None, &unit.path),
         }
     }
+}
+
+/// Where a fill's picture is repeated from, in the item's frame: a picture pixel is a page pixel
+/// at [`PAPER_TILE_DPI`], from the box's top-left corner; for ribbon text level with the page, from
+/// a letter's height above the curve's start.
+fn image_place(text: &TextItem, p: &Placement, units: &[Unit]) -> Affine {
+    let picture = Affine::scale(1.0 / PAPER_TILE_DPI) * Affine::new(text.style.fill_place);
+    if text.kind != TextKind::Ribbon {
+        return picture;
+    }
+    let (fx, fy) =
+        text.curve.first().copied().filter(|_| text.curve.len() > 1).unwrap_or((0.0, 1.0));
+    let height = units.first().map_or(0.0, |u| u.height);
+    Affine::translate((fx * p.size.width, fy * p.size.height))
+        * Affine::rotate(-p.rotation.to_radians())
+        * Affine::translate((0.0, -height))
+        * picture
 }

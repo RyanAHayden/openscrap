@@ -5,11 +5,13 @@
 //! page's rows and then its columns, whatever way the picture is turned (`research/picture-look.md`).
 
 use vello::Scene;
-use vello::kurbo::Affine;
+use vello::kurbo::{Affine, BezPath, PathEl, Point, Shape, StrokeOpts, flatten, stroke};
 use vello::peniko::{Blob, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
+use super::item_transform;
 use super::pictures::{Content, Images, Picture};
-use crate::model::{PictureLook, Placement, Rgba, ShadowStyle};
+use super::text::{Unit, outline_stroke};
+use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem};
 
 /// The longest side a shadow is worked out at, in pixels; a bigger one is made smaller and
 /// stretched, to stay inside the GPU's image limits.
@@ -261,6 +263,131 @@ fn blur_line(line: &mut [f32], work: &mut [f32], n: usize) {
             sum -= f64::from(work[i + n]);
         }
         line[i] = (sum * share) as f32;
+    }
+}
+
+/// Draw the shadow of a text placed at `p`: the shadow of its letters and their outline as they
+/// lie on the page, fading with the letters' own colour.
+pub(super) fn draw_text_shadow(
+    s: &mut Scene,
+    p: &Placement,
+    pixels_per_inch: f64,
+    shadow: &Shadow,
+    text: &TextItem,
+    units: &[Unit],
+) {
+    let style = shadow.style;
+    let opacity = f32::from(text.colour.a) / 255.0;
+    if !shadow.enabled || style.colour.a == 0 || opacity == 0.0 || units.is_empty() {
+        return;
+    }
+    let outline = outline_stroke(text);
+    let place = item_transform(p, pixels_per_inch);
+    let margin = outline.as_ref().map_or(0.0, |o| o.width);
+    let boxes = units.iter().map(|u| u.path.bounding_box().inflate(margin, margin));
+    let Some(ink) = boxes.map(|b| place.transform_rect_bbox(b)).reduce(|a, b| a.union(b)) else {
+        return;
+    };
+    let blur = style.blur.max(0.0) * pixels_per_inch;
+    let longest = ink.width().max(ink.height()) + 2.0 * blur + 8.0;
+    if !longest.is_finite() {
+        return;
+    }
+    let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
+    let radius = (blur * scale).round() as usize;
+    let edge = radius as f64 + 2.0;
+    // Whole pixels, so the shadow is not blurred again by where it lies.
+    let (left, top) = ((ink.x0 * scale).floor() - edge, (ink.y0 * scale).floor() - edge);
+    let width = ((ink.x1 * scale).ceil() + edge - left) as usize;
+    let height = ((ink.y1 * scale).ceil() + edge - top) as usize;
+    let (dx, dy) = shadow_offset(&style);
+    let (dx, dy) = (dx * pixels_per_inch * scale, dy * pixels_per_inch * scale);
+    let (across, down) = (dx - dx.floor(), dy - dy.floor());
+    let place = Affine::translate((across - left, down - top)) * Affine::scale(scale) * place;
+
+    let mut alpha = vec![0f32; width * height];
+    let outline_alpha = f32::from(text.style.outline.colour.a) / 255.0;
+    for unit in units {
+        let letters = coverage(&(place * &unit.path), width, height);
+        let around = outline.as_ref().map(|line| {
+            let options = StrokeOpts::default();
+            let path = stroke(unit.path.iter(), line, &options, 0.1 / pixels_per_inch);
+            coverage(&(place * path), width, height)
+        });
+        for (i, out) in alpha.iter_mut().enumerate() {
+            let around = around.as_ref().map_or(0.0, |a| a[i] * outline_alpha);
+            let a = letters[i] + around * (1.0 - letters[i]);
+            *out += a * (1.0 - *out);
+        }
+    }
+    stack_blur(&mut alpha, width, height, radius);
+    let image = coloured(&alpha, width, height, style.colour);
+    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
+    let back =
+        Affine::scale(1.0 / scale) * Affine::translate((left + dx.floor(), top + dy.floor()));
+    s.draw_image(&brush, back);
+}
+
+/// How much of each pixel a path covers, 0 to 1, over `width` x `height` pixels.
+fn coverage(path: &BezPath, width: usize, height: usize) -> Vec<f32> {
+    /// Rows looked at in each pixel's height.
+    const ROWS: usize = 8;
+    let mut out = vec![0f32; width * height];
+    // Each side: its upper end, its lower end, and which way it runs.
+    let mut crossings: Vec<Vec<(f64, i32)>> = vec![Vec::new(); height * ROWS];
+    let mut side = |a: Point, b: Point| {
+        let (from, to, way) = if a.y < b.y { (a, b, 1) } else { (b, a, -1) };
+        let row = |y: f64| (y * ROWS as f64 - 0.5).ceil().max(0.0) as usize;
+        for i in row(from.y)..row(to.y).min(crossings.len()) {
+            let y = (i as f64 + 0.5) / ROWS as f64;
+            crossings[i].push((from.x + (to.x - from.x) * (y - from.y) / (to.y - from.y), way));
+        }
+    };
+    let (mut start, mut at) = (Point::ORIGIN, Point::ORIGIN);
+    flatten(path, 0.05, |el| match el {
+        PathEl::MoveTo(p) => {
+            side(at, start);
+            (start, at) = (p, p);
+        }
+        PathEl::LineTo(p) => {
+            side(at, p);
+            at = p;
+        }
+        PathEl::ClosePath => {
+            side(at, start);
+            at = start;
+        }
+        _ => {}
+    });
+    side(at, start);
+    let share = 1.0 / ROWS as f32;
+    for (i, row) in crossings.iter_mut().enumerate() {
+        row.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let line = &mut out[i / ROWS * width..][..width];
+        let (mut winding, mut from) = (0, 0.0);
+        for (x, way) in row.iter() {
+            if winding == 0 {
+                from = *x;
+            }
+            winding += way;
+            if winding == 0 {
+                add_span(line, from, *x, share);
+            }
+        }
+    }
+    out
+}
+
+/// Add `share` to the pixels from `from` to `to`, less to those it covers in part.
+fn add_span(line: &mut [f32], from: f64, to: f64, share: f32) {
+    let (from, to) = (from.max(0.0), to.min(line.len() as f64));
+    if from >= to {
+        return;
+    }
+    let (first, last) = (from as usize, (to.ceil() as usize).min(line.len()));
+    for (x, pixel) in line.iter_mut().enumerate().take(last).skip(first) {
+        let covered = (x as f64 + 1.0).min(to) - (x as f64).max(from);
+        *pixel += share * covered as f32;
     }
 }
 

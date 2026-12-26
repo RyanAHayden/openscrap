@@ -25,7 +25,12 @@
 //!   matrices (the original draws by those, and may leave `FlipX`/`FlipY` at 0 beside a mirrored
 //!   one), its transparency, shape, eraser, shadow and colour change from their attributes.
 //!   What changed is written back (a changed shape or eraser is not yet); the rest stays as read.
-//! - The page's global shadow. When it changed, the text objects that use it get it on save.
+//! - A text's look ([`crate::model::TextStyle`]): its fill, outline, font style, alignment and
+//!   spacing, a ribbon's smoothness, connected ends and overlap mode; and its shadow, as a
+//!   picture's. What changed is written back. A shown outline has an `<OutlinePipeline>` element
+//!   beside `<Outline>`: journal and ribbon text keep the thickness there, a caption draws by
+//!   `<Outline>`'s own `Thickness`, a part of the font's height.
+//! - The page's global shadow, which each object marked global has a copy of.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
 //! - Groups are not page-model items: their members are laid out flat on the page,
@@ -46,12 +51,13 @@ use std::fmt;
 use std::path::Path;
 
 use crate::model::{
-    self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem, TextKind,
+    self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Rgba, Size, TextAlign, TextFill,
+    TextItem, TextKind, TextStyle,
 };
 use crate::project::{
-    AdjustColor, Caption, Document, Eraser, Fill, Font, HexColour, Image, InteractiveRectangle,
-    JournalText, Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings,
-    RibbonText, Segments, Shadow, SmoothedLine, Transforms,
+    AdjustColor, Caption, Document, Element, Eraser, Fill, Font, HexColour, Image,
+    InteractiveRectangle, JournalText, Matrix, Object, ObjectBody, Outline, Picture, PictureKind,
+    Point, RectangleSettings, RibbonText, Segments, Shadow, SmoothedLine, Transforms,
 };
 use crate::text_metrics;
 
@@ -125,8 +131,6 @@ struct Source {
     kind: ItemKind,
     placement: Placement,
     look: model::PictureLook,
-    /// The page's global shadow then, which its object has if it uses it.
-    global_shadow: model::ShadowStyle,
 }
 
 /// A group's object as read (without its members), and its placement and items at load.
@@ -178,6 +182,10 @@ impl CopiedItem {
         let mut kind = self.item.kind.clone();
         if let ItemKind::Text(text) = &mut kind {
             text.point_size *= scale;
+            let style = &mut text.style;
+            style.outline.thickness *= scale;
+            style.below_curve *= scale;
+            style.fill_place = style.fill_place.map(|v| v * scale);
         }
         let mut look = self.item.look.clone();
         if look.shadow.global && look.shadow.enabled {
@@ -465,15 +473,21 @@ impl Loader {
 fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(ItemId, Source)> {
     let (kind, placement) = item_of(object, dpi)?;
     let id = page.add(kind.clone(), placement);
-    if let ObjectBody::Picture(p) = &object.body {
-        let look = picture_look(p, object.global_shadow_enabled, dpi);
+    let global = object.global_shadow_enabled;
+    let look = match &object.body {
+        ObjectBody::Picture(p) => Some(picture_look(p, global, dpi)),
+        text => text_shadow(text).map(|shadow| model::PictureLook {
+            shadow: shadow_of(shadow, global, dpi),
+            ..model::PictureLook::default()
+        }),
+    };
+    if let Some(look) = look {
         let _ = page.set_look(id, look);
     }
     let item = page.get(id);
     let placement = item.map(|i| i.placement).unwrap_or(placement);
     let look = item.map(|i| i.look.clone()).unwrap_or_default();
-    let global_shadow = page.global_shadow;
-    Some((id, Source { object: object.clone(), kind, placement, look, global_shadow }))
+    Some((id, Source { object: object.clone(), kind, placement, look }))
 }
 
 fn leaf_items(nodes: &[Node], out: &mut Vec<ItemId>) {
@@ -506,11 +520,7 @@ fn picture_look(picture: &Picture, global: bool, dpi: f64) -> model::PictureLook
     model::PictureLook {
         crop,
         opacity: (image.alpha / 255.0).clamp(0.0, 1.0),
-        shadow: model::Shadow {
-            enabled: picture.shadow.enabled,
-            global,
-            style: shadow_style(&picture.shadow, dpi),
-        },
+        shadow: shadow_of(&picture.shadow, global, dpi),
         adjust: model::AdjustColour {
             enabled: adjust.enabled,
             hue: adjust.hue,
@@ -568,6 +578,11 @@ fn write_shown_part(t: &mut Transforms, (flip_x, flip_y, crop): (bool, bool, mod
     (m.sy, m.ty) = (t.crop_scale_y, as_written(crop.y * h));
 }
 
+/// An object's shadow in the page model.
+fn shadow_of(shadow: &Shadow, global: bool, dpi: f64) -> model::Shadow {
+    model::Shadow { enabled: shadow.enabled, global, style: shadow_style(shadow, dpi) }
+}
+
 /// A shadow's settings in the page model's units. The file's angle is a quarter turn more than
 /// the dialog's, in radians; its lengths are page pixels.
 fn shadow_style(shadow: &Shadow, dpi: f64) -> model::ShadowStyle {
@@ -591,11 +606,11 @@ fn write_shadow_style(shadow: &mut Shadow, style: &model::ShadowStyle, dpi: f64)
     shadow.color = HexColour::from_rgba(style.colour);
 }
 
-fn text_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
+fn text_shadow(body: &ObjectBody) -> Option<&Shadow> {
     match body {
-        ObjectBody::Caption(c) => Some(&mut c.shadow),
-        ObjectBody::JournalText(j) => Some(&mut j.shadow),
-        ObjectBody::RibbonText(r) => Some(&mut r.shadow),
+        ObjectBody::Caption(c) => Some(&c.shadow),
+        ObjectBody::JournalText(j) => Some(&j.shadow),
+        ObjectBody::RibbonText(r) => Some(&r.shadow),
         _ => None,
     }
 }
@@ -604,7 +619,10 @@ fn text_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
 fn object_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
     match body {
         ObjectBody::Picture(p) => Some(&mut p.shadow),
-        text => text_shadow(text),
+        ObjectBody::Caption(c) => Some(&mut c.shadow),
+        ObjectBody::JournalText(j) => Some(&mut j.shadow),
+        ObjectBody::RibbonText(r) => Some(&mut r.shadow),
+        ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
     }
 }
 
@@ -639,18 +657,18 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&p.rectangle.points, dpi)))
         }
         ObjectBody::Caption(c) => {
-            let mut kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, dpi);
+            let mut kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, object, dpi);
             if let ItemKind::Text(t) = &mut kind {
                 t.bendable = c.rectangle_mode == 0;
             }
             Some((kind, corners_placement(&caption_corners(c), dpi)))
         }
         ObjectBody::JournalText(j) => {
-            let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, dpi);
+            let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, object, dpi);
             Some((kind, corners_placement(&j.rectangle.points, dpi)))
         }
         ObjectBody::RibbonText(r) => {
-            let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
+            let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, object, dpi);
             let (placement, curve) = ribbon_placement(&r.curve.points, dpi);
             if let ItemKind::Text(t) = &mut kind {
                 t.curve = curve;
@@ -661,7 +679,14 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
     }
 }
 
-fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> ItemKind {
+fn text_kind(
+    kind: TextKind,
+    text: &str,
+    font: &Font,
+    fill: &Fill,
+    object: &Object,
+    dpi: f64,
+) -> ItemKind {
     ItemKind::Text(TextItem {
         text: text.to_string(),
         font: font.typeface.clone(),
@@ -670,7 +695,196 @@ fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> 
         kind,
         curve: Vec::new(),
         bendable: false,
+        style: text_style(object, dpi),
     })
+}
+
+/// The parts of a text object that every kind has.
+fn text_parts(body: &mut ObjectBody) -> Option<(&mut Fill, &mut Outline, &mut Font)> {
+    match body {
+        ObjectBody::Caption(c) => Some((&mut c.fill, &mut c.outline, &mut c.font)),
+        ObjectBody::JournalText(j) => Some((&mut j.fill, &mut j.outline, &mut j.font)),
+        ObjectBody::RibbonText(r) => Some((&mut r.fill, &mut r.outline, &mut r.font)),
+        ObjectBody::Picture(_) | ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
+    }
+}
+
+/// A weight above this is bold.
+const BOLD_ABOVE: i32 = 550;
+/// The element a shown outline's thickness is in, and the thickness with none.
+const OUTLINE_PIPELINE: &str = "OutlinePipeline";
+const OUTLINE_THICKNESS: f64 = 5.0;
+
+/// How a text object's letters look, in the page model's units.
+fn text_style(object: &Object, dpi: f64) -> TextStyle {
+    let default = TextStyle::default();
+    let (fill, outline, font) = match &object.body {
+        ObjectBody::Caption(c) => (&c.fill, &c.outline, &c.font),
+        ObjectBody::JournalText(j) => (&j.fill, &j.outline, &j.font),
+        ObjectBody::RibbonText(r) => (&r.fill, &r.outline, &r.font),
+        ObjectBody::Picture(_) | ObjectBody::Group(_) | ObjectBody::Other { .. } => return default,
+    };
+    let thickness = if let ObjectBody::Caption(_) = &object.body {
+        outline.thickness * font.height.abs()
+    } else {
+        let pipeline = object.extra.iter().find(|e| e.name == OUTLINE_PIPELINE);
+        let width = pipeline.and_then(|e| e.attributes.iter().find(|(n, _)| n == "ContourWidth"));
+        width.and_then(|(_, v)| v.trim().parse().ok()).unwrap_or(OUTLINE_THICKNESS)
+    };
+    let m = &fill.transforms.preadjust_matrix;
+    let place = [m.sx, m.shy, m.shx, m.sy, m.tx, m.ty];
+    let mut style = TextStyle {
+        fill: match fill.fill_style {
+            1 => TextFill::Blend,
+            2 => TextFill::Image,
+            _ => TextFill::Solid,
+        },
+        colour_two: fill.color_two.rgba().unwrap_or(default.colour_two),
+        fill_image: fill.pattern_image.clone(),
+        fill_place: place.map(|v| v * DEFAULT_DPI / dpi),
+        outline: model::TextOutline {
+            visible: outline.visible,
+            colour: outline.color.rgba().unwrap_or(default.outline.colour),
+            thickness: thickness / dpi,
+        },
+        bold: font.weight > BOLD_ABOVE,
+        italic: font.italic,
+        underline: font.underline,
+        strikethrough: font.strikeout,
+        ..default
+    };
+    match &object.body {
+        ObjectBody::Caption(c) => style.character_spacing = c.spacing,
+        ObjectBody::JournalText(j) => {
+            style.align = if j.align < 0.25 {
+                TextAlign::Left
+            } else if j.align <= 0.75 {
+                TextAlign::Centre
+            } else {
+                TextAlign::Right
+            };
+            style.character_spacing = j.character_spacing;
+            style.line_spacing = j.line_spacing;
+        }
+        ObjectBody::RibbonText(r) => {
+            style.character_spacing = r.spacing;
+            style.smoothness = r.curve.smoothness;
+            style.closed = r.curve.closed;
+            style.prevent_overlapping = r.prevent_overlapping;
+            style.overlap_mode = match r.overlap_mode {
+                1 => OverlapMode::WithinWords,
+                2 => OverlapMode::AdjacentWords,
+                3 => OverlapMode::WholeText,
+                _ => OverlapMode::AdjacentCharacters,
+            };
+            style.below_curve = r.dist_below_path / dpi;
+        }
+        _ => {}
+    }
+    style
+}
+
+/// Write what changed in the look of a text object's letters into it, once its font has its size.
+fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: f64) {
+    let caption = matches!(object.body, ObjectBody::Caption(_));
+    let Some((fill, outline, font)) = text_parts(&mut object.body) else { return };
+    if now.fill != was.fill {
+        fill.fill_style = match now.fill {
+            TextFill::Solid => 0,
+            TextFill::Blend => 1,
+            TextFill::Image => 2,
+        };
+    }
+    if now.colour_two != was.colour_two {
+        fill.color_two = HexColour::from_rgba(now.colour_two);
+    }
+    if now.fill_image != was.fill_image {
+        fill.pattern_image = now.fill_image.clone();
+    }
+    if now.fill_place != was.fill_place {
+        let [sx, shy, shx, sy, tx, ty] = now.fill_place.map(|v| as_written(v * dpi / DEFAULT_DPI));
+        fill.transforms.preadjust_matrix = Matrix { sx, shy, shx, sy, tx, ty };
+    }
+    let line = &now.outline;
+    if line.colour != was.outline.colour {
+        outline.color = HexColour::from_rgba(line.colour);
+    }
+    outline.visible = line.visible;
+    // A part of the font's height, which may have changed too.
+    let height = font.height.abs();
+    let drawn = outline.thickness * height / dpi;
+    if caption && height > 0.0 && (line.thickness - drawn).abs() > 1e-9 {
+        outline.thickness = as_written(line.thickness * dpi / height);
+    }
+    if now.bold != was.bold {
+        font.weight = if now.bold { 700 } else { 400 };
+    }
+    font.italic = now.italic;
+    font.underline = now.underline;
+    font.strikeout = now.strikethrough;
+    match &mut object.body {
+        ObjectBody::Caption(c) => c.spacing = now.character_spacing,
+        ObjectBody::JournalText(j) => {
+            if now.align != was.align {
+                j.align = match now.align {
+                    TextAlign::Left => 0.0,
+                    TextAlign::Centre => 0.5,
+                    TextAlign::Right => 1.0,
+                };
+            }
+            j.character_spacing = now.character_spacing;
+            j.line_spacing = now.line_spacing;
+        }
+        ObjectBody::RibbonText(r) => {
+            r.spacing = now.character_spacing;
+            r.curve.smoothness = now.smoothness;
+            r.curve.closed = now.closed;
+            r.prevent_overlapping = now.prevent_overlapping;
+            if now.overlap_mode != was.overlap_mode {
+                r.overlap_mode = match now.overlap_mode {
+                    OverlapMode::AdjacentCharacters => 0,
+                    OverlapMode::WithinWords => 1,
+                    OverlapMode::AdjacentWords => 2,
+                    OverlapMode::WholeText => 3,
+                };
+            }
+            if now.below_curve != was.below_curve {
+                r.dist_below_path = as_written(now.below_curve * dpi);
+            }
+        }
+        _ => {}
+    }
+    if *line != was.outline {
+        write_outline_pipeline(&mut object.extra, line, dpi);
+    }
+}
+
+/// Write a text's outline thickness into the element the original keeps it in, which it writes
+/// for a shown outline only.
+fn write_outline_pipeline(extra: &mut Vec<Element>, line: &model::TextOutline, dpi: f64) {
+    if !line.visible {
+        extra.retain(|e| e.name != OUTLINE_PIPELINE);
+        return;
+    }
+    let width = as_written(line.thickness * dpi).to_string();
+    let Some(pipeline) = extra.iter_mut().find(|e| e.name == OUTLINE_PIPELINE) else {
+        let attributes = [
+            ("WorldUnits", "1"),
+            ("ContourWidth", &width),
+            ("ContourJoin", "2"),
+            ("ContourInnerJoin", "3"),
+        ];
+        extra.push(Element {
+            name: OUTLINE_PIPELINE.into(),
+            attributes: attributes.map(|(n, v)| (n.to_string(), v.to_string())).to_vec(),
+            ..Element::default()
+        });
+        return;
+    };
+    match pipeline.attributes.iter_mut().find(|(name, _)| name == "ContourWidth") {
+        Some((_, value)) => *value = width,
+        None => pipeline.attributes.push(("ContourWidth".into(), width)),
+    }
 }
 
 /// A ribbon curve's control points as fractions of their bounds (a flat side counts as 0.5).
@@ -904,25 +1118,14 @@ impl Saver<'_> {
             {
                 r.curve.points = ribbon_pixels(&item.placement, &now.curve, self.dpi);
             }
-            write_look(&mut object, &src.look, &item.look, self.dpi);
-            let global = self.page.page.global_shadow;
-            if object.global_shadow_enabled
-                && global != src.global_shadow
-                && let Some(shadow) = text_shadow(&mut object.body)
-            {
-                write_shadow_style(shadow, &global, self.dpi);
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
+                write_text_style(&mut object, &was.style, &now.style, self.dpi);
             }
+            write_look(&mut object, &src.look, &item.look, self.dpi);
             return Ok(object);
         }
-        let mut object = new_object(item, self.dpi, self.folder, names)
-            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })?;
-        let global = self.page.page.global_shadow;
-        if let Some(shadow) = text_shadow(&mut object.body)
-            && shadow_style(shadow, self.dpi) != global
-        {
-            write_shadow_style(shadow, &global, self.dpi);
-        }
-        Ok(object)
+        new_object(item, self.dpi, self.folder, names)
+            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
     }
 }
 
@@ -999,17 +1202,18 @@ fn set_content(
     }
 }
 
-/// Write what changed in a picture's look into its object.
+/// Write what changed in an item's look into its object: a text has only a shadow.
 fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::PictureLook, dpi: f64) {
     if new == old {
         return;
     }
-    let ObjectBody::Picture(p) = &mut object.body else { return };
+    let Some(shadow) = object_shadow(&mut object.body) else { return };
     object.global_shadow_enabled = new.shadow.global;
-    p.shadow.enabled = new.shadow.enabled;
+    shadow.enabled = new.shadow.enabled;
     if new.shadow.style != old.shadow.style {
-        write_shadow_style(&mut p.shadow, &new.shadow.style, dpi);
+        write_shadow_style(shadow, &new.shadow.style, dpi);
     }
+    let ObjectBody::Picture(p) = &mut object.body else { return };
     if new.adjust != old.adjust {
         let flag = |on: bool| if on { 1.0 } else { 0.0 };
         p.adjust_color = AdjustColor {
@@ -1350,6 +1554,10 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
     let shadow = model::Shadow { style, ..model::Shadow::default() };
     let written = model::PictureLook { shadow, ..model::PictureLook::default() };
     write_look(&mut object, &written, &item.look, dpi);
+    if let ItemKind::Text(t) = &item.kind {
+        let written = text_style(&object, dpi);
+        write_text_style(&mut object, &written, &t.style, dpi);
+    }
     Some(object)
 }
 
@@ -1376,6 +1584,9 @@ fn new_text_font(t: &TextItem, weight: i32, dpi: f64) -> Font {
         height: font_height(t.point_size, dpi),
         width: 0.0,
         weight,
+        italic: false,
+        underline: false,
+        strikeout: false,
         charset: Some(1),
     }
 }
@@ -1394,8 +1605,9 @@ const CAPTION_Y_FONT_ADJUSTMENT: f64 = 23.0;
 /// font is not on this machine, the default font's values, scaled with the font height.
 fn caption_metrics(t: &TextItem, height: f64) -> (f64, f64) {
     let scale = height / text_metrics::MEASURE_HEIGHT;
+    let weight = if t.style.bold { 700.0 } else { 400.0 };
     let words = format!("{}{}", t.text, text_metrics::HEIGHT_SAMPLE);
-    match text_metrics::measure(&words, &t.font, 700.0) {
+    match text_metrics::measure(&words, &t.font, weight) {
         Some(e) => (as_written(e.height() * scale), as_written(e.below * scale)),
         None => (
             (CAPTION_BASEHEIGHT * height / CAPTION_FONT_HEIGHT).round(),

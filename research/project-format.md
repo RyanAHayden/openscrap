@@ -231,6 +231,10 @@ journal) `<InteractiveRectangle>`.
 - `Typeface` was `""` when the Font box was empty and `"Arial"` on the next save (the font box fell back to Arial; Arial is not installed
   under Wine, which caused a "font not found" warning on each open). Fonts are referenced by family name only; nothing is embedded.
 - The caption has no `<Alignment>`/`<Text>` element: its text is an attribute here.
+- F46: a caption's outline width is `Thickness` x the font `Height` in px. It is part of the font height, not of the box.
+  `ContourWidth` in `OutlinePipeline` does not change a caption. It matters for journal and ribbon text only.
+- F46: `Font` may carry `Italic="1"`, `Underline="1"` and `Strikeout="1"` when those are on.
+- F46: `FillStyle` 2 is the image fill, for captions too. See `research/text-look.md`.
 
 - Fill styles (R12, caption dialog "Style"): `FillStyle` **0 = Solid Color, 1 = Color Blend** (two colours, `ColorOne` top to `ColorTwo` bottom
   on screen: black to blue by default). The third entry, Image/Pattern, is `FillStyle` 2 (R13, one sample; `PatternImage` holds the path).
@@ -694,6 +698,7 @@ R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-ri
   `Transforms SourceWidth="100" SourceHeight="100"`. `ColorOne` and `ColorTwo` stayed `000000ff` and `0000ffff`. The file was copied into
   `Resources\AutoPlay\Images\`.
 - So `FillStyle` is: **0 = solid, 1 = colour blend, 2 = image or pattern.**
+- F46: `Closed="1"` on the `InteractiveSmoothedPolyline` joins the curve's last point to its first.
 
 ### Journal text (Type 2)
 
