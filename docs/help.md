@@ -10,6 +10,8 @@ openscrap opens on the welcome screen. It asks what you want to do: make a new s
 
 To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
 
+Right-click a theme to rename or delete it. Both change its file in your copy of Scrapbook MAX! 2; Delete puts the file in the trash, and Blank Scrapbook cannot be renamed or deleted.
+
 Add text to a page from the Object menu or the toolbar, then drag it where you want it.
 
 openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
@@ -107,6 +109,42 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
 - Edit > Undo takes back each of these, too.
 - A scrapbook has at most 250 pages.
+
+## Templates
+
+A template is a scrapbook kept as a file. Make a new scrapbook from it, or add its pages to one. You can make a template from your scrapbook, or use one someone else made.
+
+### Export a template
+
+- File > Export Template... opens the Export Template box.
+- Template name holds your scrapbook's name. It cannot be empty, hold these characters: \ / : * ? " < > |, or start or end with a dot.
+- Blank Scrapbook is not a name you can use.
+- Tick the options you want:
+  - Remove photos: the photo frames stay, but empty. Ticked at first.
+  - Optimize embellishment sizes: makes big embellishments smaller, to the size the pages show them. Not ticked at first.
+  - Ungroup/unpin/unlock objects: takes groups apart, and unpins and unlocks every object. Ticked at first.
+- Optional Details: Designer, Tags, Website, Email and Copyright. Tags start with your scrapbook's tags, and are a list separated by commas. Designer, Website, Email and Copyright are kept for the next export in this session.
+- Press OK. The template is saved to your Documents folder, in openscrap, Templates, as the name and .sm2t.
+- Your scrapbook is not saved by the export. Only the template is written.
+- If a template has the same name, openscrap asks before it replaces it.
+- Export Complete has Open templates folder, ticked at first. Press OK to open the Templates folder. Untick it to stay where you are.
+
+### Import a template or a gallery pack
+
+- File > Import Template... opens a file window.
+- Pick a template (.sm2t or .smt), or a gallery pack (.smb). Files of type shows only one kind.
+- A template is copied to openscrap, Templates. It then shows in New and in Page > Add.
+- A gallery pack puts its pictures in openscrap, Gallery, in the folders the pack names. Its templates go to openscrap, Templates.
+- If a file with the same name is already there, openscrap asks before it replaces it. For a pack, one question covers all the files that would be replaced. Files that are already the same are not asked about. Two files of one name in a pack are both kept: the second gets a number.
+- A file that is not a template or a gallery pack is refused with a message.
+- After an import, press Details... to see where each file went.
+- A pack's fonts are not installed. The box says so, and Details lists each font. Install them yourself, as you would any font.
+
+### Where the files go
+
+- Your templates: openscrap, Templates, in your Documents folder.
+- Pictures from a gallery pack: openscrap, Gallery, in your Documents folder. Pick a picture from that folder to use it.
+- New and Page > Add list these and the themes in your copy of Scrapbook MAX! 2.
 
 ## Help window
 

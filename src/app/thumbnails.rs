@@ -58,10 +58,21 @@ pub fn write(editor: &mut Editor, project: &Path) -> Result<(), String> {
     if shared(project) {
         return Ok(());
     }
-    let Some(page) = editor.page_picture(0, SIDE * FINER) else { return Ok(()) };
-    let bytes = jpeg(&page?)?;
+    if !editor.on_gpu() {
+        return Ok(());
+    }
+    let bytes = of_page(editor, 0)?;
     let file = beside(project);
     replace_file(&file, &bytes).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The thumbnail of this page of the editor's, as its file has it. Without a page renderer it is
+/// plain white.
+pub(super) fn of_page(editor: &mut Editor, page: usize) -> Result<Vec<u8>, String> {
+    match editor.page_picture(page, SIDE * FINER) {
+        Some(page) => jpeg(&page?),
+        None => jpeg(&RgbaImage::from_pixel(SIDE, SIDE, image::Rgba([255; 4]))),
+    }
 }
 
 /// A page's picture as a thumbnail's file: in the middle of a white square.

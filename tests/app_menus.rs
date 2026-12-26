@@ -304,7 +304,8 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     app.borrow_mut().editor.undo();
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
-    let mut built = vec!["New", "Open...", "Save", "Save As...", "Exit"];
+    let mut built = vec!["New", "Open...", "Save", "Save As..."];
+    built.extend(["Export Template...", "Import Template...", "Exit"]);
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
     built.push("Unlock All");
     built.push("To Page");

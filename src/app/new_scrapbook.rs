@@ -7,15 +7,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use egui::{
-    Button, Color32, FontId, Id, Key, Label, Modifiers, Rect, RichText, Stroke, TextEdit, Ui,
-    UiBuilder, pos2, vec2,
+    Button, Color32, FontId, Id, Key, Label, Modifiers, Popup, Rect, RichText, Stroke, TextEdit,
+    Ui, UiBuilder, pos2, vec2,
 };
 
 use super::artwork::{self, Lean};
 use super::open::{self, Browsing, Picture};
 use super::page_dialogs::PageDialog;
 use super::save::{self, Dialog};
-use super::{App, thumbnails};
+use super::{App, menus, templates, thumbnails};
 use crate::editor::Editor;
 use crate::install::{self, ContentKind, Install, SearchEnv};
 use crate::project::Document;
@@ -83,6 +83,15 @@ struct Theme {
     picture: Picture,
 }
 
+/// A theme's new name, while it is typed under the theme's picture.
+#[derive(Clone, PartialEq)]
+struct Renaming {
+    at: usize,
+    name: String,
+    /// Whether the field was not shown yet.
+    fresh: bool,
+}
+
 /// The window's themes, which is picked, and the name typed. Page > Add shows the same window, with
 /// the pages of the themes ([`Themes::of_pages`]).
 #[derive(Clone, PartialEq)]
@@ -94,6 +103,8 @@ pub(super) struct Themes {
     picked: usize,
     /// Whether to scroll to the picked one.
     follow: bool,
+    /// The theme that is given another name.
+    renaming: Option<Renaming>,
     /// The new scrapbook's name.
     pub(super) name: String,
 }
@@ -110,9 +121,9 @@ impl std::fmt::Debug for Themes {
 }
 
 impl Themes {
-    /// The templates in this folder. The blank one is always there.
-    fn new(templates: Option<&Path>, name: String) -> Themes {
-        let found = templates.map(template::themes).unwrap_or_default();
+    /// The templates in these folders. The blank one is always there.
+    fn new(folders: &[PathBuf], name: String) -> Themes {
+        let found = template::themes_in(folders);
         let mut themes: Vec<Theme> = found
             .into_iter()
             .map(|one| Theme {
@@ -127,11 +138,22 @@ impl Themes {
             themes.insert(0, Theme { name, file: None, page: None, picture: Picture::Missing });
         }
         let (title, asks) = ("Create New Scrapbook", "Give Your Scrapbook A Name:");
-        Themes { title, asks, themes, picked: 0, follow: false, name }
+        Themes { title, asks, themes, picked: 0, follow: false, renaming: None, name }
     }
 
-    /// The pages of the templates in this folder, for Page > Add. The blank one is always there.
-    pub(super) fn of_pages(templates: Option<&Path>, name: String) -> Themes {
+    /// The question Delete asks about the picked theme.
+    pub(super) fn delete_question(&self) -> String {
+        format!("Send template \"{}\" to the {}?", self.themes[self.picked].name, open::BIN)
+    }
+
+    /// The picked theme's file; `None` for the blank one, which stays as it is.
+    fn picked_to_change(&self) -> Option<&Path> {
+        let picked = &self.themes[self.picked];
+        picked.file.as_deref().filter(|_| !picked.name.eq_ignore_ascii_case(template::BLANK))
+    }
+
+    /// The pages of the templates in these folders, for Page > Add. The blank one is always there.
+    pub(super) fn of_pages(folders: &[PathBuf], name: String) -> Themes {
         let blank = Theme {
             name: "Blank Page".to_string(),
             file: None,
@@ -139,7 +161,7 @@ impl Themes {
             picture: Picture::Missing,
         };
         let mut themes = vec![blank];
-        for one in templates.map(template::themes).unwrap_or_default() {
+        for one in template::themes_in(folders) {
             // A template that cannot be read has no pages to offer.
             let map = Template::open(&one.file).and_then(|mut t| t.page_map()).unwrap_or_default();
             themes.extend(map.into_iter().enumerate().map(|(at, page)| Theme {
@@ -150,7 +172,7 @@ impl Themes {
             }));
         }
         let (title, asks) = ("Add Page", "Give Your Page A Name:");
-        Themes { title, asks, themes, picked: 0, follow: false, name }
+        Themes { title, asks, themes, picked: 0, follow: false, renaming: None, name }
     }
 
     /// The picked page's template and its place there; `None` for the blank page.
@@ -171,7 +193,7 @@ impl Themes {
 /// Show the themes, the first one picked.
 pub(super) fn show_themes(app: &mut App) {
     app.new.browsing = None;
-    let themes = Themes::new(app.new.templates.as_deref(), save::FIRST_NAME.to_string());
+    let themes = Themes::new(&templates::theme_folders(app), save::FIRST_NAME.to_string());
     app.save.show(Dialog::New(themes));
 }
 
@@ -198,10 +220,10 @@ pub(super) fn find_answered(app: &mut App, ctx: &egui::Context, back: &Dialog) -
     app.use_install(&found);
     let back = match back {
         Dialog::New(old) => {
-            Dialog::New(Themes::new(app.new.templates.as_deref(), old.name.clone()))
+            Dialog::New(Themes::new(&templates::theme_folders(app), old.name.clone()))
         }
         Dialog::Page(PageDialog::Add(old)) => {
-            let themes = Themes::of_pages(app.new.templates.as_deref(), old.name.clone());
+            let themes = Themes::of_pages(&templates::theme_folders(app), old.name.clone());
             Dialog::Page(PageDialog::Add(themes))
         }
         other => other.clone(),
@@ -225,6 +247,17 @@ pub(super) enum Answer {
     Ok,
     Cancel,
     Find,
+    /// Change the picked theme itself.
+    Theme(Change),
+}
+
+/// What to do to a theme.
+pub(super) enum Change {
+    /// Ask for another name.
+    Rename,
+    /// Give it this name. A click on another theme ends the typing too, so it says which it is for.
+    To(usize, String),
+    Delete,
 }
 
 /// Show the window and do what is answered.
@@ -247,8 +280,95 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh
             app.new.find();
             app.save.keep(Dialog::New(themes));
         }
+        Some(Answer::Theme(change)) => {
+            // A menu that is opening is by the theme's place, which the new name can change.
+            Popup::close_all(ctx);
+            change_theme(app, themes, change);
+        }
         None => app.save.keep(Dialog::New(themes)),
     }
+}
+
+/// Do this to the picked theme's file, in the user's install.
+fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
+    let picked = themes.picked;
+    let elsewhere = matches!(change, Change::To(at, _) if at != picked);
+    if let Change::To(at, _) = change {
+        themes.picked = at;
+    }
+    let Some(file) = themes.picked_to_change().map(Path::to_path_buf) else {
+        let text = format!(
+            "{} cannot be renamed or deleted: new scrapbooks with one empty page start from it.",
+            template::BLANK
+        );
+        return app.save.notice(&text, Some(Dialog::New(themes)));
+    };
+    let at = themes.picked;
+    let old = themes.themes[at].name.clone();
+    match change {
+        Change::Rename => {
+            themes.renaming = Some(Renaming { at, name: old, fresh: true });
+            app.save.keep(Dialog::New(themes));
+        }
+        Change::Delete => app.save.show(Dialog::DeleteTheme(themes)),
+        Change::To(_, name) => {
+            let name = template::file_name(&name);
+            if name.is_empty() || name == old {
+                themes.picked = picked;
+                return app.save.keep(Dialog::New(themes));
+            }
+            let taken =
+                themes.themes.iter().enumerate().any(|(other, one)| {
+                    other != at && one.name.to_lowercase() == name.to_lowercase()
+                });
+            let done = if taken {
+                Err(std::io::ErrorKind::AlreadyExists.into())
+            } else {
+                template::rename_theme(&file, &name)
+            };
+            match done {
+                Ok(file) => {
+                    // A click on another theme that ended the typing picks that one.
+                    let clicked = themes.themes[picked].file.clone();
+                    let picked = if elsewhere { clicked } else { Some(file) };
+                    app.save.keep(Dialog::New(listed_again(app, &themes, picked.as_deref())));
+                }
+                Err(why) => {
+                    let text = if why.kind() == std::io::ErrorKind::AlreadyExists {
+                        format!(
+                            "A template named '{name}' already exists, please try another name."
+                        )
+                    } else {
+                        let file = file.display();
+                        format!("The template could not be renamed.\n{file}: {why}")
+                    };
+                    app.save.notice(&text, Some(Dialog::New(themes)));
+                }
+            }
+        }
+    }
+}
+
+/// Put the picked theme's file in the trash, and show the themes that are left.
+pub(super) fn delete_theme(app: &mut App, themes: Themes) {
+    let Some(file) = themes.picked_to_change() else {
+        return app.save.show(Dialog::New(themes));
+    };
+    if let Err(why) = (app.open.trash)(file) {
+        let text = format!("The template could not be deleted.\n{}: {why}", file.display());
+        return app.save.notice(&text, Some(Dialog::New(themes)));
+    }
+    app.save.show(Dialog::New(listed_again(app, &themes, None)));
+}
+
+/// The themes as they are on the disk now, the one in this file picked. The name typed is kept.
+fn listed_again(app: &App, old: &Themes, picked: Option<&Path>) -> Themes {
+    let mut themes = Themes::new(&templates::theme_folders(app), old.name.clone());
+    let at = themes.themes.iter().position(|one| picked.is_some() && one.file.as_deref() == picked);
+    if let Some(at) = at {
+        (themes.picked, themes.follow) = (at, true);
+    }
+    themes
 }
 
 /// The window as it stands, under a box that is open over it.
@@ -325,8 +445,9 @@ pub(super) fn window(
 ) -> Option<Answer> {
     let browsing = new.is_browsing();
     let field = Id::unique((themes.title, "name"));
-    // Read before the field sees them: Escape would only leave it.
-    let keys = live && !fresh;
+    // Read before the field sees them: Escape would only leave it. An open right-click menu, and a
+    // theme's new name, have the keys to themselves.
+    let keys = live && !fresh && themes.renaming.is_none() && !Popup::is_any_open(ctx);
     let pressed = |key| keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
     let escape = pressed(Key::Escape);
     let enter = keys && !browsing && ctx.input(|input| input.key_pressed(Key::Enter));
@@ -403,6 +524,10 @@ pub(super) fn window(
     if !live {
         return None;
     }
+    // A new name is taken first: what was clicked to end the typing would lose it.
+    if matches!(picked, Some(Answer::Theme(Change::To(..)))) {
+        return picked;
+    }
     // Enter on a focused button is that button's.
     button.or(picked).or(escape.then_some(Answer::Cancel)).or(enter.then_some(Answer::Ok))
 }
@@ -412,9 +537,10 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
     let all = ui.available_rect_before_wrap();
     let foot = if found { 0.0 } else { HINT };
     let (above, below) = all.split_top_bottom_at_y(all.bottom() - foot);
-    let mut answer = None;
+    let (mut answer, mut named) = (None, None);
     ui.scope_builder(UiBuilder::new().max_rect(above), |ui| {
-        let Themes { themes, picked, follow, .. } = themes;
+        let Themes { themes, picked, follow, renaming, .. } = themes;
+        let mut naming = renaming.take();
         let follow = std::mem::take(follow).then_some(*picked);
         open::grid(ui, themes.len(), columns, follow, |ui, at, place| {
             let theme = &mut themes[at];
@@ -432,13 +558,26 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
             let id = ("theme", at);
             let response =
                 open::thumbnail(ui, place, id, &theme.name, &theme.picture, *picked == at);
-            if response.clicked() {
+            if response.clicked() || response.secondary_clicked() {
                 *picked = at;
                 // The arrows go from theme to theme now.
                 response.request_focus();
             }
             if response.double_clicked() {
                 answer = Some(Answer::Ok);
+            }
+            if theme.page.is_none() {
+                answer = theme_menu(&response).map(Answer::Theme).or(answer.take());
+            }
+            // One that is scrolled out of view is given up.
+            if let Some(mut now) = naming.take_if(|now| now.at == at) {
+                match name_field(ui, place, &mut now) {
+                    Named::Typing => *renaming = Some(now),
+                    Named::Done => {
+                        named = Some(Answer::Theme(Change::To(now.at, now.name)));
+                    }
+                    Named::GivenUp => {}
+                }
             }
         });
     });
@@ -448,7 +587,53 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
             answer = Some(Answer::Find);
         }
     }
-    answer
+    named.or(answer)
+}
+
+/// A theme's right-click menu.
+fn theme_menu(theme: &egui::Response) -> Option<Change> {
+    let mut picked = None;
+    Popup::context_menu(theme).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
+        ui.set_width(84.0);
+        for (row, change) in [("Rename", Change::Rename), ("Delete", Change::Delete)] {
+            if menus::plain_row(ui, row).clicked() {
+                picked = Some(change);
+                ui.close();
+            }
+        }
+    });
+    picked
+}
+
+/// How far the typing of a theme's new name is.
+enum Named {
+    Typing,
+    Done,
+    GivenUp,
+}
+
+/// The field for a theme's new name, over the old one. Enter and a click elsewhere take the name,
+/// Escape leaves the old one.
+fn name_field(ui: &mut Ui, place: Rect, now: &mut Renaming) -> Named {
+    let edit = TextEdit::singleline(&mut now.name)
+        .id(Id::unique("a theme's new name"))
+        .font(FontId::proportional(12.0));
+    let mut shown = ui
+        .scope_builder(UiBuilder::new().max_rect(open::name_place(place)), |ui| edit.show(ui))
+        .inner;
+    let field = shown.response.id;
+    ui.ctx().accesskit_node_builder(field, |node| node.set_label("New theme name"));
+    if std::mem::take(&mut now.fresh) {
+        let all = egui::text::CCursorRange::select_all(&shown.galley);
+        shown.state.cursor.set_char_range(Some(all));
+        shown.state.store(ui.ctx(), shown.response.id);
+        shown.response.request_focus();
+        ui.ctx().request_repaint();
+    } else if !shown.response.has_focus() {
+        let escaped = ui.input(|input| input.key_pressed(Key::Escape));
+        return if escaped { Named::GivenUp } else { Named::Done };
+    }
+    Named::Typing
 }
 
 /// Say that the user's install was not found, with a button to find it. Returns whether that was

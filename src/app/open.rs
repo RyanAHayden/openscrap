@@ -506,6 +506,12 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
     answer
 }
 
+/// Where a thumbnail's name is changed, over the name.
+pub(super) fn name_place(place: Rect) -> Rect {
+    let middle = pos2(place.center().x, place.top() + 5.0 + PICTURE + 10.0);
+    Rect::from_center_size(middle, vec2(PICTURE, 20.0))
+}
+
 /// Draw a thumbnail with its name under it, here. A click on it shows as picked at once.
 pub(super) fn thumbnail(
     ui: &mut Ui,

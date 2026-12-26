@@ -19,7 +19,7 @@ use crate::editor::Editor;
 
 mod files;
 pub(crate) use files::replace_file;
-pub(super) use files::{create, picture_files};
+pub(super) use files::{create, picture_files, save_copy};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
@@ -59,6 +59,10 @@ pub(super) enum Dialog {
     New(Themes),
     /// Whether that new scrapbook may replace the one that has its name.
     Replace(Themes),
+    /// Whether to delete the theme picked there.
+    DeleteTheme(Themes),
+    /// One of the boxes of Export Template and Import Template.
+    Template(super::templates::TemplateDialog),
     /// One of the Page menu's boxes.
     Page(PageDialog),
     /// Which picture to put on the page.
@@ -217,7 +221,7 @@ fn named_folder(home: &Path, user_dirs: &str, key: &str) -> Option<PathBuf> {
 }
 
 /// The open scrapbook's name; `None` when it was never saved.
-fn name(editor: &Editor) -> Option<String> {
+pub(super) fn name(editor: &Editor) -> Option<String> {
     editor.file()?.file_stem().map(|name| name.to_string_lossy().into_owned())
 }
 
@@ -439,6 +443,17 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::DeleteTheme(ref themes) => {
+                new_scrapbook::behind(app, ctx, themes);
+                let text = themes.delete_question();
+                let buttons = ["OK", "Cancel"];
+                message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::Template(dialog) => {
+                super::templates::show(app, ctx, dialog, fresh);
+                None
+            }
             Dialog::Page(page) => {
                 page_dialogs::show(app, ctx, page, fresh);
                 None
@@ -502,6 +517,9 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),
         (Dialog::Replace(themes), _) => app.save.show(Dialog::New(themes)),
+        (Dialog::DeleteTheme(themes), 0) => new_scrapbook::delete_theme(app, themes),
+        (Dialog::DeleteTheme(themes), _) => app.save.show(Dialog::New(themes)),
+        (Dialog::Template(_), _) => {}
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);

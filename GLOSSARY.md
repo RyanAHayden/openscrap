@@ -307,3 +307,17 @@ _Said_: which object question
 _On screen_: Drag and Drop Assistant
 _In code_: drop::Dropped, drop::AddAs
 _Avoid_: drop dialog, drop prompt, which object window
+
+**Gallery pack**:
+A file of pictures for the gallery, made for others to import: a ZIP with a list of the folder each file goes in, and any fonts it brings.
+_Said_: gallery pack, pack, .smb
+_On screen_: Gallery Packs (*.smb)
+_In code_: src/template/pack.rs, template::pack::Pack
+_Avoid_: booster pack, bundle
+
+**Template**:
+A file that keeps a scrapbook's pages with their pictures, to make a new scrapbook from or add pages from, and to give to others. Exported from a scrapbook, or imported from another copy.
+_Said_: template, .sm2t file
+_On screen_: Export Template..., Import Template..., Template Files (*.sm2t, *.smt)
+_In code_: src/template.rs, src/template/export.rs, src/app/templates.rs
+_Avoid_: theme file, layout, preset

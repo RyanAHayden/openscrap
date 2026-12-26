@@ -48,7 +48,7 @@ Opened with `unzip`. Entries, for "Crafty Charm" (12.5 MB, 5 pages) and "Hints O
 | `_sbm_template.sbm` | the pages, as XML (same schema as a project, see below). One `<Page>` per template page |
 | `_pagemap.xml` | one `<PageTemplate TemplateName="Crafty Charm Page 1" Thumbnail="_pgImage_0.jpg" PageName="Page 1"/>` per page (links a page to its thumbnail) |
 | `_pgImage_N.jpg` | page thumbnails, JPEG 136x136 |
-| `_filemap.xml` | `<FileMapItem FileToInclude="AutoPlay\Images\Crafty Charm 020.png"/>` per resource the pages use |
+| `_filemap.xml` | `<FileMapItem FileToInclude="AutoPlay\Images\Crafty Charm 020.png"/>` per resource the pages use. When the name in the pages differs from the ZIP name, the item holds `<FileMapsTo>` with the page name; identical files are stored once. See `templates.md` |
 | `_sbm_author_info` | `<AuthorInfo Copyright=".." Designer=".." Email="" Website=".."/>` (Crafty Charm: designer credited, (c) 2009 Indigo Rose) |
 | `thumbnail.dat` | 136x136 picture (the template's picture in the New dialog): JPEG in Crafty Charm and Hints Of Autumn, **PNG** in Blank Scrapbook; sniff it |
 | `Resources/AutoPlay/Images/*` | the pictures the template pages use (PNG/JPG, copied from the gallery) |
@@ -127,7 +127,7 @@ Read from `Hints Of Autumn.sm2t` (5 pages, 78 objects, the richest file on this 
   `_sbmax.jpg` as the folder icon was not checked in the running app.
 - `SpellUS.lex`, `Custom.dic`, `HTML_Template/`, the three `.gif`/`.bmp`/`.ico` files and the `.ogg` audio were not opened (not content for the editor; audio is standard by its extension and `_res_types.xml` only).
 - `scrsav.dat` / `ssapp.dat` identified as UPX PE files by `file`, not unpacked.
-- Retail booster-pack formats (gallery pack archive, `ScrapbookMAX2.GalleryArchive`) were not seen: no sample on this machine. They are likely ZIP like `.sm2t`.
+- Gallery pack archive (`.smb`, `ScrapbookMAX2.GalleryArchive`): no vendor pack seen. It is a ZIP with `install.ini`, as the original's importer reads it on hand-made packs. See `research/templates.md`.
 - Counts of element names come from one template (Crafty Charm); other templates may use more.
 - R13 facts (`project-format.md`, R13 findings) are from one sample each. That includes the eraser file (`eraser_` + 8 hex digits, 8-bit grayscale), the Blur copy (`_1.png`) and the shadow angle formula.
 - The app's reading of the R13 file (reopen) was not checked. The exe was not read again for R13.

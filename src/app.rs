@@ -30,6 +30,7 @@ pub mod recent;
 pub mod rulers;
 pub mod save;
 pub mod status_bar;
+pub mod templates;
 pub mod thumbnails;
 pub mod toolbars;
 pub mod view;
@@ -56,6 +57,8 @@ pub struct App {
     pub recent: recent::Recent,
     /// Whether the page renderer could not start, so pictures are drawn as plain stand-ins.
     pub no_pictures: bool,
+    /// Exporting and importing templates.
+    pub templates: templates::Templates,
     /// Where a new scrapbook's themes come from.
     pub new: new_scrapbook::New,
     /// The pictures of theme pages and imported pages, until a save copies them into the scrapbook.
@@ -80,6 +83,7 @@ impl App {
             recent: recent::Recent::default(),
             no_pictures: false,
             new: new_scrapbook::New::default(),
+            templates: templates::Templates::default(),
             theme_pictures: None,
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),

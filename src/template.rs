@@ -18,6 +18,9 @@ use crate::project::{
     PublishLocations, Transforms,
 };
 
+pub mod export;
+pub mod pack;
+
 /// The entry that holds the template's pages, as project XML.
 pub const PAGES_ENTRY: &str = "_sbm_template.sbm";
 /// The entry that links each page to its thumbnail.
@@ -104,10 +107,10 @@ pub struct AuthorInfo {
     pub website: String,
 }
 
-/// A template in the install's Templates folder, as the New window lists it.
+/// A template in a Templates folder, as the New window lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Theme {
-    /// Its file's name, without `.sm2t`.
+    /// Its file's name, without `.sm2t` or `.smt`.
     pub name: String,
     pub file: PathBuf,
 }
@@ -115,14 +118,26 @@ pub struct Theme {
 /// The name of the theme with one empty page.
 pub const BLANK: &str = "Blank Scrapbook";
 
+/// Whether this file is named as a template: `.sm2t`, or `.smt` from before version 2.
+pub fn is_template(file: &Path) -> bool {
+    file.extension()
+        .is_some_and(|end| ["sm2t", "smt"].iter().any(|own| end.eq_ignore_ascii_case(own)))
+}
+
 /// The templates in this folder: Blank Scrapbook first, the others by name.
 pub fn themes(folder: &Path) -> Vec<Theme> {
-    let mut found: Vec<Theme> = std::fs::read_dir(folder)
-        .into_iter()
+    themes_in(&[folder.to_path_buf()])
+}
+
+/// The templates in all these folders, as [`themes`].
+pub fn themes_in(folders: &[PathBuf]) -> Vec<Theme> {
+    let mut found: Vec<Theme> = folders
+        .iter()
+        .flat_map(std::fs::read_dir)
         .flatten()
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|end| end.eq_ignore_ascii_case("sm2t")))
+        .filter(|path| is_template(path))
         .filter(|path| path.is_file())
         .map(|file| {
             let name = file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -133,6 +148,34 @@ pub fn themes(folder: &Path) -> Vec<Theme> {
         (!one.name.eq_ignore_ascii_case(BLANK), one.name.to_lowercase(), one.file.clone())
     });
     found
+}
+
+/// A name as a file can have it, on Windows too: each character that cannot be in one is `_`, as the
+/// original writes it. Empty when nothing is left of it.
+pub fn file_name(name: &str) -> String {
+    const NOT_IN_NAMES: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+    let barred = |c: char| NOT_IN_NAMES.contains(&c) || c.is_control();
+    let name = name.replace(barred, "_");
+    // Windows drops dots and spaces at the end, and a dot at the start hides the file elsewhere.
+    name.trim().trim_matches('.').trim().to_string()
+}
+
+/// Give a theme's file this name, in the folder it is in. Another file that has the name is left:
+/// that is an [`std::io::ErrorKind::AlreadyExists`]. Gives back where the theme is now.
+pub fn rename_theme(file: &Path, name: &str) -> std::io::Result<PathBuf> {
+    let mut to = std::ffi::OsString::from(file_name(name));
+    if let Some(end) = file.extension() {
+        to.push(".");
+        to.push(end);
+    }
+    let to = file.with_file_name(to);
+    // Only the capitals change: some systems say the new name is there already.
+    let itself = to.exists() && to.canonicalize()? == file.canonicalize()?;
+    if to.exists() && !itself {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(file, &to)?;
+    Ok(to)
 }
 
 /// A path as a project file names it: one on a Wine prefix's drive as Windows knows it
@@ -234,6 +277,37 @@ impl<R: Read + Seek> Template<R> {
             .collect())
     }
 
+    /// The files the file map gives another name: the one in the ZIP, and what the pages call it.
+    /// The original writes files that are the same only once, and lists the other names here.
+    fn other_names(&mut self) -> Result<Vec<(String, String)>, TemplateError> {
+        if !self.has(FILE_MAP_ENTRY) {
+            return Ok(Vec::new());
+        }
+        let text = latin1(&self.read(FILE_MAP_ENTRY)?);
+        let doc = parse(FILE_MAP_ENTRY, &text)?;
+        let names = doc.descendants().filter(|n| n.has_tag_name("FileMapsTo")).filter_map(|n| {
+            let from = attr(n.parent()?, "FileToInclude");
+            let to = n.text().unwrap_or_default().trim().to_string();
+            (!from.is_empty() && !to.is_empty()).then_some((from, to))
+        });
+        Ok(names.collect())
+    }
+
+    /// Whether this is a template that can be used: its pages can be read, and no file in it has a
+    /// name that leads out of a folder it is put in.
+    pub fn check(&mut self) -> Result<(), TemplateError> {
+        // The folders among them too, which `entries` leaves out.
+        let names: Vec<String> = self.zip.file_names().map(str::to_string).collect();
+        let others = self.other_names()?.into_iter().flat_map(|(from, to)| [from, to]);
+        if let Some(bad) = names.into_iter().chain(others).find(|name| inside(name).is_none()) {
+            return Err(TemplateError::BadName(bad));
+        }
+        if self.new_project("")?.pages.is_empty() {
+            return Err(TemplateError::Missing("page".to_string()));
+        }
+        Ok(())
+    }
+
     /// `_sbm_author_info`, or `None` when the template has none.
     pub fn author_info(&mut self) -> Result<Option<AuthorInfo>, TemplateError> {
         if !self.has(AUTHOR_ENTRY) {
@@ -302,7 +376,15 @@ impl<R: Read + Seek> Template<R> {
     /// One resource's bytes, by the path a page or the file map writes
     /// (`AutoPlay\Images\x.png`, backslashes or slashes, relative to `Resources/`).
     pub fn resource(&mut self, path: &str) -> Result<Vec<u8>, TemplateError> {
-        self.read(&resource_entry(path))
+        let entry = resource_entry(path);
+        if self.has(&entry) {
+            return self.read(&entry);
+        }
+        let other = self
+            .other_names()?
+            .into_iter()
+            .find(|(_, to)| resource_entry(to).eq_ignore_ascii_case(&entry));
+        self.read(&other.map_or(entry, |(from, _)| resource_entry(&from)))
     }
 
     /// The pages as a new project's document, written the way the original's New does: the
@@ -328,13 +410,22 @@ impl<R: Read + Seek> Template<R> {
         for own in ["Audio", "Images/Resized"] {
             std::fs::create_dir_all(folder.join("Resources/AutoPlay").join(own))?;
         }
-        for path in self.resource_files() {
-            let entry = format!("{RESOURCES_FOLDER}{path}");
-            let parts: Vec<&str> =
-                path.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
-            if parts.iter().any(|part| [".", ".."].contains(part) || part.contains(':')) {
-                return Err(TemplateError::BadName(entry));
+        let own = self.resource_files().into_iter();
+        let mut files: Vec<(String, String)> =
+            own.map(|path| (format!("{RESOURCES_FOLDER}{path}"), path)).collect();
+        for (from, to) in self.other_names()? {
+            let entry = resource_entry(&from);
+            // Without the file the picture is missing, as any that the pages name in vain.
+            if self.has(&entry) {
+                files.push((entry, to));
             }
+        }
+        for (entry, path) in files {
+            let parts = inside(&path)
+                .filter(|parts| parts.len() > 1 && parts[0].eq_ignore_ascii_case("AutoPlay"));
+            let Some(parts) = parts else {
+                return Err(TemplateError::BadName(path));
+            };
             // As the original spells it, whatever the ZIP does.
             let to = parts[1..].iter().fold(folder.join("Resources/AutoPlay"), |to, p| to.join(p));
             if let Some(parent) = to.parent() {
@@ -374,6 +465,14 @@ fn complete(object: &mut Object) {
         ObjectBody::RibbonText(text) => _ = text.font.charset.get_or_insert(1),
         _ => {}
     }
+}
+
+/// The parts of a path in a ZIP or a list, when it stays in the folder it is put in.
+fn inside(path: &str) -> Option<Vec<&str>> {
+    let rooted = path.starts_with(['/', '\\']);
+    let parts: Vec<&str> = path.split(['/', '\\']).filter(|part| !part.is_empty()).collect();
+    let leads_out = |part: &&str| [".", ".."].contains(part) || part.contains([':', '\0']);
+    (!rooted && !parts.is_empty() && !parts.iter().any(leads_out)).then_some(parts)
 }
 
 /// What kind of picture some bytes are, from their first bytes.

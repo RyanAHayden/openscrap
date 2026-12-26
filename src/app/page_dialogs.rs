@@ -90,7 +90,7 @@ pub(super) fn add(app: &mut App) {
     }
     app.new.stop_finding();
     let name = app.editor.new_page_name();
-    let themes = Themes::of_pages(app.new.templates.as_deref(), name);
+    let themes = Themes::of_pages(&super::templates::theme_folders(app), name);
     open(app, PageDialog::Add(themes));
 }
 
@@ -212,7 +212,8 @@ fn show_add(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh: bool)
             app.new.find();
             app.save.keep(kept(&themes));
         }
-        None => {
+        // Only a theme can be changed, not a page of one.
+        Some(Answer::Theme(_)) | None => {
             app.save.keep(kept(&themes));
             return false;
         }

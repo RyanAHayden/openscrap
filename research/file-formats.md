@@ -11,7 +11,7 @@ Source: the user's install in `context/wine-full`, plus the saved blank project 
 | `.sbm` | `ScrapbookMAX2.Document` | XML text, ISO-8859-1 | project, and the pages inside a template |
 | `.sm2t` | `ScrapbookMAX2.Template` | ZIP, no password | a template (2.0) |
 | `.smt` | `ScrapbookMAX2.Template` | not seen; same class as `.sm2t` | older Scrapbook MAX! template (version 1 name, assumed) |
-| **`.smb`** | `ScrapbookMAX2.GalleryArchive` | not seen; most likely ZIP | **Gallery pack archive** ("Scrapbook MAX! Gallery Pack") |
+| **`.smb`** | `ScrapbookMAX2.GalleryArchive` | ZIP with `install.ini` (from hand-made packs; no vendor pack seen) | **Gallery pack archive** ("Scrapbook MAX! Gallery Pack") |
 | `thumbnail.dat` | none | JPEG 136x136 (density 300) | beside a saved `.sbm`, and inside every `.sm2t` |
 | `.izp` | none | ZIP of PNG/JPG UI art | dialog skins in `Data/` |
 | `.jpi` | none | an image: JPEG or PNG by content | `splash.jpi` is JPEG 750x550, `err_dlg.jpi` is PNG 485x54 |
@@ -22,8 +22,9 @@ Source: the user's install in `context/wine-full`, plus the saved blank project 
 - The registry has `.sm2t` and `.smt` -> `ScrapbookMAX2.Template`, `.smb` -> `ScrapbookMAX2.GalleryArchive`, `.sbm` -> `ScrapbookMAX2.Document`.
 - `TemplateImporter.exe` and `TemplateImporterGP.exe` both hold the strings `.sm2t`, `.smt`, `.smb` and "Scrapbook MAX! Gallery Pack".
   The main exe's import file dialog is `Template Files (*.sm2t,*.smt)|...|Gallery Packs (*.smb)|...|All files`. So a pack is `.smb`.
-- No `.smb` or `.smt` exists on this machine, so the inside is **not verified**. Expect ZIP (every other archive here is), with the
-  gallery folder tree (`Images/<category>/<set>/...`) and probably a manifest. Needs a real pack to confirm.
+- No vendor `.smb` exists on this machine. The inside is a ZIP with an `install.ini`: `[Information]` (Format is required), `[GalleryFiles]`
+  (`<spec in ZIP> = <destination folder>`, a wildcard on one folder level, files land flat), `[Fonts]`. Checked by importing packs made by hand.
+  Details: `research/templates.md`.
 
 ## `.sbm` project
 
@@ -46,6 +47,8 @@ Full element list is in `content-formats.md`. New from the saved project (`s-bla
 
 Entries: `_sbm_template.sbm`, `_pagemap.xml`, `_filemap.xml`, `_sbm_author_info`, `_pgImage_N.jpg`, `thumbnail.dat`,
 `Resources/AutoPlay/Images/*`. Checked on Hints Of Autumn too: `thumbnail.dat` is JPEG 136x136 and `_sbm_template.sbm` has the same schema. Detail in `content-formats.md`.
+- `_filemap.xml` lists only the files the pages use. An item may hold `<FileMapsTo>` with the name the pages use, when the ZIP name
+  differs. Export and import of templates: `research/templates.md`.
 
 ## `.izp` (ZIP of UI art)
 
@@ -76,7 +79,7 @@ extension). Writing `.sbm` should keep ISO-8859-1 and CRLF to stay readable by t
 **`.smb` pack: none exists on this machine.** Searched the whole home folder (not Steam, Games, caches) and `context/` for `*.smb`, `*.smt`,
 `*.sm2t`: only the three shipped `.sm2t` templates turned up (in `wine-full` and `wine-r12`). The "2012 backup" that is here is
 `context/installer/full/` (the installer and `Key.txt`), which holds no pack. `Documents/Scrapbook MAX! 2.0/Gallery/` is the app's own folder tree.
-So the `.smb` inside stays **unknown**; the ZIP guess above stands. To settle it, the user has to supply a pack (or the backup's gallery folder).
+At R10 the `.smb` inside stayed **unknown**. Later, hand-made packs were imported in the original (see the `.smb` section above). A real vendor pack would still settle it; the user has to supply one (or the backup's gallery folder).
 
 **Rich project: `r12-text` (saved by the original under Wine, build 2.0.7.0, 5460 B) compared with the Crafty Charm template.** It holds a
 caption (Type 1), a journal text (Type 2) and a ribbon text (Type 6). **No shape was saved** (`r12-pic` has the page and no objects), so shapes
@@ -110,8 +113,9 @@ are still only known from the template (`ApplyShape`/`ShapeFile`). Findings:
 
 ## Not verified
 
-- `.smb` contents: no sample. ZIP is a guess. `.smt` likewise (only its registration and the dialog filter were read).
-- That `.smb` is the pack extension is read from the registry and exe strings, not by importing a pack in the app.
+- `.smb`: no vendor pack seen. The ZIP and `install.ini` layout comes from the original's importer on hand-made packs, not from a real one.
+- `.smt`: only its registration and the dialog filter were read. openscrap reads it like `.sm2t`; no `.smt` file was tested.
+- That `.smb` is the pack extension is read from the registry and exe strings, and the original's import dialog takes hand-made packs with it.
 - `intro.izp`, `newpage.izp`, `open.izp` were listed, not extracted or viewed.
 - `vid.dat`, `ppdata.dat`, `cmdbars.dat`: only seen as strings in the exe; their format is unknown.
 - Object type labels 1, 2, 3, 6 come from element names and one or two templates, not from the app's UI.
