@@ -26,10 +26,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo fmt --check
         run: cargo fmt --all --check
+      # Before clippy: building the text layout crate needs fontconfig. Vulkan is for the screenshot tests.
+      - name: fontconfig and software Vulkan
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev mesa-vulkan-drivers libvulkan1
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
-      - name: software Vulkan for the editor's screenshot test
-        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1
       - name: cargo test
         run: cargo test --workspace
         env:

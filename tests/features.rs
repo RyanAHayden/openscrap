@@ -187,7 +187,10 @@ fn accent_hue_differs_from_the_originals_outline_colours() {
         ("windows highlight", WINDOWS_HIGHLIGHT),
     ] {
         let gap = hue_gap(accent_rgb(), c);
-        assert!(gap >= 40.0, "accent hue is only {gap:.1} degrees from the original's {name} colour");
+        assert!(
+            gap >= 40.0,
+            "accent hue is only {gap:.1} degrees from the original's {name} colour"
+        );
     }
 }
 

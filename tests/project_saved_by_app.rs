@@ -170,9 +170,8 @@ fn last_save_writes_back_the_same() {
 fn saves_from_the_original_when_given() {
     let Some(dir) = std::env::var_os("OPENSCRAP_SAVED_BY_APP") else { return };
     let dir = PathBuf::from(dir);
-    let read = |name: &str| {
-        Document::read(&dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
-    };
+    let read =
+        |name: &str| Document::read(&dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
 
     let shape = read("1-shape.sbm");
     let img = &photo(&shape).image;

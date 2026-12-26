@@ -35,7 +35,8 @@ fn typo_ascent_descent(data: &[u8], index: u32) -> Option<(f32, f32)> {
         }
     }
     use skrifa::MetadataProvider;
-    let m = font.metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
+    let m =
+        font.metrics(skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
     Some((m.ascent / em, -m.descent / em))
 }
 
