@@ -161,7 +161,7 @@ impl Editor {
     }
 
     /// The upright box round what an object shows: a picture's turned frame, a text's letters.
-    fn extent(&self, id: ItemId) -> Option<Extent> {
+    pub(super) fn extent(&self, id: ItemId) -> Option<Extent> {
         let item = self.page.get(id)?;
         let ink = match &item.kind {
             ItemKind::Text(text) => text_ink(&item.placement, text, &self.images),

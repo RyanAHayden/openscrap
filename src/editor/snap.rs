@@ -2,9 +2,8 @@
 //! What snaps, how close and the key that stops it were measured in the original
 //! (`research/snapping.md`).
 
-use super::{Editor, bounds};
-use crate::model::{ItemId, ItemKind, Size};
-use crate::page_render::text_ink;
+use super::Editor;
+use crate::model::{ItemId, Size};
 
 /// How close to the page's edge a moved item's edge snaps to it, in screen points: the same at
 /// every zoom.
@@ -61,13 +60,7 @@ impl Editor {
     /// The snapping of a move of these items: one box round them all, a turned picture by its
     /// corners and a text by its letters, not its frame.
     pub(super) fn snapping(&self, items: &[ItemId]) -> Snapping {
-        let boxes = items.iter().filter_map(|id| self.page.get(*id)).map(|item| {
-            let letters = match &item.kind {
-                ItemKind::Text(text) => text_ink(&item.placement, text, &self.images),
-                _ => None,
-            };
-            letters.unwrap_or_else(|| bounds(&item.placement))
-        });
+        let boxes = items.iter().filter_map(|id| self.extent(*id));
         let all = boxes
             .reduce(|[a, b], [c, d]| [(a.0.min(c.0), a.1.min(c.1)), (b.0.max(d.0), b.1.max(d.1))]);
         Snapping::new(all.unwrap_or_default())
