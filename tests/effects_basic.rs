@@ -77,6 +77,10 @@ fn bright_of(p: &RgbaImage, brightness: i32, contrast: i32) -> RgbaImage {
     brightness_contrast(p, BrightnessContrast { brightness, contrast })
 }
 
+fn sepia_of(p: &RgbaImage, tint_color: [u8; 3]) -> RgbaImage {
+    sepia(p, Sepia { tint_color })
+}
+
 /// Every run of the original: its name (`o-` opaque, `a-` see-through) and ours.
 fn runs() -> Vec<(String, RgbaImage)> {
     let mut all = Vec::new();
@@ -97,6 +101,9 @@ fn runs() -> Vec<(String, RgbaImage)> {
         run("tint-60", tint(p, Tint { tint: 60 }));
         run("gauze-m0", gauze_of(p, GauzeMode::Desaturated));
         run("mosaic-7", mosaic_of(p, 7));
+        run("sepia-ff0000", sepia_of(p, [255, 0, 0]));
+        run("sepia-0000ff", sepia_of(p, [0, 0, 255]));
+        run("sepia-00c878", sepia_of(p, [0, 200, 120]));
         if prefix == "a" {
             continue;
         }
@@ -153,6 +160,13 @@ fn runs() -> Vec<(String, RgbaImage)> {
         run("tint-0", tint(p, Tint::default()));
         run("tint--100", tint(p, Tint { tint: -100 }));
         run("tint-180", tint(p, Tint { tint: 180 }));
+        run("sepia-ff00ff", sepia_of(p, [255, 0, 255]));
+        run("sepia-808080", sepia_of(p, [128, 128, 128]));
+        run("sepia-000000", sepia_of(p, [0, 0, 0]));
+        run("sepia-ffffff", sepia_of(p, [255, 255, 255]));
+        run("sepia-0a141e", sepia_of(p, [10, 20, 30]));
+        run("sepia-c08001", sepia_of(p, [192, 128, 1]));
+        run("sepia-c8285a", sepia_of(p, [200, 40, 90]));
     }
     all
 }
@@ -196,7 +210,7 @@ const GOLDEN: &[(&str, u64)] = &[
     ("o-gauze-m1", 0x9a99_8f1c_afe6_cf47),
     ("o-gauze-m3", 0xcaf6_8687_6f01_f0ac),
     ("o-gauze-m4", 0x5fc9_a521_aa9b_4354),
-    ("o-gauze-20-90-10", 0x9c63_8414_d3ba_6f23), // ours; the original: 1 values differ, by 1 at most, 1 in all
+    ("o-gauze-20-90-10", 0x8b5c_ae75_c943_7f08),
     ("o-gauze-0-0-100", 0xcaef_f482_14a6_f2d5),
     ("o-mosaic-1", 0x5f3e_aedd_081a_3261),
     ("o-mosaic-50", 0xce55_f56c_8f9a_5c4d),
@@ -238,6 +252,19 @@ const GOLDEN: &[(&str, u64)] = &[
     ("a-tint-60", 0xae32_4368_7961_dfe3),
     ("a-gauze-m0", 0x13c6_7aab_ab32_0b17),
     ("a-mosaic-7", 0xdefd_93ba_ca66_6a98), // ours; the original: 679 values differ, by 1 at most, 679 in all
+    ("o-sepia-ff0000", 0xec26_364c_9a83_e8e7),
+    ("o-sepia-0000ff", 0x8a22_253f_3916_e677),
+    ("o-sepia-00c878", 0xf7a6_9585_0101_de5a),
+    ("o-sepia-ff00ff", 0xe5bb_2b30_4883_2cc9),
+    ("o-sepia-808080", 0xec26_364c_9a83_e8e7),
+    ("o-sepia-000000", 0x4a36_e201_2264_cb91),
+    ("o-sepia-ffffff", 0xec26_364c_9a83_e8e7),
+    ("o-sepia-0a141e", 0x4cc3_e8f1_c124_8e8f),
+    ("o-sepia-c08001", 0x628b_6d11_62b1_1736),
+    ("o-sepia-c8285a", 0xad70_da25_d9cf_0477),
+    ("a-sepia-ff0000", 0x024f_8095_62d2_d2fb),
+    ("a-sepia-0000ff", 0x6b12_3ed0_9a67_e093),
+    ("a-sepia-00c878", 0x820b_2cd7_47db_732a),
 ];
 
 /// How a result differs from the original's: values that differ, the largest and the total.
