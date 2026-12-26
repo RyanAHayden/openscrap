@@ -57,6 +57,8 @@ pub(super) enum Dialog {
     New(Themes),
     /// Whether that new scrapbook may replace the one that has its name.
     Replace(Themes),
+    /// Whether to delete the theme picked there.
+    DeleteTheme(Themes),
     /// One of the Page menu's boxes.
     Page(PageDialog),
     /// Something to know. Then the box it came from is back.
@@ -410,6 +412,13 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::DeleteTheme(ref themes) => {
+                new_scrapbook::behind(app, ctx, themes);
+                let text = themes.delete_question();
+                let buttons = ["OK", "Cancel"];
+                message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
+                    .map(|picked| (dialog, picked))
+            }
             Dialog::Page(page) => {
                 page_dialogs::show(app, ctx, page, fresh);
                 None
@@ -463,6 +472,8 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),
         (Dialog::Replace(themes), _) => app.save.show(Dialog::New(themes)),
+        (Dialog::DeleteTheme(themes), 0) => new_scrapbook::delete_theme(app, themes),
+        (Dialog::DeleteTheme(themes), _) => app.save.show(Dialog::New(themes)),
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);

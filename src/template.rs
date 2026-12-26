@@ -135,6 +135,34 @@ pub fn themes(folder: &Path) -> Vec<Theme> {
     found
 }
 
+/// A name as a file can have it, on Windows too: each character that cannot be in one is `_`, as the
+/// original writes it. Empty when nothing is left of it.
+pub fn file_name(name: &str) -> String {
+    const NOT_IN_NAMES: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+    let barred = |c: char| NOT_IN_NAMES.contains(&c) || c.is_control();
+    let name = name.replace(barred, "_");
+    // Windows drops dots and spaces at the end, and a dot at the start hides the file elsewhere.
+    name.trim().trim_matches('.').trim().to_string()
+}
+
+/// Give a theme's file this name, in the folder it is in. Another file that has the name is left:
+/// that is an [`std::io::ErrorKind::AlreadyExists`]. Gives back where the theme is now.
+pub fn rename_theme(file: &Path, name: &str) -> std::io::Result<PathBuf> {
+    let mut to = std::ffi::OsString::from(file_name(name));
+    if let Some(end) = file.extension() {
+        to.push(".");
+        to.push(end);
+    }
+    let to = file.with_file_name(to);
+    // Only the capitals change: some systems say the new name is there already.
+    let itself = to.exists() && to.canonicalize()? == file.canonicalize()?;
+    if to.exists() && !itself {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(file, &to)?;
+    Ok(to)
+}
+
 /// A path as a project file names it: one on a Wine prefix's drive as Windows knows it
 /// (`C:\Program Files\...`), any other as it is.
 pub fn windows_path(path: &Path) -> String {

@@ -199,7 +199,8 @@ fn show_add(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh: bool)
             app.new.find();
             app.save.keep(kept(&themes));
         }
-        None => {
+        // Only a theme can be changed, not a page of one.
+        Some(Answer::Theme(_)) | None => {
             app.save.keep(kept(&themes));
             return false;
         }
