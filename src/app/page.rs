@@ -3,26 +3,36 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::{App, icons, page_dialogs};
 
 pub static ADD: Command = Command::new("Add", "Add a new page to your project")
     .key(Modifiers::NONE, Key::Insert)
-    .icon(icons::page_add);
+    .icon(icons::page_add)
+    .on_app(page_dialogs::add, always);
 pub static REMOVE: Command = Command::new("Remove", "Remove the current page")
     .key(Modifiers::COMMAND, Key::Delete)
-    .icon(icons::page_remove);
-pub static RENAME: Command = Command::new("Rename...", "Rename the current page");
+    .icon(icons::page_remove)
+    .on_app(page_dialogs::remove, always);
+pub static RENAME: Command =
+    Command::new("Rename...", "Rename the current page").on_app(page_dialogs::rename, always);
 pub static IMPORT: Command = Command::new("Import...", "Import a page from an external file");
 pub static DUPLICATE: Command =
     Command::new("Duplicate", "Make a duplicate copy of the current page")
-        .key(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::D);
-pub static ORGANIZE: Command =
-    Command::new("Organize...", "Organize the order of your pages").icon(icons::page_organize);
+        .key(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::D)
+        .on_app(page_dialogs::duplicate, always);
+pub static ORGANIZE: Command = Command::new("Organize...", "Organize the order of your pages")
+    .icon(icons::page_organize)
+    .on_app(page_dialogs::organize, always);
 pub static SAVE_AS_IMAGE: Command =
     Command::new("Save As Image...", "Save the current page to an image");
 pub static SETTINGS: Command =
     Command::new("Settings...", "View the page's background and size settings")
         .icon(icons::page_settings);
+
+/// The original never greys these: what cannot be done is said when it is asked for.
+fn always(_: &App) -> bool {
+    true
+}
 
 /// The Page menu.
 pub static MENU: &[Entry] = &[

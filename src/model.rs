@@ -124,6 +124,8 @@ pub enum Paper {
 }
 
 /// What an item is, and what it shows.
+// Text has the most to keep; a page has too few items for the room to matter.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum ItemKind {
     /// A photo, named by its image file's path.
@@ -166,6 +168,8 @@ pub struct TextItem {
     /// Whether a caption is bendable: its top and bottom lines can be bent. Other kinds of text
     /// leave it off.
     pub bendable: bool,
+    /// The two lines a bendable caption is stretched between. Any other text leaves them empty.
+    pub lines: CaptionLines,
     pub style: TextStyle,
 }
 
@@ -180,6 +184,7 @@ impl TextItem {
             kind: TextKind::Journal,
             curve: Vec::new(),
             bendable: false,
+            lines: CaptionLines::default(),
             style: TextStyle::default(),
         }
     }
@@ -196,6 +201,17 @@ impl TextItem {
     pub fn ribbon(text: impl Into<String>) -> Self {
         Self { kind: TextKind::Ribbon, ..Self::new(text, "", 24.0) }
     }
+}
+
+/// A bendable caption's top and bottom lines: each one's control points from left to right, as
+/// fractions of the box's width and height (0,0 the top-left corner). They may lie outside the box,
+/// which goes by the lines' ends. An empty line is the box's own edge.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CaptionLines {
+    pub top: Vec<(f64, f64)>,
+    pub bottom: Vec<(f64, f64)>,
+    /// How round the bottom line is, when that is not the text's own smoothness.
+    pub bottom_smoothness: Option<f64>,
 }
 
 /// How a text box's letters are drawn and set, beside their font, size and first colour. Each kind
@@ -223,7 +239,8 @@ pub struct TextStyle {
     pub character_spacing: f64,
     /// Journal text: from one line to the next, times the height of the text's letters.
     pub line_spacing: f64,
-    /// Ribbon text: how round its curve goes through its points, 0 for straight lines.
+    /// Ribbon text and bendable captions: how round a curve goes through its points, 0 for
+    /// straight lines.
     pub smoothness: f64,
     /// Ribbon text: its curve goes on from its last point to its first (connected ends).
     pub closed: bool,

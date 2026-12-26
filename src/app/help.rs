@@ -98,6 +98,11 @@ fn open_help(app: &mut App) {
     app.help.page.get_or_insert(0);
 }
 
+/// Open the Help window on the topic with this title.
+pub(super) fn open_topic(app: &mut App, title: &str) {
+    app.help.page = page::topic_named(title).or(Some(0));
+}
+
 /// While the About box or a message is open, the rest of the app gets no keys: use them up, but
 /// for the Escape that closes it.
 pub(super) fn hold_keys(app: &App, ctx: &egui::Context) {
@@ -130,7 +135,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
             }
         });
     }
-    page::show(&mut help.page, ctx);
+    page::show(&mut help.page, ctx, app.save.is_asking());
     if help.about && boxed(ctx, "about", about) {
         help.about = false;
     }

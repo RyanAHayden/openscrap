@@ -13,6 +13,7 @@ use egui::{
 
 use super::artwork::{self, Lean};
 use super::open::{self, Browsing, Picture};
+use super::page_dialogs::PageDialog;
 use super::save::{self, Dialog};
 use super::{App, thumbnails};
 use crate::editor::Editor;
@@ -77,12 +78,18 @@ fn ask_folder() -> Browsing {
 struct Theme {
     name: String,
     file: Option<PathBuf>,
+    /// Which of the theme's pages it is, in Page > Add's window.
+    page: Option<usize>,
     picture: Picture,
 }
 
-/// The window's themes, which is picked, and the name typed.
+/// The window's themes, which is picked, and the name typed. Page > Add shows the same window, with
+/// the pages of the themes ([`Themes::of_pages`]).
 #[derive(Clone, PartialEq)]
 pub(super) struct Themes {
+    title: &'static str,
+    /// What the name box asks.
+    asks: &'static str,
     themes: Vec<Theme>,
     picked: usize,
     /// Whether to scroll to the picked one.
@@ -108,13 +115,48 @@ impl Themes {
         let found = templates.map(template::themes).unwrap_or_default();
         let mut themes: Vec<Theme> = found
             .into_iter()
-            .map(|one| Theme { name: one.name, file: Some(one.file), picture: Picture::NotRead })
+            .map(|one| Theme {
+                name: one.name,
+                file: Some(one.file),
+                page: None,
+                picture: Picture::NotRead,
+            })
             .collect();
         if !themes.first().is_some_and(|one| one.name.eq_ignore_ascii_case(template::BLANK)) {
             let name = template::BLANK.to_string();
-            themes.insert(0, Theme { name, file: None, picture: Picture::Missing });
+            themes.insert(0, Theme { name, file: None, page: None, picture: Picture::Missing });
         }
-        Themes { themes, picked: 0, follow: false, name }
+        let (title, asks) = ("Create New Scrapbook", "Give Your Scrapbook A Name:");
+        Themes { title, asks, themes, picked: 0, follow: false, name }
+    }
+
+    /// The pages of the templates in this folder, for Page > Add. The blank one is always there.
+    pub(super) fn of_pages(templates: Option<&Path>, name: String) -> Themes {
+        let blank = Theme {
+            name: "Blank Page".to_string(),
+            file: None,
+            page: None,
+            picture: Picture::Missing,
+        };
+        let mut themes = vec![blank];
+        for one in templates.map(template::themes).unwrap_or_default() {
+            // A template that cannot be read has no pages to offer.
+            let map = Template::open(&one.file).and_then(|mut t| t.page_map()).unwrap_or_default();
+            themes.extend(map.into_iter().enumerate().map(|(at, page)| Theme {
+                name: page.template_name,
+                file: Some(one.file.clone()),
+                page: Some(at),
+                picture: Picture::NotRead,
+            }));
+        }
+        let (title, asks) = ("Add Page", "Give Your Page A Name:");
+        Themes { title, asks, themes, picked: 0, follow: false, name }
+    }
+
+    /// The picked page's template and its place there; `None` for the blank page.
+    pub(super) fn picked_page(&self) -> Option<(&Path, usize)> {
+        let picked = &self.themes[self.picked];
+        picked.file.as_deref().zip(picked.page)
     }
 
     /// Move the pick by this many, if there is one there.
@@ -158,6 +200,10 @@ pub(super) fn find_answered(app: &mut App, ctx: &egui::Context, back: &Dialog) -
         Dialog::New(old) => {
             Dialog::New(Themes::new(app.new.templates.as_deref(), old.name.clone()))
         }
+        Dialog::Page(PageDialog::Add(old)) => {
+            let themes = Themes::of_pages(app.new.templates.as_deref(), old.name.clone());
+            Dialog::Page(PageDialog::Add(themes))
+        }
         other => other.clone(),
     };
     let kept = app.new.settings.as_deref().map(|file| install::keep_install(file, &found.root));
@@ -175,7 +221,7 @@ pub(super) fn find_answered(app: &mut App, ctx: &egui::Context, back: &Dialog) -
 }
 
 /// What was done in the window.
-enum Answer {
+pub(super) enum Answer {
     Ok,
     Cancel,
     Find,
@@ -270,7 +316,7 @@ pub fn make(template: Option<&Path>, folder: &Path) -> Result<PathBuf, String> {
 
 /// Draw the window. `live`: it takes keys and clicks. While the folder window is open, only
 /// Cancel does.
-fn window(
+pub(super) fn window(
     new: &New,
     ctx: &egui::Context,
     themes: &mut Themes,
@@ -278,7 +324,7 @@ fn window(
     fresh: bool,
 ) -> Option<Answer> {
     let browsing = new.is_browsing();
-    let field = Id::unique("new scrapbook name");
+    let field = Id::unique((themes.title, "name"));
     // Read before the field sees them: Escape would only leave it.
     let keys = live && !fresh;
     let pressed = |key| keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
@@ -289,11 +335,12 @@ fn window(
     let steps = [Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown]
         .map(|key| !typing && !browsing && pressed(key));
 
-    let Themes { name, .. } = themes;
+    let Themes { title, asks, name, .. } = themes;
+    let (title, asks) = (*title, *asks);
     let mut typed = std::mem::take(name);
     let (picked, button) = artwork::window(
         ctx,
-        "Create New Scrapbook",
+        title,
         "Select a Theme:",
         |ui| {
             if browsing {
@@ -311,7 +358,7 @@ fn window(
         |ui| {
             let strip = ui.max_rect();
             let width = (strip.width() - 260.0).clamp(120.0, 354.0);
-            let (place, caption) = artwork::name_tab(ui, width, "Give Your Scrapbook A Name:");
+            let (place, caption) = artwork::name_tab(ui, width, asks);
             let mut picked = None;
             let buttons = Rect::from_min_max(pos2(strip.left() + width + 5.0, strip.top()), {
                 strip.right_bottom() + vec2(34.0, 0.0)
@@ -373,7 +420,11 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
             let theme = &mut themes[at];
             if theme.picture == Picture::NotRead {
                 let read = theme.file.as_deref().and_then(|file| {
-                    let picture = Template::open(file).ok()?.thumbnail().ok()?;
+                    let mut template = Template::open(file).ok()?;
+                    let picture = match theme.page {
+                        Some(page) => template.page_thumbnail(page).ok()?,
+                        None => template.thumbnail().ok()?,
+                    };
                     thumbnails::from_bytes(&picture)
                 });
                 theme.picture = Picture::load(ui.ctx(), &theme.name, read);
