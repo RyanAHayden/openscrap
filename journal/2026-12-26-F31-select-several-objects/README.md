@@ -17,7 +17,7 @@ The editor can now select several objects. The Select menu's five items work. Sh
 
 ## Decisions
 
-- `Editor::selected` stays the dominant object. Setting it selects that object alone. Other code and running tasks keep working.
+- `Editor::selected` stays the dominant object. Setting it to another object selects that one alone; `Editor::select` does so always. Other code and running tasks keep working.
 - Tab is taken from egui before any widget is drawn. Not when a text field or an open dialog has focus.
 - All, Inverse and Tab are greyed on an empty page. The original was not checked for this.
 - The smallest object stops a shrink at the usual smallest side.

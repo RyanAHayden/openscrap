@@ -137,8 +137,8 @@ struct Step {
 pub struct Editor {
     /// The page being edited.
     pub page: Page,
-    /// The dominant selected item, if any: the last one selected. Setting it selects that item
-    /// alone; [`Editor::selection`] and [`Editor::select`] are for several.
+    /// The dominant selected item, if any: the last one selected. Setting it to another item selects
+    /// that item alone. To drop the others beside the one it already is, use [`Editor::select`].
     pub selected: Option<ItemId>,
     /// The items selected beside it.
     others: Others,

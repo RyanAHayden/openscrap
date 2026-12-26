@@ -14,7 +14,7 @@ use crate::model::{Item, ItemId, Placement};
 pub(super) struct Others {
     ids: Vec<ItemId>,
     /// The dominant item they were selected with. They count only while it is still the dominant
-    /// one, so setting [`Editor::selected`] alone selects just that item.
+    /// one, so setting [`Editor::selected`] to another item selects just that one.
     beside: Option<ItemId>,
 }
 

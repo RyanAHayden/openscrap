@@ -38,7 +38,12 @@ pub struct App {
 impl App {
     /// The app on this page editor.
     pub fn new(editor: Editor) -> App {
-        App { status_bar: true, rulers: false, editor, toolbars: toolbars::Toolbars::default() }
+        App {
+            status_bar: true,
+            rulers: false,
+            editor,
+            toolbars: toolbars::Toolbars::default(),
+        }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
