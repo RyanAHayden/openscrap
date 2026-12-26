@@ -133,8 +133,16 @@ const PRESSED: Color32 = Color32::from_rgb(222, 238, 254);
 
 /// Show the toolbars that are on. Returns the command picked from them, if any.
 pub(super) fn show(app: &App, ui: &mut Ui) -> Option<&'static Command> {
+    let mut picked = None;
+    if !app.toolbars.standard {
+        // The Publish button is hidden, its key is not: its list opens where the toolbars start.
+        let corner = Rect::from_min_size(ui.cursor().min, vec2(0.0, 0.0));
+        let start = ui.interact(corner, Id::unique("hidden toolbar menu"), Sense::hover());
+        tool_menu(app, ui, &start, &PUBLISH, "Publish", file::PUBLISH_TO, &mut picked);
+    }
     let bars = places(&app.toolbars, ui.available_width());
-    let rows = bars.last()?.1.y / ROW + 1.0;
+    let Some((_, last)) = bars.last() else { return picked };
+    let rows = last.y / ROW + 1.0;
     let size = vec2(ui.available_width(), rows * ROW);
     let (all, mut area) = ui.allocate_exact_size(size, Sense::click());
     for row in 1..=rows as usize {
@@ -142,7 +150,6 @@ pub(super) fn show(app: &App, ui: &mut Ui) -> Option<&'static Command> {
         ui.painter().hline(all.x_range(), y, Stroke::new(1.0, EDGE));
     }
 
-    let mut picked = None;
     for (tools, at) in bars {
         let corner = all.min + at.to_vec2();
         let inside = (corner.y + 2.0)..=(corner.y + ROW - 2.0);
@@ -167,14 +174,7 @@ pub(super) fn show(app: &App, ui: &mut Ui) -> Option<&'static Command> {
                 Tool::Menu(command, tip, entries) => {
                     let open = Popup::is_id_open(ui.ctx(), menu_id(tip));
                     let response = button(ui, place, command, tip, true, open);
-                    if !ui.ctx().text_edit_focused() && command.pressed(ui.ctx()) {
-                        Popup::toggle_id(ui.ctx(), menu_id(tip));
-                    }
-                    Popup::menu(&response)
-                        .id(menu_id(tip))
-                        .style(menus::menu_look as fn(&mut Style))
-                        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-                        .show(|ui| menus::rows(entries, app, ui, &mut picked));
+                    tool_menu(app, ui, &response, command, tip, entries, &mut picked);
                     area |= response;
                 }
             }
@@ -189,6 +189,26 @@ pub(super) fn show(app: &App, ui: &mut Ui) -> Option<&'static Command> {
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| menus::rows(RIGHT_CLICK, app, ui, &mut picked));
     picked
+}
+
+/// The menu under a [`Tool::Menu`], opened and closed by a click on it and by its command's key.
+fn tool_menu(
+    app: &App,
+    ui: &Ui,
+    under: &Response,
+    command: &Command,
+    tip: &str,
+    entries: &[Entry],
+    picked: &mut Option<&'static Command>,
+) {
+    if !ui.ctx().text_edit_focused() && command.pressed(ui.ctx()) {
+        Popup::toggle_id(ui.ctx(), menu_id(tip));
+    }
+    Popup::menu(under)
+        .id(menu_id(tip))
+        .style(menus::menu_look as fn(&mut Style))
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| menus::rows(entries, app, ui, picked));
 }
 
 /// The menu a button opens is known by the button's tooltip.

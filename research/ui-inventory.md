@@ -14,7 +14,7 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 ## 1. Window layout [seen]
 
 - [x] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order). [openscrap F28: the eight menus, in that order; most items are greyed until built]
-- [ ] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default).
+- [x] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default). [openscrap F29: the three rows sit under the menu bar; Standard and Common on, Align off; their buttons are in section 3]
 - [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
 - [ ] Design area: grey stage around one white page; scrollbars when the page is bigger than the view.
 - [ ] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8]
@@ -121,7 +121,7 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 ### View
 - [ ] Zoom In, Zoom Out (also Ctrl + mouse wheel)
 - [ ] Zoom Level >: Fit All (Ctrl+0, default, ticked), 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%
-- [ ] Toolbars >: Standard (ticked), Common (ticked), Align (unticked)
+- [x] Toolbars >: Standard (ticked), Common (ticked), Align (unticked) [openscrap F29: each item shows or hides its toolbar, with ticks as in the original]
 - [ ] Status Bar (ticked by default)
 - [ ] Ruler (unticked by default)
 - [ ] Reset Menu (Ctrl+Alt+R): restores the menu bar if it is not visible.
@@ -141,34 +141,34 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (see "Add or Remove Buttons" below).
 
 ### Standard toolbar, left to right [seen R8]
-- [ ] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S)
-- [ ] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To.
-- [ ] Undo (Ctrl+Z), Redo (Ctrl+Y)
-- [ ] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow)
+- [x] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S) [openscrap F29: three buttons with these tooltips and our icons; each is greyed until its command is built]
+- [x] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To. [openscrap F29: the button and F7 open the list; F7 also with the Standard toolbar hidden; the list's items are greyed]
+- [x] Undo (Ctrl+Z), Redo (Ctrl+Y) [openscrap F29: both work from their buttons]
+- [x] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow) [openscrap F29: four buttons with these tooltips; greyed until built]
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Common toolbar, left to right [seen R8]
-- [ ] "Add a Photo to the page" (Ctrl+1)
-- [ ] "Add an Embellishment to the page" (Ctrl+2)
-- [ ] "Add a Paper Scrap to the page" (Ctrl+3)
-- [ ] "Add a Caption to the page" (Ctrl+4)
-- [ ] "Add Ribbon Text to the page" (Ctrl+5)
-- [ ] "Add Journal Text to the page" (Ctrl+6)
-- [ ] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection)
-- [ ] "Erase portions of the selected object's image" (Eraser, E)
-- [ ] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow)
+- [x] "Add a Photo to the page" (Ctrl+1) [openscrap F29: button with this tooltip and our icon; greyed until built]
+- [x] "Add an Embellishment to the page" (Ctrl+2) [openscrap F29: as Photo]
+- [x] "Add a Paper Scrap to the page" (Ctrl+3) [openscrap F29: as Photo]
+- [x] "Add a Caption to the page" (Ctrl+4) [openscrap F29: works from its button]
+- [x] "Add Ribbon Text to the page" (Ctrl+5) [openscrap F29: works from its button]
+- [x] "Add Journal Text to the page" (Ctrl+6) [openscrap F29: button with this tooltip; greyed until built]
+- [x] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection) [openscrap F29: button with this tooltip; greyed until built. Our own magnifier icon, no hand]
+- [x] "Erase portions of the selected object's image" (Eraser, E) [openscrap F29: button with this tooltip; greyed until built]
+- [x] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow) [openscrap F29: three buttons, greyed until built; Help is a plain button with the tooltip "Help" and no drop-down arrow yet]
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Align toolbar [seen R8]
-- [ ] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row.
-- [ ] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too)
+- [x] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row. [openscrap F29: off by default; when on, it has a row of its own under the Standard and Common rows; the group lines follow the Align menu's groups, not checked against the original]
+- [x] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too) [openscrap F29: the 12 buttons in this order, with these tooltips; greyed until built; no chevron yet]
 
 ### Overflow chevrons [seen R8]
 - [ ] Both chevrons (the end of the Standard row and the end of the Common row) are the toolbar overflow. Tooltip: "Add or Remove Buttons".
 - [ ] Menu: Standard (a list with ticks and a shortcut column, ending with Reset Toolbar), Common (the same kind of list, ending with Reset Toolbar), Customize...
 
 ### Other toolbar behaviour
-- [ ] Right-click the toolbar area: menu Standard (ticked), Common (ticked), Align (unticked), separator, Customize... [seen R8]
+- [x] Right-click the toolbar area: menu Standard (ticked), Common (ticked), Align (unticked), separator, Customize... [seen R8] [openscrap F29: the same menu, with ticks; Customize... is greyed until F62 builds it]
 - [ ] Customize dialog [seen R8]. Opened from the chevron > Customize... or right-click > Customize.... It is a small dialog with four tabs and a Close button.
   - [ ] Toolbars tab: list with ticks: Menu Bar (ticked), Standard, Common, Align (unticked). Buttons New..., Rename..., Delete, Reset... Rename and Delete are greyed for the built-in bars.
   - [ ] Commands tab: text "To add a command to a toolbar: select a category and drag the command out of this dialog box to a toolbar." Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus, New Menu. A commands list with icons.

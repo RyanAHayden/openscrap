@@ -506,11 +506,11 @@ pub fn journal_text(p: &Pen) {
 }
 
 pub fn properties(p: &Pen) {
-    p.boxed(1.5, 2.0, 13.0, 12.0, WHITE, DARK);
-    for y in [5.0, 8.0, 11.0] {
-        p.boxed(3.5, y - 1.0, 2.0, 2.0, SKY, BLUE);
-        p.line(&[(7.0, y), (12.5, y)], 1.0, DARK);
-    }
+    // A magnifier.
+    p.line(&[(9.5, 9.5), (14.0, 14.0)], 2.6, BROWN);
+    p.disc(6.5, 6.5, 5.2, BLUE);
+    p.disc(6.5, 6.5, 3.8, SKY);
+    p.arc(6.5, 6.5, 2.4, 180.0, 270.0, 1.0, WHITE);
 }
 
 // The Effects menu.

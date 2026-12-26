@@ -199,6 +199,21 @@ fn publish_opens_its_list_by_button_and_by_key() {
     h.key_press(Key::F7);
     h.run();
     assert_eq!(open(&h), list);
+    h.key_press(Key::Escape);
+    h.run();
+
+    // The key works with the button hidden, with and without another toolbar shown.
+    app.borrow_mut().toolbars.standard = false;
+    for common in [true, false] {
+        app.borrow_mut().toolbars.common = common;
+        h.run();
+        h.key_press(Key::F7);
+        h.run();
+        assert_eq!(open(&h), list, "Common shown: {common}");
+        h.key_press(Key::F7);
+        h.run();
+        assert!(open(&h).is_empty(), "F7 closes it too");
+    }
 }
 
 #[test]

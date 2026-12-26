@@ -40,7 +40,7 @@ cargo run -- --editor              # the same window, on the sample page
 cargo run -- --version             # print the version
 ```
 
-The window has the original's eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
+The window has the original's eight menus: File, Edit, Align, Page, Object, Effects, View and Help, and the Standard, Common and Align toolbars under them.
 
 ## Status
 
@@ -49,7 +49,7 @@ Early. So far:
 - Finding the original's install and listing its content folders.
 - Scanning the content galleries.
 - Reading project files (`.sbm`) and template pages.
-- The app window opens with all eight menus.
+- The app window opens with all eight menus and the toolbars.
 - Undo, Redo, Caption, Ribbon Text, Previous Page and Next Page work.
 - Other menu items are greyed until they are built.
 - The page editor can select, move, resize and turn items.

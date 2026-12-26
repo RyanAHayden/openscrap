@@ -99,10 +99,10 @@ _In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
 _Avoid_: rotate knob
 
 **Toolbar**:
-The strip of buttons above the page that runs common commands, such as adding a Caption or Ribbon Text.
+The rows of icon buttons under the menu bar that run commands: Standard, Common and Align. Each button shows a tooltip and runs one command from the command table.
 _Said_: toolbar
-_On screen_: Caption, Ribbon Text buttons
-_In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
+_On screen_: Standard, Common and Align rows, e.g. the Caption and Ribbon Text buttons
+_In code_: app::toolbars, App::toolbars, Tool
 _Avoid_: button bar, ribbon
 
 **Picture look**:
@@ -113,7 +113,7 @@ _In code_: PictureLook, Mask, draw_with_look
 _Avoid_: style, effects
 
 **App window**:
-The main window: the menu bar over the page editor, which is the part under the menus.
+The main window: the menu bar, the toolbars under it, then the page editor, which is the part under the toolbars.
 _Said_: the window, the app
 _On screen_: openscrap (window title)
 _In code_: app::App, app::run
