@@ -1,24 +1,31 @@
+use std::path::Path;
 use std::process::ExitCode;
 
-use openscrap::{editor, features, install};
+use openscrap::app::{self, App};
+use openscrap::{editor::Editor, features, install};
 
-const USAGE: &str = "Usage: openscrap [--find-install | --editor [FILE.sbm]]
+const USAGE: &str = "Usage: openscrap [--version | --find-install | --editor [FILE.sbm]]
 
+  (no arguments)  Open the app window on an empty page.
+  --version       Show the version.
   --find-install  Show where Scrapbook MAX! 2 is installed and what content it has
                   (OPENSCRAP_INSTALL names it, else the usual places are searched).
-  --editor        Open the page editor on a sample page.
-  --editor FILE   Open the page editor on a project file's first page.";
+  --editor        Open the app window on a sample page.
+  --editor FILE   Open the app window on a project file's first page.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        [] => {
+        [] => open_app(|extras| Ok(App::blank(extras))),
+        ["--version"] => {
             println!("{}", openscrap::version_line());
             ExitCode::SUCCESS
         }
         ["--find-install"] => find_install(),
-        ["--editor"] => open_editor(None),
-        ["--editor", file] => open_editor(Some(std::path::Path::new(file))),
+        ["--editor"] => open_app(|extras| Ok(App::new(Editor::sample(extras)))),
+        ["--editor", file] => {
+            open_app(|extras| Editor::open(Path::new(file), extras).map(App::new))
+        }
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -40,8 +47,8 @@ fn find_install() -> ExitCode {
     }
 }
 
-/// Opens the editor on a project file, or on the sample page, with the user's extras.
-fn open_editor(file: Option<&std::path::Path>) -> ExitCode {
+/// Opens the app window on what `start` makes with the user's extras.
+fn open_app(start: impl FnOnce(features::Extras) -> Result<App, String>) -> ExitCode {
     let extras = features::Extras::for_user();
     for problem in extras.problems() {
         eprintln!("{problem}");
@@ -49,20 +56,17 @@ fn open_editor(file: Option<&std::path::Path>) -> ExitCode {
     for unknown in extras.unknown() {
         eprintln!("{unknown}");
     }
-    let editor = match file {
-        None => editor::Editor::sample(extras),
-        Some(path) => match editor::Editor::open(path, extras) {
-            Ok(editor) => editor,
-            Err(err) => {
-                eprintln!("cannot open the project: {err}");
-                return ExitCode::FAILURE;
-            }
-        },
+    let app = match start(extras) {
+        Ok(app) => app,
+        Err(err) => {
+            eprintln!("cannot open the project: {err}");
+            return ExitCode::FAILURE;
+        }
     };
-    match editor::run(editor) {
+    match app::run(app) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("cannot open the editor: {err}");
+            eprintln!("cannot open the window: {err}");
             ExitCode::FAILURE
         }
     }

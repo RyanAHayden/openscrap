@@ -1,0 +1,81 @@
+//! The app window: the menu bar over the page editor.
+//!
+//! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
+//! and what they do are in a file of their own; [`commands`] puts them together.
+
+use crate::editor::Editor;
+use crate::features::Extras;
+use crate::model::{Page, Size};
+
+pub mod align;
+pub mod commands;
+pub mod edit;
+pub mod effects;
+pub mod file;
+pub mod help;
+pub mod icons;
+mod menus;
+pub mod object;
+pub mod page;
+pub mod view;
+
+/// The app's state: what its window shows.
+#[derive(Debug, Clone)]
+pub struct App {
+    /// The page editor under the menus.
+    pub editor: Editor,
+}
+
+impl App {
+    /// The app on this page editor.
+    pub fn new(editor: Editor) -> App {
+        App { editor }
+    }
+
+    /// The app on one empty page of the original's default size, 8 by 8 inches.
+    pub fn blank(extras: Extras) -> App {
+        App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
+    }
+
+    /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        // The original has one look, a light one.
+        ui.ctx().set_theme(egui::Theme::Light);
+        ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
+        commands::run_app_shortcuts(self, ui.ctx());
+        if let Some(command) = menus::bar(self, ui) {
+            command.run(self);
+        }
+        self.editor.ui(ui);
+    }
+}
+
+/// Open the app's window. Returns when it closes.
+pub fn run(mut app: App) -> Result<(), String> {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title(crate::NAME)
+            .with_inner_size([1000.0, 720.0]),
+        ..Default::default()
+    };
+    // Papers and embellishments named from the user's install are found there.
+    if let Ok(install) = crate::install::find_user_install(None) {
+        app.editor.images.add_root(install.root);
+    }
+    let mut tried_gpu = false;
+    eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
+        if !tried_gpu {
+            tried_gpu = true;
+            match frame.wgpu_render_state() {
+                Some(rs) => {
+                    if let Err(e) = app.editor.attach_gpu(rs) {
+                        eprintln!("the page renderer cannot start, pictures are not shown: {e}");
+                    }
+                }
+                None => eprintln!("no GPU renderer: pictures are not shown"),
+            }
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
+    })
+    .map_err(|e| e.to_string())
+}

@@ -50,9 +50,9 @@ _In code_: model::Page, project_model::ProjectPages, LoadedPage
 _Avoid_: canvas, scene
 
 **Page editor**:
-The window where the person lays out one page: it shows the page on the grey stage, selects an item by clicking it and moves it by dragging
+The part of the App window, under the menu bar, where the person lays out one page: it shows the page on the grey stage, selects an item by clicking it and moves it by dragging
 _Said_: the editor
-_On screen_: openscrap editor (window title)
+_On screen_: the part of the App window under the menus
 _In code_: editor::Editor, src/editor.rs, openscrap --editor
 _Avoid_: canvas, scene view
 
@@ -111,3 +111,17 @@ _Said_: a picture's flips, shape and eraser
 _On screen_: Flip Horizontal, Flip Vertical, Custom shape, Invert shape, Eraser
 _In code_: PictureLook, Mask, draw_with_look
 _Avoid_: style, effects
+
+**App window**:
+The main window: the menu bar over the page editor, which is the part under the menus.
+_Said_: the window, the app
+_On screen_: openscrap (window title)
+_In code_: app::App, app::run
+_Avoid_: editor window
+
+**Command**:
+One thing the person can do from a menu, toolbar button or shortcut, with one name, shortcut and help line. Greyed until it is built.
+_Said_: command, menu item
+_On screen_: the item's name in its menu, with its shortcut, e.g. Undo (Ctrl+Z)
+_In code_: app::commands::Command, MENUS
+_Avoid_: action, menu action
