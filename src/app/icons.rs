@@ -80,7 +80,7 @@ impl Pen<'_> {
     }
 
     /// Part of a circle, between two angles in degrees (0 right, 90 down).
-    fn arc(&self, x: f32, y: f32, radius: f32, from: f32, to: f32, width: f32, ink: Ink) {
+    fn arc(&self, x: f32, y: f32, radius: f32, (from, to): (f32, f32), width: f32, ink: Ink) {
         let points: Vec<(f32, f32)> = (0..=12)
             .map(|k| {
                 let angle = (from + (to - from) * k as f32 / 12.0).to_radians();
@@ -263,20 +263,20 @@ pub fn screensaver(p: &Pen) {
 // The Edit menu.
 
 pub fn undo(p: &Pen) {
-    p.arc(8.5, 9.0, 4.8, 200.0, 420.0, 2.2, BLUE);
+    p.arc(8.5, 9.0, 4.8, (200.0, 420.0), 2.2, BLUE);
     p.fill(&[(0.8, 6.5), (7.5, 5.5), (3.5, 11.0)], BLUE);
 }
 
 pub fn redo(p: &Pen) {
-    p.arc(7.5, 9.0, 4.8, 340.0, 120.0, 2.2, BLUE);
+    p.arc(7.5, 9.0, 4.8, (340.0, 120.0), 2.2, BLUE);
     p.fill(&[(15.2, 6.5), (8.5, 5.5), (12.5, 11.0)], BLUE);
 }
 
 pub fn cut(p: &Pen) {
     p.line(&[(4.0, 1.5), (10.5, 11.5)], 1.6, GREY);
     p.line(&[(12.0, 1.5), (5.5, 11.5)], 1.6, GREY);
-    p.arc(4.0, 12.5, 2.0, 0.0, 360.0, 1.4, BLUE);
-    p.arc(12.0, 12.5, 2.0, 0.0, 360.0, 1.4, BLUE);
+    p.arc(4.0, 12.5, 2.0, (0.0, 360.0), 1.4, BLUE);
+    p.arc(12.0, 12.5, 2.0, (0.0, 360.0), 1.4, BLUE);
 }
 
 pub fn copy(p: &Pen) {
@@ -334,7 +334,7 @@ pub fn group(p: &Pen) {
 }
 
 pub fn lock(p: &Pen) {
-    p.arc(8.0, 6.0, 3.3, 180.0, 360.0, 1.8, GREY);
+    p.arc(8.0, 6.0, 3.3, (180.0, 360.0), 1.8, GREY);
     p.line(&[(4.7, 6.0), (4.7, 8.0)], 1.8, GREY);
     p.line(&[(11.3, 6.0), (11.3, 8.0)], 1.8, GREY);
     p.boxed(3.0, 7.5, 10.0, 7.0, YELLOW, BROWN);
@@ -494,7 +494,7 @@ pub fn ribbon_text(p: &Pen) {
     p.words(3.2, 7.5, 7.5, "A", BLUE);
     p.words(8.0, 5.5, 7.5, "B", BLUE);
     p.words(12.8, 7.5, 7.5, "C", BLUE);
-    p.arc(8.0, 19.0, 9.0, 230.0, 310.0, 1.4, ORANGE);
+    p.arc(8.0, 19.0, 9.0, (230.0, 310.0), 1.4, ORANGE);
 }
 
 pub fn journal_text(p: &Pen) {
@@ -510,7 +510,7 @@ pub fn properties(p: &Pen) {
     p.line(&[(9.5, 9.5), (14.0, 14.0)], 2.6, BROWN);
     p.disc(6.5, 6.5, 5.2, BLUE);
     p.disc(6.5, 6.5, 3.8, SKY);
-    p.arc(6.5, 6.5, 2.4, 180.0, 270.0, 1.0, WHITE);
+    p.arc(6.5, 6.5, 2.4, (180.0, 270.0), 1.0, WHITE);
 }
 
 // The Effects menu.
