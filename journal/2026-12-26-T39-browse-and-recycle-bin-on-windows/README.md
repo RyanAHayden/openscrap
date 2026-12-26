@@ -26,6 +26,7 @@ Browse and Delete work on real Windows, for the cases tried. Three flaws were fo
 ## Machines not used
 
 - The MacBook is off limits to agents, according to the desktop's ACCESS.md. I read that rule only after trying `ssh mba` four times and pinging it. Every try timed out, so nothing ran on it. This machine has no ACCESS.md of its own: read the desktop's first.
+- The work laptop (Windows) did not answer; Tailscale last saw it 3 days ago. The Steam Deck and the T490 did not answer either, and they run Linux. The NAS was not tried: it is Linux too.
 - GitHub's macOS runners were not started. The git fence refuses pushing a branch before `done` (see T2's journal).
 - The macOS check that did run was `cargo check --target aarch64-apple-darwin`. It passes.
 
