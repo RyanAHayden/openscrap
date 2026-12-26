@@ -354,6 +354,9 @@ pub fn mosaic(picture: &RgbaImage, set: Mosaic) -> RgbaImage {
     RgbaImage::from_fn(w, h, |x, y| *small.get_pixel(x * cols / w, y * rows / h))
 }
 
+/// Added before dropping a fraction, this rounds up.
+const ALMOST_ONE: f64 = 0.99999999999;
+
 /// Shrinks a picture to `cols` x `rows`, each pixel the average of the area it covers. When the
 /// areas are whole pixels, only a square of the area's shorter side counts, as in the original.
 fn shrink(picture: &RgbaImage, cols: u32, rows: u32) -> RgbaImage {
@@ -372,46 +375,49 @@ fn shrink(picture: &RgbaImage, cols: u32, rows: u32) -> RgbaImage {
             image::Rgba(sum.map(|s| (s / (side * side)) as u8))
         });
     }
-    // The source pixels that cell `i` covers, and how much of each. The original takes the last
-    // pixel's share from how far the cell's end is past a whole pixel. A step rounded up in the
-    // sixteenth digit puts an end that should be whole just past it, and that pixel then counts
-    // for nothing; `mul_add` keeps that digit.
+    // The source pixels that cell `i` covers, and how much of each, with the original's rounding:
+    // an end a hair past a whole pixel gives the last pixel almost no share.
     let cover = |i: u32, len: u32, n: u32| -> Vec<(u32, f64)> {
         let step = f64::from(len) / f64::from(n);
-        let edge = |i: u32| {
-            let near = (step * f64::from(i)).round();
-            let past = step.mul_add(f64::from(i), -near);
-            if past < 0.0 { (near - 1.0, past + 1.0) } else { (near, past) }
-        };
-        let ((from, before), (to, past)) = (edge(i), edge(i + 1));
-        let end = if past > 1e-11 { to + 1.0 } else { to };
-        let end = (end as u32).min(len);
-        let mut cells: Vec<_> = (from as u32..end).map(|p| (p, 1.0)).collect();
+        let start = step * f64::from(i);
+        let end = start + step;
+        let past = end.fract();
+        let mut cells: Vec<_> =
+            (start as u32..((end + ALMOST_ONE) as u32).min(len)).map(|p| (p, 1.0)).collect();
         if past > 0.0
             && let Some(last) = cells.last_mut()
         {
             last.1 = past;
         }
         if let Some(first) = cells.first_mut() {
-            first.1 = 1.0 - before;
+            first.1 = 1.0 - start.fract();
         }
         cells
+    };
+    // In the original's order: the last share, the whole pixels, the first share.
+    let total = |cells: &[(u32, f64)]| match cells {
+        [first, .., last] => last.1 + (cells.len() - 2) as f64 + first.1,
+        _ => 1.0,
     };
     let across: Vec<_> = (0..cols).map(|i| cover(i, picture.width(), cols)).collect();
     let down: Vec<_> = (0..rows).map(|i| cover(i, picture.height(), rows)).collect();
     RgbaImage::from_fn(cols, rows, |x, y| {
-        let (mut sum, mut area) = ([0f64; 4], 0f64);
-        for &(py, high) in &down[y as usize] {
-            for &(px, wide) in &across[x as usize] {
+        let (cells, lines) = (&across[x as usize], &down[y as usize]);
+        let mut sum = [0f64; 4];
+        for &(py, high) in lines {
+            for &(px, wide) in cells {
                 let p = picture.get_pixel(px, py);
                 for c in 0..4 {
-                    sum[c] += f64::from(p[c]) * wide * high;
+                    sum[c] += f64::from(p[c]) * (wide * high);
                 }
-                area += wide * high;
             }
         }
-        // A flat area must keep its value, though its shares do not add up to the last digit.
-        image::Rgba(sum.map(|s| byte(s / area + 1e-9)))
+        let area = total(cells) * lines.iter().map(|l| l.1).sum::<f64>();
+        // The original drops the fraction, which can turn an opaque tile's 255 into 254. Ours keeps
+        // it opaque.
+        let mut mean = sum.map(|s| s / area);
+        mean[3] += 1e-9;
+        image::Rgba(mean.map(byte))
     })
 }
 
@@ -582,12 +588,15 @@ pub fn sepia(picture: &RgbaImage, set: Sepia) -> RgbaImage {
     out
 }
 
-/// A colour's hue in sixths of a turn. Grey has 0.
+/// A colour's hue in sixths of a turn. Grey has 0. Black has the original's mark for "no hue", one
+/// degree below 0, which then counts as a hue and takes a little green out.
 fn hue(rgb: [u8; 3]) -> f64 {
     let [r, g, b] = rgb.map(f64::from);
     let most = r.max(g).max(b);
     let spread = most - r.min(g).min(b);
-    if spread == 0.0 {
+    if most == 0.0 {
+        -1.0 / 60.0
+    } else if spread == 0.0 {
         0.0
     } else if most == r {
         ((g - b) / spread).rem_euclid(6.0)

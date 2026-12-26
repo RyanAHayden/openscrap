@@ -116,6 +116,7 @@ Described from the code, in words.
   - Each pixel's slope comes from its 3 x 3 neighbours. Light angle and height set the light, and Depth scales the bumps.
   - The result is a grey relief. The outer 1-pixel ring keeps its colours and is not lit.
 - Gauze: the picture is laid on white. A soft copy is made with a Gaussian blur of Blur % x 30 pixels (sigma), colour by colour.
+  - The blur's weights are added up in double precision, then rounded to single precision.
   - Blur 0 makes the soft copy black, so the result is dark.
   - Full Color mixes the clear picture over the soft copy by Clarity. Max keeps the lighter of each pair, and Min the darker.
   - Desaturated and High Contrast mix a grey copy of the clear picture instead. High Contrast first applies a curve.
@@ -125,6 +126,7 @@ Described from the code, in words.
   - Tiles across and down are the picture size divided by the square size, cut to a whole number. A picture smaller than one square comes back unchanged.
   - When the tiles divide the picture exactly, each tile averages only a square of its shorter side. The rest is ignored.
   - Otherwise each tile is an area average, counting the part-pixels at its edges.
+  - Each tile's end is its start plus the tile width, in double precision, rounded up with a tiny aid added first. The fraction of the average is dropped.
   - Alpha is averaged too.
 - Oil Painting: the picture is laid on white. Each pixel gets a shade from its brightness, with Density shades.
   - Brush size is how far to look, in pixels. Above 10 works as 10.
@@ -134,7 +136,9 @@ Described from the code, in words.
   - Blend percent is how far the pixel moves towards that middle value.
   - Detail 0 replaces every pixel, and the blend is not used.
   - An even filter size works as the next odd one.
-- Sepia: each pixel's brightness sets its value, and its saturation is one minus that. The hue is the chosen colour's hue, so only the hue of Sepia's colour counts (read in the program; only the default colour was compared). Alpha stays.
+- Sepia: each pixel's brightness sets its value, and its saturation is one minus that. The hue is the chosen colour's hue, so only the hue of Sepia's colour counts. Alpha stays.
+  - Black has no hue. The original gives it a hue one degree below 0 and uses that as a hue, which takes a little green out. Grey and white use hue 0.
+  - Checked against the original with 10 colours on the opaque test picture, 3 on the see-through one, the default colour on both photos, and 00c878 on the large photo. All match.
 - Sharpen: the differences between the pixel and every pixel in the square round it are added up. Intensity is the share of that sum added to the pixel. It is a sum, not an average, so a bigger square sharpens much more.
   - An even filter size works as the next odd one. Values are held to 0 to 255.
 - Solarize: colour values below 127 stay. From 127 up they are turned over (255 minus the value).
@@ -158,8 +162,14 @@ See-through handling:
   - an opaque one, with a noisy colour ramp, a checkerboard and a disc;
   - a see-through one, fading to see-through at the edges.
 - Each was run through the original's Image Effects window by a script. Default was pressed first, then the result files were copied.
-- Runs: 64 on the opaque picture (`o-` names) and 14 on the see-through one (`a-` names).
-- The pictures are in `context/dumps/f50/original`. That folder is git-ignored. Only checksums are in git: the original's, except for the two results in section 7, where the checksum is ours.
+- Runs: 74 on the opaque picture (`o-` names, 10 of them Sepia) and 17 on the see-through one (`a-` names, 3 of them Sepia).
+- Two real photos, also run through the original with the default settings (Brightness/Contrast at 30 / 70 and Tint at 60): a 640 x 480 lake photo, and a 2880 x 1800 desert photo with a jet.
+  - All 14 effects on both photos.
+  - On the large one, also Sepia with 00c878, Mosaic 7, Gauze in Desaturated mode, and Watercolor with both boxes ticked.
+  - 32 photo runs in all. Every one matches the original, value for value.
+  - The photo results are not in git. They are in `context/dumps/f51/out4`. The Sepia results are in `context/dumps/f50/original`.
+- Speed, release build, large photo: most effects under 0.2 s. Remove Scratches 0.7 s, Oil Painting 1.1 s, Watercolor 1.2 s, Gauze about 3.5 s.
+- The pictures are in `context/dumps/f50/original`. That folder is git-ignored. Only checksums are in git: the original's, except for the one result in section 7, where the checksum is ours.
 
 ## 6. Where in the program
 
@@ -169,10 +179,11 @@ Research note. Addresses are in the full 2.0.7.0 exe.
 - Area shrink: 0061997b. Its weights table: 00618060.
 - Mixing tables: 005d958f.
 - High Contrast curve: 006479c0.
+- Gaussian blur weights (Gauze and Watercolor): 005fb2e9. The blur: 005fb3c5.
+- The app's floating point unit runs at 53-bit precision, which is ordinary double precision.
 
 ## 7. Differences left
 
-- Gauze with 20 / 90 / 10 (Blur / Sharpen / Clarity): one of the 28,800 colour values is off by 1.
 - Mosaic 7 on the see-through picture: 679 alpha values, each off by 1.
   - The original gets 254 for fully opaque tiles, by a rounding slip. Ours keeps 255. This is on purpose.
-- Everything else is identical.
+- Everything else is identical, including the 32 photo runs and the 13 Sepia runs.

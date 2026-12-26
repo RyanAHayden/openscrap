@@ -145,16 +145,14 @@ fn gaussian(plane: &Gray, sigma: f64) -> Gray {
         return Gray { data: vec![0; plane.data.len()], ..*plane };
     }
     let half = (sigma * 2.5).ceil() as isize;
-    let mut kernel: Vec<f32> = (-half..=half)
+    let shares: Vec<f64> = (-half..=half)
         .map(|i| {
             let fall = 2.71828f64.powf((i * i) as f64 * -0.5 / (sigma * sigma));
-            (fall / (6.2831853f64.sqrt() * sigma)) as f32
+            fall / (6.2831853f64.sqrt() * sigma)
         })
         .collect();
-    let total: f32 = kernel.iter().sum();
-    for k in &mut kernel {
-        *k /= total;
-    }
+    let total: f64 = shares.iter().sum();
+    let kernel: Vec<f32> = shares.iter().map(|&k| (f64::from(k as f32) / total) as f32).collect();
     // One value of a row or column of `len` pixels read by `get`.
     let blur = |len: usize, at: usize, get: &dyn Fn(usize) -> f32| -> f64 {
         let from = (at as isize - half).max(0);
