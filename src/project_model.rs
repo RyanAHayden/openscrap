@@ -24,7 +24,7 @@
 //! - A picture's look ([`crate::model::PictureLook`]): its flips and crop come from its two
 //!   matrices (the original draws by those, and may leave `FlipX`/`FlipY` at 0 beside a mirrored
 //!   one), its transparency, shape, eraser, shadow and colour change from their attributes.
-//!   What changed is written back; the rest stays as read.
+//!   What changed is written back (a changed shape or eraser is not yet); the rest stays as read.
 //! - The page's global shadow. When it changed, the text objects that use it get it on save.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
@@ -168,7 +168,8 @@ impl ProjectPages {
     /// are written as they were read.
     ///
     /// New pictures get no source size (`SourceWidth="0"`): the original fills
-    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it.
+    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it. A new picture's
+    /// crop offset and flips are counted in its pixels, so they need `save_in` too.
     pub fn save(&self) -> Result<Document, SaveError> {
         self.save_with(None)
     }
@@ -435,11 +436,11 @@ fn write_shown_part(t: &mut Transforms, (flip_x, flip_y, crop): (bool, bool, mod
     if flip_y {
         m.ty = h;
     }
-    t.crop_scale_x = crop.width;
-    t.crop_scale_y = crop.height;
+    t.crop_scale_x = as_written(crop.width);
+    t.crop_scale_y = as_written(crop.height);
     let m = &mut t.crop_matrix;
-    (m.sx, m.tx) = (crop.width, as_written(crop.x * w));
-    (m.sy, m.ty) = (crop.height, as_written(crop.y * h));
+    (m.sx, m.tx) = (t.crop_scale_x, as_written(crop.x * w));
+    (m.sy, m.ty) = (t.crop_scale_y, as_written(crop.y * h));
 }
 
 /// A shadow's settings in the page model's units. The file's angle is a quarter turn more than
@@ -459,7 +460,7 @@ fn shadow_style(shadow: &Shadow, dpi: f64) -> model::ShadowStyle {
 }
 
 fn write_shadow_style(shadow: &mut Shadow, style: &model::ShadowStyle, dpi: f64) {
-    shadow.angle = (style.angle + 90.0).to_radians();
+    shadow.angle = as_written((style.angle + 90.0).to_radians());
     shadow.distance = as_written(style.distance * dpi);
     shadow.blur_radius = as_written(style.blur * dpi);
     shadow.color = HexColour::from_rgba(style.colour);
@@ -717,7 +718,7 @@ impl Saver<'_> {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
                 map.object(&mut object);
             }
-            write_look(&mut object, &src.look, &item.look, self.dpi, self.folder);
+            write_look(&mut object, &src.look, &item.look, self.dpi);
             let global = self.page.page.global_shadow;
             if object.global_shadow_enabled
                 && global != self.page.loaded_global_shadow
@@ -727,8 +728,15 @@ impl Saver<'_> {
             }
             return Ok(object);
         }
-        new_object(item, self.dpi, self.folder, names)
-            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
+        let mut object = new_object(item, self.dpi, self.folder, names)
+            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })?;
+        let global = self.page.page.global_shadow;
+        if let Some(shadow) = text_shadow(&mut object.body)
+            && shadow_style(shadow, self.dpi) != global
+        {
+            write_shadow_style(shadow, &global, self.dpi);
+        }
+        Ok(object)
     }
 }
 
@@ -806,13 +814,7 @@ fn set_content(
 }
 
 /// Write what changed in a picture's look into its object.
-fn write_look(
-    object: &mut Object,
-    old: &model::PictureLook,
-    new: &model::PictureLook,
-    dpi: f64,
-    folder: Option<&Path>,
-) {
+fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::PictureLook, dpi: f64) {
     if new == old {
         return;
     }
@@ -826,11 +828,11 @@ fn write_look(
         let flag = |on: bool| if on { 1.0 } else { 0.0 };
         p.adjust_color = AdjustColor {
             enabled: new.adjust.enabled,
-            hue: new.adjust.hue,
+            hue: as_written(new.adjust.hue),
             relative_hue: flag(new.adjust.hue_relative),
-            saturation: new.adjust.saturation,
+            saturation: as_written(new.adjust.saturation),
             relative_saturation: flag(new.adjust.saturation_relative),
-            lightness: new.adjust.lightness,
+            lightness: as_written(new.adjust.lightness),
         };
     }
     let image = &mut p.image;
@@ -842,32 +844,9 @@ fn write_look(
     if part(new) != part(old) {
         write_shown_part(&mut image.transforms, part(new));
     }
-    // A mask's transform holds its picture's size, as the original writes it.
-    let sized = |file: &str| {
-        let (w, h) = source_size(folder, file);
-        Some(Transforms::identity("0000", w, h))
-    };
-    if new.shape != old.shape {
-        image.apply_shape = new.shape.is_some();
-        if let Some(mask) = &new.shape {
-            image.invert_shape = mask.invert;
-            image.shape_file = mask.source.clone();
-            image.shape_transforms = sized(&mask.source);
-        }
-    }
-    if new.eraser != old.eraser {
-        let unused = Eraser { apply: false, invert: false, file: String::new() };
-        let eraser = image.eraser.get_or_insert(unused);
-        eraser.apply = new.eraser.is_some();
-        if let Some(mask) = &new.eraser {
-            eraser.invert = mask.invert;
-            eraser.file = mask.source.clone();
-            image.eraser_transforms = sized(&mask.source);
-        }
-    }
     // The eraser has a mirror of its own, which the original turns over with the picture's.
     if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
-        && ((new.flip_x, new.flip_y) != (old.flip_x, old.flip_y) || new.eraser != old.eraser)
+        && (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y)
     {
         let (.., crop) = shown_part(t);
         write_shown_part(t, (new.flip_x, new.flip_y, crop));
@@ -1174,7 +1153,11 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
         body,
         extra: Vec::new(),
     };
-    write_look(&mut object, &model::PictureLook::default(), &item.look, dpi, folder);
+    // The file's defaults are in pixels, the page model's in inches.
+    let style = shadow_style(&Shadow::default_with(false), dpi);
+    let shadow = model::Shadow { style, ..model::Shadow::default() };
+    let written = model::PictureLook { shadow, ..model::PictureLook::default() };
+    write_look(&mut object, &written, &item.look, dpi);
     Some(object)
 }
 

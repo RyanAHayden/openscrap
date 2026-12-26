@@ -332,7 +332,8 @@ fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
     assert_eq!(p.shadow.color.0, "0000007f");
     // R13's Transparency 30.
     assert_eq!(p.image.alpha, 178.0);
-    assert_eq!((p.adjust_color.hue, p.adjust_color.relative_hue), (20.0 / 360.0, 1.0));
+    assert!((p.adjust_color.hue - 20.0 / 360.0).abs() < 1e-15);
+    assert_eq!(p.adjust_color.relative_hue, 1.0);
     let t = &p.image.transforms;
     assert_eq!((t.flip_x, t.preadjust_matrix.sx, t.preadjust_matrix.tx), (true, -1.0, 400.0));
     assert_eq!((t.crop_scale_x, t.crop_matrix.sx, t.crop_matrix.sy), (0.5, 0.5, 0.5));
@@ -340,7 +341,11 @@ fn a_look_is_saved_in_the_originals_numbers_and_read_back() {
 
     let again = ProjectPages::load(&saved);
     let item = &again.pages[0].page.items()[0];
-    assert_eq!(item.look, PictureLook { opacity: 178.0 / 255.0, ..look });
+    // The hue is a third of 1/6: 16 digits hold it but for the last.
+    let hue = item.look.adjust.hue;
+    assert!((hue - look.adjust.hue).abs() < 1e-15);
+    let adjust = AdjustColour { hue, ..look.adjust };
+    assert_eq!(item.look, PictureLook { opacity: 178.0 / 255.0, adjust, ..look });
     assert_eq!(again.save_in(&dir).unwrap(), saved, "saved untouched, nothing changes");
 }
 
@@ -357,6 +362,37 @@ fn a_new_global_shadow_is_saved_on_the_page_and_on_text_that_uses_it() {
     assert_eq!(saved.pages[0].shadow.distance, 90.0);
     assert_eq!((p.shadow.enabled, p.shadow.distance), (true, 90.0));
     assert_eq!((j.shadow.enabled, j.shadow.distance), (false, 90.0));
+}
+
+/// A page at 100 pixels per inch: the page's own shadow, read as pixels of that page, is what new
+/// items get, and it is the same size after saving.
+#[test]
+fn a_new_item_gets_the_pages_shadow_at_any_resolution() {
+    let (dir, mut pages, _) = project("resolution");
+    let mut file = pages.save_in(&dir).unwrap();
+    file.pages[0].size.resolution = 100.0;
+    file.pages[0].shadow.distance = 30.0;
+    pages = ProjectPages::load(&file);
+    let page = &mut pages.pages[0].page;
+    assert_eq!(page.global_shadow.distance, 0.3);
+    let photo = ItemKind::Photo { source: "photo.png".into() };
+    let at = Placement::new(0.0, 0.0, 1.0, 1.0);
+    let id = page.add(photo, at);
+    page.add(ItemKind::Text(TextItem::new("new", "", 12.0)), at);
+    let shadow = page.get(id).unwrap().look.shadow;
+    assert_eq!(shadow.style, page.global_shadow);
+    page.set_shadow(id, Shadow { enabled: true, ..shadow }).unwrap();
+    let saved = pages.save_in(&dir).unwrap();
+    let ObjectBody::Picture(p) = &saved.pages[0].objects[2].body else { panic!("a picture") };
+    let ObjectBody::JournalText(j) = &saved.pages[0].objects[3].body else { panic!("text") };
+    assert_eq!((p.shadow.enabled, p.shadow.distance, p.shadow.blur_radius), (true, 30.0, 8.0));
+    assert_eq!(j.shadow.distance, 30.0);
+    // With the model's own default style, whose lengths are inches, the file gets it in pixels.
+    let page = &mut pages.pages[0].page;
+    page.set_look(id, PictureLook::default()).unwrap();
+    let saved = pages.save_in(&dir).unwrap();
+    let ObjectBody::Picture(p) = &saved.pages[0].objects[2].body else { panic!("a picture") };
+    assert_eq!((p.shadow.distance, p.shadow.blur_radius), (5.0, 4.0));
 }
 
 #[test]

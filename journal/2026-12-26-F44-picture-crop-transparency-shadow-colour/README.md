@@ -4,7 +4,7 @@ The task added the rest of the picture look: crop, transparency, shadow and Adju
 
 ## What I did
 - `src/model.rs`: `PictureLook` gets Crop, Shadow, ShadowStyle and AdjustColour. `Page::global_shadow` and `Page::set_shadow` are new.
-- `src/project_model.rs`: reads the whole look. It now writes back what changed. Before, look changes were not saved. This also covers new objects. A changed global shadow is passed to text that uses it.
+- `src/project_model.rs`: reads the whole look. It now writes back a changed crop, flip, transparency, shadow and Adjust color, also for new objects. Before, look changes were not saved. A changed shape or eraser is still not saved (noted on F45 and F53). A changed global shadow is passed to text that uses it.
 - `src/page_render/shadow.rs` (new): the shadow is made on the CPU and kept per picture. Moving a picture reuses it.
 - `src/page_render/pictures.rs`:
   - Crop, opacity and colours are drawn.
@@ -12,7 +12,7 @@ The task added the rest of the picture look: crop, transparency, shadow and Adju
   - An eraser on a paper scrap covers its first tile.
   - Empty frames get the look.
 - `src/page_render/gpu.rs`: on the task's list, but it needed no change.
-- `tests/page_render_picture_look.rs` (new): 13 tests. The last one compares 7 pages with the original's exports. It skips when `context/` is missing.
+- `tests/page_render_picture_look.rs` (new): 14 tests. The last one compares 7 pages with the original's exports. It skips when `context/` is missing.
 - `tests/page_render_masks.rs`: one line to fill in the new fields.
 
 ## How the original was run
@@ -38,9 +38,13 @@ Mean difference is out of 255. The second column is the share of pixels more tha
 ## What failed
 - f25's Ghidra project belongs to another account, so the program was imported afresh.
 - My first test files had the eraser's mirror matrix wrong, and an eraser of the wrong size. Those pages were exported again.
+- The review found that new items ignored a changed global shadow, and that new objects got the wrong shadow size on pages not at 200 per inch. Both are fixed and tested.
+- An older test caught saved shadow and colour numbers with 17 digits. They are now cut to 16, as the original writes.
+- The whole suite on the final code: 247 tests pass, 2 fail (`tests/editor.rs` new_ribbon_text_in_another_font..., `tests/text_metrics.rs` builder_marker_measures...). F44 does not touch the code they test; F29's session saw the same two on this machine and traced them to a missing fallback font. Filed as B11.
 - After the "Publish Complete" box, the first click is swallowed. Click a tab twice.
 
 ## Not verified
+- Whether the original gives new text the page's global shadow. We do.
 - Real Windows. All runs were under Wine 11.
 - Shadows of text and groups are not drawn. Text's shadow is only kept and passed on.
 - Whether Global reaches groups or text in the original. We pass it to text by inference, not to groups.
@@ -51,4 +55,4 @@ Mean difference is out of 255. The second column is the share of pixels more tha
 - Erasers of another size than the picture.
 - The sharpness of enlarged pictures is not matched.
 - The look2 project was not re-saved by the original.
-- Files we save with new looks were not reopened in the original.
+- Files we save with new looks were not reopened in the original (filed as F44a).

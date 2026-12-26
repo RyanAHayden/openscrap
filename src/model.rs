@@ -404,7 +404,10 @@ impl Page {
         let id = ItemId(self.next_id);
         self.next_id += 1;
         let placement = placement.rotated(placement.rotation);
-        self.items.push(Item { id, kind, placement, look: PictureLook::default() });
+        // A new item's shadow is off and marked Global, so it has the page's style.
+        let shadow = Shadow { style: self.global_shadow, ..Shadow::default() };
+        let look = PictureLook { shadow, ..PictureLook::default() };
+        self.items.push(Item { id, kind, placement, look });
         id
     }
 
