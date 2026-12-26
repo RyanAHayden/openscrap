@@ -94,14 +94,23 @@ pub(super) fn rows(
     ui: &mut Ui,
     picked: &mut Option<&'static Command>,
 ) {
-    ui.set_width(width(entries, ui));
+    ui.set_width(width(entries, app, ui));
     for entry in entries {
         match entry {
-            Entry::Line => {
-                let (rect, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
-                let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
-                ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+            Entry::Line => line(ui),
+            Entry::Recent(commands) => {
+                let names = app.recent.names();
+                for (command, name) in commands.iter().zip(&names) {
+                    let response = row(ui, name, "", None, command.enabled(app), false);
+                    if response.clicked() {
+                        *picked = Some(command);
+                        ui.close();
+                    }
+                    status_bar::explain(&response, command);
+                }
+                if !names.is_empty() {
+                    line(ui);
+                }
             }
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
@@ -124,6 +133,18 @@ pub(super) fn rows(
     }
 }
 
+/// The line between groups of rows.
+fn line(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
+    let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
+    ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+}
+
+/// A row that is no command of the table, for a right-click menu of its own.
+pub(super) fn plain_row(ui: &mut Ui, name: &str) -> Response {
+    row(ui, name, "", None, true, false)
+}
+
 /// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box, or its icon in
 /// that box when it has one.
 fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
@@ -143,13 +164,18 @@ fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
 }
 
 /// How wide a menu is: its longest name beside its longest shortcut.
-fn width(entries: &[Entry], ui: &Ui) -> f32 {
+fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
     let measure =
         |text: String| ui.painter().layout_no_wrap(text, FONT, Color32::PLACEHOLDER).size().x;
     let (mut name, mut shortcut) = (0.0_f32, 0.0_f32);
     for entry in entries {
         match entry {
             Entry::Line => {}
+            Entry::Recent(_) => {
+                for recent in app.recent.names() {
+                    name = name.max(measure(recent));
+                }
+            }
             Entry::Command(command) => {
                 name = name.max(measure(command.name.to_string()));
                 shortcut = shortcut.max(measure(command.shortcut_text()));

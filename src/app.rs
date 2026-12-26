@@ -8,6 +8,7 @@ use crate::features::Extras;
 use crate::model::{Page, Size};
 
 pub mod align;
+mod artwork;
 pub mod commands;
 pub mod edit;
 pub mod effects;
@@ -16,10 +17,13 @@ pub mod help;
 pub mod icons;
 mod menus;
 pub mod object;
+pub mod open;
 pub mod page;
+pub mod recent;
 pub mod rulers;
 pub mod save;
 pub mod status_bar;
+pub mod thumbnails;
 pub mod toolbars;
 pub mod view;
 
@@ -38,6 +42,10 @@ pub struct App {
     pub help: help::Help,
     /// Where scrapbooks are saved, and what is asked about saving.
     pub save: save::Save,
+    /// Where the Open window finds scrapbooks.
+    pub open: open::Open,
+    /// The projects opened and saved last.
+    pub recent: recent::Recent,
 }
 
 impl App {
@@ -50,6 +58,8 @@ impl App {
             toolbars: toolbars::Toolbars::default(),
             help: help::Help::default(),
             save: save::Save::default(),
+            open: open::Open::default(),
+            recent: recent::Recent::default(),
         }
     }
 
@@ -115,8 +125,16 @@ pub fn run(mut app: App) -> Result<(), String> {
         ..Default::default()
     };
     app.save.restore();
+    app.recent = recent::Recent::for_user();
+    if let Some(file) = app.editor.file() {
+        app.recent.add(file);
+    }
+    let install = crate::install::find_user_install(None).ok();
+    let documents = save::user_documents();
+    let root = install.as_ref().map(|install| install.root.as_path());
+    app.open.originals = open::original_folders(root, documents.as_deref());
     // Papers and embellishments named from the user's install are found there.
-    if let Ok(install) = crate::install::find_user_install(None) {
+    if let Some(install) = install {
         app.help.find_users_guide(&install.root);
         app.editor.images.add_root(install.root);
     }

@@ -115,7 +115,7 @@ fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// Put these bytes in place of the file's, all of them or none.
-fn replace_file(file: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn replace_file(file: &Path, bytes: &[u8]) -> io::Result<()> {
     // A link stays one: the file it leads to is replaced.
     let file = if file.exists() { file.canonicalize()? } else { file.to_path_buf() };
     let old = fs::metadata(&file).ok().map(|old| old.permissions());

@@ -47,6 +47,11 @@ fn says(h: &Harness<'_>, words: &str) -> bool {
 }
 
 fn topic(h: &mut Harness<'_>, title: &str) {
+    // The list may be longer than the window.
+    if let Some(row) = h.query_all_by_label(title).next() {
+        row.scroll_to_me();
+    }
+    h.run();
     h.query_all_by_label(title).next().unwrap_or_else(|| panic!("no topic {title}")).click();
     h.run();
 }
@@ -94,7 +99,7 @@ fn help_covers_every_window_and_every_command() {
     fn check(h: &Harness<'_>, entries: &[Entry]) {
         for entry in entries {
             match entry {
-                Entry::Line => {}
+                Entry::Line | Entry::Recent(_) => {}
                 Entry::Command(command) => {
                     assert!(says(h, command.name), "{} is not in the help", command.name);
                     assert!(says(h, command.help), "{} has no help line shown", command.name);

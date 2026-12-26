@@ -57,7 +57,16 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - If the name is taken, openscrap asks before it replaces that scrapbook.
 - New, Open and Exit ask first when there are changes you have not saved. Yes saves and carries on, No drops the changes and carries on, and Cancel stops.
 - A new scrapbook has no name until you save it. Save then asks for one.
-- File > Open... (Ctrl+O) asks for the path of a project file for now.
+
+## Opening a scrapbook
+
+- File > Open... (Ctrl+O) shows the Select A Scrapbook window.
+- It lists your scrapbooks, and those from Scrapbook MAX! 2.
+- Pick a picture and press OK, or double-click it.
+- To open a scrapbook kept somewhere else, press Browse and pick its project file.
+- To delete a scrapbook, right-click its picture and choose Delete. It goes to the trash.
+- You cannot delete the scrapbook that is open.
+- The File menu lists the last ten scrapbooks you opened or saved. Pick one to open it.
 
 ## Pages
 

@@ -202,6 +202,8 @@ pub enum Entry {
     Line,
     /// A menu that opens beside this one.
     Menu(&'static str, &'static [Entry]),
+    /// The recent projects, a command for each, and a line under them; nothing when there are none.
+    Recent(&'static [Command]),
 }
 
 /// One menu of the menu bar.
@@ -231,7 +233,7 @@ pub fn all() -> Vec<&'static Command> {
         for entry in entries {
             match entry {
                 Entry::Command(command) => found.push(command),
-                Entry::Line => {}
+                Entry::Line | Entry::Recent(_) => {}
                 Entry::Menu(_, entries) => walk(entries, found),
             }
         }

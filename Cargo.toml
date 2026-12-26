@@ -18,6 +18,10 @@ parley = "0.12"
 # Glyph outlines and advances for measuring text as the original does (vello's own version).
 skrifa = "0.50"
 pollster = "0.4"
+# The system's own file window, for Browse (through the desktop portal on Linux).
+rfd = "0.18"
+# Deleted scrapbooks go to the system's trash.
+trash = "5.4"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }

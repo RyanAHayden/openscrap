@@ -109,7 +109,7 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
 fn commands(ui: &mut Ui, entries: &[Entry]) {
     for entry in entries {
         match entry {
-            Entry::Line => {}
+            Entry::Line | Entry::Recent(_) => {}
             Entry::Command(command) => describe(ui, command),
             Entry::Menu(name, entries) => {
                 ui.add_space(4.0);
