@@ -9,11 +9,34 @@ use super::{
 use crate::app::commands::run_editor_shortcuts;
 use crate::model::{ItemId, Placement};
 
+/// The one direction a move with Shift held goes in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Line {
+    /// Left and right.
+    Sideways,
+    /// Up and down.
+    UpDown,
+}
+
+impl Line {
+    /// The direction of a step: the larger of its two parts. `None` for no step at all.
+    fn of(step: (f64, f64)) -> Option<Line> {
+        if step == (0.0, 0.0) {
+            None
+        } else if step.0.abs() >= step.1.abs() {
+            Some(Line::Sideways)
+        } else {
+            Some(Line::UpDown)
+        }
+    }
+}
+
 /// A drag in progress.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Gesture {
-    /// Moving the selected items: the page point (inches) the pointer was at last frame.
-    Move { items: Vec<ItemId>, last: (f64, f64) },
+    /// Moving the selected items: the page point (inches) the pointer was at last frame, and the
+    /// one direction the move keeps to while Shift is held.
+    Move { items: Vec<ItemId>, last: (f64, f64), line: Option<Line> },
     /// Dragging a rectangle to select what it touches, between these page points.
     Rectangle { from: (f64, f64), to: (f64, f64) },
     /// Resizing or turning several items by a handle: the frame it is on, and where the items
@@ -55,11 +78,20 @@ impl Editor {
     fn drag_to(&mut self, at: Pos2, shift: bool) {
         let point = self.to_page(at);
         match self.gesture.clone() {
-            Some(Gesture::Move { items, last }) => {
-                for item in &items {
-                    self.move_by(*item, point.0 - last.0, point.1 - last.1);
+            Some(Gesture::Move { items, last, line }) => {
+                let mut step = (point.0 - last.0, point.1 - last.1);
+                // As in the original, the first step with Shift held picks the direction, and it
+                // stays until Shift is let go. The original lets that first step through whole.
+                let line = if shift { line.or(Line::of(step)) } else { None };
+                match line {
+                    Some(Line::Sideways) => step.1 = 0.0,
+                    Some(Line::UpDown) => step.0 = 0.0,
+                    None => {}
                 }
-                self.gesture = Some(Gesture::Move { items, last: point });
+                for item in &items {
+                    self.move_by(*item, step.0, step.1);
+                }
+                self.gesture = Some(Gesture::Move { items, last: point, line });
             }
             Some(Gesture::Rectangle { from, .. }) => {
                 self.gesture = Some(Gesture::Rectangle { from, to: point });
@@ -121,7 +153,7 @@ impl Editor {
             });
         }
         if self.click_at(at, held) {
-            return Some(Gesture::Move { items: self.selection(), last: from });
+            return Some(Gesture::Move { items: self.selection(), last: from, line: None });
         }
         // With Shift or Ctrl held a selection stays as it is, and there is no rectangle.
         (self.selected.is_none() && self.hit_test(from).is_none())

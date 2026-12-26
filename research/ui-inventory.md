@@ -476,7 +476,9 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - Its corners and sides scale everything by one factor, aspect kept. The opposite corner stays. For a side: the top side keeps the bottom left corner; the right and bottom sides keep the top left; the left side keeps the top right.
 - Its rotate zones turn all of them about the box's centre. A drag inside the box, also between the objects, moves all.
 - Letting go of Shift during a resize changes nothing until the drag ends.
-- Shift during a move keeps it to one direction (sideways or up-down), apart from a first small step. [not built in openscrap]
+- Shift pressed during a move (button already down) keeps the move to one direction. The first step after Shift goes down picks it: the larger of sideways and up-down. It stays until Shift is let go, even when the pointer then goes further the other way (right 40 px, then down 90 px: only sideways). That first step itself is let through whole. The move made before Shift stays. After Shift is let go, the move goes on freely from where the object is. [seen F66, one object, one or two tries each]
+- Shift held before the button goes down on a single selected object: the object did not move at all (four tries).
+- openscrap F66: built; same rules, but not even the first step goes the other way, and Shift held before the button goes down moves one object too, in one direction.
 - Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
 - The Edit menu names the step ("Redo object move"). [not built in openscrap]
 - Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
