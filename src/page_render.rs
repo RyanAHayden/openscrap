@@ -37,7 +37,7 @@ use vello::Scene;
 use vello::kurbo::{Affine, Rect as KRect};
 use vello::peniko::{Color, Fill};
 
-use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
+use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba};
 
 mod fonts;
 mod frames;
@@ -108,7 +108,12 @@ pub fn scene_with(
         Paper::Solid(c) => s.fill(Fill::NonZero, root, color(*c), None, &page_box),
         Paper::Image(source) => {
             let pic = images.get(source);
-            draw_picture(&mut s, root, pw, ph, pic.as_ref());
+            if page.background_tiled && pic.is_some() {
+                let tiles = Content::Tiled(pic.as_ref());
+                draw_with_look(&mut s, root, pw, ph, &PictureLook::default(), images, &tiles);
+            } else {
+                draw_picture(&mut s, root, pw, ph, pic.as_ref());
+            }
         }
     }
     for item in page.items() {

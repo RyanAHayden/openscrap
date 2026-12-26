@@ -306,7 +306,8 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
     let mut built = vec!["New", "Open...", "Save", "Save As...", "Exit"];
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
-    built.extend(["To Page", "Caption", "Ribbon Text", "Zoom In", "Zoom Out", "Fit All"]);
+    built.extend(["To Page", "Photo", "Embellishment", "Paper Scrap", "Caption", "Ribbon Text"]);
+    built.extend(["Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
     built.extend(["Status Bar", "Ruler", "Previous Page", "Next Page"]);

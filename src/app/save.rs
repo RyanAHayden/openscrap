@@ -9,8 +9,10 @@ use egui::{
     Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
+use super::drop::{self, Dropped};
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
+use super::picture_picker::{self, Picker};
 use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
@@ -56,6 +58,10 @@ pub(super) enum Dialog {
     New(Themes),
     /// Whether that new scrapbook may replace the one that has its name.
     Replace(Themes),
+    /// Which picture to put on the page.
+    Pictures(Picker),
+    /// What to make of a picture file dropped on the page.
+    Dropped(Dropped),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -110,6 +116,11 @@ impl Save {
         self.dialog = Some(dialog);
     }
 
+    /// Whether a box is open over the app.
+    pub(super) fn is_open(&self) -> bool {
+        self.dialog.is_some()
+    }
+
     pub(super) fn close(&mut self) {
         self.dialog = None;
     }
@@ -136,24 +147,39 @@ fn scrapbooks_folder() -> Option<PathBuf> {
 
 /// The user's documents folder; `None` when they have no home.
 pub(super) fn user_documents() -> Option<PathBuf> {
+    user_folder("DOCUMENTS", "Documents")
+}
+
+/// The user's pictures folder; `None` when they have no home.
+pub(super) fn user_pictures() -> Option<PathBuf> {
+    user_folder("PICTURES", "Pictures")
+}
+
+/// The user's folder that the desktop calls `key`, `usual` in their home unless they moved it.
+fn user_folder(key: &str, usual: &str) -> Option<PathBuf> {
     let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let home = set("HOME").or_else(|| set("USERPROFILE"))?;
     let config = set("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
     let dirs = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
-    Some(documents_folder(&home, &dirs))
+    Some(named_folder(&home, &dirs, key).unwrap_or_else(|| home.join(usual)))
 }
 
 /// The documents folder in this home. `user_dirs` is the text of the desktop's `user-dirs.dirs`,
 /// which can name another one.
 pub fn documents_folder(home: &Path, user_dirs: &str) -> PathBuf {
-    let named = user_dirs.lines().find_map(|line| {
-        let value = line.trim().strip_prefix("XDG_DOCUMENTS_DIR=")?.trim_matches('"');
+    named_folder(home, user_dirs, "DOCUMENTS").unwrap_or_else(|| home.join("Documents"))
+}
+
+/// The folder that `user-dirs.dirs` names for this key.
+fn named_folder(home: &Path, user_dirs: &str, key: &str) -> Option<PathBuf> {
+    let key = format!("XDG_{key}_DIR=");
+    user_dirs.lines().find_map(|line| {
+        let value = line.trim().strip_prefix(&key)?.trim_matches('"');
         match value.strip_prefix("$HOME") {
             Some(rest) => Some(home.join(rest.trim_start_matches('/'))),
             None => Some(PathBuf::from(value)).filter(|path| path.is_absolute()),
         }
-    });
-    named.unwrap_or_else(|| home.join("Documents"))
+    })
 }
 
 /// The open scrapbook's name; `None` when it was never saved.
@@ -379,11 +405,20 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::Pictures(picker) => {
+                picture_picker::show(app, ctx, picker, fresh);
+                None
+            }
+            Dialog::Dropped(dropped) => {
+                drop::show(app, ctx, dropped, fresh);
+                None
+            }
             Dialog::Notice(ref text, ref back) => {
                 match back.as_deref() {
                     Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
                     Some(Dialog::New(themes)) => new_scrapbook::behind(app, ctx, themes),
                     Some(Dialog::Welcome) => welcome::behind(app, ctx),
+                    Some(Dialog::Pictures(picker)) => picture_picker::behind(app, ctx, picker),
                     _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
@@ -423,6 +458,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Welcome, _) => {}
+        (Dialog::Pictures(_) | Dialog::Dropped(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),

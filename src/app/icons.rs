@@ -604,3 +604,48 @@ pub fn size(p: &Pen) {
         p.disc(x, y, 1.2, ORANGE);
     }
 }
+
+// The places in Select Photo.
+
+pub fn back(p: &Pen) {
+    p.fill(&[(2.0, 8.0), (8.0, 2.5), (8.0, 13.5)], BLUE);
+    p.fill(&[(7.5, 6.0), (14.0, 6.0), (14.0, 10.0), (7.5, 10.0)], BLUE);
+}
+
+pub fn folder_up(p: &Pen) {
+    folder(p);
+    p.block_arrow(8.0, 5.0, true, GREEN);
+}
+
+pub fn folder(p: &Pen) {
+    p.boxed(1.5, 3.0, 6.0, 4.0, SKY, FOLD);
+    p.boxed(1.5, 5.0, 13.0, 8.5, SKY, FOLD);
+}
+
+pub fn drive(p: &Pen) {
+    p.boxed(1.5, 6.0, 13.0, 6.0, PALE, DARK);
+    p.disc(12.0, 9.0, 1.0, GREEN);
+}
+
+pub fn pictures_folder(p: &Pen) {
+    p.boxed(1.0, 2.0, 6.0, 4.0, YELLOW, BROWN);
+    p.boxed(1.0, 4.0, 14.0, 10.5, YELLOW, BROWN);
+    p.picture(4.0, 6.0, 8.5, 6.5);
+}
+
+pub fn gallery(p: &Pen) {
+    p.boxed(1.0, 1.0, 9.0, 9.0, WHITE, FOLD);
+    p.disc(5.5, 4.5, 2.0, SKIN);
+    p.fill(&[(2.5, 9.0), (4.0, 7.0), (7.0, 7.0), (8.5, 9.0)], RED);
+    p.picture(6.0, 7.0, 9.0, 8.0);
+}
+
+pub fn documents_folder(p: &Pen) {
+    p.boxed(1.0, 2.0, 6.0, 4.0, YELLOW, BROWN);
+    p.boxed(1.0, 4.0, 14.0, 10.5, YELLOW, BROWN);
+    p.sheet(4.5, 5.5, 7.0, 8.0);
+}
+
+pub fn computer(p: &Pen) {
+    p.screen(SKY);
+}
