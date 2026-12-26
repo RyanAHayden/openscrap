@@ -33,20 +33,20 @@
 //! - The page's global shadow, which each object marked global has a copy of.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
-//! - Groups are not page-model items: their members are laid out flat on the page,
-//!   in order, and the group is kept in [`LoadedPage::groups`] with its own
-//!   placement. On save the members are put back inside it, at the layer of its
-//!   lowest member (members moved apart in the stack come back together). When
+//! - Groups keep their box and are loaded with their members laid out flat on the page, in
+//!   order ([`crate::model::Group`]). On save the members are put back inside, at the layer of
+//!   the lowest one (members moved apart in the stack come back together). When
 //!   a member moved and the group's box did not, the box is refitted round its
 //!   members, keeping the box's turn. A group whose items were all removed is
-//!   dropped; one that had no items to begin with is kept.
+//!   dropped; one that had no items to begin with is kept as read.
+//! - Which objects are pinned and which are locked.
 //! - Objects of a kind this reader does not know are kept aside, and saved just
 //!   above the item that was below them.
 //!
 //! When an item's placement changed, all of its points (corners, caption lines,
 //! ribbon curve) are moved, scaled and turned from the old box to the new one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
@@ -60,6 +60,11 @@ use crate::project::{
     Point, RectangleSettings, RibbonText, Segments, Shadow, SmoothedLine, Transforms,
 };
 use crate::text_metrics;
+
+mod groups;
+
+pub use groups::Group;
+use groups::{GroupSource, Kept};
 
 /// Points per inch, for font sizes.
 const POINTS_PER_INCH: f64 = 72.0;
@@ -90,25 +95,11 @@ impl fmt::Display for SaveError {
 
 impl std::error::Error for SaveError {}
 
-/// A group as the page model sees it: a box round some items, moved as one.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Group {
-    /// The group's object name ("Group1").
-    pub name: String,
-    /// The group's box. Change it to move, scale or turn the box itself; the
-    /// members keep their own placements.
-    pub placement: Placement,
-    /// The items inside it (in groups inside it too), bottom first.
-    pub items: Vec<ItemId>,
-}
-
 /// One project page as a page model, with what the page model does not hold.
 #[derive(Debug, Clone)]
 pub struct LoadedPage {
     /// The page model: size in inches, background and items.
     pub page: model::Page,
-    /// The groups on the page, outer ones before the groups inside them.
-    groups: Vec<Group>,
     /// The page as read (or a new blank one), for what the page model lacks.
     source: crate::project::Page,
     /// The page's pixels per inch.
@@ -119,10 +110,10 @@ pub struct LoadedPage {
     loaded_global_shadow: model::ShadowStyle,
     /// Each loaded or pasted item's object as read, and its kind and placement then.
     sources: BTreeMap<ItemId, Source>,
-    /// Each loaded group as read, by index in `groups`.
-    group_sources: Vec<GroupSource>,
-    /// The page's objects as a tree, in file order.
-    layout: Vec<Node>,
+    /// Each loaded or pasted group as read.
+    group_sources: BTreeMap<ItemId, GroupSource>,
+    /// The objects the page model does not show, in file order.
+    kept: Vec<Kept>,
 }
 
 #[derive(Debug, Clone)]
@@ -133,29 +124,13 @@ struct Source {
     look: model::PictureLook,
 }
 
-/// A group's object as read (without its members), and its placement and items at load.
-#[derive(Debug, Clone)]
-struct GroupSource {
-    shell: Object,
-    placement: Placement,
-    items: Vec<ItemId>,
-}
-
-#[derive(Debug, Clone)]
-enum Node {
-    /// A page-model item.
-    Item(ItemId),
-    /// A group (index in `groups`) and what is inside it.
-    Group(usize, Vec<Node>),
-    /// An object the page model does not show, kept as read.
-    Kept(Box<Object>),
-}
-
-/// An item copied from a page, to paste on that page or another.
+/// An object copied from a page, to paste on that page or another: an item, or a group with all in
+/// it.
 #[derive(Debug, Clone)]
 pub struct CopiedItem {
-    item: Item,
-    /// Its object as the project file would hold it, with what the page model does not show;
+    /// A page with only this object on it.
+    page: model::Page,
+    /// The object as the project file would hold it, with what the page model does not show;
     /// `None` for one from a lone page, or that no file can hold.
     object: Option<Object>,
     /// The pixels per inch of the page it is from.
@@ -163,41 +138,74 @@ pub struct CopiedItem {
 }
 
 impl CopiedItem {
-    /// A copy of an item of a page that is in no project.
-    pub fn new(item: &Item) -> CopiedItem {
-        CopiedItem { item: item.clone(), object: None, dpi: DEFAULT_DPI }
+    /// A copy of an object of a page that is in no project. `None` when it is not on the page.
+    pub fn new(page: &model::Page, id: ItemId) -> Option<CopiedItem> {
+        page.placement(id)?;
+        let mut only = page.clone();
+        for other in page.objects() {
+            if other != id {
+                only.remove_object(other);
+            }
+        }
+        Some(CopiedItem { page: only, object: None, dpi: DEFAULT_DPI })
     }
 
     /// Put it on top of a page of `dpi` pixels per inch, `shift` pixels right and down of where it
     /// was. Like the original, it keeps its place and size in pixels, and a global shadow that is
     /// on takes the page's settings.
     pub fn paste_on(&self, page: &mut model::Page, dpi: f64, shift: f64) -> ItemId {
-        let (was, scale) = (self.item.placement, self.dpi / dpi);
-        let placement = Placement {
+        let scale = self.dpi / dpi;
+        let place = |was: Placement| Placement {
             x: was.x * scale + shift / dpi,
             y: was.y * scale + shift / dpi,
             size: Size::new(was.size.width * scale, was.size.height * scale),
             rotation: was.rotation,
         };
-        let mut kind = self.item.kind.clone();
-        if let ItemKind::Text(text) = &mut kind {
-            text.point_size *= scale;
-            let style = &mut text.style;
-            style.outline.thickness *= scale;
-            style.below_curve *= scale;
-            style.fill_place = style.fill_place.map(|v| v * scale);
+        // The new id of each item and group.
+        let mut ids = BTreeMap::new();
+        let mut last = ItemId(0);
+        for item in self.page.items() {
+            last = paste_item_on(page, item, place(item.placement), scale);
+            ids.insert(item.id, last);
         }
-        let mut look = self.item.look.clone();
-        if look.shadow.global && look.shadow.enabled {
-            look.shadow.style = page.global_shadow;
-        } else {
-            look.shadow.style.distance *= scale;
-            look.shadow.style.blur *= scale;
+        for group in self.page.groups() {
+            let members = group.members.iter().filter_map(|id| ids.get(id).copied()).collect();
+            let name = match self.page.parent(group.id) {
+                Some(_) => group.name.clone(),
+                None => page.free_group_name(&group.name),
+            };
+            last = page.add_group(name, place(group.placement), members);
+            ids.insert(group.id, last);
         }
-        let id = page.add(kind, placement);
-        let _ = page.set_look(id, look);
-        id
+        for (was, id) in ids {
+            page.set_pinned(id, self.page.is_pinned(was));
+            page.set_locked(id, self.page.is_locked(was));
+        }
+        // The outermost group comes after those inside it.
+        last
     }
+}
+
+/// Put a copy of an item on top of a page, here, its lengths in pixels kept by `scale`.
+fn paste_item_on(page: &mut model::Page, item: &Item, placement: Placement, scale: f64) -> ItemId {
+    let mut kind = item.kind.clone();
+    if let ItemKind::Text(text) = &mut kind {
+        text.point_size *= scale;
+        let style = &mut text.style;
+        style.outline.thickness *= scale;
+        style.below_curve *= scale;
+        style.fill_place = style.fill_place.map(|v| v * scale);
+    }
+    let mut look = item.look.clone();
+    if look.shadow.global && look.shadow.enabled {
+        look.shadow.style = page.global_shadow;
+    } else {
+        look.shadow.style.distance *= scale;
+        look.shadow.style.blur *= scale;
+    }
+    let id = page.add(kind, placement);
+    let _ = page.set_look(id, look);
+    id
 }
 
 /// A whole project as page models.
@@ -256,89 +264,29 @@ impl LoadedPage {
         loaded
     }
 
-    /// The groups on the page, outer ones before the groups inside them. A group
-    /// whose items were all removed from the page is left out on save.
-    pub fn groups(&self) -> &[Group] {
-        &self.groups
-    }
-
-    /// Moves, scales or turns a group's box (the `index`th of [`LoadedPage::groups`]).
-    /// The items inside keep their own placements: move them through the page model.
-    pub fn place_group(&mut self, index: usize, placement: Placement) {
-        if let Some(g) = self.groups.get_mut(index) {
-            g.placement = placement.rotated(placement.rotation);
-        }
-    }
-
-    /// A copy of an item of the page, with all its object holds. `folder` is the project's, to
+    /// A copy of an object of the page, with all it holds. `folder` is the project's, to
     /// read a new picture's size from, as [`ProjectPages::save_in`] does.
     pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {
-        let item = self.page.get(id)?;
-        let mut names = Names::default();
-        collect_names(&self.layout, self, &mut names);
-        let saver = Saver { page: self, z: &BTreeMap::new(), dpi: self.dpi, index: 0, folder };
-        let object = saver.item_object(item, &mut names).ok();
-        Some(CopiedItem { item: item.clone(), object, dpi: self.dpi })
+        let copied = CopiedItem::new(&self.page, id)?;
+        let z = self.layers();
+        let saver = Saver { page: self, z: &z, dpi: self.dpi, index: 0, folder };
+        let object = saver.object(id, &mut self.names()).ok();
+        Some(CopiedItem { object, dpi: self.dpi, ..copied })
     }
 
-    /// Put a copied item on top of the page, `shift` page pixels right and down of where it was,
+    /// Put a copied object on top of the page, `shift` page pixels right and down of where it was,
     /// and give back its new id. Like the original, it keeps its name when no other object of the
     /// page has it, its place and size in pixels, and a global shadow that is on takes the page's
     /// settings.
     pub fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
-        let Some(mut object) = copied.object.clone() else {
-            return copied.paste_on(&mut self.page, self.dpi, shift);
-        };
-        if shift != 0.0 {
-            Mapping::shift(shift, shift).object(&mut object);
-        }
-        object.name = self.free_name(&object);
-        let global = self.page.global_shadow;
-        if object.global_shadow_enabled
-            && let Some(shadow) = object_shadow(&mut object.body)
-            && shadow.enabled
-            && shadow_style(shadow, self.dpi) != global
-        {
-            write_shadow_style(shadow, &global, self.dpi);
-        }
-        let Some((id, source)) = add_object(&mut self.page, &object, self.dpi) else {
-            return copied.paste_on(&mut self.page, self.dpi, shift);
-        };
-        self.sources.insert(id, source);
-        self.layout.push(Node::Item(id));
-        id
-    }
-
-    /// The object's own name, or when the page has an object of that name, its kind's default
-    /// name with the lowest free number.
-    fn free_name(&self, object: &Object) -> String {
-        let mut taken = BTreeSet::new();
-        self.names_on_page(&self.layout, &mut taken);
-        if !taken.contains(object.name.as_str()) {
-            return object.name.clone();
-        }
-        let kind = default_name(&object.body);
-        let free = (1..).map(|n| format!("{kind}{n}")).find(|name| !taken.contains(name.as_str()));
-        free.unwrap_or_else(|| object.name.clone())
-    }
-
-    /// The names of the objects still on the page.
-    fn names_on_page<'a>(&'a self, nodes: &'a [Node], names: &mut BTreeSet<&'a str>) {
-        for node in nodes {
-            match node {
-                Node::Item(id) if self.page.get(*id).is_none() => {}
-                Node::Item(id) => {
-                    names.extend(self.sources.get(id).map(|source| source.object.name.as_str()));
-                }
-                Node::Group(at, children) => {
-                    names.insert(&self.group_sources[*at].shell.name);
-                    self.names_on_page(children, names);
-                }
-                Node::Kept(object) => {
-                    names.insert(&object.name);
-                }
+        if let Some(object) = &copied.object {
+            let mut object = object.clone();
+            self.fit_to_page(&mut object, shift);
+            if let Some(id) = self.add_tree(&object) {
+                return id;
             }
         }
+        copied.paste_on(&mut self.page, self.dpi, shift)
     }
 
     /// The page's pixels per inch.
@@ -357,28 +305,21 @@ impl LoadedPage {
         let mut page = model::Page::new(size);
         page.background = background_paper(&source.background);
         page.global_shadow = shadow_style(&source.shadow, dpi);
-        let mut loader = Loader {
-            page,
-            dpi,
-            groups: Vec::new(),
-            group_sources: Vec::new(),
-            sources: BTreeMap::new(),
-        };
-        let layout = loader.nodes(&source.objects);
         let mut source = source.clone();
-        source.objects.clear();
-        LoadedPage {
+        let objects = std::mem::take(&mut source.objects);
+        let mut loaded = LoadedPage {
             loaded_size: size,
-            loaded_background: loader.page.background.clone(),
-            loaded_global_shadow: loader.page.global_shadow,
-            page: loader.page,
-            groups: loader.groups,
+            loaded_background: page.background.clone(),
+            loaded_global_shadow: page.global_shadow,
+            page,
             source,
             dpi,
-            sources: loader.sources,
-            group_sources: loader.group_sources,
-            layout,
-        }
+            sources: BTreeMap::new(),
+            group_sources: BTreeMap::new(),
+            kept: Vec::new(),
+        };
+        loaded.add_objects(&objects);
+        loaded
     }
 
     fn save(&self, index: usize, folder: Option<&Path>) -> Result<crate::project::Page, SaveError> {
@@ -408,66 +349,14 @@ impl LoadedPage {
             write_shadow_style(&mut out.shadow, &self.page.global_shadow, dpi);
         }
 
-        let z: BTreeMap<ItemId, usize> =
-            self.page.items().iter().enumerate().map(|(i, item)| (item.id, i)).collect();
-        let mut names = Names::default();
-        collect_names(&self.layout, self, &mut names);
-
-        // Items the layout does not hold (new ones, or ones whose kind changed
-        // family) go on the page's top level as new objects.
-        let in_layout: BTreeSet<ItemId> = self.sources.keys().copied().collect();
-        let mut top = self.layout.clone();
-        for item in self.page.items() {
-            if !in_layout.contains(&item.id) {
-                top.push(Node::Item(item.id));
-            }
-        }
-
+        let z = self.layers();
         let saver = Saver { page: self, z: &z, dpi, index, folder };
-        out.objects = saver.objects(&top, &mut names)?.into_iter().map(|(_, o)| o).collect();
+        out.objects = saver.objects(None, &mut self.names())?;
         Ok(out)
     }
 }
 
 // ---------------------------------------------------------------- loading
-
-struct Loader {
-    page: model::Page,
-    dpi: f64,
-    groups: Vec<Group>,
-    group_sources: Vec<GroupSource>,
-    sources: BTreeMap<ItemId, Source>,
-}
-
-impl Loader {
-    fn nodes(&mut self, objects: &[Object]) -> Vec<Node> {
-        objects.iter().map(|o| self.node(o)).collect()
-    }
-
-    fn node(&mut self, object: &Object) -> Node {
-        if let ObjectBody::Group(g) = &object.body {
-            let placement = corners_placement(&g.rectangle.points, self.dpi);
-            let at = self.groups.len();
-            self.groups.push(Group { name: object.name.clone(), placement, items: Vec::new() });
-            let mut shell = object.clone();
-            if let ObjectBody::Group(g) = &mut shell.body {
-                g.objects.clear();
-            }
-            self.group_sources.push(GroupSource { shell, placement, items: Vec::new() });
-            let children = self.nodes(&g.objects);
-            let mut items = Vec::new();
-            leaf_items(&children, &mut items);
-            self.groups[at].items = items.clone();
-            self.group_sources[at].items = items;
-            return Node::Group(at, children);
-        }
-        let Some((id, source)) = add_object(&mut self.page, object, self.dpi) else {
-            return Node::Kept(Box::new(object.clone()));
-        };
-        self.sources.insert(id, source);
-        Node::Item(id)
-    }
-}
 
 /// Add the item an object is to a page, on top. `None` for a kind the page model does not show.
 fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(ItemId, Source)> {
@@ -488,16 +377,6 @@ fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(Item
     let placement = item.map(|i| i.placement).unwrap_or(placement);
     let look = item.map(|i| i.look.clone()).unwrap_or_default();
     Some((id, Source { object: object.clone(), kind, placement, look }))
-}
-
-fn leaf_items(nodes: &[Node], out: &mut Vec<ItemId>) {
-    for n in nodes {
-        match n {
-            Node::Item(id) => out.push(*id),
-            Node::Group(_, children) => leaf_items(children, out),
-            Node::Kept(_) => {}
-        }
-    }
 }
 
 fn background_paper(b: &crate::project::Background) -> Paper {
@@ -1001,104 +880,10 @@ struct Saver<'a> {
     folder: Option<&'a Path>,
 }
 
-/// A saved object and its place in the page model's stack (`None`: no item of
-/// its own, it rides above the one before it).
-type Placed = (Option<usize>, Object);
+/// A saved object, its layer in the page model's stack, and its id.
+type Placed = (usize, ItemId, Object);
 
 impl Saver<'_> {
-    /// The objects for some sibling nodes, ordered by the page model's stack.
-    fn objects(&self, nodes: &[Node], names: &mut Names) -> Result<Vec<Placed>, SaveError> {
-        // Runs: an object with a stack place, and the kept objects above it.
-        let mut runs: Vec<(Option<usize>, Vec<Object>)> = Vec::new();
-        for node in nodes {
-            let Some((key, object)) = self.object(node, names)? else { continue };
-            match (key, runs.last_mut()) {
-                (None, Some(run)) => run.1.push(object),
-                _ => runs.push((key, vec![object])),
-            }
-        }
-        // Stable sort keeps leading kept objects (no key) at the bottom.
-        runs.sort_by_key(|(key, _)| key.map_or(0, |k| k + 1));
-        Ok(runs
-            .into_iter()
-            .flat_map(|(key, objects)| {
-                let mut first = Some(key);
-                objects.into_iter().map(move |o| (first.take().flatten(), o))
-            })
-            .collect())
-    }
-
-    fn object(&self, node: &Node, names: &mut Names) -> Result<Option<Placed>, SaveError> {
-        match node {
-            Node::Kept(o) => Ok(Some((None, (**o).clone()))),
-            Node::Item(id) => {
-                let (Some(item), Some(&z)) = (self.page.page.get(*id), self.z.get(id)) else {
-                    return Ok(None); // removed from the page
-                };
-                Ok(Some((Some(z), self.item_object(item, names)?)))
-            }
-            Node::Group(at, children) => {
-                let inner = self.objects(children, names)?;
-                let key = inner.iter().filter_map(|(k, _)| *k).min();
-                let source = &self.page.group_sources[*at];
-                if key.is_none() && !source.items.is_empty() {
-                    return Ok(None); // every item in it was removed
-                }
-                let changed = self.group_changed(children);
-                let loaded = &source.placement;
-                let placement = self.page.groups[*at].placement;
-                let mut object = source.shell.clone();
-                if let ObjectBody::Group(g) = &mut object.body {
-                    if placement != *loaded {
-                        let map = Mapping::new(*loaded, placement, self.dpi);
-                        map.points(&mut g.rectangle.points);
-                    } else if changed {
-                        let corners = self.member_corners(children);
-                        if !corners.is_empty() {
-                            g.rectangle.points = box_round(&corners, placement.rotation);
-                        }
-                    }
-                    if placement != *loaded || changed {
-                        set_aspect(&mut g.rectangle.settings, &g.rectangle.points);
-                    }
-                    g.objects = inner.into_iter().map(|(_, o)| o).collect();
-                }
-                Ok(Some((key, object)))
-            }
-        }
-    }
-
-    /// Whether any item in the group (or a group inside it) was moved, removed,
-    /// added or changed its layer order.
-    fn group_changed(&self, children: &[Node]) -> bool {
-        let mut items = Vec::new();
-        leaf_items(children, &mut items);
-        let mut last = None;
-        for id in items {
-            let (Some(item), Some(src), Some(&z)) =
-                (self.page.page.get(id), self.page.sources.get(&id), self.z.get(&id))
-            else {
-                return true;
-            };
-            if item.placement != src.placement || last.is_some_and(|l| l > z) {
-                return true;
-            }
-            last = Some(z);
-        }
-        false
-    }
-
-    /// The corners, in page pixels, of the items still in a group.
-    fn member_corners(&self, children: &[Node]) -> Vec<Point> {
-        let mut items = Vec::new();
-        leaf_items(children, &mut items);
-        items
-            .iter()
-            .filter_map(|id| self.page.page.get(*id))
-            .flat_map(|item| placement_corners(item.placement, self.dpi))
-            .collect()
-    }
-
     fn item_object(&self, item: &Item, names: &mut Names) -> Result<Object, SaveError> {
         if let Some(src) = self.page.sources.get(&item.id)
             && same_family(&src.kind, &item.kind)
@@ -1306,7 +1091,11 @@ impl Mapping {
                 self.points(&mut c.bottom.points);
             }
             ObjectBody::RibbonText(r) => self.points(&mut r.curve.points),
-            ObjectBody::Group(_) | ObjectBody::Other { .. } => {}
+            ObjectBody::Group(g) => {
+                self.points(&mut g.rectangle.points);
+                g.objects.iter_mut().for_each(|member| self.object(member));
+            }
+            ObjectBody::Other { .. } => {}
         }
     }
 }
@@ -1433,23 +1222,6 @@ impl Names {
         let top = self.0.entry(prefix.to_string()).or_insert(0);
         *top += 1;
         format!("{prefix}{top}")
-    }
-}
-
-fn collect_names(nodes: &[Node], page: &LoadedPage, names: &mut Names) {
-    for node in nodes {
-        match node {
-            Node::Item(id) => {
-                if let Some(src) = page.sources.get(id) {
-                    names.note(&src.object.name);
-                }
-            }
-            Node::Group(at, children) => {
-                names.note(&page.group_sources[*at].shell.name);
-                collect_names(children, page, names);
-            }
-            Node::Kept(o) => names.note(&o.name),
-        }
     }
 }
 

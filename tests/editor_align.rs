@@ -336,6 +336,111 @@ fn same_size_stretches_ribbon_text_about_the_middle_of_its_ends() {
     }
 }
 
+#[test]
+fn a_pinned_object_stays_but_others_align_with_it() {
+    for command in [&align::LEFT, &align::BOTTOM, &align::SAME_WIDTH, &align::SAME_SIZE] {
+        let (mut app, [a, b, c, ..]) = measured();
+        app.editor.page.set_pinned(b, true);
+        app.editor.select(vec![c, b, a]);
+        assert!(command.run(&mut app));
+        assert_eq!(pixels(&app, b), pixels(&measured().0, b), "{}", command.name);
+        assert_ne!(pixels(&app, c), pixels(&measured().0, c), "{}", command.name);
+    }
+    let (mut app, [a, _, c, ..]) = measured();
+    app.editor.page.set_pinned(a, true);
+    app.editor.select(vec![c, a]);
+    assert!(align::LEFT.run(&mut app));
+    assert!((placed(&app, c).x - 1.0).abs() < 1e-9, "a pinned object can be the dominant one");
+    // To Page would move the dominant object too.
+    app.editor.align_to_page = true;
+    assert!(align::LEFT.run(&mut app));
+    assert!((placed(&app, a).x - 1.0).abs() < 1e-9 && placed(&app, c).x.abs() < 1e-9);
+}
+
+#[test]
+fn distribute_passes_over_a_pinned_object() {
+    // The original's page and numbers: the third frame is pinned, and the second goes to 1051.
+    let mut page = Page::new(Size::new(12.0, 12.0));
+    let ids = [
+        at(300.0, 1800.0, 500.0, 300.0, 0.0),
+        at(502.0, 1100.0, 600.0, 400.0, 0.0),
+        at(1300.0, 1000.0, 400.0, 300.0, 0.0),
+        at(1902.0, 1000.0, 400.0, 300.0, 0.0),
+    ]
+    .map(|placement| page.add(frame(), placement));
+    page.set_pinned(ids[2], true);
+    let mut app = App::new(Editor::new(page, Extras::none()));
+    app.editor.select(ids.to_vec());
+    assert!(align::DISTRIBUTE_HORIZONTAL.run(&mut app));
+    let lefts = ids.map(|id| (placed(&app, id).x * DPI).round());
+    assert_eq!(lefts, [300.0, 1051.0, 1300.0, 1902.0]);
+}
+
+/// A at the top and a group of two frames, as measured in the original: 300 by 200 pixels at
+/// (1000, 850).
+fn with_group() -> (App, ItemId, [ItemId; 3]) {
+    let mut page = Page::new(Size::new(12.0, 12.0));
+    let a = page.add(frame(), at(200.0, 250.0, 600.0, 400.0, 0.0));
+    let first = page.add(frame(), at(1000.0, 850.0, 200.0, 150.0, 0.0));
+    let second = page.add(frame(), at(1150.0, 900.0, 150.0, 150.0, 0.0));
+    let group = page.group_objects(&[first, second]).unwrap();
+    let mut app = App::new(Editor::new(page, Extras::none()));
+    app.editor.select(vec![group, a]);
+    (app, a, [group, first, second])
+}
+
+/// The left, top, width and height of an object, in page pixels.
+fn frame_of(app: &App, id: ItemId) -> [f64; 4] {
+    let p = app.editor.page.placement(id).unwrap();
+    [p.x, p.y, p.size.width, p.size.height].map(|v| (v * DPI * 100.0).round() / 100.0)
+}
+
+#[test]
+fn a_group_is_aligned_and_sized_by_its_box_and_keeps_its_shape() {
+    for (command, expected) in [
+        (
+            &align::LEFT,
+            [
+                [200.0, 850.0, 300.0, 200.0],
+                [200.0, 850.0, 200.0, 150.0],
+                [350.0, 900.0, 150.0, 150.0],
+            ],
+        ),
+        (
+            &align::SAME_WIDTH,
+            [
+                [850.0, 750.0, 600.0, 400.0],
+                [850.0, 750.0, 400.0, 300.0],
+                [1150.0, 850.0, 300.0, 300.0],
+            ],
+        ),
+        (
+            &align::SAME_SIZE,
+            [
+                [1000.0, 850.0, 600.0, 400.0],
+                [1000.0, 850.0, 400.0, 300.0],
+                [1300.0, 950.0, 300.0, 300.0],
+            ],
+        ),
+    ] {
+        let (mut app, _, group) = with_group();
+        let before = app.editor.page.clone();
+        assert!(command.run(&mut app));
+        assert_eq!(group.map(|id| frame_of(&app, id)), expected, "{}", command.name);
+        app.editor.undo();
+        assert_eq!(app.editor.page, before, "{}", command.name);
+    }
+    // Into a target of another shape it fits whole: 265 by 238 gives 265 by 176.67.
+    let (mut app, a, [group, ..]) = with_group();
+    app.editor.place(a, at(200.0, 250.0, 265.0, 238.0, 0.0));
+    assert!(align::SAME_SIZE.run(&mut app));
+    assert_eq!(frame_of(&app, group), [1000.0, 850.0, 265.0, 176.67]);
+    // And as the dominant object, its box is what others follow.
+    app.editor.select(vec![a, group]);
+    assert!(align::LEFT.run(&mut app));
+    assert_eq!(frame_of(&app, a)[0], 1000.0);
+}
+
 fn harness(app: &RefCell<App>) -> Harness<'_> {
     let mut h =
         Harness::builder().with_size(vec2(1000.0, 720.0)).build_ui(|ui| app.borrow_mut().ui(ui));

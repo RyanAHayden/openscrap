@@ -60,16 +60,7 @@ pub fn bounds(p: &Placement) -> [(f64, f64); 2] {
 
 /// The four corners of a placement, in inches, turned clockwise about its centre.
 pub fn corners(p: &Placement) -> [(f64, f64); 4] {
-    let (w, h) = (p.size.width, p.size.height);
-    let (cx, cy) = (p.x + w / 2.0, p.y + h / 2.0);
-    let (sin, cos) = p.rotation.to_radians().sin_cos();
-    let turn = |dx: f64, dy: f64| (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
-    [
-        turn(-w / 2.0, -h / 2.0),
-        turn(w / 2.0, -h / 2.0),
-        turn(w / 2.0, h / 2.0),
-        turn(-w / 2.0, h / 2.0),
-    ]
+    p.corners()
 }
 
 /// Whether a page point (inches) is inside a placement's turned frame.

@@ -46,8 +46,8 @@ pub fn cells(editor: &Editor) -> Cells {
     // Whole pixels, cut and not rounded, as the original does. The hair is for inches that do not
     // come out even.
     let pixel = |inches: f64| (inches * dpi + 0.01).floor() as i64;
-    let selected = editor.selected.and_then(|id| editor.page.get(id)).map(|item| &item.placement);
-    let corner = selected.map_or((0.0, 0.0), |placement| bounds(placement)[0]);
+    let selected = editor.selected.and_then(|id| editor.page.placement(id));
+    let corner = selected.map_or((0.0, 0.0), |placement| bounds(&placement)[0]);
     let size = selected.map_or(editor.page.size, |placement| placement.size);
     let pair = |(x, y): (f64, f64)| format!("{},{}", pixel(x), pixel(y));
     Cells {

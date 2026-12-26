@@ -12,7 +12,8 @@ pub const PASTE_SHIFT: f64 = 10.0;
 /// What Cut or Copy took: the items, bottom first, and where they came from.
 #[derive(Debug, Clone)]
 pub(super) struct Clipboard {
-    items: Vec<(CopiedItem, Vec<Extra>)>,
+    /// With each the extras its items use: those of a group's items bottom first.
+    items: Vec<(CopiedItem, Vec<Vec<Extra>>)>,
     /// Which of them was the dominant one.
     dominant: usize,
     /// The name of the page they were on.
@@ -24,7 +25,10 @@ impl Editor {
     pub fn copy(&mut self) {
         let ids = self.selected_bottom_first();
         let Some(dominant) = ids.iter().position(|id| Some(*id) == self.selected) else { return };
-        let items = ids.iter().filter_map(|id| Some((self.copy_item(*id)?, self.uses(*id))));
+        let items = ids.iter().filter_map(|id| {
+            let uses = self.page.items_of(*id).into_iter().map(|item| self.uses(item)).collect();
+            Some((self.copy_item(*id)?, uses))
+        });
         let items = items.collect();
         let page_name = self.page_name(self.page_index());
         self.clipboard = Some(Clipboard { items, dominant, page_name });
@@ -53,8 +57,8 @@ impl Editor {
         let mut pasted = Vec::new();
         for (item, uses) in &clipboard.items {
             let id = self.paste_item(item, shift);
-            for extra in uses {
-                self.mark_uses(id, *extra);
+            for (item, extras) in self.page.items_of(id).into_iter().zip(uses) {
+                extras.iter().for_each(|extra| self.mark_uses(item, *extra));
             }
             pasted.push(id);
         }
@@ -69,8 +73,7 @@ impl Editor {
         self.end_drag();
         let (before, selection) = (self.page.clone(), self.selection());
         for id in &selection {
-            // A selected item is on the page.
-            let _ = self.page.remove(*id);
+            self.page.remove_object(*id);
         }
         self.deselect();
         self.remember_change_to(before, selection);
@@ -100,6 +103,6 @@ impl Editor {
     /// The ids of the selected items, bottom first.
     pub(super) fn selected_bottom_first(&self) -> Vec<ItemId> {
         let selection = self.selection();
-        self.page.ids().into_iter().filter(|id| selection.contains(id)).collect()
+        self.page.objects().into_iter().filter(|id| selection.contains(id)).collect()
     }
 }

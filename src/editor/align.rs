@@ -72,14 +72,14 @@ impl Editor {
 
     /// Leave the same gap between the selected objects, in the order of their left (or top) edges.
     /// The first and the last stay where they are; with To Page on they go to the page's edges, and
-    /// a single object to its middle. Objects that do not fit side by side overlap evenly.
+    /// a single object to its middle. Pinned objects are passed over. Objects that do not fit side by side overlap evenly.
     pub fn distribute(&mut self, direction: Direction) {
         let along = |[from, to]: Extent| match direction {
             Direction::Horizontal => (from.0, to.0),
             Direction::Vertical => (from.1, to.1),
         };
-        let selection = self.selection();
-        let mut row: Vec<(ItemId, (f64, f64))> = selection
+        let mut row: Vec<(ItemId, (f64, f64))> = self
+            .unpinned()
             .into_iter()
             .filter_map(|id| self.extent(id).map(|extent| (id, along(extent))))
             .collect();
@@ -130,12 +130,11 @@ impl Editor {
         self.remember(before);
     }
 
-    /// The objects that follow the dominant one, or with To Page on all the selected ones.
+    /// The objects that follow the dominant one, or with To Page on all the selected ones. Pinned
+    /// objects follow nothing.
     fn aligned(&self) -> Vec<ItemId> {
-        let mut ids = self.selection();
-        if !self.align_to_page {
-            ids.pop();
-        }
+        let mut ids = self.unpinned();
+        ids.retain(|id| self.align_to_page || Some(*id) != self.selected);
         ids
     }
 
@@ -150,30 +149,31 @@ impl Editor {
     /// The size Make Same Size gives: the page's or the dominant object's own, before its turn.
     /// Ribbon text has no box, so its letters count.
     fn target_size(&self, target: Extent) -> Size {
-        match self.selected.and_then(|id| self.page.get(id)) {
-            Some(item) if !self.align_to_page && ribbon(item).is_none() => item.placement.size,
-            _ => Size::new(width(target), height(target)),
-        }
+        let letters = |id| self.page.get(id).is_some_and(|item| ribbon(item).is_some());
+        let dominant = self.selected.filter(|id| !self.align_to_page && !letters(*id));
+        let size = dominant.and_then(|id| self.page.placement(id)).map(|p| p.size);
+        size.unwrap_or(Size::new(width(target), height(target)))
     }
 
     fn page_extent(&self) -> Extent {
         [(0.0, 0.0), (self.page.size.width, self.page.size.height)]
     }
 
-    /// The upright box round what an object shows: a picture's turned frame, a text's letters.
+    /// The upright box round what an object shows: a picture's or a group's turned frame, a text's
+    /// letters.
     pub(super) fn extent(&self, id: ItemId) -> Option<Extent> {
-        let item = self.page.get(id)?;
-        let ink = match &item.kind {
-            ItemKind::Text(text) => text_ink(&item.placement, text, &self.images),
+        let placement = self.page.placement(id)?;
+        let ink = match self.page.get(id).map(|item| &item.kind) {
+            Some(ItemKind::Text(text)) => text_ink(&placement, text, &self.images),
             _ => None,
         };
-        Some(ink.unwrap_or_else(|| bounds(&item.placement)))
+        Some(ink.unwrap_or_else(|| bounds(&placement)))
     }
 
     /// Scale an object about the middle of its extent. The letters of journal and ribbon text grow
     /// with it; a caption's fill its box anyway.
     fn scale(&mut self, id: ItemId, own: Extent, by: f64) {
-        let Some(p) = self.page.get(id).map(|item| item.placement) else { return };
+        let Some(p) = self.page.placement(id) else { return };
         if !by.is_finite() {
             return; // It has no width or no height to scale.
         }
@@ -194,11 +194,15 @@ impl Editor {
         }
     }
 
-    /// Give an object this size before its turn, its top-left corner kept.
-    fn set_size(&mut self, id: ItemId, own: Extent, size: Size) {
-        let Some(item) = self.page.get(id) else { return };
-        let p = item.placement;
-        if let Some(text) = ribbon(item) {
+    /// Give an object this size before its turn, its top-left corner kept. A group keeps its shape
+    /// and gets as big as fits in this size.
+    fn set_size(&mut self, id: ItemId, own: Extent, mut size: Size) {
+        let Some(p) = self.page.placement(id) else { return };
+        if self.is_group(id) {
+            let by = (size.width / p.size.width).min(size.height / p.size.height);
+            size = Size::new(p.size.width * by, p.size.height * by);
+        }
+        if let Some(text) = self.page.get(id).and_then(ribbon) {
             let by = (size.width / width(own), size.height / height(own));
             let points = ribbon_points(&p, &text.curve);
             self.stretch_ribbon(id, points, by);

@@ -38,19 +38,48 @@ pub(super) struct PageState {
     look: Option<Look>,
 }
 
-/// The items an Undo or Redo put back: those of the items the change was made to (`made_to`, in
-/// that order) that are not the same on the page it replaced (moved, resized, turned or changed)
-/// or that the replaced page lacks. When there is none of them, the first such item of the
-/// restored page. When only the layers' order changed, the items the change was made to.
-fn restored_items(restored: &Page, replaced: &Page, made_to: &[ItemId]) -> Vec<ItemId> {
-    let items = restored.items().iter();
-    let changed: Vec<ItemId> =
-        items.filter(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id).collect();
-    if changed.is_empty() && restored.len() == replaced.len() && restored.ids() != replaced.ids() {
-        return made_to.to_vec();
+/// The objects to select after an Undo or Redo; `None` leaves the selection as it is. They are
+/// those of the objects the change was made to (`made_to`, in that order) that are not the same on
+/// the page it replaced (moved, resized, turned or changed) or that the replaced page lacks. When
+/// there is none of them, the first such object of the restored page. When only the layers' order,
+/// pins or locks changed, the objects the change was made to, but for those that are locked again.
+fn restored_objects(restored: &Page, replaced: &Page, made_to: &[ItemId]) -> Option<Vec<ItemId>> {
+    let mut selection = Vec::new();
+    for id in made_to {
+        // A group stands for its members on the page where it is taken apart, the lowest one
+        // dominant, and they for the group where it is not.
+        let members = replaced.group(*id).map(|group| group.members.iter().rev().copied());
+        let there: Vec<ItemId> = match (restored.object_of(*id), members) {
+            (Some(object), _) => vec![object],
+            (None, Some(members)) => members.filter_map(|id| restored.object_of(id)).collect(),
+            (None, None) => Vec::new(),
+        };
+        for id in there {
+            selection.retain(|other| *other != id);
+            selection.push(id);
+        }
     }
-    let made_to: Vec<ItemId> = made_to.iter().copied().filter(|id| changed.contains(id)).collect();
-    if made_to.is_empty() { changed.into_iter().take(1).collect() } else { made_to }
+    let objects = restored.objects();
+    let same = |id: &ItemId| {
+        let parts = restored.with_contents(*id);
+        replaced.object_of(*id) == Some(*id)
+            && parts.iter().all(|part| {
+                restored.get(*part) == replaced.get(*part)
+                    && restored.group(*part) == replaced.group(*part)
+            })
+    };
+    let changed: Vec<ItemId> = objects.iter().copied().filter(|id| !same(id)).collect();
+    if changed.is_empty() {
+        let marks_changed = objects.iter().any(|id| {
+            restored.is_pinned(*id) != replaced.is_pinned(*id)
+                || restored.is_locked(*id) != replaced.is_locked(*id)
+        });
+        let order_changed = restored.len() == replaced.len() && restored.ids() != replaced.ids();
+        selection.retain(|id| !restored.is_locked(*id) || replaced.is_locked(*id));
+        return (marks_changed || order_changed).then_some(selection);
+    }
+    selection.retain(|id| changed.contains(id));
+    Some(if selection.is_empty() { changed.into_iter().take(1).collect() } else { selection })
 }
 
 impl Editor {
@@ -213,16 +242,16 @@ impl Editor {
         Some(shown)
     }
 
-    /// A copy of an item of the page shown, with what its project file says of it.
+    /// A copy of an object of the page shown, with what its project file says of it.
     pub(super) fn copy_item(&mut self, id: ItemId) -> Option<CopiedItem> {
         let folder = self.folder().map(Path::to_path_buf);
         match self.shown_loaded_page() {
             Some(shown) => shown.copy_item(id, folder.as_deref()),
-            None => self.page.get(id).map(CopiedItem::new),
+            None => CopiedItem::new(&self.page, id),
         }
     }
 
-    /// Put a copied item on top of the page shown, this many page pixels right and down of where
+    /// Put a copied object on top of the page shown, this many page pixels right and down of where
     /// it was.
     pub(super) fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
         let Some(shown) = self.shown_loaded_page() else {
@@ -244,10 +273,7 @@ impl Editor {
         replaced: &Page,
         made_to: &[ItemId],
     ) {
-        let items = restored_items(restored, replaced, made_to);
-        if items.is_empty() {
-            return;
-        }
+        let Some(items) = restored_objects(restored, replaced, made_to) else { return };
         match self.project.as_mut() {
             Some(open) if index != open.current => {
                 if let Some(state) = open.kept.get_mut(index) {
