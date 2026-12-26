@@ -139,3 +139,31 @@ _Said_: effect
 _On screen_: Image Effects
 _In code_: effects, effects::basic
 _Avoid_: filter
+
+**Stage**:
+The grey area round the page. The view scrolls over it; the page sits on it.
+_Said_: stage
+_On screen_: the grey area round the page
+_In code_: Editor::stage, STAGE
+_Avoid_: canvas, workspace
+
+**Fit All**:
+The zoom that keeps the whole page in view, whatever the window size.
+_Said_: fit all
+_On screen_: Fit All (Ctrl+0)
+_In code_: Editor::fit_all
+_Avoid_: fit to window
+
+**Status bar**:
+The bar along the bottom of the App window. It shows the zoom, the pointer's place, the selected item's place and size, and the help for the menu row under the pointer.
+_Said_: status bar
+_On screen_: the bar at the bottom (View > Status Bar)
+_In code_: app::status_bar
+_Avoid_: footer
+
+**Ruler**:
+The strips along the top and left of the page editor, in inches. The page's top-left corner is 0.
+_Said_: ruler
+_On screen_: Ruler (View menu), the strips along the top and left
+_In code_: app::rulers
+_Avoid_: scale
