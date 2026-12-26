@@ -105,6 +105,7 @@ mod pages;
 mod render;
 mod scroll;
 mod selection;
+mod snap;
 mod zoom;
 
 pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
@@ -116,8 +117,8 @@ use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
     StageLayout, UNDO_LEVELS, bounds, contains, corners, distance, fit_scale, handle_under,
-    keeps_aspect, lay_out_stage, resize_cursor, resized, resized_together, rotated, touches,
-    turned_together,
+    keeps_aspect, lay_out_stage, resize_cursor, resized, resized_together, resizes_with_shift_only,
+    rotated, touches, turned_together,
 };
 use input::Gesture;
 pub(crate) use input::keep_tab;
@@ -125,6 +126,7 @@ use pages::OpenProject;
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
+pub use snap::{SNAP_REACH, snap_offset};
 use zoom::Zoom;
 pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
 
@@ -153,6 +155,8 @@ pub struct Editor {
     pub align_to_page: bool,
     /// Whether Shift was held last frame.
     shift: bool,
+    /// The keys held when the mouse button last went down.
+    pressed_with: Modifiers,
     /// The extras the user turned on.
     pub extras: Extras,
     /// Screen points per inch of the page: the zoom. Fit All sets it anew on every frame.
@@ -206,6 +210,7 @@ impl Editor {
             others: Others::default(),
             align_to_page: false,
             shift: false,
+            pressed_with: Modifiers::NONE,
             extras,
             points_per_inch: 40.0,
             ruler_room: 0.0,
@@ -309,8 +314,8 @@ impl Editor {
     }
 
     /// The handle of the selection under this screen point, if any: a resize handle, a side, or
-    /// the rotate zone just outside a corner ([`handle_under`]). Several items resize only while
-    /// Shift is held.
+    /// the rotate zone just outside a corner ([`handle_under`]). Several items, ribbon text and
+    /// bendable captions resize only while Shift is held.
     pub fn handle_at(&self, screen: Pos2) -> Option<Handle> {
         if self.on_idle_handle(screen) {
             return None;

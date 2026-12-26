@@ -3,11 +3,13 @@
 
 use egui::{FocusDirection, Key, Modifiers, Pos2};
 
+use super::snap::{SNAP_REACH, Snapping};
 use super::{
-    Editor, Handle, handle_point, keeps_aspect, resized, resized_together, rotated, turned_together,
+    Editor, Handle, handle_point, keeps_aspect, resized, resized_together, resizes_with_shift_only,
+    rotated, turned_together,
 };
 use crate::app::commands::run_editor_shortcuts;
-use crate::model::{ItemId, Placement};
+use crate::model::{ItemId, ItemKind, Placement, TextKind};
 
 /// The one direction a move with Shift held goes in.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,9 +36,9 @@ impl Line {
 /// A drag in progress.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Gesture {
-    /// Moving the selected items: the page point (inches) the pointer was at last frame, and the
-    /// one direction the move keeps to while Shift is held.
-    Move { items: Vec<ItemId>, last: (f64, f64), line: Option<Line> },
+    /// Moving the selected items: the page point (inches) the pointer was at last frame, the one
+    /// direction the move keeps to while Shift is held, and how they snap to the page's edge.
+    Move { items: Vec<ItemId>, last: (f64, f64), line: Option<Line>, snapping: Snapping },
     /// Dragging a rectangle to select what it touches, between these page points.
     Rectangle { from: (f64, f64), to: (f64, f64) },
     /// Resizing or turning several items by a handle: the frame it is on, and where the items
@@ -76,10 +78,13 @@ impl Editor {
     }
 
     /// Carry the drag in progress to this screen point.
-    fn drag_to(&mut self, at: Pos2, shift: bool) {
+    fn drag_to(&mut self, at: Pos2, held: Modifiers) {
+        let shift = held.shift;
         let point = self.to_page(at);
         match self.gesture.clone() {
-            Some(Gesture::Move { items, last, line }) => {
+            // The pointer is where it was: nothing snaps before it moves.
+            Some(Gesture::Move { last, .. }) if point == last => {}
+            Some(Gesture::Move { items, last, line, mut snapping }) => {
                 let mut step = (point.0 - last.0, point.1 - last.1);
                 // As in the original, the first step with Shift held picks the direction, and it
                 // stays until Shift is let go. The original lets that first step through whole.
@@ -89,10 +94,15 @@ impl Editor {
                     Some(Line::UpDown) => step.0 = 0.0,
                     None => {}
                 }
+                // Ctrl stops the snapping. A direction the move does not go in stays as it is.
+                let reach = if held.command { 0.0 } else { SNAP_REACH / self.points_per_inch };
+                let snaps = |other: Line| (line != Some(other)).then_some(f64::from(reach));
+                let reach = (snaps(Line::UpDown), snaps(Line::Sideways));
+                let step = snapping.step(step, self.page.size, reach);
                 for item in &items {
                     self.move_by(*item, step.0, step.1);
                 }
-                self.gesture = Some(Gesture::Move { items, last: point, line });
+                self.gesture = Some(Gesture::Move { items, last: point, line, snapping });
             }
             Some(Gesture::Rectangle { from, .. }) => {
                 self.gesture = Some(Gesture::Rectangle { from, to: point });
@@ -109,11 +119,13 @@ impl Editor {
                 };
                 for (item, placement) in items.into_iter().zip(placed) {
                     self.place(item, placement);
+                    self.fit_letters(item, false);
                 }
             }
             // Back where the drag started: the item is as it was.
             Some(Gesture::Handle { item, start, from, .. }) if point == from => {
                 self.place(item, start);
+                self.fit_letters(item, true);
             }
             Some(Gesture::Handle { item, handle: Handle::Rotate, start, from }) => {
                 self.place(item, rotated(&start, from, point));
@@ -125,8 +137,29 @@ impl Editor {
                 let at = handle_point(&start, handle);
                 let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
                 self.place(item, resized(&start, handle, to, keep));
+                self.fit_letters(item, true);
             }
             None => {}
+        }
+    }
+
+    /// Give a text's letters the size that goes with its box in a resize: they grow and shrink
+    /// with ribbon text, and when resized with others (not `alone`) with journal text too. A
+    /// caption's letters fill its box anyway.
+    fn fit_letters(&mut self, item: ItemId, alone: bool) {
+        let before = self.before_gesture.as_ref().and_then(|page| page.get(item));
+        let Some((before, now)) = before.zip(self.page.get(item)) else { return };
+        let ItemKind::Text(text) = &before.kind else { return };
+        if text.kind == TextKind::Caption || (alone && !resizes_with_shift_only(&before.kind)) {
+            return;
+        }
+        // Both sides grew by the same scale; the longer one tells it best.
+        let (was, is) = (before.placement.size, now.placement.size);
+        let scale =
+            if was.width >= was.height { is.width / was.width } else { is.height / was.height };
+        let size = text.point_size * if scale.is_finite() { scale } else { 1.0 };
+        if let Some(ItemKind::Text(text)) = self.page.kind_mut(item) {
+            text.point_size = size;
         }
     }
 
@@ -154,7 +187,9 @@ impl Editor {
             });
         }
         if self.click_at(at, held) {
-            return Some(Gesture::Move { items: self.selection(), last: from, line: None });
+            let items = self.selection();
+            let snapping = self.snapping(&items);
+            return Some(Gesture::Move { items, last: from, line: None, snapping });
         }
         // With Shift or Ctrl held a selection stays as it is, and there is no rectangle.
         (self.selected.is_none() && self.hit_test(from).is_none())
@@ -170,24 +205,30 @@ impl Editor {
     }
 
     pub(super) fn handle_pointer(&mut self, response: &egui::Response) {
-        let held = response.ctx.input(|i| i.modifiers);
-        let shift = held.shift;
+        let (held, pressed) = response.ctx.input(|i| (i.modifiers, i.pointer.primary_pressed()));
+        if pressed {
+            self.pressed_with = held;
+        }
         if response.drag_started() {
             // egui starts a drag only after the pointer has moved a little: grab the item (or
             // handle) where the button went down, so the change is not short by that distance.
             let pressed = response.ctx.input(|i| i.pointer.press_origin());
             if let Some(at) = pressed.or(response.interact_pointer_pos()) {
-                self.gesture = self.press(at, held);
+                // With the keys held then, too: Ctrl pressed since only stops the snapping, and
+                // Shift since does not change what the handles do.
+                let shift = std::mem::replace(&mut self.shift, self.pressed_with.shift);
+                self.gesture = self.press(at, self.pressed_with);
+                self.shift = shift;
                 let changes =
                     self.gesture.as_ref().is_some_and(|g| !matches!(g, Gesture::Rectangle { .. }));
                 self.before_gesture = changes.then(|| self.page.clone());
             }
             if let Some(at) = response.interact_pointer_pos() {
-                self.drag_to(at, shift);
+                self.drag_to(at, held);
             }
         } else if response.dragged() {
             if let Some(at) = response.interact_pointer_pos() {
-                self.drag_to(at, shift);
+                self.drag_to(at, held);
             }
         } else if response.drag_stopped() {
             if let Some(Gesture::Rectangle { from, to }) = self.gesture.take() {

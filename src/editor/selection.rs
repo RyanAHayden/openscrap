@@ -6,7 +6,9 @@
 
 use egui::{Modifiers, Pos2};
 
-use super::{Editor, Handle, bounds, contains, distance, handle_under, touches};
+use super::{
+    Editor, Handle, bounds, contains, distance, handle_under, resizes_with_shift_only, touches,
+};
 use crate::model::{Item, ItemId, Placement};
 
 /// The items selected beside the dominant one, in the order they were selected.
@@ -156,11 +158,20 @@ impl Editor {
         self.selected.and_then(|id| self.page.get(id)).map(|item| item.placement)
     }
 
-    /// Whether this screen point is on the dominant item's outline or handles while several items
-    /// are selected. Only Shift resizes several, so a drag there moves them.
+    /// Whether the selection's handles do nothing now: only Shift resizes several items, ribbon
+    /// text and bendable captions.
+    fn idle_handles(&self) -> bool {
+        if self.several() {
+            return !self.boxed();
+        }
+        let dominant = self.selected.and_then(|id| self.page.get(id));
+        !self.shift && dominant.is_some_and(|item| resizes_with_shift_only(&item.kind))
+    }
+
+    /// Whether this screen point is on the dominant item's outline or handles while those do not
+    /// resize. A drag there moves the selection.
     pub(super) fn on_idle_handle(&self, screen: Pos2) -> bool {
-        self.several()
-            && !self.boxed()
+        self.idle_handles()
             && self
                 .handle_frame()
                 .and_then(|frame| handle_under(self.screen_corners(&frame), screen))

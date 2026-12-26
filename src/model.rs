@@ -137,6 +137,9 @@ pub struct TextItem {
     /// (0,0 the top-left corner). Empty: the default arch, from the bottom-left corner over the
     /// top middle to the bottom-right corner. Other kinds of text leave it empty.
     pub curve: Vec<(f64, f64)>,
+    /// Whether a caption is bendable: its top and bottom lines can be bent. Other kinds of text
+    /// leave it off.
+    pub bendable: bool,
 }
 
 impl TextItem {
@@ -149,6 +152,7 @@ impl TextItem {
             colour: Rgba::BLACK,
             kind: TextKind::Journal,
             curve: Vec::new(),
+            bendable: false,
         }
     }
 
