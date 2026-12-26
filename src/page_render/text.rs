@@ -13,6 +13,7 @@ use vello::{Glyph, Scene};
 
 use crate::model::{Placement, TextAlign, TextFill, TextItem, TextKind};
 
+use super::bend::{bend, blend};
 use super::fonts::TextLayouts;
 use super::glyphs::{EM, Letters, Rule};
 use super::pictures::Images;
@@ -53,7 +54,7 @@ pub(super) fn draw_layout(s: &mut Scene, t: Affine, layout: &Layout<()>, colour:
 
 /// A text's letters laid out over its w x h box (inches): journal text wrapped inside the box
 /// from its top, only the lines that end inside the box, a caption stretched to fill the box,
-/// ribbon text along its curve.
+/// or between its two lines when it is bendable, ribbon text along its curve.
 pub(super) fn text_units(text: &TextItem, w: f64, h: f64, layouts: &mut TextLayouts) -> Vec<Unit> {
     // Ribbon text's box may be flat: its curve is then a straight line.
     let flat = w <= 0.0 || h <= 0.0;
@@ -77,6 +78,17 @@ pub(super) fn text_units(text: &TextItem, w: f64, h: f64, layouts: &mut TextLayo
 /// The letters of `line` in one path, in letter pixels, starting at x 0 on the baseline at y 0,
 /// with the lines through and under them; and how far the line runs.
 fn line_path(text: &TextItem, letters: &Letters, line: std::ops::Range<usize>) -> BezPath {
+    let (mut path, rules) = line_paths(text, letters, line);
+    path.extend(rules);
+    path
+}
+
+/// [`line_path`]'s letters, and the lines through and under them.
+fn line_paths(
+    text: &TextItem,
+    letters: &Letters,
+    line: std::ops::Range<usize>,
+) -> (BezPath, BezPath) {
     let mut path = BezPath::new();
     let start = letters.indent(line.start);
     let mut x = start;
@@ -91,16 +103,17 @@ fn line_path(text: &TextItem, letters: &Letters, line: std::ops::Range<usize>) -
     // PostScript fonts' outlines run the other way round than TrueType's: a bar must run as its
     // letters do, or it cuts holes where it crosses them.
     let turned = path.area() < 0.0;
+    let mut rules = BezPath::new();
     let mut rule = |on: bool, rule: Rule| {
         if on && rule.thickness > 0.0 {
             let bar = Rect::new(from, -rule.above, x, -rule.above + rule.thickness);
             let bar = bar.to_path(0.1);
-            path.extend(if turned { bar.reverse_subpaths() } else { bar });
+            rules.extend(if turned { bar.reverse_subpaths() } else { bar });
         }
     };
     rule(text.style.underline, letters.underline);
     rule(text.style.strikethrough, letters.strikethrough);
-    path
+    (path, rules)
 }
 
 fn caption_unit(text: &TextItem, letters: &Letters, w: f64, h: f64) -> Option<Unit> {
@@ -112,7 +125,13 @@ fn caption_unit(text: &TextItem, letters: &Letters, w: f64, h: f64) -> Option<Un
     // Stretched so that the highest and lowest of the letters (and `|y`) reach the box's edges.
     let place = Affine::scale_non_uniform(w / width, h / letters.height)
         * Affine::translate((0.0, letters.height - letters.below));
-    let path = place * line_path(text, letters, all);
+    let path = if text.bendable {
+        let down = Affine::translate((0.0, letters.height - letters.below));
+        let (words, rules) = line_paths(text, letters, all);
+        bend(text, &(down * words), &(down * rules), (width, letters.height), (w, h))?
+    } else {
+        place * line_path(text, letters, all)
+    };
     Some(Unit { path, top: Point::ORIGIN, bottom: Point::new(0.0, h), height: h })
 }
 
@@ -230,8 +249,8 @@ pub(super) fn draw_text(
             .with_alpha(alpha);
         (Brush::from(brush), image_place(text, p, units))
     });
-    let blend = style.fill == TextFill::Blend && style.colour_two != text.colour;
-    let solid = image.is_none() && !blend && text.colour.a == 255;
+    let blended = style.fill == TextFill::Blend && style.colour_two != text.colour;
+    let solid = image.is_none() && !blended && text.colour.a == 255;
     for unit in units {
         if let Some(line) = outline_stroke(text) {
             let around = color(style.outline.colour);
@@ -251,7 +270,12 @@ pub(super) fn draw_text(
         }
         match &image {
             Some((brush, place)) => s.fill(Fill::NonZero, t, brush, Some(*place), &unit.path),
-            None if blend => {
+            None if blended && text.bendable => {
+                let size = (p.size.width, p.size.height);
+                let (brush, place) = blend(text, unit.path.bounding_box(), size);
+                s.fill(Fill::NonZero, t, &brush, Some(place), &unit.path);
+            }
+            None if blended => {
                 let stops = [colour, color(style.colour_two)];
                 let brush = Gradient::new_linear(unit.top, unit.bottom).with_stops(stops);
                 s.fill(Fill::NonZero, t, &brush, None, &unit.path);
@@ -262,12 +286,14 @@ pub(super) fn draw_text(
 }
 
 /// Where a fill's picture is repeated from, in the item's frame: a picture pixel is a page pixel
-/// at [`PAPER_TILE_DPI`], from the box's top-left corner; for ribbon text level with the page, from
+/// at [`PAPER_TILE_DPI`], from the box's top-left corner, or a bendable caption's top line's start;
+/// for ribbon text level with the page, from
 /// a letter's height above the curve's start.
 fn image_place(text: &TextItem, p: &Placement, units: &[Unit]) -> Affine {
     let picture = Affine::scale(1.0 / PAPER_TILE_DPI) * Affine::new(text.style.fill_place);
     if text.kind != TextKind::Ribbon {
-        return picture;
+        let (fx, fy) = text.lines.top.first().copied().unwrap_or_default();
+        return Affine::translate((fx * p.size.width, fy * p.size.height)) * picture;
     }
     let (fx, fy) =
         text.curve.first().copied().filter(|_| text.curve.len() > 1).unwrap_or((0.0, 1.0));

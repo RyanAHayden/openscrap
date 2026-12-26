@@ -536,11 +536,16 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&p.rectangle.points, dpi)))
         }
         ObjectBody::Caption(c) => {
+            let placement = corners_placement(&caption_corners(c), dpi);
             let mut kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, object, dpi);
             if let ItemKind::Text(t) = &mut kind {
                 t.bendable = c.rectangle_mode == 0;
+                t.style.smoothness = c.top.smoothness;
+                if t.bendable {
+                    t.lines = caption_lines(c, &placement, dpi);
+                }
             }
-            Some((kind, corners_placement(&caption_corners(c), dpi)))
+            Some((kind, placement))
         }
         ObjectBody::JournalText(j) => {
             let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, object, dpi);
@@ -574,6 +579,7 @@ fn text_kind(
         kind,
         curve: Vec::new(),
         bendable: false,
+        lines: model::CaptionLines::default(),
         style: text_style(object, dpi),
     })
 }
@@ -702,7 +708,13 @@ fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: 
     font.underline = now.underline;
     font.strikeout = now.strikethrough;
     match &mut object.body {
-        ObjectBody::Caption(c) => c.spacing = now.character_spacing,
+        ObjectBody::Caption(c) => {
+            c.spacing = now.character_spacing;
+            if now.smoothness != was.smoothness {
+                c.top.smoothness = now.smoothness;
+                c.bottom.smoothness = now.smoothness;
+            }
+        }
         ObjectBody::JournalText(j) => {
             if now.align != was.align {
                 j.align = match now.align {
@@ -843,6 +855,38 @@ fn caption_corners(c: &crate::project::Caption) -> Vec<Point> {
     }
 }
 
+/// A bendable caption's two lines, as fractions of its box.
+fn caption_lines(c: &crate::project::Caption, p: &Placement, dpi: f64) -> model::CaptionLines {
+    let (cx, cy) = centre(*p, dpi);
+    let fraction = |v: f64, side: f64| if side > 1e-9 { v / (side * dpi) + 0.5 } else { 0.5 };
+    let line = |points: &[Point]| {
+        let place = |q: &Point| {
+            let (x, y) = turn(q.x - cx, q.y - cy, -p.rotation.to_radians());
+            (fraction(x, p.size.width), fraction(y, p.size.height))
+        };
+        points.iter().map(place).collect()
+    };
+    model::CaptionLines { top: line(&c.top.points), bottom: line(&c.bottom.points) }
+}
+
+/// Write a caption's two lines, and whether it is bendable, into its object. A line that is not
+/// bent is its box's edge: its two ends, and the middle between them when the caption is bendable,
+/// as the original gives one.
+fn write_caption_lines(c: &mut Caption, t: &TextItem, p: &Placement, dpi: f64) {
+    c.rectangle_mode = i32::from(!t.bendable);
+    let points = |line: &[(f64, f64)], y: f64| {
+        let edge: &[(f64, f64)] = &[(0.0, y), (0.5, y), (1.0, y)];
+        let line = match t.bendable {
+            true if line.len() >= 2 => line,
+            true => edge,
+            false => &[(0.0, y), (1.0, y)],
+        };
+        ribbon_pixels(p, line, dpi)
+    };
+    c.top.points = points(&t.lines.top, 0.0);
+    c.bottom.points = points(&t.lines.bottom, 1.0);
+}
+
 /// The placement of four corners (top-left first, clockwise); any other count
 /// gives the unrotated bounds.
 fn corners_placement(points: &[Point], dpi: f64) -> Placement {
@@ -902,6 +946,12 @@ impl Saver<'_> {
                 && let ObjectBody::RibbonText(r) = &mut object.body
             {
                 r.curve.points = ribbon_pixels(&item.placement, &now.curve, self.dpi);
+            }
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
+                && (was.bendable, &was.lines) != (now.bendable, &now.lines)
+                && let ObjectBody::Caption(c) = &mut object.body
+            {
+                write_caption_lines(c, now, &item.placement, self.dpi);
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
                 write_text_style(&mut object, &was.style, &now.style, self.dpi);
@@ -1400,7 +1450,8 @@ fn new_line(points: Vec<Point>) -> SmoothedLine {
 }
 
 /// A new caption: its box's top and bottom edges are the two lines the text is
-/// stretched between, as the original makes one (Caption, then OK).
+/// stretched between, as the original makes one (Caption, then OK), or its own two lines when it is
+/// bendable.
 ///
 /// `TextWidth` is the box's width in whole pixels (the original's own new caption
 /// has its box from its words measured in the default font, and keeps it when its
@@ -1417,7 +1468,7 @@ fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64
         [a, b, c, d] => (vec![*a, *b], vec![*d, *c]),
         _ => (Vec::new(), Vec::new()),
     };
-    ObjectBody::Caption(Caption {
+    let mut caption = Caption {
         shadow: Shadow::default_with(false),
         fill: new_text_fill(t),
         outline: new_text_outline(),
@@ -1436,7 +1487,11 @@ fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64
         handles: Vec::new(),
         segments: Segments { closed: Some(true), children: Vec::new() },
         settings,
-    })
+    };
+    if t.bendable {
+        write_caption_lines(&mut caption, t, &placement, dpi);
+    }
+    ObjectBody::Caption(caption)
 }
 
 /// New ribbon text: an arch across the item's box, from its bottom-left corner

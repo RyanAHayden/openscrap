@@ -471,26 +471,25 @@ fn a_captions_outline_keeps_its_thickness_when_its_font_size_changes() {
 fn pages_match_the_originals_own_export() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("context");
     let install = root.join("wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
-    // The project, its page, the share of pixels that may differ by more than 16 of 255, and rows
-    // left out: two captions with bent lines, which the page model does not keep.
+    // The project, its page, the share of pixels that may differ by more than 16 of 255.
     let cases = [
-        ("t1", 0, 0.010, 0..0),
-        ("t1", 1, 0.011, 0..0),
-        ("t1", 2, 0.012, 0..0),
-        ("t2", 0, 0.013, 0..0),
-        ("t2", 1, 0.010, 1130..1450),
-        ("t2", 2, 0.008, 0..0),
-        ("t3", 0, 0.021, 0..0),
-        ("t3", 1, 0.013, 0..0),
+        ("t1", 0, 0.010),
+        ("t1", 1, 0.011),
+        ("t1", 2, 0.012),
+        ("t2", 0, 0.013),
+        ("t2", 1, 0.010),
+        ("t2", 2, 0.008),
+        ("t3", 0, 0.021),
+        ("t3", 1, 0.013),
         // Written by openscrap, then opened by the original. It has "gypsy" in every text, whose p
         // and s the original sets closer (`research/text-look.md`), and a caption is stretched.
-        ("t4", 0, 0.025, 0..0),
+        ("t4", 0, 0.025),
     ];
     if !root.join("dumps/f46/t1/out").is_dir() {
         return eprintln!("skipped: no exports of the original here");
     }
     let Some(mut gpu) = gpu() else { return };
-    for (name, index, allowed, left_out) in cases {
+    for (name, index, allowed) in cases {
         let folder = root.join("dumps/f46").join(name);
         let doc = Document::read(&folder.join(format!("{name}.sbm"))).unwrap();
         let pages = ProjectPages::load(&doc);
@@ -507,9 +506,7 @@ fn pages_match_the_originals_own_export() {
         let differ = ours
             .enumerate_pixels()
             .zip(theirs.pixels())
-            .filter(|((_, y, a), b)| {
-                !left_out.contains(y) && (0..3).any(|i| a.0[i].abs_diff(b.0[i]) > 16)
-            })
+            .filter(|((_, _, a), b)| (0..3).any(|i| a.0[i].abs_diff(b.0[i]) > 16))
             .count();
         let share = differ as f64 / f64::from(ours.width() * ours.height());
         println!("{name} page {}: {:.2}% of pixels differ", index + 1, share * 100.0);

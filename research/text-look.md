@@ -49,7 +49,20 @@ Caption, Journal text, Ribbon text, Bendable caption, Overlap mode, Picture look
   - Measured on t5: Thickness 0.1 at heights 50, 100 and 200 gave outlines of 5, 10 and 20 px.
 - `<OutlinePipeline ContourWidth>` does not change a caption's drawing.
 - Journal text and ribbon text use `ContourWidth` in px. It is 5 when absent.
-- A bendable caption with bent lines is drawn straight. See "Known differences".
+
+## Bendable caption (F68)
+
+- The letters are stretched between the top and the bottom line (`Poly1` and `Poly2`). Each line is the smooth curve through its
+  points, as ribbon text's is, with its own `Smoothness`.
+  - Across: a point keeps its share of the length of both lines. Down: its share of the way from the top line to the bottom one.
+  - A letter's straight edges stay straight. The underline and the strikethrough bend with the lines.
+- The outline has the same width everywhere: it is drawn round the bent letters, not bent itself.
+- Blend: the second colour's part is a² / (a² + b²). a is the distance to the top line, b to the bottom one.
+  - The distances go to a very rough copy of each line: per piece of the curve its two ends and one point between them. A piece
+    that is more than 50 px from straight is halved first. This part was read in the original's code and fits the export within
+    2 of 255 (measured on one caption with three points a line).
+  - It holds for every bendable caption, bent or not. A caption that is not bendable blends evenly.
+- Image: starts at the top line's first point, turned as the line from its first to its last point. It is not bent.
 
 ## Outline
 
@@ -99,7 +112,7 @@ Share of pixels more than 16 of 255 off, per page. Lower is closer.
 | t1 page 2 | 0.97% |
 | t1 page 3 | 1.11% |
 | t2 page 1 | 1.15% |
-| t2 page 2 | 0.60% (rows 1130 to 1450 left out: the two bent captions) |
+| t2 page 2 | 0.86% (the area of the bent captions alone: 1.13% with a blend, 1.50% with a picture) |
 | t2 page 3 | 0.64% |
 | t3 page 1 | 1.95% |
 | t3 page 2 | 1.11% |
@@ -111,9 +124,12 @@ Share of pixels more than 16 of 255 off, per page. Lower is closer.
   pi and sigma then turn into "ps" and shift letters by 1 px of 100. That depends on the font and the code page. Not copied.
 - Shadows of very wide outlines are cut off at the edges in the original. Ours are whole.
 - A letter at a sharp corner of the curve can land on the other side.
-- Captions with bent lines are drawn straight. Planned as F68.
+- `StretchTextToFit="0"` and `PreserveXScale="0"` on a caption are kept but not drawn. The original writes 1 for both.
+- A bendable caption's two lines share one smoothness in openscrap, the top line's, as the dialog has one box for it.
 
 ## Not verified
 
 - Real Windows. All runs were under Wine 11.
+- Bendable captions with four or more points a line, a smoothness other than 1, or lines more than 50 px from straight:
+  the rules come from the code, no export was compared.
 - Which kerning other fonts get through the ANSI call.

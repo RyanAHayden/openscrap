@@ -17,7 +17,8 @@
 //! Text items are drawn here too, in their layer order among the pictures. Their letters are the
 //! fonts' outlines, set one by one as the original sets them and painted with the text's fill,
 //! outline and shadow ([`crate::model::TextStyle`], `research/text-look.md`). Journal text wraps
-//! inside its box; a caption is one line stretched to fill its box; ribbon text stands
+//! inside its box; a caption is one line stretched to fill its box, or
+//! between its two bent lines ([`bend`]); ribbon text stands
 //! along its curve ([`smooth_ribbon_path`]) from its start. An empty photo frame shows the
 //! original's prompt, laid out with parley ([`TextLayouts`]).
 //! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
@@ -39,6 +40,7 @@ use vello::peniko::{Color, Fill};
 
 use crate::model::{ItemKind, Page, Paper, Placement, Rgba};
 
+mod bend;
 mod fonts;
 mod frames;
 mod glyphs;

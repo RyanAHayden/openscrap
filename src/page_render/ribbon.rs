@@ -52,7 +52,7 @@ pub fn smooth_ribbon_path(
 /// The curve through these points the original draws: each piece leaves and enters its points
 /// along the line between the middles of the pieces around them, by `k` times that line's part on
 /// its side. The first and last pieces of an open curve bend at one end only.
-fn smooth_through(p: &[Point], k: f64, closed: bool) -> BezPath {
+pub(super) fn smooth_through(p: &[Point], k: f64, closed: bool) -> BezPath {
     let mut path = BezPath::new();
     let n = p.len();
     let Some(first) = p.first() else { return path };
@@ -84,13 +84,13 @@ fn smooth_through(p: &[Point], k: f64, closed: bool) -> BezPath {
 }
 
 /// A line of straight pieces, and how far along it each of its points is.
-struct Track {
+pub(super) struct Track {
     points: Vec<Point>,
     along: Vec<f64>,
 }
 
 impl Track {
-    fn new(points: &[(f64, f64)]) -> Track {
+    pub(super) fn new(points: &[(f64, f64)]) -> Track {
         let points: Vec<Point> = points.iter().map(|&p| p.into()).collect();
         let mut length = 0.0;
         let along = std::iter::once(0.0)
@@ -102,13 +102,13 @@ impl Track {
         Track { points, along }
     }
 
-    fn length(&self) -> f64 {
+    pub(super) fn length(&self) -> f64 {
         self.along.last().copied().unwrap_or(0.0)
     }
 
     /// The point `d` along the line and `below` to its right hand, and the way the line runs there.
     /// Before its start and past its end the line goes on straight.
-    fn at(&self, d: f64, below: f64) -> (Point, Vec2) {
+    pub(super) fn at(&self, d: f64, below: f64) -> (Point, Vec2) {
         let last = self.points.len().saturating_sub(2);
         let i = self.along.partition_point(|a| *a <= d).saturating_sub(1).min(last);
         let (Some(a), Some(b)) = (self.points.get(i), self.points.get(i + 1)) else {
