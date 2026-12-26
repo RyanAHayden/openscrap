@@ -67,8 +67,8 @@ fn keeping_the_aspect_scales_both_sides() {
     assert!(near(p.size.width, 8.0) && near(p.size.height, 4.0), "{p:?}");
     let p = resized(&start, Handle::Side(1), (6.0, 1.0), true);
     assert!(near(p.size.width, 6.0) && near(p.size.height, 3.0), "{p:?}");
-    // The side's centre line stays.
-    assert!(near(p.y + p.size.height / 2.0, 1.0), "{p:?}");
+    // It grows down from its top side, as in the original (research/snapping.md).
+    assert!(near(p.y, 0.0), "{p:?}");
 }
 
 #[test]

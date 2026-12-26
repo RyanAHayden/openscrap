@@ -639,7 +639,10 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&p.rectangle.points, dpi)))
         }
         ObjectBody::Caption(c) => {
-            let kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, dpi);
+            let mut kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, dpi);
+            if let ItemKind::Text(t) = &mut kind {
+                t.bendable = c.rectangle_mode == 0;
+            }
             Some((kind, corners_placement(&caption_corners(c), dpi)))
         }
         ObjectBody::JournalText(j) => {
@@ -666,6 +669,7 @@ fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> 
         colour: fill.color_one.rgba().unwrap_or(Rgba::BLACK),
         kind,
         curve: Vec::new(),
+        bendable: false,
     })
 }
 

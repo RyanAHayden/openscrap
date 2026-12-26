@@ -4,7 +4,7 @@
 use egui::{Pos2, Rect, Vec2, vec2};
 
 use super::scroll::BAR;
-use crate::model::{ItemKind, Placement, Size};
+use crate::model::{ItemKind, Placement, Size, TextKind};
 
 /// The least stage left free on each side of the page, in screen points, as in the original.
 pub const STAGE_MARGIN: f32 = 6.0;
@@ -250,16 +250,27 @@ pub fn resize_cursor(handle: Handle, rotation: f64) -> Option<egui::CursorIcon> 
     })
 }
 
+/// Whether an item resizes only while Shift is held: ribbon text and bendable captions, whose
+/// handles are for bending them, as in the original.
+pub fn resizes_with_shift_only(kind: &ItemKind) -> bool {
+    matches!(kind, ItemKind::Text(text) if text.kind == TextKind::Ribbon || text.bendable)
+}
+
 /// Whether a resize by this handle keeps the item's aspect: corner handles keep it for pictures
-/// and papers, side handles do not; text keeps it on neither. Shift flips the rule, as in the
-/// original (`research/ui-inventory.md`, section 6).
+/// and papers, side handles do not; captions and journal text keep it on neither. Shift flips the
+/// rule. What resizes only with Shift always keeps it, also once Shift is let go. All as in the
+/// original (`research/snapping.md`, "Resize rules").
 pub fn keeps_aspect(kind: &ItemKind, handle: Handle, shift: bool) -> bool {
+    if resizes_with_shift_only(kind) {
+        return true;
+    }
     let by_default = matches!(handle, Handle::Corner(_)) && !matches!(kind, ItemKind::Text(_));
     by_default != shift
 }
 
 /// The placement after dragging `handle` of an item placed at `start` to the page point `to`
-/// (inches). The opposite corner or side stays where it was; the turn is kept.
+/// (inches). The opposite corner or side stays where it was; the turn is kept. A side that keeps
+/// the aspect grows the other way from the item's top or left side, as in the original.
 pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: bool) -> Placement {
     let (w, h) = (start.size.width, start.size.height);
     let (cx, cy) = (start.x + w / 2.0, start.y + h / 2.0);
@@ -284,9 +295,9 @@ pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: b
         nh = h * scale;
     }
     // The new centre in the item's frame: the fixed point plus half the new size towards the
-    // handle (a side handle keeps the centre line).
-    let (ncx, ncy) = (ax + sx * nw / 2.0, ay + sy * nh / 2.0);
-    let (ncx, ncy) = (if sx == 0.0 { 0.0 } else { ncx }, if sy == 0.0 { 0.0 } else { ncy });
+    // handle, and for a side handle the top or left side plus half the new size.
+    let ncx = if sx == 0.0 { (nw - w) / 2.0 } else { ax + sx * nw / 2.0 };
+    let ncy = if sy == 0.0 { (nh - h) / 2.0 } else { ay + sy * nh / 2.0 };
     let (gx, gy) = (cx + ncx * cos - ncy * sin, cy + ncx * sin + ncy * cos);
     Placement::new(gx - nw / 2.0, gy - nh / 2.0, nw, nh).rotated(start.rotation)
 }
