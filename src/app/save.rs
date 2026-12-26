@@ -9,15 +9,17 @@ use egui::{
     Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
+use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
-use super::{App, thumbnails};
+use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
-pub(super) use files::replace_file;
+pub(super) use files::create;
+pub(crate) use files::replace_file;
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
-const FIRST_NAME: &str = "My Scrapbook";
+pub(super) const FIRST_NAME: &str = "My Scrapbook";
 
 /// What a scrapbook's name cannot hold: it names a folder and a file, on Windows too.
 const NOT_IN_NAMES: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -25,7 +27,7 @@ const NOT_IN_NAMES: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 /// What goes on once the scrapbook is saved, or need not be.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Next {
-    /// Start a new scrapbook.
+    /// Show the themes, to start a new scrapbook.
     New,
     /// Open this project file.
     Open(PathBuf),
@@ -46,6 +48,14 @@ pub(super) enum Dialog {
     Open(Chooser),
     /// Whether to delete the scrapbook picked there.
     Delete(Chooser),
+    /// What to do first, when the app starts.
+    Welcome,
+    /// Whether to close the app, asked when the welcome screen is closed.
+    Quit,
+    /// The themes, to make a new scrapbook from one.
+    New(Themes),
+    /// Whether that new scrapbook may replace the one that has its name.
+    Replace(Themes),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -64,6 +74,8 @@ pub struct Save {
     closing: bool,
     /// The window is not told yet.
     tell_window: bool,
+    /// The welcome screen comes back when the window opened from it is cancelled.
+    pub(super) welcomed: bool,
 }
 
 impl Default for Save {
@@ -75,6 +87,7 @@ impl Default for Save {
             next: None,
             closing: false,
             tell_window: false,
+            welcomed: false,
         }
     }
 }
@@ -99,6 +112,20 @@ impl Save {
 
     pub(super) fn close(&mut self) {
         self.dialog = None;
+    }
+
+    /// Close the window that is open with nothing done: the welcome screen is back if it came
+    /// from there.
+    pub(super) fn leave(&mut self) {
+        self.close();
+        if self.welcomed {
+            self.show(Dialog::Welcome);
+        }
+    }
+
+    /// Say this, then show `back` again.
+    pub(super) fn notice(&mut self, text: &str, back: Option<Dialog>) {
+        self.show(Dialog::Notice(text.to_string(), back.map(Box::new)));
     }
 }
 
@@ -165,21 +192,20 @@ pub fn ask(app: &mut App, next: Next) {
 
 fn go(app: &mut App, next: Next) {
     match next {
-        Next::New => {
-            let blank = App::blank(app.editor.extras.clone()).editor;
-            app.editor.show_instead(blank);
-        }
+        Next::New => new_scrapbook::show_themes(app),
         Next::Open(file) => match Editor::open(&file, app.editor.extras.clone()) {
             Ok(editor) => {
                 app.editor.show_instead(editor);
                 app.recent.add(&file);
+                app.save.welcomed = false;
             }
             Err(why) => {
                 if !file.exists() {
                     app.recent.remove(&file);
                 }
                 let text = format!("The scrapbook could not be opened.\n{why}");
-                app.save.show(Dialog::Notice(text, None));
+                let back = app.save.welcomed.then_some(Dialog::Welcome);
+                app.save.notice(&text, back);
             }
         },
         Next::Exit => {
@@ -211,18 +237,22 @@ fn failed(app: &mut App, why: &str, back: Option<Dialog>) {
     app.save.show(Dialog::Notice(text, back.map(Box::new)));
 }
 
-/// Save As was given this name. `overwrite`: a scrapbook that has it may be replaced.
-fn save_named(app: &mut App, text: String, overwrite: bool) {
-    let name = text.trim();
-    let wrong = if name.trim_matches('.').is_empty() {
+/// What is wrong with this as a scrapbook's name, if anything.
+pub(super) fn wrong_name(name: &str) -> Option<&'static str> {
+    if name.trim_matches('.').is_empty() {
         Some("You must enter a scrapbook name.")
     } else if name.contains(NOT_IN_NAMES) || name.contains(char::is_control) {
         Some("Scrapbook names cannot contain the following characters: \\ / : * ? \" < > |")
     } else {
         None
-    };
+    }
+}
+
+/// Save As was given this name. `overwrite`: a scrapbook that has it may be replaced.
+fn save_named(app: &mut App, text: String, overwrite: bool) {
+    let name = text.trim();
     let back = Dialog::Name(text.clone());
-    if let Some(wrong) = wrong {
+    if let Some(wrong) = wrong_name(name) {
         return app.save.show(Dialog::Notice(wrong.to_string(), Some(Box::new(back))));
     }
     let Some(folder) = app.save.folder.as_ref().map(|folder| folder.join(name)) else {
@@ -324,9 +354,37 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::Welcome => {
+                welcome::show(app, ctx, fresh);
+                None
+            }
+            Dialog::Quit => {
+                welcome::behind(app, ctx);
+                let text = "Do you really want to close this program?";
+                message(ctx, crate::NAME, Sign::Question, text, &["Yes", "No"], fresh)
+                    .map(|picked| (dialog, picked))
+            }
+            Dialog::New(themes) => {
+                new_scrapbook::show(app, ctx, themes, fresh);
+                None
+            }
+            Dialog::Replace(ref themes) => {
+                new_scrapbook::behind(app, ctx, themes);
+                let text = format!(
+                    "A scrapbook called \"{}\" already exists. Creating a new scrapbook with the \
+                     same name will delete the existing project.\n\nDo you want to overwrite the \
+                     existing scrapbook?",
+                    themes.name.trim()
+                );
+                message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
+                    .map(|picked| (dialog, picked))
+            }
             Dialog::Notice(ref text, ref back) => {
-                if let Some(Dialog::Open(chooser)) = back.as_deref() {
-                    open::behind(ctx, chooser);
+                match back.as_deref() {
+                    Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
+                    Some(Dialog::New(themes)) => new_scrapbook::behind(app, ctx, themes),
+                    Some(Dialog::Welcome) => welcome::behind(app, ctx),
+                    _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
                     .map(|picked| (dialog, picked))
@@ -364,7 +422,11 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Overwrite(text), _) => app.save.show(Dialog::Name(text)),
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
-        (Dialog::Open(_), _) => {}
+        (Dialog::Open(_) | Dialog::New(_) | Dialog::Welcome, _) => {}
+        (Dialog::Quit, 0) => go(app, Next::Exit),
+        (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
+        (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),
+        (Dialog::Replace(themes), _) => app.save.show(Dialog::New(themes)),
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);

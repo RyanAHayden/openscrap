@@ -64,13 +64,26 @@ impl Default for Open {
 pub struct Browsing(Arc<Mutex<Receiver<Option<PathBuf>>>>);
 
 impl Browsing {
+    /// Wait for this picker elsewhere, so that the app stays alive.
+    pub(super) fn wait_for(
+        picked: impl Future<Output = Option<rfd::FileHandle>> + Send + 'static,
+    ) -> Browsing {
+        let (tell, answer) = channel();
+        std::thread::spawn(move || {
+            let file = pollster::block_on(picked).map(|file| file.path().to_path_buf());
+            // The person may have closed the window meanwhile.
+            let _ = tell.send(file);
+        });
+        Browsing::new(answer)
+    }
+
     /// An answer that comes from this channel. A sender that is gone is a Cancel.
     pub fn new(answer: Receiver<Option<PathBuf>>) -> Browsing {
         Browsing(Arc::new(Mutex::new(answer)))
     }
 
     /// The answer, once it is there.
-    fn answer(&self) -> Option<Option<PathBuf>> {
+    pub(super) fn answer(&self) -> Option<Option<PathBuf>> {
         let Ok(answer) = self.0.lock() else { return Some(None) };
         match answer.try_recv() {
             Ok(file) => Some(file),
@@ -81,7 +94,6 @@ impl Browsing {
 }
 
 fn ask_system(folder: Option<&Path>) -> Browsing {
-    let (tell, answer) = channel();
     let mut dialog = rfd::AsyncFileDialog::new()
         .set_title("Open Scrapbook")
         .add_filter("Scrapbooks (*.sbm)", &["sbm", "SBM"])
@@ -89,14 +101,8 @@ fn ask_system(folder: Option<&Path>) -> Browsing {
     if let Some(folder) = folder.filter(|folder| folder.is_dir()) {
         dialog = dialog.set_directory(folder);
     }
-    // Made here, as macOS wants it, and waited for elsewhere, so that the app stays alive.
-    let picked = dialog.pick_file();
-    std::thread::spawn(move || {
-        let file = pollster::block_on(picked).map(|file| file.path().to_path_buf());
-        // The person may have closed the Open window meanwhile.
-        let _ = tell.send(file);
-    });
-    Browsing::new(answer)
+    // Made here, as macOS wants it.
+    Browsing::wait_for(dialog.pick_file())
 }
 
 fn to_trash(path: &Path) -> Result<(), String> {
@@ -210,10 +216,20 @@ fn what_goes(file: &Path, folders: &[PathBuf]) -> Vec<PathBuf> {
 
 /// A scrapbook's thumbnail, read when it first comes into view.
 #[derive(Clone, PartialEq)]
-enum Picture {
+pub(super) enum Picture {
     NotRead,
     Missing,
     Shown(TextureHandle),
+}
+
+impl Picture {
+    /// This thumbnail, if there is one, ready to draw. `name` tells it from the others.
+    pub(super) fn load(ctx: &egui::Context, name: &str, read: Option<image::RgbaImage>) -> Picture {
+        let Some(read) = read else { return Picture::Missing };
+        let size = [read.width() as usize, read.height() as usize];
+        let read = ColorImage::from_rgba_unmultiplied(size, read.as_raw());
+        Picture::Shown(ctx.load_texture(name, read, TextureOptions::LINEAR))
+    }
 }
 
 /// The window's list, and what is picked in it.
@@ -303,7 +319,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut chooser: Chooser, fre
         None => app.save.keep(Dialog::Open(chooser)),
         Some(Answer::Cancel) => {
             app.open.browsing = None;
-            app.save.close();
+            app.save.leave();
         }
         Some(Answer::Ok) => match chooser.picked() {
             Some(one) => {
@@ -376,7 +392,7 @@ fn window(
             if browsing {
                 ui.disable();
             }
-            columns = ((ui.available_width() - 8.0) / ACROSS).floor().max(1.0) as usize;
+            columns = columns_in(ui);
             let across = columns as isize;
             for (stepped, by) in steps.into_iter().zip([-1, 1, -across, across]) {
                 if stepped && !browsing {
@@ -423,8 +439,29 @@ fn list(ui: &mut Ui, chooser: &mut Chooser, columns: usize) -> Option<Answer> {
         return None;
     }
     let mut answer = None;
+    let follow = chooser.picked.filter(|_| std::mem::take(&mut chooser.follow));
+    grid(ui, chooser.scrapbooks.len(), columns, follow, |ui, at, place| {
+        answer = scrapbook(ui, chooser, at, place).or(answer.take());
+    });
+    answer
+}
+
+/// How many thumbnails fit in a row here.
+pub(super) fn columns_in(ui: &Ui) -> usize {
+    ((ui.available_width() - 8.0) / ACROSS).floor().max(1.0) as usize
+}
+
+/// Rows of thumbnails that scroll: `each` draws the one at this place in the list, here. `follow`
+/// is scrolled to.
+pub(super) fn grid(
+    ui: &mut Ui,
+    count: usize,
+    columns: usize,
+    follow: Option<usize>,
+    mut each: impl FnMut(&mut Ui, usize, Rect),
+) {
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    let rows = chooser.scrapbooks.len().div_ceil(columns);
+    let rows = count.div_ceil(columns);
     let area = ScrollArea::vertical().auto_shrink(false);
     area.show_rows(ui, DOWN, rows, |ui, shown| {
         let width = ui.available_width();
@@ -435,47 +472,60 @@ fn list(ui: &mut Ui, chooser: &mut Chooser, columns: usize) -> Option<Answer> {
             let corner = all.min + vec2((at % columns) as f32 * ACROSS, row * DOWN);
             Rect::from_min_size(corner, vec2(ACROSS, DOWN))
         };
-        if std::mem::take(&mut chooser.follow)
-            && let Some(at) = chooser.picked
-        {
+        if let Some(at) = follow {
             ui.scroll_to_rect(place(at), None);
         }
-        let last = (shown.end * columns).min(chooser.scrapbooks.len());
-        for at in shown.start * columns..last {
-            answer = scrapbook(ui, chooser, at, place(at)).or(answer.take());
+        for at in shown.start * columns..(shown.end * columns).min(count) {
+            each(ui, at, place(at));
         }
     });
-    answer
 }
 
 /// One scrapbook of the list, here.
 fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Option<Answer> {
+    let (one, picture) = &mut chooser.scrapbooks[at];
+    if *picture == Picture::NotRead {
+        let name = one.file.to_string_lossy();
+        *picture = Picture::load(ui.ctx(), &name, thumbnails::read(&one.file));
+    }
+    let picked = chooser.picked == Some(at);
+    let response = thumbnail(ui, place, &one.file, &one.name, picture, picked);
+    if response.clicked() || response.secondary_clicked() {
+        chooser.picked = Some(at);
+    }
+    let mut answer = response.double_clicked().then_some(Answer::Ok);
+    Popup::context_menu(&response).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
+        ui.set_width(84.0);
+        if menus::plain_row(ui, "Delete").clicked() {
+            answer = Some(Answer::Delete);
+            ui.close();
+        }
+    });
+    // Two scrapbooks can have the same name.
+    response.on_hover_text(one.file.display().to_string());
+    answer
+}
+
+/// Draw a thumbnail with its name under it, here. A click on it shows as picked at once.
+pub(super) fn thumbnail(
+    ui: &mut Ui,
+    place: Rect,
+    id: impl egui::AsIdSalt,
+    name: &str,
+    picture: &Picture,
+    picked: bool,
+) -> egui::Response {
     let frame = Rect::from_min_size(
         place.min + vec2(((ACROSS - PICTURE) / 2.0).floor(), 5.0),
         vec2(PICTURE, PICTURE),
     );
     let name_at = pos2(place.center().x, frame.bottom() + 10.0);
     let hot = Rect::from_min_max(frame.min, pos2(frame.right(), name_at.y + 8.0));
-    let (one, picture) = &mut chooser.scrapbooks[at];
-    let response = ui.interact(hot, ui.scope_id().with(&one.file), Sense::click());
-    if response.clicked() || response.secondary_clicked() {
-        chooser.picked = Some(at);
-    }
-    let picked = chooser.picked == Some(at);
+    let response = ui.interact(hot, ui.scope_id().with(id), Sense::click());
+    let picked = picked || response.clicked() || response.secondary_clicked();
     let enabled = ui.is_enabled();
-    response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, enabled, picked, &one.name));
+    response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, enabled, picked, name));
 
-    if *picture == Picture::NotRead {
-        *picture = match thumbnails::read(&one.file) {
-            Some(read) => {
-                let size = [read.width() as usize, read.height() as usize];
-                let read = ColorImage::from_rgba_unmultiplied(size, read.as_raw());
-                let name = one.file.to_string_lossy();
-                Picture::Shown(ui.ctx().load_texture(name, read, TextureOptions::LINEAR))
-            }
-            None => Picture::Missing,
-        };
-    }
     let painter = ui.painter();
     match picture {
         Picture::Shown(texture) => {
@@ -493,7 +543,7 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
     }
 
     let ink = if picked { Color32::WHITE } else { Color32::BLACK };
-    let mut words = LayoutJob::simple_singleline(one.name.clone(), FontId::proportional(12.0), ink);
+    let mut words = LayoutJob::simple_singleline(name.to_string(), FontId::proportional(12.0), ink);
     words.wrap = TextWrapping::truncate_at_width(ACROSS - 14.0);
     let words = painter.layout_job(words);
     let name = Align2::CENTER_CENTER.anchor_size(name_at, words.size());
@@ -506,18 +556,7 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
         painter.rect_stroke(hot.expand(3.0), CornerRadius::ZERO, edge, StrokeKind::Outside);
     }
     painter.galley(name.min, words, ink);
-
-    let mut answer = response.double_clicked().then_some(Answer::Ok);
-    Popup::context_menu(&response).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
-        ui.set_width(84.0);
-        if menus::plain_row(ui, "Delete").clicked() {
-            answer = Some(Answer::Delete);
-            ui.close();
-        }
-    });
-    // Two scrapbooks can have the same name.
-    response.on_hover_text(one.file.display().to_string());
-    answer
+    response
 }
 
 /// What stands for a scrapbook with no thumbnail: a sheet with a folded corner.

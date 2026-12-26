@@ -16,6 +16,7 @@ pub mod file;
 pub mod help;
 pub mod icons;
 mod menus;
+pub mod new_scrapbook;
 pub mod object;
 pub mod open;
 pub mod page;
@@ -26,6 +27,7 @@ pub mod status_bar;
 pub mod thumbnails;
 pub mod toolbars;
 pub mod view;
+pub mod welcome;
 
 /// The app's state: what its window shows.
 #[derive(Debug, Clone)]
@@ -48,6 +50,8 @@ pub struct App {
     pub recent: recent::Recent,
     /// Whether the page renderer could not start, so pictures are drawn as plain stand-ins.
     pub no_pictures: bool,
+    /// Where a new scrapbook's themes come from.
+    pub new: new_scrapbook::New,
 }
 
 impl App {
@@ -63,12 +67,23 @@ impl App {
             open: open::Open::default(),
             recent: recent::Recent::default(),
             no_pictures: false,
+            new: new_scrapbook::New::default(),
         }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
     pub fn blank(extras: Extras) -> App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
+    }
+
+    /// Take the original's content from this install: papers, embellishments, fonts, themes, its
+    /// guide and the scrapbooks made with it.
+    pub fn use_install(&mut self, install: &crate::install::Install) {
+        let documents = save::user_documents();
+        self.open.originals = open::original_folders(Some(&install.root), documents.as_deref());
+        self.help.find_users_guide(&install.root);
+        self.editor.images.add_root(install.root.clone());
+        self.new.use_install(install);
     }
 
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
@@ -132,14 +147,10 @@ pub fn run(mut app: App) -> Result<(), String> {
     if let Some(file) = app.editor.file() {
         app.recent.add(file);
     }
-    let install = crate::install::find_user_install(None).ok();
-    let documents = save::user_documents();
-    let root = install.as_ref().map(|install| install.root.as_path());
-    app.open.originals = open::original_folders(root, documents.as_deref());
-    // Papers and embellishments named from the user's install are found there.
-    if let Some(install) = install {
-        app.help.find_users_guide(&install.root);
-        app.editor.images.add_root(install.root);
+    app.new.settings = crate::features::settings_path();
+    app.open.originals = open::original_folders(None, save::user_documents().as_deref());
+    if let Ok(install) = crate::install::find_user_install(None) {
+        app.use_install(&install);
     }
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {

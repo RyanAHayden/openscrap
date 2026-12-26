@@ -3,8 +3,8 @@
 
 use egui::epaint::{Mesh, PathShape};
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Frame, Id, Modal, Rect, Role, Sense, Stroke, StrokeKind,
-    Ui, WidgetInfo, pos2, vec2,
+    Align2, Color32, CornerRadius, FontId, Frame, Id, Label, Modal, Rect, RichText, Role, Sense,
+    Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
 
 /// The lilac at the top and bottom, and in the middle.
@@ -39,6 +39,7 @@ pub(super) fn window<P, B>(
     panel: impl FnOnce(&mut Ui) -> P,
     buttons: impl FnOnce(&mut Ui) -> B,
 ) -> (P, B) {
+    keep_centred(ctx);
     let size = SIZE.min(ctx.content_rect().size() - vec2(16.0, 16.0)).max(vec2(320.0, 300.0));
     let shown = Modal::new(Id::unique(title)).frame(Frame::NONE).show(ctx, |ui| {
         let (all, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -83,8 +84,36 @@ pub(super) fn window<P, B>(
     shown.inner
 }
 
+/// The app's window has another size than in the last frame: a window over it is in the middle again
+/// only in the next one, so ask for that.
+pub(super) fn keep_centred(ctx: &egui::Context) {
+    let (id, size) = (Id::unique("size under a window"), ctx.content_rect().size());
+    if ctx.data(|data| data.get_temp(id)) != Some(size) {
+        ctx.data_mut(|data| data.insert_temp(id, size));
+        ctx.request_repaint();
+    }
+}
+
+/// A white tab that hangs under the panel at the left of the buttons, this wide, with a caption.
+/// Returns the place for the field in it, and the caption's id. Call it from [`window`]'s `buttons`.
+pub(super) fn name_tab(ui: &mut Ui, width: f32, caption: &str) -> (Rect, Id) {
+    let strip = ui.max_rect();
+    let (left, right) = (strip.left() + 0.75, strip.left() + width);
+    // The panel's lower edge is 9 above the strip.
+    let (top, foot) = (strip.top() - 10.5, strip.top() + 51.0);
+    let line = Stroke::new(1.5, Color32::BLACK);
+    let tab = vec![pos2(left, top), pos2(right, top), pos2(right - 16.0, foot), pos2(left, foot)];
+    ui.painter().add(PathShape::convex_polygon(tab, Color32::WHITE, line));
+    let words = Rect::from_min_max(pos2(left + 10.0, top + 5.0), pos2(right - 20.0, top + 27.0));
+    let label = ui.scope_builder(egui::UiBuilder::new().max_rect(words), |ui| {
+        ui.add(Label::new(RichText::new(caption).size(15.0).color(WORDS)).truncate()).id
+    });
+    let field = pos2(left + 9.0, strip.top() + 18.0);
+    (Rect::from_min_max(field, pos2(right - 24.0, foot - 6.0)), label.inner)
+}
+
 /// Lilac, darkest in the middle.
-fn shade(ui: &Ui, rect: Rect) {
+pub(super) fn shade(ui: &Ui, rect: Rect) {
     let mut mesh = Mesh::default();
     for (row, (y, colour)) in [(rect.top(), LIGHT), (rect.center().y, DARK), (rect.bottom(), LIGHT)]
         .into_iter()

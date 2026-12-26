@@ -84,7 +84,7 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
   - The original loses them on Save As.
 - A page never saved is called "My Scrapbook", the original's New default. Save asks for its name.
 - Save As is refused when the target folder holds the open project.
-- New starts a blank 8 x 8 inch scrapbook. The theme screen is F39.
+- New opens the theme screen, Create New Scrapbook (F39). OK makes the scrapbook from the theme picked, or a blank one, under the name typed on that screen. See `research/new-scrapbook.md`.
 - Open shows the Select A Scrapbook window now (F38). The typed-path box is gone. See `research/opening.md`.
 - The window's own close button asks, as Exit does.
 

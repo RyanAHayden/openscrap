@@ -19,9 +19,9 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 - [x] Design area: grey stage around one white page; scrollbars when the page is bigger than the view. [openscrap F30: the stage and page; scroll bars only when needed; see "Zoom, scrolling and rulers" below]
 - [x] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8] [openscrap F30: the bar and its zoom list; see below]
 - [x] Rulers (View > Ruler, off by default). [seen R8] [openscrap F30: built; see "Zoom, scrolling and rulers" below]
-- [ ] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog).
-- [ ] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help]
-- [ ] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen]
+- [x] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog). [openscrap F39: built, titled "Welcome to openscrap", with no advert line; rules in research/new-scrapbook.md]
+- [x] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help] [openscrap F39: built, without the "Get More Themes >" link (it leads to the vendor's site); right-click Delete and Rename are not built, as they would change the user's install; rules in research/new-scrapbook.md]
+- [x] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen] [openscrap F39: built; rules in research/new-scrapbook.md]
 - [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1]
 
 ## 2. Menus (all [seen] unless marked; shortcut in brackets; the dialogs behind the items are in section 5)
@@ -29,7 +29,7 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 Status-bar help texts were read from the exe's string table by F28, and openscrap's table (src/app/commands.rs and the menu files) holds them. The table has no text for Adjust Color, Reset Menu and the three Toolbars items, so those are our own words; a few others are lightly reworded (grammar).
 
 ### File
-- [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8] [openscrap F37: lit, not ticked: it asks about unsaved changes, then starts a blank 8 x 8 inch scrapbook; the theme screen is F39]
+- [x] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8] [openscrap F39: built; it asks about unsaved changes, then opens Create New Scrapbook; rules in research/new-scrapbook.md]
 - [x] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F38: built; rules in research/opening.md]
 - [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
