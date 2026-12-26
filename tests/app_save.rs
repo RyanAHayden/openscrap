@@ -272,6 +272,64 @@ fn a_picture_beside_the_project_file_is_copied_too() {
 }
 
 #[test]
+fn a_picture_only_undo_brings_back_is_copied_too() {
+    let folder = Folder::new();
+    let trip = folder.trip();
+    let first = trip.parent().unwrap();
+    fs::rename(first.join("Resources/AutoPlay"), first.join("AutoPlay")).unwrap();
+    let app = folder.app(Some(&trip));
+    let mut h = harness(&app);
+    let ids = app.borrow().editor.page.ids();
+    app.borrow_mut().editor.select(ids);
+    app.borrow_mut().editor.delete();
+    save_as(&mut h);
+    press(&mut h, "OK");
+    let copied = folder.scrapbooks().join("Copy of Trip/Resources/AutoPlay/Images/beach day.jpg");
+    assert_eq!(fs::read(copied).unwrap(), b"the photo");
+}
+
+#[test]
+fn a_scrapbook_left_aside_by_a_cut_off_save_gets_its_name_back() {
+    let folder = Folder::new();
+    let app = folder.app(None);
+    let at = |name: &str| folder.scrapbooks().join(name);
+    for (name, file) in [(".Zoo.old", "Zoo.sbm"), (".Sea.old", "Sea.sbm"), (".x.old", "note")] {
+        fs::create_dir_all(at(name)).unwrap();
+        fs::write(at(name).join(file), b"old").unwrap();
+    }
+    fs::create_dir_all(at("Sea")).unwrap();
+    app.borrow().save.restore();
+    assert_eq!(names(&folder.scrapbooks()), [".Sea.old", ".x.old", "Sea", "Zoo"]);
+    assert_eq!(fs::read(at("Zoo/Zoo.sbm")).unwrap(), b"old");
+}
+
+#[test]
+fn enter_held_down_does_not_also_answer_the_next_box() {
+    let folder = Folder::new();
+    let taken = folder.scrapbooks().join("Zoo");
+    fs::create_dir_all(&taken).unwrap();
+    fs::write(taken.join("Zoo.sbm"), b"another scrapbook").unwrap();
+    let app = folder.app(Some(&folder.trip()));
+    let mut h = harness(&app);
+    save_as(&mut h);
+    write(&mut h, "Zoo");
+    h.key_down(Key::Enter);
+    h.run();
+    for _ in 0..3 {
+        h.event(egui::Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: true,
+            modifiers: Modifiers::NONE,
+        });
+        h.run();
+    }
+    assert!(shows(&h, "already exists"));
+    assert_eq!(fs::read(taken.join("Zoo.sbm")).unwrap(), b"another scrapbook");
+}
+
+#[test]
 fn a_page_never_saved_is_asked_a_name() {
     let folder = Folder::new();
     let app = folder.app(None);
@@ -467,6 +525,15 @@ fn open_asks_once_the_file_is_picked() {
     assert_eq!(app.borrow().editor.page, open(&trip).page);
     assert_eq!(open(&folder.scrapbooks().join("My Scrapbook/My Scrapbook.sbm")).page.len(), 1);
 
+    // No drops the changes and opens.
+    edit(&app);
+    ctrl(&mut h, Key::O);
+    write(&mut h, trip.to_str().unwrap());
+    press(&mut h, "OK");
+    press(&mut h, "No");
+    assert!(!asked(&h));
+    assert_eq!(app.borrow().editor.page, open(&trip).page);
+
     // One that is no scrapbook leaves the open one open.
     ctrl(&mut h, Key::O);
     write(&mut h, "/nowhere/none.sbm");
@@ -499,6 +566,15 @@ fn exit_and_the_windows_close_button_ask_too() {
     h.run();
     assert_eq!(fs::read(&trip).unwrap(), old);
     assert!(close_window(&mut h).is_empty(), "and it is not asked again");
+
+    let app = folder.app(Some(&trip));
+    let mut h = harness(&app);
+    edit(&app);
+    ctrl(&mut h, Key::Q);
+    h.key_down(Key::Y);
+    h.step();
+    assert!(told(&h, &ViewportCommand::Close), "Yes closes the app");
+    assert_same(&open(&trip).page, &app.borrow().editor.page);
 }
 
 #[test]

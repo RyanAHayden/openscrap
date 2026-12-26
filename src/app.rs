@@ -114,6 +114,7 @@ pub fn run(mut app: App) -> Result<(), String> {
             .with_inner_size([1000.0, 720.0]),
         ..Default::default()
     };
+    app.save.restore();
     // Papers and embellishments named from the user's install are found there.
     if let Ok(install) = crate::install::find_user_install(None) {
         app.help.find_users_guide(&install.root);

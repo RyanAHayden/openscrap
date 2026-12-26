@@ -67,10 +67,11 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
   - Then it renames the file over the old one.
   - Permissions are kept. A link stays a link.
   - A read-only file is refused.
-- Save As writes a whole hidden folder beside the target, then renames it.
+- Save As writes a whole hidden folder beside the target, flushes every file in it to disk, then renames it.
   - A replaced scrapbook is moved aside.
   - It is deleted only once the new one is in place.
   - If anything fails, the old scrapbook is still there. A Notice says why.
+  - If the computer stops between the two renames, the next start gives the old scrapbook its name back.
   - New, Open and Exit then do not go on.
 - Save As goes to `<Documents>/openscrap/Projects/<name>/<name>.sbm`.
   - The documents folder comes from the desktop's user-dirs.dirs file, else `~/Documents`.
@@ -78,7 +79,7 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
 - Save As copies only Resources, Pages and `thumbnail.dat`.
   - It also copies pictures the pages name, if they are found beside the project file or in the install.
   - It does not copy other files. A project opened from Downloads would otherwise pull all of Downloads along.
-  - Unused pictures are kept. Undo goes on after Save As and can bring one back.
+  - Unused pictures are kept. Undo goes on after Save As and can bring one back. Pictures only Undo or Redo needs are copied too.
 - Undo, Redo and the selection go on after Save and after Save As.
   - The original loses them on Save As.
 - A page never saved is called "My Scrapbook", the original's New default. Save asks for its name.

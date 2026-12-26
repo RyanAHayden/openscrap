@@ -76,6 +76,13 @@ impl Default for Save {
 }
 
 impl Save {
+    /// Put right what a Save As that was cut off left in the scrapbooks folder.
+    pub fn restore(&self) {
+        if let Some(folder) = &self.folder {
+            files::restore_moved_aside(folder);
+        }
+    }
+
     fn show(&mut self, dialog: Dialog) {
         self.dialog = Some(dialog);
         self.fresh = true;
@@ -256,7 +263,12 @@ pub(super) fn hold_keys(app: &App, ctx: &egui::Context) -> Vec<Event> {
 }
 
 /// Show the box that is open, over the app, and do what is answered.
-pub(super) fn show(app: &mut App, ctx: &egui::Context, held: Vec<Event>) {
+pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
+    // A key held down answers one box, not the next one too.
+    held.retain(|event| {
+        let answers = [Key::Enter, Key::Space, Key::Escape];
+        !matches!(event, Event::Key { key, repeat: true, .. } if answers.contains(key))
+    });
     ctx.input_mut(|input| input.events.extend(held));
     if let Some(dialog) = app.save.dialog.clone() {
         let fresh = std::mem::take(&mut app.save.fresh);

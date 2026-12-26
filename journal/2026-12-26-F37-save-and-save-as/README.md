@@ -11,7 +11,7 @@ File > Save and File > Save As... now work. New, Open and Exit ask first when th
   - `src/app/file.rs`: New, Open, Save, Save As and Exit wired to the above.
   - Other code files changed for the wiring: `src/app.rs`, `src/editor.rs`, `src/editor/clipboard.rs`, `src/editor/render.rs`, `src/page_render/pictures.rs`.
 - Tests:
-  - `tests/app_save.rs` (13 tests).
+  - `tests/app_save.rs` (16 tests).
   - `tests/app_menus.rs`: New, Open..., Save, Save As... and Exit added to the lit list.
   - `tests/app_toolbars.rs`: its greyed button is now Save, as New is lit.
 - `docs/help.md`: the "Saving your scrapbook" topic, and the old line that said Save was not built.
@@ -35,13 +35,14 @@ See `research/saving.md`. The original was run under Wine, and its boxes and res
 
 ## Checked
 
-- 13 tests in `tests/app_save.rs`.
+- 16 tests in `tests/app_save.rs`.
 - A real window on a private headless sway. The question was seen on New. Save wrote the file. Closing the window by the compositor, then Yes, saved the project and closed it. The name, overwrite and notice boxes were looked at.
 - The original opened a file saved this way with no error.
 
 ## What failed
 
 - The first look showed two faults: boxes kept the height of the one before, and a text field had no edge. Both are fixed.
+- The spec review found gaps in Save As over an old scrapbook, now fixed and tested: copied pictures were not flushed, a cut-off save could leave the old one hidden, Enter held down also answered Yes, and a picture only Undo needs was not copied.
 - `cargo fmt` and `clippy` are missing from the machine's 1.99.1 toolchain. The private 1.101 toolchain in `target/rustup` was used.
 
 ## Not verified

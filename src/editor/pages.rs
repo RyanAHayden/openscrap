@@ -112,6 +112,11 @@ impl Editor {
         })
     }
 
+    /// The pages Undo and Redo can bring back.
+    pub(crate) fn pages_in_history(&self) -> impl Iterator<Item = &Page> {
+        self.undo.iter().chain(&self.redo).map(|step| &step.page)
+    }
+
     /// The pages were saved to this project file: it is the open one from now on, and its folder
     /// is where pictures are looked for. Undo, Redo and the selection go on.
     pub fn saved_to(&mut self, file: &Path) {

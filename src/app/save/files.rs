@@ -61,11 +61,13 @@ fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
     write_whole(&file, &bytes).map_err(|e| at(&file, e))
 }
 
-/// Copy the pictures the pages name that are found outside the project's `Resources`.
+/// Copy the pictures found outside the project's `Resources` that the pages name, or would after an
+/// Undo or Redo.
 fn copy_named_pictures(editor: &Editor, resources: &Path) -> Result<(), String> {
-    for page in &editor.as_project().pages {
-        let mut sources = page_render::sources(&page.page);
-        for item in page.page.items() {
+    let project = editor.as_project();
+    for page in project.pages.iter().map(|page| &page.page).chain(editor.pages_in_history()) {
+        let mut sources = page_render::sources(page);
+        for item in page.items() {
             let masks = [&item.look.shape, &item.look.eraser];
             sources.extend(masks.into_iter().flatten().map(|mask| mask.source.clone()));
         }
@@ -98,13 +100,17 @@ fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
         if let Some(folder) = to.parent() {
             fs::create_dir_all(folder)?;
         }
-        return fs::copy(from, to).map(|_| ());
+        // On the disk before the scrapbook this one replaces is deleted.
+        let mut out = fs::File::create(to)?;
+        io::copy(&mut fs::File::open(from)?, &mut out)?;
+        return out.sync_all();
     }
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         copy_all(&entry.path(), &to.join(entry.file_name()))?;
     }
+    sync_folder(to);
     Ok(())
 }
 
@@ -133,11 +139,41 @@ fn write_whole(file: &Path, bytes: &[u8]) -> io::Result<()> {
     out.sync_all()
 }
 
+/// Have the names in a folder on the disk too, where the system can.
+fn sync_folder(folder: &Path) {
+    if cfg!(unix)
+        && let Ok(folder) = fs::File::open(folder)
+    {
+        let _ = folder.sync_all();
+    }
+}
+
+/// Give scrapbooks their name back that were moved aside by a Save As cut off before the new one
+/// was in place.
+pub fn restore_moved_aside(scrapbooks: &Path) {
+    let Ok(entries) = fs::read_dir(scrapbooks) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(name) = name.strip_prefix('.').and_then(|n| n.strip_suffix(".old")) else {
+            continue;
+        };
+        let folder = scrapbooks.join(name);
+        // Only a scrapbook: other programs have hidden files too.
+        if !folder.exists() && entry.path().join(format!("{name}.sbm")).is_file() {
+            let _ = fs::rename(entry.path(), folder);
+        }
+    }
+}
+
 /// Rename the folder `new` to `folder`. One that is there already goes away only once the new one
 /// has its name.
 fn put_in_place(new: &Path, folder: &Path) -> io::Result<()> {
+    let parent = folder.parent().unwrap_or(Path::new(""));
+    sync_folder(new);
     if !folder.exists() {
-        return fs::rename(new, folder);
+        fs::rename(new, folder)?;
+        sync_folder(parent);
+        return Ok(());
     }
     let old = beside(folder, "old");
     if old.exists() {
@@ -148,6 +184,7 @@ fn put_in_place(new: &Path, folder: &Path) -> io::Result<()> {
         fs::rename(&old, folder)?;
         return Err(why);
     }
+    sync_folder(parent);
     // The save is done; an old folder that cannot be removed does not undo it.
     let _ = fs::remove_dir_all(&old);
     Ok(())
