@@ -467,6 +467,12 @@ fn new_ribbon_text_in_another_font_gets_the_box_the_original_gives_it_when_prese
         eprintln!("context/wine-full not present: skipped");
         return;
     }
+    if !openscrap::text_metrics::has_fallback_font() {
+        eprintln!(
+            "no Tahoma, DejaVu Sans or Wine on this machine (BuilderMarker has no |): skipped"
+        );
+        return;
+    }
     // The original turned its BuilderMarker ribbon text about the curve's right end, so that
     // end is where it was put, and the curve's length is the box's width.
     let doc = Document::parse(&theirs).unwrap();
