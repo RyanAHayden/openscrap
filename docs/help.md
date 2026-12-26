@@ -59,6 +59,23 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Edit > Pin (Ctrl+P) pins the selected items. A pinned item can be selected but not moved, resized or turned.
 - Edit > Unpin (Ctrl+Shift+P) unpins the selected items.
 
+## Adding pictures
+
+- Object > Photo (Ctrl+1) adds a photo to the page. Embellishment (Ctrl+2) and Paper Scrap (Ctrl+3) add the other two kinds. The Common toolbar has a button for each.
+- A window opens with the categories on the left and the files on the right. Pick a category, then a file, then press OK. OK with no file picked asks you to pick one.
+- Browse... opens the file picker, so you can pick a picture from your own folders.
+- Photo opens the file picker straight away.
+- The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of your copy of Scrapbook MAX! 2), My Documents and My Computer.
+- The file picker shows picture files: png, jpg, gif, bmp and tif.
+- The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
+- Properties (Ctrl+Enter) for a picture is not built yet.
+- Double-click an empty photo frame to pick a photo for it. The photo fills the frame. It is cropped from its middle to the frame's shape. Undo takes it back.
+- Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
+- Tick "Don't ask me this anymore" to skip the question until openscrap closes.
+- The new item's top left goes where you let go.
+- When you drop several files, the question comes for each one. Cancel skips only that one.
+- The picture is copied into the scrapbook. Once the scrapbook is saved, the original file can be moved or deleted.
+
 ## Saving your scrapbook
 
 - File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.

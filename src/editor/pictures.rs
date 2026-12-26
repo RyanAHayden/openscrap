@@ -1,0 +1,222 @@
+//! Photos, embellishments and paper scraps put on the page from a picture file, and a photo put in
+//! an empty photo frame. The sizes and places are the original's (`research/adding-pictures.md`).
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::Editor;
+use crate::gallery;
+use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
+use crate::page_render::{self, Picture};
+use crate::project::PictureKind;
+use crate::project_model::DEFAULT_DPI;
+
+/// The folder a project's pictures are in, as its project file writes it.
+const PICTURES: [&str; 2] = ["AutoPlay", "Images"];
+
+/// The size a picture of this many pixels gets as a new item, on a page of this many page pixels.
+///
+/// A photo and an embellishment have a page pixel for each of their own, but are made smaller to
+/// fit: a photo in half the page's width and height, an embellishment in the whole page. A paper
+/// scrap is made as big as fits in half the page.
+pub fn new_picture_size(kind: PictureKind, picture: (f64, f64), page: (f64, f64)) -> (f64, f64) {
+    let share = if kind == PictureKind::Embellishment { 1.0 } else { 0.5 };
+    let fits = (page.0 * share / picture.0).min(page.1 * share / picture.1);
+    let scale = if kind == PictureKind::PaperScrap { fits } else { fits.min(1.0) };
+    (picture.0 * scale, picture.1 * scale)
+}
+
+/// The size a dropped picture counts as having: the original takes one of more than 1024 pixels a
+/// side as one of 1024.
+fn dropped_size(picture: (f64, f64)) -> (f64, f64) {
+    let scale = (1024.0 / picture.0.max(picture.1)).min(1.0);
+    (picture.0 * scale, picture.1 * scale)
+}
+
+/// The middle part of a picture of this size that has the shape of a frame of that size.
+pub fn fitting_crop(picture: (f64, f64), frame: Size) -> Crop {
+    let wider = (picture.0 / picture.1) / (frame.width / frame.height);
+    if !wider.is_finite() || wider <= 0.0 {
+        return Crop::WHOLE;
+    }
+    let (width, height) = ((1.0 / wider).min(1.0), wider.min(1.0));
+    Crop { x: (1.0 - width) / 2.0, y: (1.0 - height) / 2.0, width, height }
+}
+
+/// A picture file that was read.
+struct Read {
+    picture: Picture,
+    /// Its own width and height in pixels; `picture` may be smaller.
+    size: (f64, f64),
+}
+
+fn read(file: &Path) -> Result<Read, String> {
+    let (width, height) = gallery::picture_size(file).map_err(|e| e.to_string())?;
+    let picture = page_render::read_picture(file)?;
+    Ok(Read { picture, size: (f64::from(width), f64::from(height)) })
+}
+
+impl Editor {
+    /// Put this picture file on the page as a new item, on top of the others, and select it. Its
+    /// top-left corner is `at` (inches) when it was dropped there, or the page's own. The file is
+    /// copied into the project.
+    pub fn add_picture(
+        &mut self,
+        kind: PictureKind,
+        file: &Path,
+        at: Option<(f64, f64)>,
+    ) -> Result<ItemId, String> {
+        let Read { picture, size } = read(file)?;
+        let source = self.take_in(file, picture)?;
+        let dpi = self.shown_page_dpi().unwrap_or(DEFAULT_DPI);
+        let page = (self.page.size.width * dpi, self.page.size.height * dpi);
+        let size = if at.is_some() { dropped_size(size) } else { size };
+        let (width, height) = new_picture_size(kind, size, page);
+        let (x, y) = at.unwrap_or((0.0, 0.0));
+        let kind = match kind {
+            PictureKind::Embellishment => ItemKind::Embellishment { source },
+            PictureKind::PaperScrap => ItemKind::Paper { paper: Paper::Image(source) },
+            _ => ItemKind::Photo { source },
+        };
+        Ok(self.add_item(kind, Placement::new(x, y, width / dpi, height / dpi)))
+    }
+
+    /// Put this picture file in a photo frame. The frame stays as it is, and shows the middle of
+    /// the picture, cropped to its shape.
+    pub fn fill_frame(&mut self, frame: ItemId, file: &Path) -> Result<(), String> {
+        let Some(item) = self.page.get(frame) else {
+            return Err("the frame is no longer on the page".to_string());
+        };
+        let (mut look, place) = (item.look.clone(), item.placement.size);
+        let Read { picture, size } = read(file)?;
+        let source = self.take_in(file, picture)?;
+        let before = self.page.clone();
+        look.crop = fitting_crop(size, place);
+        if let Some(kind) = self.page.kind_mut(frame) {
+            *kind = ItemKind::Photo { source };
+        }
+        self.page.set_look(frame, look).map_err(|e| e.to_string())?;
+        self.select(vec![frame]);
+        self.remember(before);
+        Ok(())
+    }
+
+    /// Make this picture file the page's background: stretched over it, or repeated at its own
+    /// size.
+    pub fn set_background_picture(&mut self, file: &Path, tiled: bool) -> Result<(), String> {
+        let source = self.take_in(file, read(file)?.picture)?;
+        let before = self.page.clone();
+        self.page.background = Paper::Image(source);
+        self.page.background_tiled = tiled;
+        self.remember(before);
+        Ok(())
+    }
+
+    /// The empty photo frame that was double-clicked since this was last asked.
+    pub(crate) fn take_clicked_frame(&mut self) -> Option<ItemId> {
+        self.clicked_frame.take()
+    }
+
+    /// Keep the empty photo frame a double click was on, for the app to ask which photo goes there.
+    pub(super) fn note_double_click(&mut self, response: &egui::Response) {
+        let held = response.ctx.input(|input| input.modifiers);
+        if !response.double_clicked() || held.command || held.shift {
+            return;
+        }
+        // The first click selected it.
+        let clicked = response.interact_pointer_pos().map(|at| self.to_page(at));
+        self.clicked_frame = self.selected.filter(|id| {
+            let on = |item: &&crate::model::Item| {
+                clicked.is_some_and(|at| super::contains(&item.placement, at))
+            };
+            let item = self.page.get(*id).filter(on);
+            item.is_some_and(
+                |item| matches!(&item.kind, ItemKind::Photo { source } if source.is_empty()),
+            )
+        });
+    }
+
+    /// Copy a picture file into the project's `Resources` and give back the name its pages use for
+    /// it. A file that is there already is used again; another one of the same name is left, and
+    /// the new one gets a number. A project with no folder yet takes the file when it is saved.
+    fn take_in(&mut self, file: &Path, picture: Picture) -> Result<String, String> {
+        let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        let source = |name: &str| format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1]);
+        let folder = self.folder().map(|folder| folder.join("Resources"));
+        let folder =
+            folder.map(|resources| PICTURES.iter().fold(resources, |f, part| f.join(part)));
+        // Every name in use, and the file that has it.
+        let mut used: Vec<(String, PathBuf)> = Vec::new();
+        match &folder {
+            Some(folder) => {
+                let there = fs::read_dir(folder).into_iter().flatten().flatten();
+                used.extend(
+                    there.map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())),
+                );
+            }
+            None => used.extend(self.images.outside().iter().map(|(source, file)| {
+                let name = source.rsplit('\\').next().unwrap_or_default();
+                (name.to_string(), file.clone())
+            })),
+        }
+        let (stem, end) = safe_name(file);
+        let names = std::iter::once(format!("{stem}{end}"))
+            .chain((1..).map(|number| format!("{stem}_{number}{end}")));
+        for name in names {
+            // Windows takes names in capitals or not for the same one.
+            let taken = used.iter().find(|(other, _)| other.to_lowercase() == name.to_lowercase());
+            if let Some((name, other)) = taken {
+                if !same_contents(file, other) {
+                    continue;
+                }
+                let outside = folder.is_none().then(|| other.clone());
+                self.images.picture_added(&source(name), outside, picture);
+                return Ok(source(name));
+            }
+            if let Some(folder) = &folder {
+                copy(file, &folder.join(&name)).map_err(|why| {
+                    format!("The picture could not be copied to {}: {why}", folder.display())
+                })?;
+            }
+            let outside = folder.is_none().then(|| file.clone());
+            self.images.picture_added(&source(&name), outside, picture);
+            return Ok(source(&name));
+        }
+        unreachable!("the numbers do not end")
+    }
+}
+
+/// A file's name and its ending with the dot, without what a project file or Windows cannot have
+/// in a file's name.
+fn safe_name(file: &Path) -> (String, String) {
+    let safe = |part: Option<&std::ffi::OsStr>| -> String {
+        let part = part.unwrap_or_default().to_string_lossy();
+        let cannot = |c: char| "\\/:*?\"<>|".contains(c) || c.is_control() || c > '\u{ff}';
+        part.chars().map(|c| if cannot(c) { '_' } else { c }).collect()
+    };
+    let end = file.extension().map(|end| format!(".{}", safe(Some(end)))).unwrap_or_default();
+    (safe(file.file_stem()), end)
+}
+
+/// Whether two files hold the same bytes.
+fn same_contents(one: &Path, other: &Path) -> bool {
+    let size = |file: &Path| fs::metadata(file).ok().filter(fs::Metadata::is_file).map(|m| m.len());
+    let sizes = size(one).zip(size(other));
+    sizes.is_some_and(|(a, b)| a == b)
+        && fs::read(one).ok().zip(fs::read(other).ok()).is_some_and(|(a, b)| a == b)
+}
+
+/// Copy a file to a name nothing has yet. One that fails leaves nothing.
+fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    if let Some(folder) = to.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let mut out = fs::File::create_new(to)?;
+    let copied = fs::File::open(from).and_then(|mut from| io::copy(&mut from, &mut out));
+    if let Err(why) = copied {
+        let _ = fs::remove_file(to);
+        return Err(why);
+    }
+    Ok(())
+}

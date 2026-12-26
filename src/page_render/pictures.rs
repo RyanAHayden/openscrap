@@ -12,6 +12,7 @@ use vello::peniko::{
 };
 
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
+use crate::gallery;
 use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook, TextFill};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
@@ -45,6 +46,8 @@ pub struct Images {
     adjusted: Vec<(String, AdjustColour, Picture)>,
     /// The shadows made, by what they were made from.
     shadows: HashMap<String, ShadowPicture>,
+    /// Pictures of a project that has no folder yet: each source, and the file it is still in.
+    outside: HashMap<String, PathBuf>,
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
     /// drawn again.
     generation: u64,
@@ -89,6 +92,8 @@ impl Images {
             }
         }
         self.roots = roots;
+        // They were copied along.
+        self.outside.clear();
         self.cache.retain(|_, found| found.is_some());
         self.masks.retain(|_, found| found.is_some());
         self.generation += 1;
@@ -116,11 +121,12 @@ impl Images {
         if direct.is_absolute() {
             return direct.is_file().then(|| direct.to_path_buf());
         }
-        self.roots.iter().map(|root| root.join(&rel)).find(|p| p.is_file())
+        let outside = self.outside.get(source).filter(|file| file.is_file()).cloned();
+        outside.or_else(|| self.roots.iter().map(|root| root.join(&rel)).find(|p| p.is_file()))
     }
 
     /// The picture named by `source`, read on first use. `None` when it is not found or cannot be
-    /// read (not PNG or JPEG, or broken).
+    /// read (no picture, or broken).
     pub fn get(&mut self, source: &str) -> Option<Picture> {
         if let Some(found) = self.cache.get(source) {
             return found.clone();
@@ -148,6 +154,23 @@ impl Images {
         }
         self.adjusted.push((source.to_string(), *adjust, made.clone()));
         Some(made)
+    }
+
+    /// The file `source` names is there now, in the project's `Resources` or, with `file`, at that
+    /// place until the project has a folder. `picture` is what is in it.
+    pub fn picture_added(&mut self, source: &str, file: Option<PathBuf>, picture: Picture) {
+        if let Some(file) = file {
+            self.outside.insert(source.to_string(), file);
+        }
+        self.cache.insert(source.to_string(), Some(picture));
+        self.adjusted.retain(|(name, _, _)| name != source);
+        self.shadows.clear();
+        self.generation += 1;
+    }
+
+    /// The files added while the project has no folder, by the names the page has for them.
+    pub fn outside(&self) -> &HashMap<String, PathBuf> {
+        &self.outside
     }
 
     pub(super) fn kept_shadow(&self, key: &str) -> Option<ShadowPicture> {
@@ -215,9 +238,9 @@ fn named_sources(page: &Page) -> Vec<String> {
     out
 }
 
-/// Read a PNG or JPEG file as a picture, scaled down to at most [`MAX_SIDE`] on its longest side.
+/// Read a picture file, scaled down to at most [`MAX_SIDE`] on its longest side.
 pub fn read_picture(path: &Path) -> Result<Picture, String> {
-    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = gallery::open_picture(path).map_err(|e| e.to_string())?;
     let img = if img.width().max(img.height()) > MAX_SIDE {
         img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
     } else {
@@ -226,11 +249,11 @@ pub fn read_picture(path: &Path) -> Result<Picture, String> {
     Ok(picture_from_rgba(img.to_rgba8()))
 }
 
-/// Read a mask file (PNG or JPEG, grey or colour) as an opaque grey picture: each pixel's
+/// Read a mask file (grey or colour) as an opaque grey picture: each pixel's
 /// brightness times its opacity, or 255 less that when `invert`. Scaled down as
 /// [`read_picture`] does.
 pub fn read_mask(path: &Path, invert: bool) -> Result<Picture, String> {
-    let img = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let img = gallery::open_picture(path).map_err(|e| e.to_string())?;
     let img = if img.width().max(img.height()) > MAX_SIDE {
         img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
     } else {

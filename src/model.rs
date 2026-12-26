@@ -501,6 +501,8 @@ impl std::error::Error for ModelError {}
 pub struct Page {
     pub size: Size,
     pub background: Paper,
+    /// Whether a background picture is repeated at its own size, not stretched over the page.
+    pub background_tiled: bool,
     /// The style every shadow marked Global shares. Change it with [`Page::set_shadow`].
     pub global_shadow: ShadowStyle,
     items: Vec<Item>,
@@ -517,6 +519,7 @@ impl PartialEq for Page {
     fn eq(&self, other: &Page) -> bool {
         self.size == other.size
             && self.background == other.background
+            && self.background_tiled == other.background_tiled
             && self.global_shadow == other.global_shadow
             && self.items == other.items
             && self.groups == other.groups
@@ -531,6 +534,7 @@ impl Page {
         Self {
             size,
             background: Paper::Solid(Rgba::WHITE),
+            background_tiled: false,
             global_shadow: ShadowStyle::default(),
             items: Vec::new(),
             groups: Vec::new(),

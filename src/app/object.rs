@@ -3,20 +3,25 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::{App, icons, picture_picker};
 use crate::editor::Editor;
+use crate::project::PictureKind;
 
 const CTRL: Modifiers = Modifiers::COMMAND;
 
-pub static PHOTO: Command =
-    Command::new("Photo", "Add a Photo to the page").key(CTRL, Key::Num1).icon(icons::photo);
+pub static PHOTO: Command = Command::new("Photo", "Add a Photo to the page")
+    .key(CTRL, Key::Num1)
+    .icon(icons::photo)
+    .on_app(add_photo, always_app);
 pub static EMBELLISHMENT: Command =
     Command::new("Embellishment", "Add an Embellishment to the page")
         .key(CTRL, Key::Num2)
-        .icon(icons::embellishment);
+        .icon(icons::embellishment)
+        .on_app(add_embellishment, always_app);
 pub static PAPER_SCRAP: Command = Command::new("Paper Scrap", "Add a Paper Scrap to the page")
     .key(CTRL, Key::Num3)
-    .icon(icons::paper_scrap);
+    .icon(icons::paper_scrap)
+    .on_app(add_paper_scrap, always_app);
 pub static CAPTION: Command = Command::new("Caption", "Add a Caption to the page")
     .key(CTRL, Key::Num4)
     .icon(icons::caption)
@@ -45,6 +50,22 @@ pub static MENU: &[Entry] = &[
     Entry::Line,
     Entry::Command(&PROPERTIES),
 ];
+
+fn always_app(_: &App) -> bool {
+    true
+}
+
+fn add_photo(app: &mut App) {
+    picture_picker::add(app, PictureKind::Photo);
+}
+
+fn add_embellishment(app: &mut App) {
+    picture_picker::add(app, PictureKind::Embellishment);
+}
+
+fn add_paper_scrap(app: &mut App) {
+    picture_picker::add(app, PictureKind::PaperScrap);
+}
 
 fn always(_: &Editor) -> bool {
     true

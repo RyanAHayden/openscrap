@@ -50,6 +50,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
+use crate::gallery;
 use crate::model::{
     self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Rgba, Size, TextAlign, TextFill,
     TextItem, TextKind, TextStyle,
@@ -240,7 +241,7 @@ impl ProjectPages {
     /// Like [`ProjectPages::save`], for a project kept in `folder` (the folder
     /// that holds the `.sbm` file and `Resources`): a new picture gets its
     /// file's pixel size as its source size, as the original writes. A picture
-    /// file that cannot be read (or is not PNG or JPEG) gets none.
+    /// file that cannot be read (or is no picture) gets none.
     pub fn save_in(&self, folder: &Path) -> Result<Document, SaveError> {
         self.save_with(Some(folder))
     }
@@ -325,6 +326,7 @@ impl LoadedPage {
         let size = Size::new(source.width / dpi, source.height / dpi);
         let mut page = model::Page::new(size);
         page.background = background_paper(&source.background);
+        page.background_tiled = source.background.tile_image;
         page.global_shadow = shadow_style(&source.shadow, dpi);
         let mut source = source.clone();
         let objects = std::mem::take(&mut source.objects);
@@ -366,6 +368,7 @@ impl LoadedPage {
                 }
             }
         }
+        out.background.tile_image = self.page.background_tiled;
         if self.page.global_shadow != self.loaded_global_shadow {
             write_shadow_style(&mut out.shadow, &self.page.global_shadow, dpi);
         }
@@ -1276,7 +1279,7 @@ fn source_size(folder: Option<&Path>, file: &str) -> (f64, f64) {
     for part in file.split(['\\', '/']).filter(|p| !p.is_empty()) {
         path.push(part);
     }
-    match image::image_dimensions(&path) {
+    match gallery::picture_size(&path) {
         Ok((w, h)) => (f64::from(w), f64::from(h)),
         Err(_) => (0.0, 0.0),
     }
