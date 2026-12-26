@@ -143,3 +143,8 @@ All git-ignored, in `context/screenshots/f35`:
 - Whether To Page survives switching pages, or opening another project.
 - Ties in the sort order.
 - The toolbar button's chevron.
+
+## openscrap: not there yet
+
+- Pinned objects are moved and resized, as the editor has no pins yet (F33).
+- Members of a group are aligned one by one, not as one box (F33).

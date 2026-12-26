@@ -19,9 +19,10 @@ The Align menu and the Align toolbar now work. Eleven commands align, distribute
 
 - A distribute that moves nothing makes no Undo step. The original makes an empty one.
 - The vertical oddity in the original is not copied. Gaps come out even.
-- An object is never shrunk under the editor's smallest side.
+- Make Same Width and Height never shrink an object under the editor's smallest side.
 - Aligning goes by the letters our renderer draws, so what you see lines up.
-- Group members are still separate items in the editor. So each member is aligned alone.
+- Group members are still separate items in the editor. So each member is aligned alone, and a group's layout can break. The original aligns the group's box. Left to F33.
+- The editor has no pins yet, so a pinned object from a project is moved and resized. The original leaves it. Left to F33.
 
 ## How it was measured
 
