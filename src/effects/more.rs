@@ -1095,7 +1095,8 @@ pub fn motion_blur(picture: &RgbaImage, set: MotionBlur) -> RgbaImage {
 
 /// The sine and cosine, right to the last digit. The system's can be one digit off, and in Radial
 /// Motion Blur many places are a whole number in the original, where one digit less shows the
-/// pixel before. In a big photo about one value in 10,000 still differs. Each value is kept in two parts, the second what the first is off by.
+/// pixel before. In a photo about one value in 10,000 still differs from the original's. Each value
+/// is kept in two parts, the second what the first is off by.
 fn sin_cos(v: f64) -> (f64, f64) {
     let sum = |a: (f64, f64), b: (f64, f64)| {
         let v = a.0 + b.0;
