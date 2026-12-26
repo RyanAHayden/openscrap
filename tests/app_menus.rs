@@ -168,17 +168,14 @@ Reset Menu|Ctrl+Alt+R
 -
 Previous Page|Page Up
 Next Page|Page Down";
-/// The help and About items name openscrap where the original's name itself.
+/// The help and About items name openscrap where the original's name itself. The original's
+/// Ordering Information, Buy Online and Check for Update... are left out (F63).
 const HELP: &str = "\
 openscrap Help|F1
 Scrapbook MAX! User's Guide
 -
-Ordering Information
-Buy Online
--
 Home Page
 Online Community
-Check for Update...
 -
 About openscrap|F12";
 const EXPECTED: [(&str, &str); 8] = [
@@ -312,6 +309,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
     built.extend(["Status Bar", "Ruler", "Previous Page", "Next Page"]);
+    built.extend(["openscrap Help", "About openscrap"]);
     assert_eq!(lit, built);
 }
 

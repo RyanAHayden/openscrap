@@ -33,6 +33,8 @@ pub struct App {
     pub editor: Editor,
     /// Which toolbars are shown.
     pub toolbars: toolbars::Toolbars,
+    /// What the Help menu has open.
+    pub help: help::Help,
 }
 
 impl App {
@@ -43,6 +45,7 @@ impl App {
             rulers: false,
             editor,
             toolbars: toolbars::Toolbars::default(),
+            help: help::Help::default(),
         }
     }
 
@@ -62,6 +65,7 @@ impl App {
         // The original has one look, a light one.
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
+        help::hold_keys(self, ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
         let picked = ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -90,6 +94,7 @@ impl App {
             command.run(self);
             ui.ctx().request_repaint();
         }
+        help::show(self, ui.ctx());
     }
 }
 
@@ -103,6 +108,7 @@ pub fn run(mut app: App) -> Result<(), String> {
     };
     // Papers and embellishments named from the user's install are found there.
     if let Ok(install) = crate::install::find_user_install(None) {
+        app.help.find_users_guide(&install.root);
         app.editor.images.add_root(install.root);
     }
     let mut tried_gpu = false;

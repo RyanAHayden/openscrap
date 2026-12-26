@@ -50,6 +50,7 @@ Early. So far:
 - Scanning the content galleries.
 - Reading project files (`.sbm`) and template pages.
 - The app window opens with all eight menus and the toolbars.
+- Help, About and the User's Guide work. The help text is `docs/help.md`.
 - Undo, Redo, Caption, Ribbon Text, Previous Page and Next Page work.
 - Other menu items are greyed until they are built.
 - The page editor can select, move, resize and turn items.
