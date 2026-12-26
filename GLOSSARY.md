@@ -155,7 +155,7 @@ _In code_: Editor::fit_all
 _Avoid_: fit to window
 
 **Status bar**:
-The bar along the bottom of the App window. It shows the zoom, the pointer's place, the selected item's place and size, and the help for the menu row under the pointer.
+The bar along the bottom of the App window. It shows the zoom, the pointer's place, the selected item's place and size, and the help for the menu row or toolbar button under the pointer.
 _Said_: status bar
 _On screen_: the bar at the bottom (View > Status Bar)
 _In code_: app::status_bar

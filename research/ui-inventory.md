@@ -319,6 +319,7 @@ Measured on the original 2.0.7 under Wine: 1580 x 980 desktop, crafty template, 
 - Both rulers show a band in (239, 213, 226), about 6 px deep, over the selected object's bounding box. With several selected, every selected object gets a band [seen F31].
 - Status bar: 23 px high. Face grey 245. Cells 89 px wide. Lines grey 174.
 - Hovering a menu row shows the command's help in the status bar. openscrap does this for a greyed row too. The original's greyed rows were not checked.
+- openscrap does the same for toolbar buttons, greyed ones too (F65). The original's toolbar buttons were not checked.
 - Pointer cell: page pixels, negative left of or above the page. It keeps its last value when the pointer leaves the stage.
 - Selected object position: the top-left of the bounding box of the turned object, cut to whole pixels.
 - Selected object size: the unturned size, cut to whole pixels. Example: T34's 30 degree frame at 1120.56,115.58, 1038.4 x 519.2 shows 1120,115 and 1038x519.

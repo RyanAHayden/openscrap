@@ -9,7 +9,7 @@ use egui::{
 };
 
 use super::commands::{Command, Entry};
-use super::{App, align, edit, effects, file, help, icons, menus, object, page, view};
+use super::{App, align, edit, effects, file, help, icons, menus, object, page, status_bar, view};
 
 /// Which toolbars are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,11 +252,12 @@ fn places(on: &Toolbars, room: f32) -> Vec<(&'static [Tool], Pos2)> {
     placed
 }
 
-/// One button: its icon, a blue box round it under the pointer, and its tooltip, greyed or not.
+/// One button: its icon, a blue box round it under the pointer, its tooltip and its help in the
+/// status bar, greyed or not.
 fn button(
     ui: &Ui,
     place: Rect,
-    command: &Command,
+    command: &'static Command,
     tip: &'static str,
     enabled: bool,
     open: bool,
@@ -265,6 +266,7 @@ fn button(
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let response = ui.interact(place, Id::unique(("toolbar button", tip)), sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, tip));
+    status_bar::explain(&response, command);
     if enabled && (open || response.hovered() || response.has_focus()) {
         let face =
             if open || response.is_pointer_button_down_on() { PRESSED } else { Color32::WHITE };
