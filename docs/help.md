@@ -82,6 +82,13 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 
 - Click a page tab to show that page.
 - Page Down shows the next page and Page Up the previous one.
+- Page > Add (Ins) adds a page after the last one. Pick Blank Page or a page of a theme, type a name, then press OK. A blank page is as large as the largest page of your scrapbook.
+- Page > Remove (Ctrl+Del) removes the page shown. A scrapbook keeps at least one page.
+- Page > Rename gives the page shown another name. No two pages can have the same name.
+- Page > Duplicate (Ctrl+Shift+D) adds a copy of the page shown after the last one.
+- Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
+- Edit > Undo takes back each of these, too.
+- A scrapbook has at most 250 pages.
 
 ## Help window
 

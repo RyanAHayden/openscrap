@@ -6,6 +6,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::editor::Editor;
+use crate::model::Page;
 use crate::page_render;
 use crate::project::Document;
 
@@ -15,6 +16,8 @@ const KEPT: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
 /// Save the editor's pages to this project file, in place of what it holds.
 pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
     let folder = file.parent().unwrap_or(Path::new(""));
+    let project = editor.as_project();
+    copy_named_pictures(editor, project.pages.iter().map(|page| &page.page), folder)?;
     let bytes = project_bytes(editor, folder)?;
     replace_file(file, &bytes).map_err(|e| format!("{}: {e}", file.display()))
 }
@@ -87,23 +90,34 @@ fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
             }
         }
     }
-    copy_named_pictures(editor, &new.join("Resources"))?;
+    let project = editor.as_project();
+    let pages = project.pages.iter().map(|page| &page.page).chain(editor.pages_in_history());
+    copy_named_pictures(editor, pages, new)?;
     let bytes = project_bytes(editor, new)?;
     let file = new.join(file);
     write_whole(&file, &bytes).map_err(|e| at(&file, e))
 }
 
-/// Copy the pictures found outside the project's `Resources` that the pages name, or would after an
-/// Undo or Redo.
-fn copy_named_pictures(editor: &Editor, resources: &Path) -> Result<(), String> {
-    let project = editor.as_project();
-    for page in project.pages.iter().map(|page| &page.page).chain(editor.pages_in_history()) {
-        let mut sources = page_render::sources(page);
-        for item in page.items() {
-            let masks = [&item.look.shape, &item.look.eraser];
-            sources.extend(masks.into_iter().flatten().map(|mask| mask.source.clone()));
-        }
-        for source in sources {
+/// Every picture file a page names: what it shows, and the shapes and erased parts cut from it.
+pub fn picture_files(page: &Page) -> Vec<String> {
+    let mut sources = page_render::sources(page);
+    for item in page.items() {
+        let masks = [&item.look.shape, &item.look.eraser];
+        sources.extend(masks.into_iter().flatten().map(|mask| mask.source.clone()));
+    }
+    sources
+}
+
+/// Copy the pictures these pages name to the `Resources` of the scrapbook in this folder, but for
+/// those it has.
+fn copy_named_pictures<'a>(
+    editor: &Editor,
+    pages: impl Iterator<Item = &'a Page>,
+    folder: &Path,
+) -> Result<(), String> {
+    let resources = folder.join("Resources");
+    for page in pages {
+        for source in picture_files(page) {
             if Path::new(&source).is_absolute() {
                 continue;
             }
@@ -114,6 +128,10 @@ fn copy_named_pictures(editor: &Editor, resources: &Path) -> Result<(), String> 
             }
             // A picture that is not found was missing before the copy, too.
             let Some(from) = editor.images.resolve(&source) else { continue };
+            // Beside the project file is in the scrapbook too.
+            if from.starts_with(folder) {
+                continue;
+            }
             copy_all(&from, &to).map_err(|e| format!("{}: {e}", from.display()))?;
         }
     }

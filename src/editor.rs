@@ -137,7 +137,8 @@ pub use geometry::{
 };
 use input::Gesture;
 pub(crate) use input::keep_tab;
-use pages::OpenProject;
+pub use pages::MAX_PAGES;
+use pages::{OpenProject, PageChange};
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
@@ -147,13 +148,18 @@ pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
 
 /// One change in the Undo or Redo history.
 #[derive(Debug, Clone)]
-struct Step {
-    /// The index of the project page it was made on.
-    index: usize,
-    /// That page on the other side of the change.
-    page: Page,
-    /// What was selected when it was made, the dominant item last.
-    selection: Vec<ItemId>,
+enum Step {
+    /// A change on a page.
+    Page {
+        /// The index of the project page it was made on.
+        index: usize,
+        /// That page on the other side of the change.
+        page: Page,
+        /// What was selected when it was made, the dominant item last.
+        selection: Vec<ItemId>,
+    },
+    /// A change to the list of pages, as the change that takes it back.
+    List(PageChange),
 }
 
 /// The editor's state: the page, the selection and the extras turned on.
@@ -206,8 +212,8 @@ pub struct Editor {
     origin: Pos2,
     /// The project file open in the editor, when one is.
     project: Option<OpenProject>,
-    /// Every page as it was when opened or last saved ([`Editor::changed`]).
-    saved: Vec<Page>,
+    /// Every page's name and the page as they were when opened or last saved ([`Editor::changed`]).
+    saved: Vec<(String, Page)>,
     /// The pictures the pages name, found on disk and read once.
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
@@ -219,7 +225,7 @@ impl Editor {
     /// app picks Fit All).
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
-            saved: vec![page.clone()],
+            saved: vec![(pages::FIRST_PAGE.to_string(), page.clone())],
             page,
             selected: None,
             others: Others::default(),
@@ -384,12 +390,12 @@ impl Editor {
         !self.redo.is_empty()
     }
 
-    /// Take back the last move, resize or rotation, on whichever page of the project it was made.
-    /// The page shown stays shown. Returns false when there is none.
+    /// Take back the last change, on whichever page of the project it was made. The page shown stays
+    /// shown, unless the change was to the list of pages. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
         let Some(step) = self.undo.pop() else { return false };
         let undone = self.swap_step(step);
-        self.redo.push(undone);
+        self.redo.extend(undone);
         self.after_history();
         true
     }
@@ -399,19 +405,22 @@ impl Editor {
     pub fn redo(&mut self) -> bool {
         let Some(step) = self.redo.pop() else { return false };
         let redone = self.swap_step(step);
-        self.undo.push(redone);
+        self.undo.extend(redone);
         self.after_history();
         true
     }
 
     /// Put a step's page back and select what the change was made to. Gives back the step that
     /// reverses it.
-    fn swap_step(&mut self, step: Step) -> Step {
-        let Step { index, page, selection } = step;
+    fn swap_step(&mut self, step: Step) -> Option<Step> {
+        let (index, page, selection) = match step {
+            Step::Page { index, page, selection } => (index, page, selection),
+            Step::List(change) => return self.change_pages(change).map(Step::List),
+        };
         let restored = page.clone();
         let now = self.swap_page(index, page);
         self.note_restored(index, &restored, &now, &selection);
-        Step { index, page: now, selection }
+        Some(Step::Page { index, page: now, selection })
     }
 
     /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
@@ -424,7 +433,12 @@ impl Editor {
         if before == self.page {
             return;
         }
-        self.undo.push(Step { index: self.page_index(), page: before, selection });
+        self.remember_step(Step::Page { index: self.page_index(), page: before, selection });
+    }
+
+    /// Add a change to the history. Clears Redo.
+    fn remember_step(&mut self, step: Step) {
+        self.undo.push(step);
         if self.undo.len() > UNDO_LEVELS {
             self.undo.remove(0);
         }

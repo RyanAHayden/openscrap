@@ -11,12 +11,13 @@ use egui::{
 
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
+use super::page_dialogs::{self, PageDialog};
 use super::{App, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
-pub(super) use files::create;
 pub(crate) use files::replace_file;
+pub(super) use files::{create, picture_files};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
@@ -56,6 +57,8 @@ pub(super) enum Dialog {
     New(Themes),
     /// Whether that new scrapbook may replace the one that has its name.
     Replace(Themes),
+    /// One of the Page menu's boxes.
+    Page(PageDialog),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -103,6 +106,11 @@ impl Save {
     pub(super) fn show(&mut self, dialog: Dialog) {
         self.dialog = Some(dialog);
         self.fresh = true;
+    }
+
+    /// Whether a box is open.
+    pub(super) fn is_asking(&self) -> bool {
+        self.dialog.is_some()
     }
 
     /// Keep the box that is open, as it is now.
@@ -402,11 +410,16 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 message(ctx, "Confirm Overwrite", Sign::Question, &text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
             }
+            Dialog::Page(page) => {
+                page_dialogs::show(app, ctx, page, fresh);
+                None
+            }
             Dialog::Notice(ref text, ref back) => {
                 match back.as_deref() {
                     Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
                     Some(Dialog::New(themes)) => new_scrapbook::behind(app, ctx, themes),
                     Some(Dialog::Welcome) => welcome::behind(app, ctx),
+                    Some(Dialog::Page(page)) => page_dialogs::behind(app, ctx, page),
                     _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
@@ -445,7 +458,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Overwrite(text), _) => app.save.show(Dialog::Name(text)),
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
-        (Dialog::Open(_) | Dialog::New(_) | Dialog::Welcome, _) => {}
+        (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),
@@ -459,14 +472,15 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
 }
 
 /// The picture beside a message.
-#[derive(Clone, Copy)]
-enum Sign {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Sign {
     Question,
     Warning,
+    Information,
 }
 
 /// A box in the middle of the window with a title bar, over everything.
-fn boxed<T>(ctx: &egui::Context, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
+pub(super) fn boxed<T>(ctx: &egui::Context, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
     let frame = Frame::new()
         .fill(Color32::from_gray(245))
         .stroke(Stroke::new(1.0, Color32::from_gray(120)))
@@ -488,7 +502,7 @@ fn boxed<T>(ctx: &egui::Context, title: &str, contents: impl FnOnce(&mut Ui) -> 
 
 /// A message with these buttons. Returns the one picked: the first by Enter, the last by Escape,
 /// Yes and No by their first letter.
-fn message(
+pub(super) fn message(
     ctx: &egui::Context,
     title: &str,
     sign: Sign,
@@ -502,6 +516,7 @@ fn message(
             let (mark, fill) = match sign {
                 Sign::Question => ("?", Color32::from_rgb(52, 101, 164)),
                 Sign::Warning => ("!", Color32::from_rgb(214, 110, 20)),
+                Sign::Information => ("i", Color32::from_rgb(52, 101, 164)),
             };
             ui.painter().circle_filled(rect.center(), 15.0, fill);
             let font = FontId::proportional(20.0);
@@ -535,7 +550,7 @@ fn message(
 
 /// A box that asks for one line of text, all of it selected at first. Returns 0 for OK or Enter, 1
 /// for Cancel or Escape.
-fn line(
+pub(super) fn line(
     ctx: &egui::Context,
     title: &str,
     label: &str,
@@ -564,7 +579,7 @@ fn line(
 
 /// Buttons in the middle of a box, under what is above. Returns the one clicked. The first takes
 /// the focus when the box is new and has no text field.
-fn button_row(ui: &mut Ui, buttons: &[&str], fresh: bool) -> Option<usize> {
+pub(super) fn button_row(ui: &mut Ui, buttons: &[&str], fresh: bool) -> Option<usize> {
     ui.add_space(14.0);
     let (width, gap) = (76.0, 12.0);
     let row = width * buttons.len() as f32 + gap * (buttons.len() - 1) as f32;

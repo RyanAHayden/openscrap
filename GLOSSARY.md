@@ -286,3 +286,10 @@ _Said_: pinned
 _On screen_: Pin, Unpin (Edit menu); a maroon outline
 _In code_: Page::is_pinned, Editor::pin
 _Avoid_: fixed, anchored
+
+**Caption lines**:
+The top and the bottom line of a bendable caption; its letters are stretched between them
+_Said_: top and bottom lines
+_On screen_: no words: the lines a bendable caption's letters stand between
+_In code_: TextItem::lines, CaptionLines, page_render::bend
+_Avoid_: envelope, warp path
