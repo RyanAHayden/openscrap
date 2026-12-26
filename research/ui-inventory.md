@@ -263,7 +263,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - [ ] Motion Blur: Style Linear, Angle 45, Distance 5, Blur steps 5
   - [ ] Negative Noise: Intensity 1000, Monochromatic ticked
   - [ ] Offset: X Offset 50, Y Offset 50, Mode Wrap Both
-  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges unticked
+  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges ticked
   - [ ] Perlin: Amount 10, X Scale 15, Y Scale 15
   - [ ] Pinch: Max radius 100, Intensity 10, X Center offset 0, Y Center offset 0
   - [ ] Random: Amount 5
@@ -281,6 +281,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - [ ] Wow: Style Wow, Max radius 500
   - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
   - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
+  - Settings stay from the last use, even after a restart; Default brings back the defaults. Oil Painting and Watercolor refuse see-through pictures. See `research/effects.md`.
 - [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
 - [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
 - [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).

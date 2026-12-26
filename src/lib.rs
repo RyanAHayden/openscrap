@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod editor;
+pub mod effects;
 pub mod features;
 pub mod gallery;
 pub mod install;
