@@ -181,9 +181,16 @@ pub struct Item {
 }
 
 /// How a picture is shown in its frame: mirrored (Effects > Flip Horizontal and Flip
-/// Vertical), and cut by a shape (Custom shape) and by the eraser (Effects > Eraser).
-#[derive(Debug, Clone, PartialEq, Default)]
+/// Vertical), cropped (Crop), cut by a shape (Custom shape) and by the eraser (Effects > Eraser),
+/// see-through (Transparency), with a shadow (Shadow) and its colours changed (Adjust color).
+#[derive(Debug, Clone, PartialEq)]
 pub struct PictureLook {
+    /// The part of the (mirrored) picture that fills the frame.
+    pub crop: Crop,
+    /// 1 is solid, 0 fully see-through: 1 less the dialog's Transparency. The shadow fades with it.
+    pub opacity: f64,
+    pub shadow: Shadow,
+    pub adjust: AdjustColour,
     /// Mirrored left to right.
     pub flip_x: bool,
     /// Mirrored top to bottom.
@@ -192,6 +199,109 @@ pub struct PictureLook {
     pub shape: Option<Mask>,
     /// The eraser's mask: stretched over the frame and mirrored with the picture.
     pub eraser: Option<Mask>,
+}
+
+impl Default for PictureLook {
+    /// The whole picture, solid, with no shadow and its own colours.
+    fn default() -> Self {
+        PictureLook {
+            crop: Crop::WHOLE,
+            opacity: 1.0,
+            shadow: Shadow::default(),
+            adjust: AdjustColour::default(),
+            flip_x: false,
+            flip_y: false,
+            shape: None,
+            eraser: None,
+        }
+    }
+}
+
+/// The part of a picture kept by a crop, as fractions of the picture's width and height, measured
+/// from the top-left corner of the picture as shown (after its flips).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Crop {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl Crop {
+    /// Nothing cut off.
+    pub const WHOLE: Crop = Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0 };
+}
+
+/// A shadow's angle, distance, blur and colour, as the Shadow Settings dialog has them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShadowStyle {
+    /// Degrees, as the dialog shows them, `0.0..360.0`: 0 casts the shadow straight down, 90 to
+    /// the left, 180 up, 270 to the right.
+    pub angle: f64,
+    /// Inches from the picture.
+    pub distance: f64,
+    /// Inches the edge is softened to each side.
+    pub blur: f64,
+    /// Its alpha is 1 less the dialog's Transparency.
+    pub colour: Rgba,
+}
+
+impl Default for ShadowStyle {
+    /// What a new object gets: 10 and 8 pixels at the default 200 pixels per inch, black at 25%
+    /// transparency, to the bottom right.
+    fn default() -> Self {
+        ShadowStyle {
+            angle: 315.0,
+            distance: 0.05,
+            blur: 0.04,
+            colour: Rgba { a: 191, ..Rgba::BLACK },
+        }
+    }
+}
+
+/// An item's shadow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shadow {
+    pub enabled: bool,
+    /// Shares the page's shadow settings (Global): see [`Page::set_shadow`].
+    pub global: bool,
+    /// The style it is drawn with, for a global shadow too.
+    pub style: ShadowStyle,
+}
+
+impl Default for Shadow {
+    fn default() -> Self {
+        Shadow { enabled: false, global: true, style: ShadowStyle::default() }
+    }
+}
+
+/// Changes to a picture's colours (Adjust color; also what Grayscale and Sepia set).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AdjustColour {
+    pub enabled: bool,
+    /// A share of the colour circle (1 is 360 degrees): added to each hue when relative, else the
+    /// hue every pixel gets.
+    pub hue: f64,
+    pub hue_relative: bool,
+    /// -1 to 1 when relative: the share of the way to grey (below 0) or to full colour (above 0).
+    /// Else the saturation every pixel gets, 0 to 1.
+    pub saturation: f64,
+    pub saturation_relative: bool,
+    /// -1 to 1, always relative: the share of the way to black (below 0) or white (above 0).
+    pub lightness: f64,
+}
+
+impl Default for AdjustColour {
+    fn default() -> Self {
+        AdjustColour {
+            enabled: false,
+            hue: 0.0,
+            hue_relative: true,
+            saturation: 0.0,
+            saturation_relative: true,
+            lightness: 0.0,
+        }
+    }
 }
 
 /// A mask picture: where it is white the picture shows, where black it is cut away, and grey
@@ -226,6 +336,8 @@ impl std::error::Error for ModelError {}
 pub struct Page {
     pub size: Size,
     pub background: Paper,
+    /// The style every shadow marked Global shares. Change it with [`Page::set_shadow`].
+    pub global_shadow: ShadowStyle,
     items: Vec<Item>,
     next_id: u64,
 }
@@ -233,7 +345,13 @@ pub struct Page {
 impl Page {
     /// An empty page of this size, on plain white.
     pub fn new(size: Size) -> Self {
-        Self { size, background: Paper::Solid(Rgba::WHITE), items: Vec::new(), next_id: 1 }
+        Self {
+            size,
+            background: Paper::Solid(Rgba::WHITE),
+            global_shadow: ShadowStyle::default(),
+            items: Vec::new(),
+            next_id: 1,
+        }
     }
 
     /// The items, bottom layer first.
@@ -286,7 +404,10 @@ impl Page {
         let id = ItemId(self.next_id);
         self.next_id += 1;
         let placement = placement.rotated(placement.rotation);
-        self.items.push(Item { id, kind, placement, look: PictureLook::default() });
+        // A new item's shadow is off and marked Global, so it has the page's style.
+        let shadow = Shadow { style: self.global_shadow, ..Shadow::default() };
+        let look = PictureLook { shadow, ..PictureLook::default() };
+        self.items.push(Item { id, kind, placement, look });
         id
     }
 
@@ -355,9 +476,23 @@ impl Page {
         Ok(())
     }
 
-    /// Sets how the item's picture is shown in its frame: flips, shape and eraser.
+    /// Sets how the item's picture is shown in its frame. A global shadow set this way does not
+    /// reach the page's other items: [`Page::set_shadow`] does that.
     pub fn set_look(&mut self, id: ItemId, look: PictureLook) -> Result<(), ModelError> {
         self.item_mut(id)?.look = look;
+        Ok(())
+    }
+
+    /// Sets the item's shadow, as the original's Shadow Settings does: with Global on, its style
+    /// becomes the page's and that of every other global shadow (each keeps its own on or off).
+    pub fn set_shadow(&mut self, id: ItemId, shadow: Shadow) -> Result<(), ModelError> {
+        self.item_mut(id)?.look.shadow = shadow;
+        if shadow.global {
+            self.global_shadow = shadow.style;
+            for item in self.items.iter_mut().filter(|i| i.look.shadow.global) {
+                item.look.shadow.style = shadow.style;
+            }
+        }
         Ok(())
     }
 

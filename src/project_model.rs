@@ -6,7 +6,7 @@
 //! page into a page model; [`ProjectPages::save`] turns the page models back into
 //! a project file.
 //!
-//! The file holds much more than the page model does (shadows, crops, fills,
+//! The file holds much more than the page model does (text's shadows, fills and
 //! outlines, object names, kinds of text, groups, objects this reader does not
 //! know). Those are kept aside at load, keyed by item id, and written back as they
 //! were. An item whose placement and content did not change is written exactly as
@@ -21,6 +21,11 @@
 //!   pixels), the fill's first colour and which of the three it is
 //!   ([`TextKind`]). New text of each kind is saved as the original writes a
 //!   caption, journal text or ribbon text it adds itself.
+//! - A picture's look ([`crate::model::PictureLook`]): its flips and crop come from its two
+//!   matrices (the original draws by those, and may leave `FlipX`/`FlipY` at 0 beside a mirrored
+//!   one), its transparency, shape, eraser, shadow and colour change from their attributes.
+//!   What changed is written back (a changed shape or eraser is not yet); the rest stays as read.
+//! - The page's global shadow. When it changed, the text objects that use it get it on save.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
 //! - Groups are not page-model items: their members are laid out flat on the page,
@@ -105,6 +110,7 @@ pub struct LoadedPage {
     /// The page model as loaded, to tell what changed.
     loaded_size: Size,
     loaded_background: Paper,
+    loaded_global_shadow: model::ShadowStyle,
     /// Each loaded item's object as read, and its kind and placement at load.
     sources: BTreeMap<ItemId, Source>,
     /// Each loaded group as read, by index in `groups`.
@@ -118,6 +124,7 @@ struct Source {
     object: Object,
     kind: ItemKind,
     placement: Placement,
+    look: model::PictureLook,
 }
 
 /// A group's object as read (without its members), and its placement and items at load.
@@ -161,7 +168,8 @@ impl ProjectPages {
     /// are written as they were read.
     ///
     /// New pictures get no source size (`SourceWidth="0"`): the original fills
-    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it.
+    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it. A new picture's
+    /// crop offset and flips are counted in its pixels, so they need `save_in` too.
     pub fn save(&self) -> Result<Document, SaveError> {
         self.save_with(None)
     }
@@ -222,6 +230,7 @@ impl LoadedPage {
         let size = Size::new(source.width / dpi, source.height / dpi);
         let mut page = model::Page::new(size);
         page.background = background_paper(&source.background);
+        page.global_shadow = shadow_style(&source.shadow, dpi);
         let mut loader = Loader {
             page,
             dpi,
@@ -235,6 +244,7 @@ impl LoadedPage {
         LoadedPage {
             loaded_size: size,
             loaded_background: loader.page.background.clone(),
+            loaded_global_shadow: loader.page.global_shadow,
             page: loader.page,
             groups: loader.groups,
             source,
@@ -267,6 +277,9 @@ impl LoadedPage {
                     out.background.show_image = true;
                 }
             }
+        }
+        if self.page.global_shadow != self.loaded_global_shadow {
+            write_shadow_style(&mut out.shadow, &self.page.global_shadow, dpi);
         }
 
         let z: BTreeMap<ItemId, usize> =
@@ -327,10 +340,13 @@ impl Loader {
         };
         let id = self.page.add(kind.clone(), placement);
         if let ObjectBody::Picture(p) = &object.body {
-            let _ = self.page.set_look(id, picture_look(&p.image));
+            let look = picture_look(p, object.global_shadow_enabled, self.dpi);
+            let _ = self.page.set_look(id, look);
         }
-        let placement = self.page.get(id).map(|i| i.placement).unwrap_or(placement);
-        self.sources.insert(id, Source { object: object.clone(), kind, placement });
+        let item = self.page.get(id);
+        let placement = item.map(|i| i.placement).unwrap_or(placement);
+        let look = item.map(|i| i.look.clone()).unwrap_or_default();
+        self.sources.insert(id, Source { object: object.clone(), kind, placement, look });
         Node::Item(id)
     }
 }
@@ -353,18 +369,109 @@ fn background_paper(b: &crate::project::Background) -> Paper {
     }
 }
 
-/// How a picture object shows its picture: its flips (`ImageTransforms FlipX/FlipY`), its shape
-/// (`ApplyShape`, `InvertShape`, `ShapeFile`) and its eraser (`ApplyEraser`, `InvertEraser`,
-/// `EraserFile`). A shape or eraser that is not applied, or names no file, is left out.
-fn picture_look(image: &crate::project::Image) -> model::PictureLook {
+/// How a picture object shows its picture. A shape or eraser that is not applied, or names no
+/// file, is left out.
+fn picture_look(picture: &Picture, global: bool, dpi: f64) -> model::PictureLook {
+    let image = &picture.image;
     let mask = |apply: bool, invert: bool, file: &str| {
         (apply && !file.is_empty()).then(|| model::Mask { source: file.to_string(), invert })
     };
+    let (flip_x, flip_y, crop) = shown_part(&image.transforms);
+    let adjust = &picture.adjust_color;
     model::PictureLook {
-        flip_x: image.transforms.flip_x,
-        flip_y: image.transforms.flip_y,
+        crop,
+        opacity: (image.alpha / 255.0).clamp(0.0, 1.0),
+        shadow: model::Shadow {
+            enabled: picture.shadow.enabled,
+            global,
+            style: shadow_style(&picture.shadow, dpi),
+        },
+        adjust: model::AdjustColour {
+            enabled: adjust.enabled,
+            hue: adjust.hue,
+            hue_relative: adjust.relative_hue != 0.0,
+            saturation: adjust.saturation,
+            saturation_relative: adjust.relative_saturation != 0.0,
+            lightness: adjust.lightness,
+        },
+        flip_x,
+        flip_y,
         shape: mask(image.apply_shape, image.invert_shape, &image.shape_file),
         eraser: image.eraser.as_ref().and_then(|e| mask(e.apply, e.invert, &e.file)),
+    }
+}
+
+/// Which part of its picture a transform shows: mirrored left to right, top to bottom, and the
+/// crop. The crop's offset is in picture pixels; with no picture size it is unknown, and 0.
+fn shown_part(t: &Transforms) -> (bool, bool, model::Crop) {
+    let part = |pixels: f64, size: Option<f64>| match size {
+        Some(size) if size > 0.0 => pixels / size,
+        _ => 0.0,
+    };
+    let m = &t.crop_matrix;
+    let crop = model::Crop {
+        x: part(m.tx, t.source_width),
+        y: part(m.ty, t.source_height),
+        width: m.sx,
+        height: m.sy,
+    };
+    (t.preadjust_matrix.sx < 0.0, t.preadjust_matrix.sy < 0.0, crop)
+}
+
+/// Make a transform show this part of its picture, whose size it already has.
+fn write_shown_part(t: &mut Transforms, (flip_x, flip_y, crop): (bool, bool, model::Crop)) {
+    let (w, h) = (t.source_width.unwrap_or(0.0), t.source_height.unwrap_or(0.0));
+    let m = &mut t.preadjust_matrix;
+    if flip_x != (m.sx < 0.0) {
+        t.flip_x = flip_x;
+        (m.sx, m.tx) = (-m.sx, 0.0);
+    }
+    if flip_y != (m.sy < 0.0) {
+        t.flip_y = flip_y;
+        (m.sy, m.ty) = (-m.sy, 0.0);
+    }
+    if flip_x {
+        m.tx = w;
+    }
+    if flip_y {
+        m.ty = h;
+    }
+    t.crop_scale_x = as_written(crop.width);
+    t.crop_scale_y = as_written(crop.height);
+    let m = &mut t.crop_matrix;
+    (m.sx, m.tx) = (t.crop_scale_x, as_written(crop.x * w));
+    (m.sy, m.ty) = (t.crop_scale_y, as_written(crop.y * h));
+}
+
+/// A shadow's settings in the page model's units. The file's angle is a quarter turn more than
+/// the dialog's, in radians; its lengths are page pixels.
+fn shadow_style(shadow: &Shadow, dpi: f64) -> model::ShadowStyle {
+    let default = model::ShadowStyle::default();
+    let degrees = shadow.angle.to_degrees() - 90.0;
+    // The file's radians give 314.99999999999994 for the dialog's 315.
+    let whole = degrees.round();
+    let degrees = if (degrees - whole).abs() < 1e-6 { whole } else { degrees };
+    model::ShadowStyle {
+        angle: degrees.rem_euclid(360.0),
+        distance: shadow.distance / dpi,
+        blur: shadow.blur_radius / dpi,
+        colour: shadow.color.rgba().unwrap_or(default.colour),
+    }
+}
+
+fn write_shadow_style(shadow: &mut Shadow, style: &model::ShadowStyle, dpi: f64) {
+    shadow.angle = as_written((style.angle + 90.0).to_radians());
+    shadow.distance = as_written(style.distance * dpi);
+    shadow.blur_radius = as_written(style.blur * dpi);
+    shadow.color = HexColour::from_rgba(style.colour);
+}
+
+fn text_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
+    match body {
+        ObjectBody::Caption(c) => Some(&mut c.shadow),
+        ObjectBody::JournalText(j) => Some(&mut j.shadow),
+        ObjectBody::RibbonText(r) => Some(&mut r.shadow),
+        _ => None,
     }
 }
 
@@ -611,10 +718,25 @@ impl Saver<'_> {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
                 map.object(&mut object);
             }
+            write_look(&mut object, &src.look, &item.look, self.dpi);
+            let global = self.page.page.global_shadow;
+            if object.global_shadow_enabled
+                && global != self.page.loaded_global_shadow
+                && let Some(shadow) = text_shadow(&mut object.body)
+            {
+                write_shadow_style(shadow, &global, self.dpi);
+            }
             return Ok(object);
         }
-        new_object(item, self.dpi, self.folder, names)
-            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
+        let mut object = new_object(item, self.dpi, self.folder, names)
+            .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })?;
+        let global = self.page.page.global_shadow;
+        if let Some(shadow) = text_shadow(&mut object.body)
+            && shadow_style(shadow, self.dpi) != global
+        {
+            write_shadow_style(shadow, &global, self.dpi);
+        }
+        Ok(object)
     }
 }
 
@@ -656,8 +778,11 @@ fn set_content(
                 let t = &mut p.image.transforms;
                 if t.source_width.is_some() || t.source_height.is_some() {
                     let (w, h) = source_size(folder, file);
+                    // The matrices count in picture pixels: keep the same part of the new one.
+                    let shown = shown_part(t);
                     t.source_width = Some(w);
                     t.source_height = Some(h);
+                    write_shown_part(t, shown);
                 }
             }
         }
@@ -685,6 +810,46 @@ fn set_content(
             }
         }
         _ => {}
+    }
+}
+
+/// Write what changed in a picture's look into its object.
+fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::PictureLook, dpi: f64) {
+    if new == old {
+        return;
+    }
+    let ObjectBody::Picture(p) = &mut object.body else { return };
+    object.global_shadow_enabled = new.shadow.global;
+    p.shadow.enabled = new.shadow.enabled;
+    if new.shadow.style != old.shadow.style {
+        write_shadow_style(&mut p.shadow, &new.shadow.style, dpi);
+    }
+    if new.adjust != old.adjust {
+        let flag = |on: bool| if on { 1.0 } else { 0.0 };
+        p.adjust_color = AdjustColor {
+            enabled: new.adjust.enabled,
+            hue: as_written(new.adjust.hue),
+            relative_hue: flag(new.adjust.hue_relative),
+            saturation: as_written(new.adjust.saturation),
+            relative_saturation: flag(new.adjust.saturation_relative),
+            lightness: as_written(new.adjust.lightness),
+        };
+    }
+    let image = &mut p.image;
+    if new.opacity != old.opacity {
+        // Cut down, as the original does: 30% transparency is 178, not 179.
+        image.alpha = (new.opacity * 255.0 + 1e-6).floor().clamp(0.0, 255.0);
+    }
+    let part = |l: &model::PictureLook| (l.flip_x, l.flip_y, l.crop);
+    if part(new) != part(old) {
+        write_shown_part(&mut image.transforms, part(new));
+    }
+    // The eraser has a mirror of its own, which the original turns over with the picture's.
+    if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
+        && (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y)
+    {
+        let (.., crop) = shown_part(t);
+        write_shown_part(t, (new.flip_x, new.flip_y, crop));
     }
 }
 
@@ -980,14 +1145,20 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
             (prefix, body)
         }
     };
-    Some(Object {
+    let mut object = Object {
         name: names.next(prefix),
         locked: false,
         pinned: false,
         global_shadow_enabled: true,
         body,
         extra: Vec::new(),
-    })
+    };
+    // The file's defaults are in pixels, the page model's in inches.
+    let style = shadow_style(&Shadow::default_with(false), dpi);
+    let shadow = model::Shadow { style, ..model::Shadow::default() };
+    let written = model::PictureLook { shadow, ..model::PictureLook::default() };
+    write_look(&mut object, &written, &item.look, dpi);
+    Some(object)
 }
 
 /// A new text object's fill: solid, in the item's colour; the second colour is

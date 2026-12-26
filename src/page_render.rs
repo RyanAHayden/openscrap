@@ -10,8 +10,9 @@
 //! or read is drawn as a placeholder, as the editor drew every picture before.
 //!
 //! A picture is drawn with its item's look ([`crate::model::PictureLook`]): mirrored by its flips,
-//! then cut by its eraser (mirrored with it) and by its shape (not mirrored), each a mask
-//! stretched over the frame ([`Images::mask`]).
+//! cropped, its colours changed ([`Images::adjusted`]), see-through, then cut by its eraser (mirrored
+//! and cropped with it) and by its shape (stretched over the frame), each a mask ([`Images::mask`]).
+//! Its shadow is drawn under it. Embellishments never show their shape, though their shadow does.
 //!
 //! Text items are drawn here too, in their layer order among the pictures: parley lays the words
 //! out ([`TextLayouts`]) and vello draws its glyph runs, turned with the item. Journal text wraps
@@ -20,7 +21,8 @@
 //! Fonts are the system's and the user's install's ([`font_folders_for`]), so a template's text is
 //! drawn in the font it names.
 //!
-//! The work is split by area: [`pictures`] (reading, tiling, flips, masks), [`fonts`] (fonts and
+//! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
+//! masks), [`shadow`] (a picture's shadow), [`fonts`] (fonts and
 //! text layout), [`text`] (drawing a text item), [`ribbon`] (the curve and letters along it),
 //! [`frames`] (an empty photo frame's prompt) and [`gpu`] (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -38,6 +40,7 @@ mod frames;
 mod gpu;
 mod pictures;
 mod ribbon;
+mod shadow;
 mod text;
 
 pub use fonts::*;
@@ -45,10 +48,12 @@ pub use frames::*;
 pub use gpu::*;
 pub use pictures::*;
 pub use ribbon::*;
+pub use shadow::shadow_offset;
 pub use text::*;
 
 use frames::draw_prompt;
-use pictures::{draw_picture, draw_tiled, draw_with_look, embellishment_look};
+use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
+use shadow::draw_shadow;
 use text::draw_text;
 
 /// Points per inch: text sizes are in points.
@@ -110,30 +115,31 @@ pub fn scene_with(
             }
             ItemKind::Photo { source } if source.is_empty() => {
                 let [r, g, b, a] = EMPTY_FRAME;
-                let fill = Color::from_rgba8(r, g, b, a);
-                s.fill(Fill::NonZero, t, fill, None, &KRect::new(0.0, 0.0, w, h));
+                let frame = Content::Plain(Color::from_rgba8(r, g, b, a));
+                draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &frame, images);
+                draw_with_look(&mut s, t, w, h, &item.look, images, &frame);
                 let centre = (p.x + w / 2.0, p.y + h / 2.0);
                 let scale = empty_frame_prompt_scale(w, h);
                 draw_prompt(&mut s, centre, scale, p.rotation, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
-                let pic = images.get(source);
-                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
-                    draw_tiled(s, t, w, h, pic.as_ref())
-                });
+                let pic = images.adjusted(source, &item.look.adjust);
+                let content = Content::Tiled(pic.as_ref());
+                draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
+                draw_with_look(&mut s, t, w, h, &item.look, images, &content);
             }
             ItemKind::Photo { source } => {
-                let pic = images.get(source);
-                draw_with_look(&mut s, t, w, h, &item.look, images, |s, t| {
-                    draw_picture(s, t, w, h, pic.as_ref())
-                });
+                let pic = images.adjusted(source, &item.look.adjust);
+                let content = Content::Stretched(pic.as_ref());
+                draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
+                draw_with_look(&mut s, t, w, h, &item.look, images, &content);
             }
             ItemKind::Embellishment { source } => {
-                let pic = images.get(source);
+                let pic = images.adjusted(source, &item.look.adjust);
+                let content = Content::Stretched(pic.as_ref());
+                draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
                 let look = embellishment_look(&item.look);
-                draw_with_look(&mut s, t, w, h, &look, images, |s, t| {
-                    draw_picture(s, t, w, h, pic.as_ref())
-                });
+                draw_with_look(&mut s, t, w, h, &look, images, &content);
             }
             ItemKind::Text(text) => draw_text(&mut s, t, w, h, text, text_layouts),
         }

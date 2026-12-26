@@ -1,5 +1,5 @@
-//! Pictures: reading and keeping them ([`Images`]), and drawing one stretched, tiled, flipped and
-//! cut by its shape and eraser.
+//! Pictures: reading and keeping them ([`Images`]), changing their colours, and drawing one
+//! stretched, tiled, flipped, cropped, see-through and cut by its shape and eraser.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,8 @@ use vello::peniko::{
     Mix,
 };
 
-use crate::model::{ItemKind, Mask, Page, Paper, PictureLook};
+use super::shadow::{KEPT_SHADOWS, ShadowPicture};
+use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook};
 
 /// The placeholder a picture that is not found is drawn with: a warm tone, far from the
 /// blue-grey selected outline.
@@ -19,6 +20,8 @@ pub const PLACEHOLDER: [u8; 4] = [214, 200, 176, 255];
 /// The longest side a picture is kept at, in pixels. Bigger photos are scaled down when read, to
 /// stay inside the GPU's image limits and memory; the page never shows more than this.
 pub const MAX_SIDE: u32 = 4096;
+/// How many pictures with changed colours [`Images`] keeps.
+const KEPT_ADJUSTED: usize = 32;
 
 /// A picture, decoded: its pixels as vello takes them.
 #[derive(Debug, Clone)]
@@ -38,6 +41,10 @@ pub struct Images {
     cache: HashMap<String, Option<Picture>>,
     /// Each mask as named and whether it is inverted, and the grey picture made from it.
     masks: HashMap<(String, bool), Option<Picture>>,
+    /// Each source with changed colours, and the change made to it.
+    adjusted: Vec<(String, AdjustColour, Picture)>,
+    /// The shadows made, by what they were made from.
+    shadows: HashMap<String, ShadowPicture>,
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
     /// drawn again.
     generation: u64,
@@ -65,6 +72,7 @@ impl Images {
             // A source not found before may be found now.
             self.cache.retain(|_, found| found.is_some());
             self.masks.retain(|_, found| found.is_some());
+            self.shadows.clear();
             self.generation += 1;
         }
     }
@@ -103,6 +111,37 @@ impl Images {
         let found = self.resolve(source).and_then(|path| read_picture(&path).ok());
         self.cache.insert(source.to_string(), found.clone());
         found
+    }
+
+    /// The picture named by `source` with its colours changed as Adjust color does, worked out on
+    /// first use; as [`Images::get`] gives it when `adjust` is off.
+    pub fn adjusted(&mut self, source: &str, adjust: &AdjustColour) -> Option<Picture> {
+        let plain = self.get(source)?;
+        if !adjust.enabled {
+            return Some(plain);
+        }
+        let kept = self.adjusted.iter().find(|(s, a, _)| s == source && a == adjust);
+        if let Some((_, _, made)) = kept {
+            return Some(made.clone());
+        }
+        let made = adjust_picture(&plain, adjust);
+        // A slider dragged along makes many; the oldest go first.
+        if self.adjusted.len() >= KEPT_ADJUSTED {
+            self.adjusted.remove(0);
+        }
+        self.adjusted.push((source.to_string(), *adjust, made.clone()));
+        Some(made)
+    }
+
+    pub(super) fn kept_shadow(&self, key: &str) -> Option<ShadowPicture> {
+        self.shadows.get(key).cloned()
+    }
+
+    pub(super) fn keep_shadow(&mut self, key: String, shadow: ShadowPicture) {
+        if self.shadows.len() >= KEPT_SHADOWS {
+            self.shadows.clear();
+        }
+        self.shadows.insert(key, shadow);
     }
 
     /// A shape's or eraser's mask as a grey picture, read on first use: each pixel's brightness
@@ -199,6 +238,13 @@ pub fn picture_from_rgba(img: image::RgbaImage) -> Picture {
     };
     Picture { width, height, data }
 }
+
+/// The placeholder's colour, this see-through.
+fn placeholder(opacity: f32) -> Color {
+    let [r, g, b, a] = PLACEHOLDER;
+    Color::from_rgba8(r, g, b, a).multiply_alpha(opacity)
+}
+
 /// Draw a picture stretched over a w x h box (inches) placed by `t`, or the placeholder.
 pub(super) fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Picture>) {
     match picture {
@@ -208,20 +254,98 @@ pub(super) fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Op
             s.draw_image(&brush, t * fit);
         }
         None => {
-            let [r, g, b, a] = PLACEHOLDER;
-            s.fill(
-                Fill::NonZero,
-                t,
-                Color::from_rgba8(r, g, b, a),
-                None,
-                &KRect::new(0.0, 0.0, w, h),
-            );
+            s.fill(Fill::NonZero, t, placeholder(1.0), None, &KRect::new(0.0, 0.0, w, h));
         }
     }
 }
 
-/// The transform that mirrors a w x h box (inches) in itself: left to right for `flip_x`, top to
-/// bottom for `flip_y`, as the original's Preadjust matrix mirrors a picture about its own size.
+/// The page resolution a paper scrap's picture is tiled at: one picture pixel is one page pixel,
+/// and the page model keeps inches, so the original's default 200 pixels per inch is used.
+pub const PAPER_TILE_DPI: f64 = 200.0;
+
+/// What fills an item's frame. A picture that is not found is `None`: the placeholder.
+pub(super) enum Content<'a> {
+    /// A picture whose crop fills the frame: a photo or an embellishment.
+    Stretched(Option<&'a Picture>),
+    /// A picture repeated at its own pixel size ([`PAPER_TILE_DPI`]) from the frame's top-left
+    /// corner, turned with it: a paper scrap.
+    Tiled(Option<&'a Picture>),
+    /// A plain colour: an empty photo frame.
+    Plain(Color),
+}
+
+impl Content<'_> {
+    pub(super) fn picture(&self) -> Option<&Picture> {
+        match self {
+            Content::Stretched(pic) | Content::Tiled(pic) => *pic,
+            Content::Plain(_) => None,
+        }
+    }
+
+    pub(super) fn tiled(&self) -> bool {
+        matches!(self, Content::Tiled(_))
+    }
+
+    /// A name for which of the three this is, and whether its picture was found.
+    pub(super) fn kind(&self) -> (&'static str, bool) {
+        let name = match self {
+            Content::Stretched(_) => "stretched",
+            Content::Tiled(_) => "tiled",
+            Content::Plain(_) => "plain",
+        };
+        (name, self.picture().is_some())
+    }
+
+    /// The transform from the pixels of `image` to the w x h frame (inches). `image` is this
+    /// content's picture, or an eraser's mask, which covers that picture: both are mirrored about
+    /// the picture's own size, then cropped. A paper scrap is not enlarged by a crop, as in the
+    /// original, only moved along by it.
+    pub(super) fn to_frame(&self, look: &PictureLook, w: f64, h: f64, image: &Picture) -> Affine {
+        let unit =
+            Affine::scale_non_uniform(1.0 / f64::from(image.width), 1.0 / f64::from(image.height));
+        let flip = flip_transform(1.0, 1.0, look.flip_x, look.flip_y);
+        let crop = &look.crop;
+        if self.tiled() {
+            let tile = self.picture().unwrap_or(image);
+            let size = (f64::from(tile.width), f64::from(tile.height));
+            return Affine::translate((crop.x * w, crop.y * h))
+                * Affine::scale_non_uniform(size.0 / PAPER_TILE_DPI, size.1 / PAPER_TILE_DPI)
+                * flip
+                * unit;
+        }
+        let kept = |v: f64| if v > 0.0 { v } else { 1.0 };
+        Affine::scale_non_uniform(w / kept(crop.width), h / kept(crop.height))
+            * Affine::translate((-crop.x, -crop.y))
+            * flip
+            * unit
+    }
+
+    fn draw(&self, s: &mut Scene, t: Affine, w: f64, h: f64, look: &PictureLook) {
+        let opacity = look.opacity.clamp(0.0, 1.0) as f32;
+        let frame = KRect::new(0.0, 0.0, w, h);
+        match self.picture() {
+            Some(pic) => {
+                let extend = if self.tiled() { Extend::Repeat } else { Extend::Pad };
+                let brush = ImageBrush::new(pic.data.clone())
+                    .with_quality(ImageQuality::Medium)
+                    .with_extend(extend)
+                    .with_alpha(opacity);
+                let place = self.to_frame(look, w, h, pic);
+                s.fill(Fill::NonZero, t, &brush, Some(place), &frame);
+            }
+            None => {
+                let colour = match self {
+                    Content::Plain(c) => c.multiply_alpha(opacity),
+                    _ => placeholder(opacity),
+                };
+                s.fill(Fill::NonZero, t, colour, None, &frame);
+            }
+        }
+    }
+}
+
+/// The transform that mirrors a w x h box in itself: left to right for `flip_x`, top to bottom
+/// for `flip_y`, as the original's Preadjust matrix mirrors a picture about its own size.
 fn flip_transform(w: f64, h: f64, flip_x: bool, flip_y: bool) -> Affine {
     let (sx, tx) = if flip_x { (-1.0, w) } else { (1.0, 0.0) };
     let (sy, ty) = if flip_y { (-1.0, h) } else { (1.0, 0.0) };
@@ -229,9 +353,10 @@ fn flip_transform(w: f64, h: f64, flip_x: bool, flip_y: bool) -> Affine {
 }
 
 /// Draw a picture's content into its w x h frame (inches) placed by `t`, with its look: the
-/// content (drawn by `content`, given the transform to draw it with) mirrored by the look's
-/// flips, then cut by the eraser's mask, mirrored with it, then by the shape's mask, stretched
-/// over the frame and not mirrored. A mask that is not found cuts nothing.
+/// content mirrored, cropped and see-through as the look says, cut by the eraser's mask, mirrored
+/// and cropped with it, then by the shape's mask, stretched over the frame. A mask that is not
+/// found cuts nothing. The shadow is drawn apart ([`super::shadow::draw_shadow`]), and the colours
+/// are changed in the picture itself ([`Images::adjusted`]).
 pub(super) fn draw_with_look(
     s: &mut Scene,
     t: Affine,
@@ -239,9 +364,8 @@ pub(super) fn draw_with_look(
     h: f64,
     look: &PictureLook,
     images: &mut Images,
-    content: impl FnOnce(&mut Scene, Affine),
+    content: &Content,
 ) {
-    let flip = flip_transform(w, h, look.flip_x, look.flip_y);
     let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
     let shape = look.shape.as_ref().and_then(|m| images.mask(m));
     let frame = KRect::new(0.0, 0.0, w, h);
@@ -252,40 +376,90 @@ pub(super) fn draw_with_look(
     if eraser.is_some() {
         s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
     }
-    content(s, t * flip);
-    for (mask, mirror) in [(eraser, flip), (shape, Affine::IDENTITY)] {
-        if let Some(mask) = mask {
-            s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
-            draw_picture(s, t * mirror, w, h, Some(&mask));
-            s.pop_layer();
-            s.pop_layer();
-        }
+    content.draw(s, t, w, h, look);
+    let eraser = eraser.map(|m| (content.to_frame(look, w, h, &m), m));
+    let shape = shape
+        .map(|m| (Affine::scale_non_uniform(w / f64::from(m.width), h / f64::from(m.height)), m));
+    for (place, mask) in [eraser, shape].into_iter().flatten() {
+        s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
+        let brush = ImageBrush::new(mask.data).with_quality(ImageQuality::Medium);
+        s.fill(Fill::NonZero, t, &brush, Some(place), &frame);
+        s.pop_layer();
+        s.pop_layer();
     }
 }
 
 /// The look the original draws an embellishment with: its flips and eraser, but never a shape.
 /// Embellishment Properties has no Custom shape, and an embellishment saved with `ApplyShape="1"`
-/// is drawn whole (T31, checked in the running original). The shape stays in the page model, so
-/// saving writes it back as read.
+/// is drawn whole (T31, checked in the running original), though its shadow is cut (F44). The
+/// shape stays in the page model, so saving writes it back as read.
 pub(super) fn embellishment_look(look: &PictureLook) -> PictureLook {
     PictureLook { shape: None, ..look.clone() }
 }
 
-/// The page resolution a paper scrap's picture is tiled at: one picture pixel is one page pixel,
-/// and the page model keeps inches, so the original's default 200 pixels per inch is used.
-pub const PAPER_TILE_DPI: f64 = 200.0;
+/// A picture with its colours changed as Adjust color does, pixel by pixel in hue, saturation and
+/// lightness. See-through pixels stay so.
+pub fn adjust_picture(pic: &Picture, adjust: &AdjustColour) -> Picture {
+    let mut pixels = pic.data.data.data().to_vec();
+    let mut last: Option<([u8; 3], [u8; 3])> = None;
+    for px in pixels.as_chunks_mut::<4>().0 {
+        let from = [px[0], px[1], px[2]];
+        let to = match last {
+            Some((was, to)) if was == from => to,
+            _ => adjust_rgb(from, adjust),
+        };
+        last = Some((from, to));
+        px[..3].copy_from_slice(&to);
+    }
+    let data = ImageData { data: Blob::from(pixels), ..pic.data.clone() };
+    Picture { data, ..*pic }
+}
 
-/// Fill a paper scrap's w x h box (inches) placed by `t` with its picture repeated at its own
-/// pixel size ([`PAPER_TILE_DPI`]) from the scrap's top-left corner, turned with the scrap, as the
-/// original tiles paper scraps; or the placeholder.
-pub(super) fn draw_tiled(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Picture>) {
-    let Some(pic) = picture else {
-        draw_picture(s, t, w, h, None);
-        return;
+fn adjust_rgb(rgb: [u8; 3], adjust: &AdjustColour) -> [u8; 3] {
+    // A relative change goes that share of the way to the end of the scale.
+    let toward = |v: f64, by: f64| if by > 0.0 { v + by * (1.0 - v) } else { v * (1.0 + by) };
+    let (h, s, l) = to_hsl(rgb.map(|c| f64::from(c) / 255.0));
+    let h = if adjust.hue_relative { h + adjust.hue } else { adjust.hue };
+    let s =
+        if adjust.saturation_relative { toward(s, adjust.saturation) } else { adjust.saturation };
+    let l = toward(l, adjust.lightness);
+    let rgb = from_hsl(h.rem_euclid(1.0), s.clamp(0.0, 1.0), l.clamp(0.0, 1.0));
+    // Cut down, not rounded, as the original does.
+    rgb.map(|c| (c * 255.0 + 1e-6).clamp(0.0, 255.0) as u8)
+}
+
+/// Hue, saturation and lightness, 0 to 1 each; a grey has hue and saturation 0.
+fn to_hsl([r, g, b]: [f64; 3]) -> (f64, f64, f64) {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let (sum, range) = (max + min, max - min);
+    if range == 0.0 {
+        return (0.0, 0.0, max);
+    }
+    let s = if sum <= 1.0 { range / sum } else { range / (2.0 - sum) };
+    let sixth = if max == r {
+        (g - b) / range
+    } else if max == g {
+        2.0 + (b - r) / range
+    } else {
+        4.0 + (r - g) / range
     };
-    let brush = ImageBrush::new(pic.data.clone())
-        .with_quality(ImageQuality::Medium)
-        .with_extend(Extend::Repeat);
-    let tile = Affine::scale(1.0 / PAPER_TILE_DPI);
-    s.fill(Fill::NonZero, t, &brush, Some(tile), &KRect::new(0.0, 0.0, w, h));
+    ((sixth / 6.0).rem_euclid(1.0), s, sum / 2.0)
+}
+
+fn from_hsl(h: f64, s: f64, l: f64) -> [f64; 3] {
+    let high = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let low = 2.0 * l - high;
+    [h + 1.0 / 3.0, h, h - 1.0 / 3.0].map(|h| {
+        let sixths = h.rem_euclid(1.0) * 6.0;
+        if sixths < 1.0 {
+            low + (high - low) * sixths
+        } else if sixths < 3.0 {
+            high
+        } else if sixths < 4.0 {
+            low + (high - low) * (4.0 - sixths)
+        } else {
+            low
+        }
+    })
 }
