@@ -308,7 +308,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
     built.push("Unlock All");
     built.push("To Page");
-    built.extend(["Add", "Remove", "Rename...", "Duplicate", "Organize..."]);
+    built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
     built.extend(["Caption", "Ribbon Text", "Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
