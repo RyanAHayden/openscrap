@@ -25,15 +25,17 @@ reverse engineered from the original and then improved. Same features and file f
   there; never copy it out). Installed under Wine in `context/wine-full` (`wine install-scrapbook-max.exe /S`); layout and the
   headless-Wine recipe are in `research/install-layout.md`. Activation is not done yet.
 - The run lives on rycs (omarchy-corsairai) since 2026-12-26. Wine 11.23 is `~/.local/bin/wine` there (a copy in
-  `~/.local/opt/wine`, no system package); no `windows-vm` there. Ghidra is `/usr/bin/ghidra`. `cargo fmt` and
-  `cargo clippy` are in `~/.cargo/bin` (put it first on PATH for them).
+  `~/.local/opt/wine`, no system package); no `windows-vm` there. Ghidra is `/usr/bin/ghidra`. Plain
+  `cargo fmt` and `cargo clippy` fail there (rustup's default has neither): run `~/.cargo/bin/cargo +stable fmt` or `clippy`.
 - Findings go in `research/<topic>.md`: file formats, UI inventory, behaviour notes. Compare against the
   real app: same input project, same output (saved file, exported image).
 
 ## Build and layout
 
-- One Cargo crate: `cargo build`, `cargo test --workspace` (the gate). Code in `src/`, tests in `tests/`,
+- One Cargo crate: `cargo build`, `cargo test --workspace`. Code in `src/`, tests in `tests/`,
   findings in `research/<topic>.md`.
+- The gate (`test` in `runner.toml`) is the tests, then CI's format and clippy checks on rustup's stable
+  toolchain. Set up or refresh it as `docs/SETUP.md` says; never pin a version, so it moves with CI.
 - `context/` is a symlink in task worktrees, shared by all of them: put dumps there, never in git.
 
 ## Extras (features beyond the original)

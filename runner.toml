@@ -2,7 +2,9 @@
 # see docs/REFERENCE.md#runnertoml in agent-runner for all of them.
 
 [run]
-test = "cargo test --workspace"   # the gate: `done` and every merge run it
+# The gate, which every merge runs: the tests, then CI's own format and clippy checks (.github/workflows/ci.yml),
+# on rustup's stable toolchain as CI has it. A machine without it: see docs/SETUP.md.
+test = "cargo test --workspace && ~/.cargo/bin/cargo +stable fmt --all --check && ~/.cargo/bin/cargo +stable clippy --workspace --all-targets --all-features -- -D warnings"
 build = "cargo build --workspace"
 links = ["context"]          # the original's installer and dumps: git-ignored, shared by every worktree
 slots = 2
