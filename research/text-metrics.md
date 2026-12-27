@@ -75,6 +75,9 @@ Found from the exe (Ghidra headless, project in the git-ignored `context/dumps/f
   - skrifa gives the unhinted outlines and advances at 100 px. Values are rounded to 64ths, as Wine does.
 - Default font: Arial, else Liberation Sans.
 - Fallback for missing glyphs: Tahoma, else DejaVu Sans.
+  - If neither is in the system's or added fonts, it reads Wine's own Tahoma from `share/wine/fonts` beside the `bin` folder of the `wine` command on the PATH. Links are followed.
+  - The files are `tahoma.ttf`, and `tahomabd.ttf` for bold.
+  - With none of these, a missing glyph measures as the font's missing-glyph box. Numbers then differ from the original's.
 - Wine's thickening: a regular face asked for a weight over 550 gets its top raised by 267 / 64 px. Each advance also gets 1 px.
 - If a font is not found, the default font's measured values are used.
 

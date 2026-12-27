@@ -130,12 +130,11 @@ fn journal_text_ribbon_text_and_groups_load_from_the_template() {
     assert_placement(items[2].placement, Placement::new(7.0, 7.5, 4.0, 1.5));
 
     let groups = page.groups();
-    assert_eq!(groups.len(), 2);
+    // Group2, inside it, has nothing the page model shows: it is kept as read.
+    assert_eq!(groups.len(), 1);
     assert_eq!(groups[0].name, "Group1");
     assert_eq!(groups[0].items, vec![items[3].id]);
     assert_placement(groups[0].placement, Placement::new(0.2, 0.15, 0.5, 1.0));
-    assert_eq!(groups[1].name, "Group2");
-    assert!(groups[1].items.is_empty());
 }
 
 #[test]

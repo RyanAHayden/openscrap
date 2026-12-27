@@ -9,8 +9,9 @@
 //! A category can also hold pictures of its own outside any set (`Photos`
 //! does).
 //!
-//! Only PNG and JPEG files are listed: those are the only picture formats the
-//! shipped gallery uses. Other files are left out.
+//! The shipped gallery has only PNG and JPEG files. The other formats the original
+//! takes for the user's own pictures (GIF, BMP, TIFF) are listed too; other files
+//! are left out.
 
 use std::fmt;
 use std::fs;
@@ -36,6 +37,9 @@ pub const CATEGORIES: [ContentKind; 5] = [
 pub enum PictureFormat {
     Png,
     Jpeg,
+    Gif,
+    Bmp,
+    Tiff,
 }
 
 impl PictureFormat {
@@ -45,6 +49,9 @@ impl PictureFormat {
         match ext.as_str() {
             "png" => Some(PictureFormat::Png),
             "jpg" | "jpeg" => Some(PictureFormat::Jpeg),
+            "gif" => Some(PictureFormat::Gif),
+            "bmp" => Some(PictureFormat::Bmp),
+            "tif" | "tiff" => Some(PictureFormat::Tiff),
             _ => None,
         }
     }
@@ -53,6 +60,9 @@ impl PictureFormat {
         match self {
             PictureFormat::Png => image::ImageFormat::Png,
             PictureFormat::Jpeg => image::ImageFormat::Jpeg,
+            PictureFormat::Gif => image::ImageFormat::Gif,
+            PictureFormat::Bmp => image::ImageFormat::Bmp,
+            PictureFormat::Tiff => image::ImageFormat::Tiff,
         }
     }
 }
@@ -210,7 +220,26 @@ pub fn scan_gallery(images_root: &Path) -> Result<Gallery, GalleryError> {
     Ok(Gallery { root: images_root.to_path_buf(), categories })
 }
 
-/// Decodes a PNG or JPEG picture.
+/// A picture file, read by what is in it: the original's effects write PNG data in `.jpg` files.
+fn reader(path: &Path) -> Result<image::ImageReader<io::BufReader<fs::File>>, GalleryError> {
+    image::ImageReader::open(path)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(|error| GalleryError::Read { path: path.to_path_buf(), error })
+}
+
+/// Decodes a picture file, whatever its name ends in.
+pub fn open_picture(path: &Path) -> Result<image::DynamicImage, GalleryError> {
+    let decoded = reader(path)?.decode();
+    decoded.map_err(|error| GalleryError::Decode { path: path.to_path_buf(), error })
+}
+
+/// A picture file's width and height in pixels.
+pub fn picture_size(path: &Path) -> Result<(u32, u32), GalleryError> {
+    let size = reader(path)?.into_dimensions();
+    size.map_err(|error| GalleryError::Decode { path: path.to_path_buf(), error })
+}
+
+/// Decodes a picture of this format.
 pub fn load_picture(
     path: &Path,
     format: PictureFormat,

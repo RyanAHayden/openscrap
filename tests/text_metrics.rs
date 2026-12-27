@@ -45,6 +45,12 @@ fn builder_marker_measures_as_the_originals_when_present() {
         eprintln!("context/wine-full not present: skipped");
         return;
     }
+    if !text_metrics::has_fallback_font() {
+        eprintln!(
+            "no Tahoma, DejaVu Sans or Wine on this machine (BuilderMarker has no |): skipped"
+        );
+        return;
+    }
     // No bold face: Wine thickens it, which the original's 104 and 25 include.
     let caption = text_metrics::measure(&sample(CAPTION), "BuilderMarker", 700.0).unwrap();
     assert_eq!((caption.height(), caption.below), (104.0, 25.0), "{caption:?}");

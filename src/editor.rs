@@ -17,12 +17,14 @@
 //! What is drawn around items is worked out by [`Editor::outlines`], apart from the drawing, so it
 //! can be tested without a GPU:
 //! - the selected item gets the original's selected-object outline ([`SELECTED_OUTLINE`]) and
-//!   corner handles;
+//!   corner handles; items selected beside it get the same outline in dashes ([`selection`]). A
+//!   group's is green, and a pinned one's maroon and with no handles ([`groups`]);
 //! - an item that uses an extra (for example its background removed) gets that extra's
 //!   [`Highlight`] (accent outline and badge), and only while the extra is on.
 
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2, vec2,
+    Align2, Color32, CornerRadius, FontId, Modifiers, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2,
+    vec2,
 };
 
 use crate::features::{Extra, Extras, Highlight};
@@ -34,17 +36,34 @@ use std::sync::{Arc, Mutex};
 /// See `research/ui-colours.md`.
 pub const SELECTED_OUTLINE: [u8; 4] = [152, 176, 192, 255];
 
+/// The original's default outline of a selected group (Preferences > Environment, "Grouped"), RGBA.
+pub const GROUPED_OUTLINE: [u8; 4] = [76, 137, 22, 255];
+
+/// The original's default outline of a selected object that is pinned (Preferences > Environment,
+/// "Pinned"), RGBA.
+pub const PINNED_OUTLINE: [u8; 4] = [130, 57, 71, 255];
+
 /// The original's default stage colour: the area around the page, RGBA.
 pub const STAGE: [u8; 4] = [220, 220, 220, 255];
 
 /// Width of the selected-object outline, in screen points: one pixel in the original.
 pub const SELECTED_WIDTH: f32 = 1.0;
 
+/// The dashes round an item selected beside the dominant one: how long each is, and the gap after
+/// it, in screen points.
+const DASHES: (f32, f32) = (4.0, 3.0);
+
+/// The edge of the rectangle dragged on the empty page to select items, RGBA.
+pub const DRAGGED_RECTANGLE: [u8; 4] = [128, 128, 128, 255];
+
 /// Fill of a resize handle's circle, RGBA, as the original draws it.
 pub const HANDLE_FILL: [u8; 4] = [247, 250, 246, 255];
 
 /// Edge of a resize handle's circle, RGBA, as the original draws it.
 pub const HANDLE_EDGE: [u8; 4] = [193, 208, 215, 255];
+
+/// Edge of a resize handle's circle on a group, RGBA: its outline as light as [`HANDLE_EDGE`] is.
+pub const GROUPED_HANDLE_EDGE: [u8; 4] = [148, 184, 115, 255];
 
 /// The pointer the editor shows, as the original does: an arrow off the selected item, the
 /// four-way arrow over it, a two-way arrow over a resize handle or side, and a curved arrow just
@@ -68,6 +87,8 @@ pub struct Outline {
     pub item: ItemId,
     /// What kind of outline it is.
     pub kind: OutlineKind,
+    /// Its colour, RGBA.
+    pub colour: [u8; 4],
     /// The item's four corners in inches on the page: top-left, top-right, bottom-right,
     /// bottom-left of its unturned frame, turned with it.
     pub corners: [(f64, f64); 4],
@@ -76,53 +97,127 @@ pub struct Outline {
 /// Why an outline is drawn.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OutlineKind {
-    /// The item is selected: the original's selected outline, with corner handles.
+    /// The item is the dominant selected one: the original's selected outline, with handles unless
+    /// it is pinned.
     Selected,
+    /// The item is selected beside the dominant one: the same outline in dashes, no handles.
+    AlsoSelected,
+    /// The box round all the selected items that are not pinned, with handles, shown while Shift is held. Its item is
+    /// the dominant one.
+    SelectionBox,
     /// The item uses an extra that is on: its accent outline and badge.
     Extra(Highlight),
 }
 
 mod add;
+mod align;
+mod arrange;
+mod clipboard;
 mod geometry;
+mod groups;
 mod input;
 mod pages;
+mod pictures;
 mod render;
+mod scroll;
+mod selection;
+mod snap;
+mod zoom;
 
 pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
+pub use align::{Direction, Edge, Same};
+pub use arrange::ARROW_STEPS;
+use clipboard::Clipboard;
+pub use clipboard::PASTE_SHIFT;
 use geometry::handle_point;
 pub use geometry::{
-    EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, UNDO_LEVELS, contains,
-    corners, handle_under, keeps_aspect, resize_cursor, resized, rotated,
+    EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
+    StageLayout, UNDO_LEVELS, bounds, contains, corners, distance, fit_scale, handle_under,
+    keeps_aspect, lay_out_stage, resize_cursor, resized, resized_together, resizes_with_shift_only,
+    rotated, touches, turned_together,
 };
 use input::Gesture;
-use pages::OpenProject;
+pub(crate) use input::keep_tab;
+pub use pages::MAX_PAGES;
+use pages::{OpenProject, PageChange};
+pub use pictures::{fitting_crop, new_picture_size};
 use render::PageView;
+pub use scroll::BAR;
+use selection::Others;
+pub use snap::{SNAP_REACH, snap_offset};
+use zoom::Zoom;
+pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
+
+/// One change in the Undo or Redo history.
+#[derive(Debug, Clone)]
+enum Step {
+    /// A change on a page.
+    Page {
+        /// The index of the project page it was made on.
+        index: usize,
+        /// That page on the other side of the change.
+        page: Page,
+        /// What was selected when it was made, the dominant item last.
+        selection: Vec<ItemId>,
+    },
+    /// A change to the list of pages, as the change that takes it back.
+    List(PageChange),
+}
 
 /// The editor's state: the page, the selection and the extras turned on.
 #[derive(Debug, Clone)]
 pub struct Editor {
     /// The page being edited.
     pub page: Page,
-    /// The selected item, if any.
+    /// The dominant selected item, if any: the last one selected. Setting it to another item selects
+    /// that item alone. To drop the others beside the one it already is, use [`Editor::select`].
     pub selected: Option<ItemId>,
+    /// The items selected beside it.
+    others: Others,
+    /// Align > To Page: whether the Align menu's commands go by the page, not the dominant item.
+    pub align_to_page: bool,
+    /// Whether Shift was held last frame.
+    shift: bool,
+    /// The keys held when the mouse button last went down.
+    pressed_with: Modifiers,
     /// The extras the user turned on.
     pub extras: Extras,
-    /// Screen points per inch at zoom 1.
+    /// Screen points per inch of the page: the zoom. Fit All sets it anew on every frame.
     pub points_per_inch: f32,
+    /// Room left free above and left of the stage, in screen points, for the app's rulers.
+    pub ruler_room: f32,
+    /// What set the zoom.
+    zoom: Zoom,
+    /// How far right and down the page is scrolled, in screen points.
+    scroll: Vec2,
+    /// Where the page was seen last frame, scroll bars left out.
+    stage: Rect,
+    /// The screen's pixels per point, once drawn.
+    pixels_per_point: Option<f32>,
+    /// The page point (inches) the pointer was last over.
+    pointer_on_page: Option<(f64, f64)>,
     /// Items that use an extra (e.g. their background was removed), in the order marked.
     uses: Vec<(ItemId, Extra)>,
     gesture: Option<Gesture>,
     /// The page as it was when the drag in progress started, to undo it.
     before_gesture: Option<Page>,
-    /// Pages to go back to, oldest first, at most [`UNDO_LEVELS`], each with the index of the
-    /// project page it belongs to: one history for the whole project, as the original keeps it.
-    undo: Vec<(usize, Page)>,
-    /// Pages undone, to go forward to again, the last undone last, each with its page index.
-    redo: Vec<(usize, Page)>,
+    /// Changes to take back, oldest first, at most [`UNDO_LEVELS`]: one history for the whole
+    /// project, as the original keeps it.
+    undo: Vec<Step>,
+    /// Changes undone, to do again, the last undone last.
+    redo: Vec<Step>,
+    /// What was last cut or copied.
+    clipboard: Option<Clipboard>,
+    /// Whether that was since the last frame: the system's clipboard is not told yet.
+    just_copied: bool,
+    /// The empty photo frame that was double-clicked, until the app asks for it.
+    clicked_frame: Option<ItemId>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
     project: Option<OpenProject>,
+    /// Every page's name and the page as they were when opened or last saved ([`Editor::changed`]).
+    saved: Vec<(String, Page)>,
     /// The pictures the pages name, found on disk and read once.
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
@@ -130,18 +225,33 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// An editor on this page, nothing selected.
+    /// An editor on this page, nothing selected, at 40 points per inch until a zoom is picked (the
+    /// app picks Fit All).
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
+            saved: vec![(pages::FIRST_PAGE.to_string(), page.clone())],
             page,
             selected: None,
+            others: Others::default(),
+            align_to_page: false,
+            shift: false,
+            pressed_with: Modifiers::NONE,
             extras,
             points_per_inch: 40.0,
+            ruler_room: 0.0,
+            zoom: Zoom::Unset,
+            scroll: Vec2::ZERO,
+            stage: Rect::ZERO,
+            pixels_per_point: None,
+            pointer_on_page: None,
             uses: Vec::new(),
             gesture: None,
             before_gesture: None,
             undo: Vec::new(),
             redo: Vec::new(),
+            clipboard: None,
+            just_copied: false,
+            clicked_frame: None,
             origin: Pos2::ZERO,
             project: None,
             images: Images::new(),
@@ -188,37 +298,44 @@ impl Editor {
         self.uses.iter().filter(|(i, _)| *i == item).map(|(_, e)| *e).collect()
     }
 
-    /// The topmost item whose turned frame holds this page point (inches).
+    /// The object of the topmost item whose turned frame holds this page point (inches). A locked
+    /// object lets it through.
     pub fn hit_test(&self, point: (f64, f64)) -> Option<ItemId> {
-        self.page.items().iter().rev().find(|it| contains(&it.placement, point)).map(|it| it.id)
+        let hit = self.page.items().iter().rev().filter(|it| contains(&it.placement, point));
+        hit.filter_map(|it| self.page.object_of(it.id)).find(|id| !self.page.is_locked(*id))
     }
 
-    /// Select the topmost item under a page point (inches), or nothing when it is on bare paper.
+    /// Click a page point (inches) with no key held ([`Editor::click_with`]).
     pub fn click(&mut self, point: (f64, f64)) {
-        self.selected = self.hit_test(point);
+        self.click_with(point, Modifiers::NONE);
     }
 
-    /// Move an item by this much (inches).
+    /// Move an object by this much (inches).
     pub fn move_by(&mut self, item: ItemId, dx: f64, dy: f64) {
-        // An item not on the page has nothing to move.
+        // An object not on the page has nothing to move.
         let _ = self.page.move_by(item, dx, dy);
     }
 
-    /// Give an item a new placement (an item not on the page is left alone).
+    /// Give an object a new placement (one not on the page is left alone). A group keeps its shape,
+    /// and what is in it goes with it.
     pub fn place(&mut self, item: ItemId, p: Placement) {
+        if self.is_group(item) {
+            let start = self.page.clone();
+            self.page.place_group(&start, item, p);
+            return;
+        }
         if self.page.move_to(item, p.x, p.y).is_ok() {
             let _ = self.page.resize(item, p.size);
             let _ = self.page.rotate_to(item, p.rotation);
         }
     }
 
-    /// The selected item's eight resize handles and where each is drawn, in screen points (as
-    /// drawn last frame). Empty when nothing is selected. The rotate zone has no handle drawn.
+    /// The eight resize handles, on the dominant selected item or on the box round several while
+    /// Shift is held, and where each is drawn, in screen points (as drawn last frame). Empty when
+    /// nothing is selected or the dominant one is pinned. The rotate zone has no handle drawn.
     pub fn handles(&self) -> Vec<(Handle, Pos2)> {
-        let Some(item) = self.selected.and_then(|id| self.page.get(id)) else {
-            return Vec::new();
-        };
-        let c = self.screen_corners(&item.placement);
+        let Some(frame) = self.handle_frame() else { return Vec::new() };
+        let c = self.screen_corners(&frame);
         let mid = |a: Pos2, b: Pos2| a + (b - a) / 2.0;
         let mut v = Vec::with_capacity(8);
         for (i, p) in c.iter().enumerate() {
@@ -230,24 +347,23 @@ impl Editor {
         v
     }
 
-    /// The handle of the selected item under this screen point, if any: a resize handle, a
-    /// side, or the rotate zone just outside a corner ([`handle_under`]).
+    /// The handle of the selection under this screen point, if any: a resize handle, a side, or
+    /// the rotate zone just outside a corner ([`handle_under`]). Several items, ribbon text and
+    /// bendable captions resize only while Shift is held.
     pub fn handle_at(&self, screen: Pos2) -> Option<Handle> {
-        let item = self.selected.and_then(|id| self.page.get(id))?;
-        handle_under(self.screen_corners(&item.placement), screen)
+        if self.on_idle_handle(screen) {
+            return None;
+        }
+        handle_under(self.screen_corners(&self.handle_frame()?), screen)
     }
 
     /// The pointer to show at this screen point (as drawn last frame), when no drag is going on.
     pub fn pointer_at(&self, screen: Pos2) -> Pointer {
-        let Some(item) = self.selected.and_then(|id| self.page.get(id)) else {
-            return Pointer::Arrow;
-        };
+        let turn = self.handle_frame().map_or(0.0, |frame| frame.rotation);
         match self.handle_at(screen) {
             Some(Handle::Rotate) => Pointer::Rotate,
-            Some(h) => {
-                resize_cursor(h, item.placement.rotation).map_or(Pointer::Arrow, Pointer::Resize)
-            }
-            None if contains(&item.placement, self.to_page(screen)) => Pointer::Move,
+            Some(h) => resize_cursor(h, turn).map_or(Pointer::Arrow, Pointer::Resize),
+            None if self.moves_from(screen) => Pointer::Move,
             None => Pointer::Arrow,
         }
     }
@@ -256,9 +372,14 @@ impl Editor {
     fn pointer_of_gesture(&self) -> Option<Pointer> {
         match self.gesture.as_ref()? {
             Gesture::Move { .. } => Some(Pointer::Move),
-            Gesture::Handle { handle: Handle::Rotate, .. } => Some(Pointer::Rotate),
+            Gesture::Rectangle { .. } => Some(Pointer::Arrow),
+            Gesture::Handle { handle: Handle::Rotate, .. }
+            | Gesture::Together { handle: Handle::Rotate, .. } => Some(Pointer::Rotate),
+            Gesture::Together { handle, frame, .. } => {
+                resize_cursor(*handle, frame.rotation).map(Pointer::Resize)
+            }
             Gesture::Handle { item, handle, .. } => {
-                let rotation = self.page.get(*item)?.placement.rotation;
+                let rotation = self.page.placement(*item)?.rotation;
                 resize_cursor(*handle, rotation).map(Pointer::Resize)
             }
         }
@@ -274,14 +395,12 @@ impl Editor {
         !self.redo.is_empty()
     }
 
-    /// Take back the last move, resize or rotation, on whichever page of the project it was made.
-    /// The page shown stays shown. Returns false when there is none.
+    /// Take back the last change, on whichever page of the project it was made. The page shown stays
+    /// shown, unless the change was to the list of pages. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
-        let Some((index, page)) = self.undo.pop() else { return false };
-        let restored = page.clone();
-        let now = self.swap_page(index, page);
-        self.note_restored(index, &restored, &now);
-        self.redo.push((index, now));
+        let Some(step) = self.undo.pop() else { return false };
+        let undone = self.swap_step(step);
+        self.redo.extend(undone);
         self.after_history();
         true
     }
@@ -289,21 +408,42 @@ impl Editor {
     /// Do again the last change undone, on whichever page it was made. Returns false when there
     /// is none.
     pub fn redo(&mut self) -> bool {
-        let Some((index, page)) = self.redo.pop() else { return false };
-        let restored = page.clone();
-        let now = self.swap_page(index, page);
-        self.note_restored(index, &restored, &now);
-        self.undo.push((index, now));
+        let Some(step) = self.redo.pop() else { return false };
+        let redone = self.swap_step(step);
+        self.undo.extend(redone);
         self.after_history();
         true
     }
 
+    /// Put a step's page back and select what the change was made to. Gives back the step that
+    /// reverses it.
+    fn swap_step(&mut self, step: Step) -> Option<Step> {
+        let (index, page, selection) = match step {
+            Step::Page { index, page, selection } => (index, page, selection),
+            Step::List(change) => return self.change_pages(change).map(Step::List),
+        };
+        let restored = page.clone();
+        let now = self.swap_page(index, page);
+        self.note_restored(index, &restored, &now, &selection);
+        Some(Step::Page { index, page: now, selection })
+    }
+
     /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
     pub fn remember(&mut self, before: Page) {
+        self.remember_change_to(before, self.selection());
+    }
+
+    /// The same for a change to these items: Undo selects them again.
+    fn remember_change_to(&mut self, before: Page, selection: Vec<ItemId>) {
         if before == self.page {
             return;
         }
-        self.undo.push((self.page_index(), before));
+        self.remember_step(Step::Page { index: self.page_index(), page: before, selection });
+    }
+
+    /// Add a change to the history. Clears Redo.
+    fn remember_step(&mut self, step: Step) {
+        self.undo.push(step);
         if self.undo.len() > UNDO_LEVELS {
             self.undo.remove(0);
         }
@@ -313,13 +453,12 @@ impl Editor {
     fn after_history(&mut self) {
         self.gesture = None;
         self.before_gesture = None;
-        if self.selected.is_some_and(|id| self.page.get(id).is_none()) {
-            self.selected = None;
-        }
+        // Items that are gone are no longer selected.
+        self.select(self.selection());
     }
 
     /// The outlines to draw, bottom first: the extras' highlights of items that use an extra that
-    /// is on, then the selected item's outline on top of them.
+    /// is on, then the outlines of the selected items on top of them, the dominant one's last.
     pub fn outlines(&self) -> Vec<Outline> {
         let mut out = Vec::new();
         for item in self.page.items() {
@@ -328,17 +467,30 @@ impl Editor {
                     out.push(Outline {
                         item: item.id,
                         kind: OutlineKind::Extra(h),
+                        colour: h.outline,
                         corners: corners(&item.placement),
                     });
                 }
             }
         }
-        if let Some(item) = self.selected.and_then(|id| self.page.get(id)) {
-            out.push(Outline {
-                item: item.id,
-                kind: OutlineKind::Selected,
-                corners: corners(&item.placement),
-            });
+        let boxed = self.boxed();
+        for (item, placement) in self.selected_placements() {
+            let (dominant, pinned) = (Some(item) == self.selected, self.page.is_pinned(item));
+            // The box stands for those in it; pinned ones beside it keep their own.
+            if boxed && (dominant || !pinned) {
+                continue;
+            }
+            let kind = if dominant { OutlineKind::Selected } else { OutlineKind::AlsoSelected };
+            let colour = match self.is_group(item) {
+                _ if pinned => PINNED_OUTLINE,
+                true => GROUPED_OUTLINE,
+                false => SELECTED_OUTLINE,
+            };
+            out.push(Outline { item, kind, colour, corners: corners(&placement) });
+        }
+        if boxed && let Some((item, frame)) = self.selected.zip(self.handle_frame()) {
+            let (kind, colour) = (OutlineKind::SelectionBox, SELECTED_OUTLINE);
+            out.push(Outline { item, kind, colour, corners: corners(&frame) });
         }
         out
     }
@@ -349,6 +501,11 @@ impl Editor {
         (d.x as f64, d.y as f64)
     }
 
+    /// Whether this screen point is on the page or the grey stage round it, as drawn last frame.
+    pub(crate) fn on_stage(&self, screen: Pos2) -> bool {
+        self.stage.contains(screen)
+    }
+
     /// The screen point (as drawn last frame) of a page point in inches.
     pub fn to_screen(&self, page: (f64, f64)) -> Pos2 {
         self.origin + vec2(page.0 as f32, page.1 as f32) * self.points_per_inch
@@ -356,35 +513,38 @@ impl Editor {
 
     /// Draw the editor into this UI and handle clicks and drags on the page.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
-        self.add_toolbar(ui);
+        keep_tab(ui.ctx());
+        self.shift = ui.input(|i| i.modifiers.shift);
         if self.project.is_some() {
             self.page_tabs(ui);
         }
-        let full = ui.available_rect_before_wrap();
-        let response = ui.allocate_rect(full, Sense::click_and_drag());
-        let painter = ui.painter_at(full);
-        painter.rect_filled(full, CornerRadius::ZERO, colour(STAGE));
-
-        let page_size =
-            vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
-        let margin = 16.0;
-        let left_top = pos2(
-            full.left() + ((full.width() - page_size.x) / 2.0).max(margin),
-            full.top() + ((full.height() - page_size.y) / 2.0).max(margin),
-        );
-        self.origin = left_top;
-        let page_rect = Rect::from_min_size(left_top, page_size);
+        let mut room = ui.available_rect_before_wrap();
+        room.min += Vec2::splat(self.ruler_room);
+        let response = ui.allocate_rect(room, Sense::click_and_drag());
 
         self.handle_keys(ui.ctx());
+        self.tell_system_clipboard(ui.ctx());
+        self.handle_wheel(&response);
+        self.lay_out(ui, room);
+        let painter = ui.painter_at(self.stage);
+        painter.rect_filled(self.stage, CornerRadius::ZERO, colour(STAGE));
+        let page_size =
+            vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
+        let page_rect = Rect::from_min_size(self.origin, page_size);
+
         self.handle_pointer(&response);
+        self.note_double_click(&response);
         let pointer = response
             .hover_pos()
             .or(response.interact_pointer_pos())
             .map(|at| (at, self.pointer_of_gesture().unwrap_or_else(|| self.pointer_at(at))));
+        if let Some((at, _)) = pointer {
+            self.pointer_on_page = Some(self.to_page(at));
+        }
 
         // The page with its pictures, through vello, when the editor has a GPU; else egui's
         // painter draws plain stand-ins.
-        let on_gpu = self.paint_page_texture(ui.ctx(), &painter, page_rect);
+        let on_gpu = self.paint_page_texture(&painter);
         if !on_gpu {
             painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
         }
@@ -456,15 +616,16 @@ impl Editor {
         for outline in self.outlines() {
             let pts: Vec<Pos2> = outline.corners.iter().map(|c| self.to_screen(*c)).collect();
             match outline.kind {
-                OutlineKind::Selected => {
-                    let stroke = Stroke::new(SELECTED_WIDTH, colour(SELECTED_OUTLINE));
+                OutlineKind::Selected | OutlineKind::AlsoSelected | OutlineKind::SelectionBox => {
+                    let stroke = Stroke::new(SELECTED_WIDTH, colour(outline.colour));
                     // An upright item's outline and handles go on pixel centres, so the
                     // one-pixel line is crisp, as the original's is; a turned one keeps its
                     // straight, smoothed edges.
-                    let upright = self
-                        .page
-                        .get(outline.item)
-                        .is_some_and(|it| it.placement.rotation.rem_euclid(90.0) == 0.0);
+                    let upright = outline.kind == OutlineKind::SelectionBox
+                        || self
+                            .page
+                            .placement(outline.item)
+                            .is_some_and(|p| p.rotation.rem_euclid(90.0) == 0.0);
                     let snap = |p: Pos2| {
                         if upright {
                             pos2(
@@ -475,18 +636,36 @@ impl Editor {
                             p
                         }
                     };
-                    painter.add(Shape::closed_line(pts.iter().map(|p| snap(*p)).collect(), stroke));
-                    let edge = Stroke::new(1.0, colour(HANDLE_EDGE));
+                    let mut line: Vec<Pos2> = pts.iter().map(|p| snap(*p)).collect();
+                    if outline.kind == OutlineKind::AlsoSelected {
+                        line.push(line[0]);
+                        painter.extend(Shape::dashed_line(&line, stroke, DASHES.0, DASHES.1));
+                        continue;
+                    }
+                    painter.add(Shape::closed_line(line, stroke));
+                    let grouped = outline.colour == GROUPED_OUTLINE;
+                    let edge = if grouped { GROUPED_HANDLE_EDGE } else { HANDLE_EDGE };
+                    let edge = Stroke::new(1.0, colour(edge));
                     for (_, p) in self.handles() {
                         painter.circle(snap(p), HANDLE_RADIUS, colour(HANDLE_FILL), edge);
                     }
                 }
                 OutlineKind::Extra(h) => {
-                    let stroke = Stroke::new(f32::from(h.outline_width), colour(h.outline));
+                    let stroke = Stroke::new(f32::from(h.outline_width), colour(outline.colour));
                     painter.add(Shape::closed_line(pts.clone(), stroke));
                     draw_badge(&painter, pts[1], h);
                 }
             }
+        }
+
+        if let Some(Gesture::Rectangle { from, to }) = self.gesture {
+            let round = |p: Pos2| {
+                pos2(painter.round_to_pixel_center(p.x), painter.round_to_pixel_center(p.y))
+            };
+            let dragged =
+                Rect::from_two_pos(round(self.to_screen(from)), round(self.to_screen(to)));
+            let stroke = Stroke::new(1.0, colour(DRAGGED_RECTANGLE));
+            painter.rect_stroke(dragged, CornerRadius::ZERO, stroke, egui::StrokeKind::Middle);
         }
 
         match pointer {
@@ -497,9 +676,8 @@ impl Editor {
                 // No system pointer is a curved arrow: hide it and draw one.
                 ui.ctx().set_cursor_icon(egui::CursorIcon::None);
                 let out = self
-                    .selected
-                    .and_then(|id| self.page.get(id))
-                    .map(|it| (at - self.to_screen(centre(&it.placement))).normalized())
+                    .handle_frame()
+                    .map(|frame| (at - self.to_screen(centre(&frame))).normalized())
                     .unwrap_or(vec2(1.0, 0.0));
                 draw_rotate_pointer(&painter, at, out);
             }

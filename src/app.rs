@@ -1,4 +1,4 @@
-//! The app window: the menu bar over the page editor.
+//! The app window: the menu bar and the toolbars over the page editor.
 //!
 //! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
 //! and what they do are in a file of their own; [`commands`] puts them together.
@@ -8,28 +8,86 @@ use crate::features::Extras;
 use crate::model::{Page, Size};
 
 pub mod align;
+mod artwork;
 pub mod commands;
+pub mod drop;
 pub mod edit;
 pub mod effects;
 pub mod file;
 pub mod help;
 pub mod icons;
+mod import_pages;
 mod menus;
+pub mod new_scrapbook;
 pub mod object;
+pub mod open;
 pub mod page;
+mod page_dialogs;
+mod picture_loader;
+pub mod picture_picker;
+mod plain_window;
+pub mod recent;
+pub mod rulers;
+pub mod save;
+pub mod status_bar;
+pub mod templates;
+pub mod thumbnails;
+pub mod toolbars;
 pub mod view;
+pub mod welcome;
 
 /// The app's state: what its window shows.
 #[derive(Debug, Clone)]
 pub struct App {
+    /// Whether the status bar is shown.
+    pub status_bar: bool,
+    /// Whether the rulers are shown.
+    pub rulers: bool,
     /// The page editor under the menus.
     pub editor: Editor,
+    /// Which toolbars are shown.
+    pub toolbars: toolbars::Toolbars,
+    /// What the Help menu has open.
+    pub help: help::Help,
+    /// Where scrapbooks are saved, and what is asked about saving.
+    pub save: save::Save,
+    /// Where the Open window finds scrapbooks.
+    pub open: open::Open,
+    /// The projects opened and saved last.
+    pub recent: recent::Recent,
+    /// Whether the page renderer could not start, so pictures are drawn as plain stand-ins.
+    pub no_pictures: bool,
+    /// Exporting and importing templates.
+    pub templates: templates::Templates,
+    /// Where a new scrapbook's themes come from.
+    pub new: new_scrapbook::New,
+    /// The pictures of theme pages and imported pages, until a save copies them into the scrapbook.
+    theme_pictures: Option<page_dialogs::ThemePictures>,
+    /// Where pictures to add are looked for.
+    pub pictures: picture_picker::Pictures,
+    /// The picture files dropped on the window.
+    pub drops: drop::Drops,
 }
 
 impl App {
     /// The app on this page editor.
     pub fn new(editor: Editor) -> App {
-        App { editor }
+        App {
+            status_bar: true,
+            rulers: false,
+            editor,
+            toolbars: toolbars::Toolbars::default(),
+            help: help::Help::default(),
+            save: save::Save::default(),
+            open: open::Open::default(),
+            recent: recent::Recent::default(),
+            no_pictures: false,
+            new: new_scrapbook::New::default(),
+            templates: templates::Templates::default(),
+            theme_pictures: None,
+            pictures: picture_picker::Pictures::default(),
+            drops: drop::Drops::default(),
+        }
     }
 
     /// The app on one empty page of the original's default size, 8 by 8 inches.
@@ -37,16 +95,67 @@ impl App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
     }
 
+    /// Take the original's content from this install: papers, embellishments, fonts, themes, its
+    /// guide and the scrapbooks made with it.
+    pub fn use_install(&mut self, install: &crate::install::Install) {
+        let documents = save::user_documents();
+        self.open.originals = open::original_folders(Some(&install.root), documents.as_deref());
+        self.help.find_users_guide(&install.root);
+        self.editor.images.add_root(install.root.clone());
+        self.new.use_install(install);
+        self.pictures.use_install(install);
+    }
+
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
     pub fn ui(&mut self, ui: &mut egui::Ui) {
+        ui.ctx().options_mut(|options| {
+            // Ctrl+0 is Fit All, not egui's own zoom of the whole window.
+            options.zoom_with_keyboard = false;
+            // One notch of the wheel scrolls as far as in the original.
+            options.input_options.line_scroll_speed = 72.0;
+        });
         // The original has one look, a light one.
         ui.ctx().set_theme(egui::Theme::Light);
         ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
+        help::hold_keys(self, ui.ctx());
+        save::watch_close(self, ui.ctx());
+        drop::take(self, ui.ctx());
+        let held = save::hold_keys(self, ui.ctx());
+        crate::editor::keep_tab(ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
-        if let Some(command) = menus::bar(self, ui) {
+        let picked = ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let menu = menus::bar(self, ui);
+            menu.or(toolbars::show(self, ui))
+        });
+        if let Some(command) = picked.inner {
             command.run(self);
         }
-        self.editor.ui(ui);
+        self.editor.fit_all_at_first();
+        self.editor.ruler_room = if self.rulers { rulers::WIDTH } else { 0.0 };
+        let mut room = ui.available_rect_before_wrap();
+        let mut foot = None;
+        if self.status_bar {
+            let (above, bar) = room.split_top_bottom_at_y(room.bottom() - status_bar::HEIGHT);
+            room = above;
+            foot = Some(bar);
+        }
+        ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
+            self.editor.ui(ui);
+            if self.rulers {
+                rulers::draw(&self.editor, ui);
+            }
+        });
+        if let Some(frame) = self.editor.take_clicked_frame() {
+            picture_picker::fill(self, frame);
+            ui.ctx().request_repaint();
+        }
+        if let Some(command) = foot.and_then(|bar| status_bar::show(self, ui, bar)) {
+            command.run(self);
+            ui.ctx().request_repaint();
+        }
+        help::show(self, ui.ctx());
+        save::show(self, ui.ctx(), held);
     }
 }
 
@@ -58,9 +167,15 @@ pub fn run(mut app: App) -> Result<(), String> {
             .with_inner_size([1000.0, 720.0]),
         ..Default::default()
     };
-    // Papers and embellishments named from the user's install are found there.
+    app.save.restore();
+    app.recent = recent::Recent::for_user();
+    if let Some(file) = app.editor.file() {
+        app.recent.add(file);
+    }
+    app.new.settings = crate::features::settings_path();
+    app.open.originals = open::original_folders(None, save::user_documents().as_deref());
     if let Ok(install) = crate::install::find_user_install(None) {
-        app.editor.images.add_root(install.root);
+        app.use_install(&install);
     }
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
@@ -74,6 +189,8 @@ pub fn run(mut app: App) -> Result<(), String> {
                 }
                 None => eprintln!("no GPU renderer: pictures are not shown"),
             }
+            app.no_pictures = !app.editor.on_gpu();
+            app.drops.listen(frame, ui.ctx());
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
     })

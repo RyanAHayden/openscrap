@@ -14,14 +14,14 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 ## 1. Window layout [seen]
 
 - [x] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order). [openscrap F28: the eight menus, in that order; most items are greyed until built]
-- [ ] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default).
+- [x] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default). [openscrap F29: the three rows sit under the menu bar; Standard and Common on, Align off; their buttons are in section 3]
 - [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
-- [ ] Design area: grey stage around one white page; scrollbars when the page is bigger than the view.
-- [ ] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8]
-- [ ] Rulers (View > Ruler, off by default). [seen R8]
-- [ ] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog).
-- [ ] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help]
-- [ ] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen]
+- [x] Design area: grey stage around one white page; scrollbars when the page is bigger than the view. [openscrap F30: the stage and page; scroll bars only when needed; see "Zoom, scrolling and rulers" below]
+- [x] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8] [openscrap F30: the bar and its zoom list; see below]
+- [x] Rulers (View > Ruler, off by default). [seen R8] [openscrap F30: built; see "Zoom, scrolling and rulers" below]
+- [x] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog). [openscrap F39: built, titled "Welcome to openscrap", with no advert line; rules in research/new-scrapbook.md]
+- [x] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help] [openscrap F39: built, without the "Get More Themes >" link (it leads to the vendor's site); right-click Delete and Rename are not built, as they would change the user's install; rules in research/new-scrapbook.md]
+- [x] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen] [openscrap F39: built; rules in research/new-scrapbook.md]
 - [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1]
 
 ## 2. Menus (all [seen] unless marked; shortcut in brackets; the dialogs behind the items are in section 5)
@@ -29,10 +29,10 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 Status-bar help texts were read from the exe's string table by F28, and openscrap's table (src/app/commands.rs and the menu files) holds them. The table has no text for Adjust Color, Reset Menu and the three Toolbars items, so those are our own words; a few others are lightly reworded (grammar).
 
 ### File
-- [ ] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8]
-- [ ] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help]
-- [ ] Save (Ctrl+S): greyed while nothing has changed. [seen R8]
-- [ ] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8]
+- [x] New (Ctrl+N): opens Create New Scrapbook. With unsaved changes it asks "Save changes to <name>.sbm?" Yes / No / Cancel. [seen R8] [openscrap F39: built; it asks about unsaved changes, then opens Create New Scrapbook; rules in research/new-scrapbook.md]
+- [x] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F38: built; rules in research/opening.md]
+- [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
+- [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
 - [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
   - [ ] Print... (no shortcut shown)
@@ -51,41 +51,41 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Order Prints Online...
 - [ ] Export Template... (section 5) [seen R8]
 - [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
-- [ ] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; the list length was not tested)
-- [ ] Exit (Ctrl+Q)
+- [x] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; it holds 10) [openscrap F38: built; rules in research/opening.md]
+- [x] Exit (Ctrl+Q) [openscrap F37: built; rules in research/saving.md]
 
 ### Edit
 - [x] Undo (Ctrl+Z), Redo (Ctrl+Y). Undo levels set in Preferences (10 by default per R1). [openscrap F28: both work on the page editor; Ctrl+Shift+Z is kept as a second Redo key]
-- [ ] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del)
-- [ ] Select >
-  - [ ] All (Ctrl+A)
-  - [ ] Deselect (Ctrl+Shift+A)
-  - [ ] Inverse
-  - [ ] Next Object Below (Tab)
-  - [ ] Next Object Above (Shift+Tab)
-- [ ] Arrange >
-  - [ ] Bring to Front (Ctrl+Shift+Up)
-  - [ ] Bring Forward (Ctrl+Up)
-  - [ ] Send Backward (Ctrl+Down)
-  - [ ] Send to Back (Ctrl+Shift+Down)
-- [ ] Group (Ctrl+G), Ungroup (Ctrl+Shift+G). A group cannot be resized or have properties edited.
-- [ ] Lock (Ctrl+L): locked objects cannot be selected; the help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
-- [ ] Unlock All (Ctrl+Shift+L)
-- [ ] Pin (Ctrl+P): cannot move/resize/rotate, still selectable for properties.
-- [ ] Unpin (Ctrl+Shift+P)
+- [x] Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Delete (Del) [openscrap F32: built; rules in "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
+- [x] Select > [openscrap F31: all five built. All, Inverse and Tab grey on an empty page; the original's greying was not checked. Locked objects: All and Tab skip them, Inverse takes them, as in the original (F33).]
+  - [x] All (Ctrl+A)
+  - [x] Deselect (Ctrl+Shift+A)
+  - [x] Inverse
+  - [x] Next Object Below (Tab)
+  - [x] Next Object Above (Shift+Tab)
+- [x] Arrange > [openscrap F32: built; rules in "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
+  - [x] Bring to Front (Ctrl+Shift+Up)
+  - [x] Bring Forward (Ctrl+Up)
+  - [x] Send Backward (Ctrl+Down)
+  - [x] Send to Back (Ctrl+Shift+Down)
+- [x] Group (Ctrl+G), Ungroup (Ctrl+Shift+G) [openscrap F33: built; rules in "Groups, locks and pins" below]. The help says a group cannot be resized. The original resizes and turns it, and so does openscrap.
+- [x] Lock (Ctrl+L) [openscrap F33: built; rules in "Groups, locks and pins" below]. A click goes through a locked object. The help says a single object is unlocked from its right-click menu (an Unlock item that I did not see, since I only right-clicked an unlocked object; **not verified**).
+- [x] Unlock All (Ctrl+Shift+L) [openscrap F33: built; rules in "Groups, locks and pins" below]
+- [x] Pin (Ctrl+P) [openscrap F33: built; rules in "Groups, locks and pins" below]. A pinned object cannot move, resize or turn. It can still be selected.
+- [x] Unpin (Ctrl+Shift+P) [openscrap F33: built; rules in "Groups, locks and pins" below]
 - [ ] Preferences... (see section 5) [seen R8]
 
-### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box)
-- [ ] Left (Ctrl+Alt+1)
-- [ ] Center Horizontal (Ctrl+Alt+2)
-- [ ] Right (Ctrl+Alt+3)
-- [ ] Top (Ctrl+Alt+4)
-- [ ] Center Vertical (Ctrl+Alt+5)
-- [ ] Bottom (Ctrl+Alt+6)
-- [ ] Distribute Vertical (Ctrl+Alt+7)
-- [ ] Distribute Horizontal (Ctrl+Alt+8)
-- [ ] Make Same Width, Make Same Height, Make Same Size (no shortcut)
-- [ ] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object.
+### Align (every item acts on the "dominant" object: the last one selected, drawn with a solid box) [openscrap F35: built; rules in research/align.md]
+- [x] Left (Ctrl+Alt+1)
+- [x] Center Horizontal (Ctrl+Alt+2)
+- [x] Right (Ctrl+Alt+3)
+- [x] Top (Ctrl+Alt+4)
+- [x] Center Vertical (Ctrl+Alt+5)
+- [x] Bottom (Ctrl+Alt+6)
+- [x] Distribute Vertical (Ctrl+Alt+7)
+- [x] Distribute Horizontal (Ctrl+Alt+8)
+- [x] Make Same Width, Make Same Height, Make Same Size (no shortcut)
+- [x] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object. [openscrap F35: a switch, off at each start]
 
 ### Page
 - [ ] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified).
@@ -98,9 +98,9 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Settings...
 
 ### Object
-- [ ] Photo (Ctrl+1)
-- [ ] Embellishment (Ctrl+2)
-- [ ] Paper Scrap (Ctrl+3)
+- [x] Photo (Ctrl+1) [openscrap F42: built; opens the Picture picker, then adds the item; see research/adding-pictures.md]
+- [x] Embellishment (Ctrl+2) [openscrap F42: built; as Photo; see research/adding-pictures.md]
+- [x] Paper Scrap (Ctrl+3) [openscrap F42: built; as Photo; see research/adding-pictures.md]
 - [x] Caption (Ctrl+4) [openscrap F18: adds it with the defaults; no Properties dialog yet]
 - [x] Ribbon Text (Ctrl+5) [openscrap F18: same]
 - [ ] Journal Text (Ctrl+6)
@@ -119,56 +119,57 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 - [ ] Advanced...: Image Effects dialog (section 5) [seen R8]
 
 ### View
-- [ ] Zoom In, Zoom Out (also Ctrl + mouse wheel)
-- [ ] Zoom Level >: Fit All (Ctrl+0, default, ticked), 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%
-- [ ] Toolbars >: Standard (ticked), Common (ticked), Align (unticked)
-- [ ] Status Bar (ticked by default)
-- [ ] Ruler (unticked by default)
+- [x] Zoom In, Zoom Out (also Ctrl + mouse wheel) [openscrap F30: both menu items step the zoom; the wheel is in section 6]
+- [x] Zoom Level >: Fit All (Ctrl+0, default, ticked), 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% [openscrap F30: the list, with Fit All ticked by default; Ctrl+0 is Fit All]
+- [x] Toolbars >: Standard (ticked), Common (ticked), Align (unticked) [openscrap F29: each item shows or hides its toolbar, with ticks as in the original]
+- [x] Status Bar (ticked by default) [openscrap F30: built, with its tick]
+- [x] Ruler (unticked by default) [openscrap F30: built, with its tick]
 - [ ] Reset Menu (Ctrl+Alt+R): restores the menu bar if it is not visible.
 - [x] Previous Page (Page Up), Next Page (Page Down): greyed on a one-page project. [openscrap F28: both work on the page editor; they are lit on every page of a multi-page project]
 - Previous Page and Next Page are both lit on page 1 of a project with several pages (R8's picture m.png).
 
 ### Help
-- [ ] Scrapbook MAX! Help (CHM help file), F1 [seen R8]
-- [ ] Scrapbook MAX! User's Guide (PDF)
-- [ ] Ordering Information (help topic)
-- [ ] Buy Online, Home Page, Online Community (open a web browser)
-- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8]
-- [ ] About Scrapbook MAX! (version and copyright), F12 [seen R8]
+- [x] Scrapbook MAX! Help (CHM help file), F1 [seen R8] [openscrap F63: a Help window with topics on the left and text on the right; the topics are docs/help.md, then one per menu from the command table]
+- [x] Scrapbook MAX! User's Guide (PDF) [openscrap F63: opens Docs/User Guide.pdf from the user's own install in the system's PDF program; greyed when there is no install or guide]
+- [ ] Ordering Information (help topic) [openscrap F63: left out; openscrap is not sold and the vendor sells the original]
+- [ ] Buy Online [openscrap F63: left out, as Ordering Information]
+- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open]
+- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8] [openscrap F63: left out; it asks the vendor's server for a newer version of the original, not of openscrap]
+- [x] About Scrapbook MAX! (version and copyright), F12 [seen R8] [openscrap F63: shows openscrap's name and version, and who owns the original's name and content; a click or Escape closes it]
 
 ## 3. Toolbars [seen R8: tooltips and shortcuts; icons seen by R4]
 
 Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (see "Add or Remove Buttons" below).
 
 ### Standard toolbar, left to right [seen R8]
-- [ ] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S)
-- [ ] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To.
-- [ ] Undo (Ctrl+Z), Redo (Ctrl+Y)
-- [ ] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow)
+- [x] New, Open, Save (Ctrl+N, Ctrl+O, Ctrl+S) [openscrap F29: three buttons with these tooltips and our icons; each is greyed until its command is built]
+- [x] Publish (printer icon): tooltip "Publish", command name "Popup", key F7. It opens the same list as File > Publish To. [openscrap F29: the button and F7 open the list; F7 also with the Standard toolbar hidden; the list's items are greyed]
+- [x] Undo (Ctrl+Z), Redo (Ctrl+Y) [openscrap F29: both work from their buttons]
+- [x] Bring To Front (Ctrl+Shift+Up Arrow), Bring Forward (Ctrl+Up Arrow), Send Backward (Ctrl+Down Arrow), Send To Back (Ctrl+Shift+Down Arrow) [openscrap F29: four buttons with these tooltips; F32 made them work]
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Common toolbar, left to right [seen R8]
-- [ ] "Add a Photo to the page" (Ctrl+1)
-- [ ] "Add an Embellishment to the page" (Ctrl+2)
-- [ ] "Add a Paper Scrap to the page" (Ctrl+3)
-- [ ] "Add a Caption to the page" (Ctrl+4)
-- [ ] "Add Ribbon Text to the page" (Ctrl+5)
-- [ ] "Add Journal Text to the page" (Ctrl+6)
-- [ ] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection)
-- [ ] "Erase portions of the selected object's image" (Eraser, E)
-- [ ] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow)
+- [x] "Add a Photo to the page" (Ctrl+1) [openscrap F29: button with this tooltip and our icon] [openscrap F42: built; works from the button; see research/adding-pictures.md]
+- [x] "Add an Embellishment to the page" (Ctrl+2) [openscrap F29: as Photo] [openscrap F42: built; see research/adding-pictures.md]
+- [x] "Add a Paper Scrap to the page" (Ctrl+3) [openscrap F29: as Photo] [openscrap F42: built; see research/adding-pictures.md]
+- [x] "Add a Caption to the page" (Ctrl+4) [openscrap F29: works from its button]
+- [x] "Add Ribbon Text to the page" (Ctrl+5) [openscrap F29: works from its button]
+- [x] "Add Journal Text to the page" (Ctrl+6) [openscrap F29: button with this tooltip; greyed until built]
+- [x] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection) [openscrap F29: button with this tooltip; greyed until built. Our own magnifier icon, no hand]
+- [x] "Erase portions of the selected object's image" (Eraser, E) [openscrap F29: button with this tooltip; greyed until built]
+- [x] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow) [openscrap F29: three buttons, greyed until built; Help is a plain button with the tooltip "Help" and no drop-down arrow yet]
 - [ ] Chevron at the end: the overflow menu (below)
 
 ### Align toolbar [seen R8]
-- [ ] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row.
-- [ ] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too)
+- [x] Off by default. Show it with View > Toolbars > Align, or right-click the toolbar area and tick Align. It docks as a second row under the Standard row. [openscrap F29: off by default; when on, it has a row of its own under the Standard and Common rows; the group lines follow the Align menu's groups, not checked against the original]
+- [x] 12 icons, tooltips in order: Align Left | Align Center Horizontal | Align Right | Align Top | Align Center Vertical | Align Bottom | Distribute Vertical | Distribute Horizontal | Make Same Width | Make Same Height | Make Same Size | To Page (the last icon has a chevron too) [openscrap F29: the 12 buttons in this order, with these tooltips; F35 built them, and they grey with their commands; no chevron yet]
 
 ### Overflow chevrons [seen R8]
 - [ ] Both chevrons (the end of the Standard row and the end of the Common row) are the toolbar overflow. Tooltip: "Add or Remove Buttons".
 - [ ] Menu: Standard (a list with ticks and a shortcut column, ending with Reset Toolbar), Common (the same kind of list, ending with Reset Toolbar), Customize...
 
 ### Other toolbar behaviour
-- [ ] Right-click the toolbar area: menu Standard (ticked), Common (ticked), Align (unticked), separator, Customize... [seen R8]
+- [x] Right-click the toolbar area: menu Standard (ticked), Common (ticked), Align (unticked), separator, Customize... [seen R8] [openscrap F29: the same menu, with ticks; Customize... is greyed until F62 builds it]
 - [ ] Customize dialog [seen R8]. Opened from the chevron > Customize... or right-click > Customize.... It is a small dialog with four tabs and a Close button.
   - [ ] Toolbars tab: list with ticks: Menu Bar (ticked), Standard, Common, Align (unticked). Buttons New..., Rename..., Delete, Reset... Rename and Delete are greyed for the built-in bars.
   - [ ] Commands tab: text "To add a command to a toolbar: select a category and drag the command out of this dialog box to a toolbar." Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus, New Menu. A commands list with icons.
@@ -184,12 +185,12 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [ ] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings...
 - [ ] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown).
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
-- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5]
+- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
 ## 5. Dialogs
 
 Ones opened and seen are marked [seen] (R4) or [seen R8] (R8). Fields come from the help text unless noted.
-Two dialog styles: artwork dialogs (lilac frame with a tab-shaped caption: New, Open, Add Page, Import Page, Select Paper Scrap / Shape) and plain Windows-style dialogs (everything else).
+Two dialog styles: artwork dialogs (lilac frame with a tab-shaped caption: New, Open, Add Page, Import Page, Select Shape) and plain Windows-style dialogs (everything else, including Select Photo, Select Embellishment and Select Paper Scrap: measured by F42, see research/adding-pictures.md).
 The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferences default to 8 x 8 in at 200 dpi.
 
 ### Object properties (all have OK, Cancel, Help; Settings tab then Advanced tab)
@@ -201,18 +202,19 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Paper Scrap Properties [seen R8]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
 - [ ] Shadow Settings [seen R8] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
 - [ ] Select dialogs [seen R8]:
-  - [ ] Paper Scrap: artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help.
+  - [x] Paper Scrap: plain Windows style, not an artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help. [openscrap F42: built; see research/adding-pictures.md]
   - [ ] Shape (Custom shape > Select...): same layout; categories Fancy and Objects; files "photoshape-NNNN".
-  - [ ] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder.
-  - [ ] Embellishment: not seen (presumably as Paper Scrap).
+  - [x] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder. [openscrap F42: built; goes straight to the file picker; the Views and Help buttons are left out; see research/adding-pictures.md]
+  - [x] Embellishment: seen by F42, plain Windows style, as Paper Scrap. [openscrap F42: built; see research/adding-pictures.md]
 - [ ] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8]
 - [ ] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills). [help]
 - [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
 
 ### File and project dialogs [seen R8]
-- [ ] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel.
-- [ ] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed.
-- [ ] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel.
+- [x] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel. [openscrap F38: built; rules in research/opening.md]
+- [x] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed. [openscrap F37: built; rules in research/saving.md]
+- [x] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel. [openscrap F37: built; rules in research/saving.md]
+- [x] Confirm Overwrite and Notice boxes [seen F37]: "Confirm Overwrite" asks 'A scrapbook called "Other" already exists ... Do you want to overwrite the existing scrapbook?' Yes / No. "Notice" boxes (warning sign, OK) say the name is empty, has bad characters, or is the scrapbook's own name. [openscrap F37: built; the own-name notice is reworded; rules in research/saving.md]
 - [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help.
   - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
   - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help.
@@ -224,7 +226,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm).
 - [ ] Add Page [seen R8]: artwork dialog "Select a Theme:" with a scrolling thumbnail grid, 4 per row: Blank Page, Crafty Charm Page 1..5, Hints of Autumn Page 1..5 (11 entries); "Give Your Page A Name:" box, default "Page N" (the next number); OK, Cancel.
 - [ ] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel.
-- [ ] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel.
+- [x] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel. [openscrap F41: built; rules in research/import-pages.md]
 - [ ] Organize Pages [seen R8]: list of page names, Move Up (greyed on the first page), Move Down; OK, Cancel, Help.
 - [ ] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help. T32: reached from the page's right-click menu (not the File menu); Full Size PNG of a 12 in page is 2400 x 2400 RGB, one pixel per page pixel.
 
@@ -263,7 +265,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - [ ] Motion Blur: Style Linear, Angle 45, Distance 5, Blur steps 5
   - [ ] Negative Noise: Intensity 1000, Monochromatic ticked
   - [ ] Offset: X Offset 50, Y Offset 50, Mode Wrap Both
-  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges unticked
+  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges ticked
   - [ ] Perlin: Amount 10, X Scale 15, Y Scale 15
   - [ ] Pinch: Max radius 100, Intensity 10, X Center offset 0, Y Center offset 0
   - [ ] Random: Amount 5
@@ -281,19 +283,48 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - [ ] Wow: Style Wow, Max radius 500
   - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
   - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
+  - Settings stay from the last use, even after a restart, except Spin's X Center offset; Default brings back the defaults. Oil Painting and Watercolor refuse see-through pictures. See `research/effects.md`.
 - [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
 - [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
 - [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 
 ### Other dialogs
-- [ ] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help]
-- [ ] Update wizard (Check for Update) [seen R8, first page only]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
-- [ ] About [seen R8]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
+- [x] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help] [openscrap F42: built; no Properties window after the drop; see research/adding-pictures.md]
+- [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
+- [x] About [seen R8] [openscrap F63: a box with openscrap's name and version; it dims the app behind and holds the keyboard until closed; no copyright line, as the repo has none to quote]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
 - [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
 
 ### Status bar and ruler [seen R8]
-- [ ] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page.
-- [ ] Status bar (View > Status Bar): bottom bar with "Press F1 for Help" (or the help text of the command under the mouse). Right-aligned cells: zoom % with a chevron (list: Fit All Ctrl+0 ticked, 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%); cursor position in page pixels; selected object position; selected object size (2400x2400 for the background). The cells have no tooltips.
+- [x] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page. [openscrap F30: built; the numbers and marks are in "Zoom, scrolling and rulers" below]
+- [x] Status bar (View > Status Bar): bottom bar with "Press F1 for Help" (or the help text of the command under the mouse). Right-aligned cells: zoom % with a chevron (list: Fit All Ctrl+0 ticked, 10%, 20%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400%); cursor position in page pixels; selected object position; selected object size (2400x2400 for the background). The cells have no tooltips. [openscrap F30: built; the cells are in "Zoom, scrolling and rulers" below]
+
+### Zoom, scrolling and rulers [seen F30]
+
+Measured on the original 2.0.7 under Wine: 1580 x 980 desktop, crafty template, 12 x 12 in page at 200 pixels per inch.
+
+- 100% is one page pixel per screen pixel. Fit All leaves about 6 px of stage round the page.
+- Zoom In and Zoom Out go to the next level in the list. 36% goes to 50%. Down to 25%.
+- They stop at 400% and 10%.
+- A menu zoom keeps the middle of the view in place.
+- Ctrl + wheel: each notch is a step of x1.05, about the pointer. Example from 100%: up, up, down, down, down gives 100, 105, 110, 105, 100, 95.
+- Ctrl + wheel has no limits. Five notches from 400% give 511%. It goes on to 2816%, and down to 0%.
+- After a wheel zoom off the list, no level is ticked in the zoom list.
+- Plain wheel: 72 px per notch (only tried downwards). Shift + wheel down did nothing.
+- Each page keeps its own zoom. A page shown for the first time is at Fit All.
+- Ruler strips are 17 px, white, with black edges.
+- Long mark across the ruler, with the number just right of it. On the left ruler the number is just above the mark, turned to read upwards.
+- A number every 1 inch at 25% and up. Every 2 at 20%. Every 4 at 10%.
+- Eight steps between numbers. The original cuts each step to whole pixels, so its short marks drift from the inch marks. openscrap does not.
+- Both rulers show a full-width line at the pointer.
+- Both rulers show a band in (239, 213, 226), about 6 px deep, over the selected object's bounding box. With several selected, every selected object gets a band [seen F31].
+- Status bar: 23 px high. Face grey 245. Cells 89 px wide. Lines grey 174.
+- Hovering a menu row shows the command's help in the status bar. openscrap does this for a greyed row too. The original's greyed rows were not checked.
+- openscrap does the same for toolbar buttons, greyed ones too (F65). The original's toolbar buttons were not checked.
+- Pointer cell: page pixels, negative left of or above the page. It keeps its last value when the pointer leaves the stage.
+- Selected object position: the top-left of the bounding box of the turned object, cut to whole pixels.
+- Selected object size: the unturned size, cut to whole pixels. Example: T34's 30 degree frame at 1120.56,115.58, 1038.4 x 519.2 shows 1120,115 and 1038x519.
+- Position and size change live during a drag.
+- With nothing selected: 0,0 and the page's size.
 
 ### Preferences (Edit > Preferences...) [seen R8: all eight pages]
 The left tree lists all eight pages. OK, Cancel and Help sit at the left under the tree. Each page's title is drawn in a black-to-grey bar.
@@ -308,16 +339,16 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
-- [ ] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help]
-- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"]
-- [ ] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help]
-- [ ] Del deletes the selection.
-- [ ] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help]
+- [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
+- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is not built (F45).]
+- [x] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31 built Tab and Shift+Tab; F32 the arrow keys]
+- [x] Del deletes the selection. [openscrap F32: built; see "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
+- [x] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below] [openscrap F36: built; see snapping.md]
 - [x] Rotate handle (curved arrow) on a corner circle. [help; seen T21: there is no knob, see "Selection handles" below]
-- [ ] Objects snap to the page edge; a modifier suppresses it (key not identified). [help]
+- [x] Objects snap to the page edge; a modifier suppresses it (key not identified). [help] [openscrap F36: built; the key is Ctrl; see snapping.md]
 - [ ] Bendable text: drag control dots; right-click the box edge to add a dot. [help]
-- [ ] Drag a file from Explorer onto the page. [help]
-- [ ] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help]
+- [x] Drag a file from Explorer onto the page. [help] [openscrap F42: built; a picture file adds an item, see research/adding-pictures.md]
+- [x] Ctrl + mouse wheel zooms; clicking the status-bar zoom opens the zoom list. [help] [openscrap F30: the wheel zooms about the pointer; clicking the zoom cell opens the zoom list]
 
 ### Selection handles [seen T21]
 
@@ -420,6 +451,121 @@ named by a hash of the image. Scanned at 1 px steps in a 45x45 px box round each
 - Not verified: captions, text and embellishments; corner handles' 6 px reach and corner zones; very small items; angles
   other than the seven above; a real mouse.
 
+### Selecting several objects [seen F31]
+
+Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight empty frames: one turned 30 degrees, one pinned, one locked. Most facts come from one or two tries. Screenshots were read by eye; pointer shapes were read with XFixes.
+
+- Dominant object (the last one selected): solid outline and the eight handles.
+- Other selected objects: same colour, dashed (4 px on, 3 px off), no handles.
+- Pinned ones: maroon. Solid with no handles when dominant, dashed otherwise.
+- Shift+click adds. On an object already selected it changes nothing (only tried on the dominant one). Shift+click or Ctrl+click on the empty page changes nothing.
+- Ctrl+click adds, or takes out a selected object. Taking out the dominant one makes the one selected before it dominant.
+- Plain click on a selected object keeps the selection and makes it dominant.
+- Plain click on the empty page deselects. Plain click on a locked object goes through it to what is under it (F33; it was first read as acting like the empty page).
+- A click or drag inside a selected object acts on it, even where another object covers it. So an object reached with Tab can be dragged.
+- Shift+drag or Ctrl+drag that starts on an unselected object only adds it; nothing moves. Ctrl+drag on a selected one only takes it out.
+- Rectangle: thin grey (128,128,128) line. Nothing is outlined during the drag.
+- The rectangle selects every object it touches, by the turned outline itself, not its bounding box. It acts when the button is let go.
+- Dominant after a rectangle: the one whose outline is nearest where the drag ended. This fits about eight drags; it is not z-order or the order of touching.
+- The rectangle takes pinned objects, not locked ones.
+- With Shift or Ctrl held and something selected, a rectangle is not drawn and nothing changes. With nothing selected, Shift makes no difference.
+- Select All: every object but locked ones, top one dominant. Inverse: also picks up locked ones, bottom one dominant.
+- Deselect is greyed with nothing selected. All, Inverse, Next Object Below and Next Object Above are not.
+- Tab selects only the object below the dominant one. It wraps from bottom to top. With nothing selected it starts at the top. It skips locked objects, not pinned ones. Shift+Tab is the reverse and starts at the bottom.
+- Several selected, no key: a drag on any of them, or on the dominant one's handles or sides, moves all. The pointer there is the four-way arrow.
+- The dominant one's rotate zones turn all of them as one, about the dominant one's centre.
+- Several selected, Shift held: the outlines are replaced by one upright box round all, with eight handles.
+- Its corners and sides scale everything by one factor, aspect kept. The opposite corner stays. For a side: the top side keeps the bottom left corner; the right and bottom sides keep the top left; the left side keeps the top right.
+- Its rotate zones turn all of them about the box's centre. A drag inside the box, also between the objects, moves all.
+- Letting go of Shift during a resize changes nothing until the drag ends.
+- Shift pressed during a move (button already down) keeps the move to one direction. The first step after Shift goes down picks it: the larger of sideways and up-down. It stays until Shift is let go, even when the pointer then goes further the other way (right 40 px, then down 90 px: only sideways). That first step itself is let through whole. The move made before Shift stays. After Shift is let go, the move goes on freely from where the object is. [seen F66, one object, one or two tries each]
+- Shift held before the button goes down on a single selected object: the object did not move at all (four tries).
+- openscrap F66: built; same rules, but not even the first step goes the other way, and Shift held before the button goes down moves one object too, in one direction.
+- Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
+- The Edit menu names the step ("Redo object move"). [not built in openscrap]
+- Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
+- Skipping locked objects and the maroon outline of pinned ones are built in openscrap now (F33).
+
+### Cut, Copy, Paste, Delete, Arrange and the arrow keys [seen F32]
+
+Measured on the original 2.0.7 under Wine, by saving after each step and reading the file. Most facts come from one or two tries.
+
+- Paste puts the copies on top. They keep the layer order of the copied objects, whatever order they were selected in. Paste selects them. The copy of the dominant object is dominant.
+- Where the copies land:
+  - On the page they were copied or cut from: 10 page pixels right and down of the copied object.
+  - Paste again there: the same spot, not further on.
+  - On any other page: the same pixel position, no shift.
+  - Positions and sizes are page pixels. On a page of half the resolution, the object is twice as big in inches.
+- Name: kept when no object on that page has it. So Cut then Paste keeps it, and so does pasting on another page. Otherwise the kind's default name, with the lowest free number. Example: "PhotoA" gives "Photo1". With Photo1 and Photo3 on the page, it gives "Photo2".
+- Pinned stays pinned on the copy.
+- Shadow set to Global and on: the copy takes the shadow settings of the page it is pasted on. Set to Global but off: it keeps its own settings, still off. [seen with a photo, a caption and a paper scrap]
+- Undo of a paste takes the copies off the page.
+- Cut and Delete leave nothing selected. Undo brings the objects back at their layers and selects them.
+- Pinned objects can be cut, copied and deleted.
+- Greyed:
+  - Cut, Copy and Delete with nothing selected.
+  - Paste with nothing copied yet.
+  - Bring to Front and Bring Forward with nothing selected, or when the selected objects are already on top.
+  - Send Backward and Send to Back likewise, at the bottom.
+- Several selected:
+  - Bring to Front and Send to Back keep their order among themselves.
+  - Bring Forward and Send Backward move each object by one layer. An object moves past one that is not selected.
+  - An object already at the end stays. The others still move.
+  - A locked object counts as a layer.
+  - A command that changes nothing is no Undo step.
+- Arrow keys move the selection 1 page pixel. With Shift, 10 page pixels.
+- Ctrl or Alt with an arrow key: nothing happens.
+- Every key press is one Undo step.
+- Pinned objects do not move.
+- The system clipboard gets text. It is an XML element IR_CB_SBMAX_OBJECTS, with SourcePageName, SourceProjectName and DominantObjectName. Then each <Object>, as in the project file. A picture adds a <MediaFiles ImageFile ShapeFile EraserFile/> element. Pasting into a text box gives that text.
+- User's Guide: Paste from the right-click menu puts the object where you right-clicked. [help]
+- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap]
+- openscrap F32: built as above. Differences:
+  - The clipboard is the app's own. Only one short line goes on the system's clipboard.
+  - Pinned objects do not move now (F33; see "Groups, locks and pins" below).
+  - New and Open empty the clipboard, so nothing can be pasted into another scrapbook yet (F67).
+
+### Groups, locks and pins [seen F33]
+
+Measured on the original 2.0.7 under Wine, at 34% zoom, on a page of eight empty frames. Each step was saved and the file read, with screenshots. Most facts come from one or two tries.
+
+Groups
+- Group is lit with two or more selected objects. Ungroup is lit when a group is selected.
+- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [not built in openscrap]
+- A new group goes to the layer of its lowest object, whichever object is dominant. Members keep their order. The group is selected.
+- Its box is upright and goes round the members' boxes. A turned group inside counts by its own box, not only by its pictures. When the group is turned, its box keeps the turn.
+- Name: GroupN, using the lowest N that no object outside a group has. With Group2 holding Group1, the next group is Group1 again.
+- Paste follows the same rule. A pasted Group2 that held Group1 became Group1, and the next paste was Group3. Names inside a group are kept.
+- Outline: green (76,137,22) with eight handles. When the group is not dominant, the outline is dashed green. The handle edges are a lighter green (about 148,184,115).
+- A group can be resized and turned. The help says it cannot. The original does both: every corner and side scales the whole group, with or without Shift, and the shape stays the same. The opposite corner stays. A side keeps the same corner that the Shift box keeps. Turning is about the box's centre, and the members turn with it.
+- A click on a member selects the group. A click between the members, inside the box, hits the bare page. Once the group is selected, the whole box is its own: a click and drag there moves it, even over another object.
+- A rectangle select takes a group only when the rectangle touches a member, not just the box.
+- Ungroup takes apart only the outer group. The members are selected, with the lowest one dominant. Other selected objects stay selected. A dominant object that was not a group stays dominant.
+- Undo of Group selects the members, with the same dominant one. Undo of Ungroup selects the group.
+- Arrange moves a group as one. Other objects step over a whole group.
+- Group clears the pins and locks of its members (known from R18 and F14).
+- Object > Properties is lit for a group. What it opens was not checked.
+- In the file: see `research/project-format.md`, "Group (Type 30)".
+
+Locks
+- Lock drops the selection. Undo selects the object again.
+- A click goes through a locked object to what is under it.
+- Inverse selects locked objects too. Then they show the normal outline, and the arrow keys move them. A press on one deselects it.
+- Unlock All is always lit. It keeps the selection. It is an Undo step even when nothing is locked. openscrap makes no step in that case.
+
+Pins
+- Pin is lit when a selected object is not pinned. Unpin is lit when one is. Both are lit when the selection mixes them.
+- A pinned object is maroon (130,57,71), as any pinned object is. A pinned group is the same. Dominant, it is solid with no handles; otherwise it is dashed.
+- With other objects selected, the others move, turn and resize. The pinned one stays.
+- A drag that starts on a pinned object moves nothing. The pinned object still becomes dominant.
+- The Shift box goes round the unpinned objects only, and needs two of them. Pinned ones beside keep their dashed outline. A dominant pinned one has no dashed outline.
+- With one pinned and one unpinned object selected, the unpinned one's handles do not resize. A drag there moves it.
+
+Align
+- Distribute passes over pinned objects, as if they were not there. The second of four frames went to 1051, not 834.
+- To Page leaves pinned objects where they are.
+- Make Same Size on a group keeps its top-left corner (from the older F35 sample).
+
 ## 7. Commands in the exe that are not on the default menus [exe, not seen]
 
 These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.
@@ -461,7 +607,7 @@ Checked by R16:
 - Windows run: only the apple embellishment was used there; photo, Red Eye and the small embellishment were Wine only. The Windows app was unactivated (full installer, no key entered).
 
 Not seen by R8:
-- Order Prints Online, Ordering Information, the send-mail form, the Drag and Drop Assistant, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the Select Embellishment dialog (presumably as Paper Scrap), the crop box behaviour itself.
+- Order Prints Online, Ordering Information, the send-mail form, the Register Online box, Customize > Keyboard descriptions beyond "New", Gmail/SMTP behaviour, later pages of the update wizard, the crop box behaviour itself. [openscrap F42: the Drag and Drop Assistant and the Select Embellishment dialog were seen by F42; see research/adding-pictures.md]
 - Caption properties and Page Settings were seen by R4, not R8.
 - Checked by R17: the Photo CD and Slideshow CD dialogs (above). Still not seen: the burn run itself, the drive list with a real burner, the Page time limits.
 

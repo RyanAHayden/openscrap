@@ -1,0 +1,164 @@
+# openscrap Help
+
+The app shows this text in Help > openscrap Help (F1). Each heading is a topic. After these topics the app lists every menu's commands, taken from the command table, so they are not repeated here.
+
+## Getting started
+
+openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
+
+openscrap opens on the welcome screen. It asks what you want to do: make a new scrapbook, or open a saved one.
+
+To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
+
+Right-click a theme to rename or delete it. Both change its file in your copy of Scrapbook MAX! 2; Delete puts the file in the trash, and Blank Scrapbook cannot be renamed or deleted.
+
+Add text to a page from the Object menu or the toolbar, then drag it where you want it.
+
+openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
+
+The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts. If it cannot find it, the welcome screen and the theme window say so, and only Blank Scrapbook is listed. Press Find It... and pick the folder Scrapbook MAX! 2 is installed in. openscrap keeps that folder for the next start.
+
+## The app window
+
+- At the top is the menu bar, with eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
+- Under it are the toolbars.
+- The rest is the page editor: your page on a grey stage.
+- When a project file is open, a row of page tabs above the page shows its pages.
+
+## Toolbars
+
+There are three toolbars: Standard, Common and Align. Standard and Common are shown at the start.
+
+- Rest the pointer on a button to see what it does.
+- To show or hide a toolbar, use View > Toolbars, or right-click a toolbar.
+- The Publish button (F7) opens the same list as File > Publish To.
+- The Help button opens this window.
+
+## The page editor
+
+- Click an item to select it. It gets an outline with eight round handles.
+- Click an empty part of the page to select nothing.
+- Drag an item to move it.
+- Drag a handle, or a side of the outline, to resize the item.
+- Drag just outside a corner, or just outside a side's middle handle, to turn the item. The pointer is a curved arrow there.
+- Hold Shift while you drag a handle to switch between keeping the item's proportions and not.
+- To line up two or more items, click one, then Shift+click the others.
+- The last item you select is the one the others line up with.
+- Then pick a command from the Align menu.
+- Align > To Page lines the items up with the page instead. Then one item is enough.
+- Edit > Undo (Ctrl+Z) takes back the last change, and Edit > Redo (Ctrl+Y) puts it back.
+- Cut (Ctrl+X) takes the selected items off the page and keeps them for Paste.
+- Copy (Ctrl+C) keeps a copy of the selected items for Paste.
+- Paste (Ctrl+V) puts the copied items on the page, on top. It also works on another page.
+- Delete (Del) removes the selected items.
+- The arrow keys move the selected items a tiny step. Hold Shift for a bigger step.
+- Edit > Arrange puts an item over or under the others.
+- Hold Shift while you drag an item to keep the move straight.
+- Edit > Group (Ctrl+G) joins the selected items into one group. A group moves, resizes and turns as one.
+- Edit > Ungroup (Ctrl+Shift+G) takes a selected group apart. Its items are selected afterwards.
+- Edit > Lock (Ctrl+L) locks the selected items. A click goes through a locked item to what is under it.
+- Edit > Unlock All (Ctrl+Shift+L) unlocks every locked item.
+- Edit > Pin (Ctrl+P) pins the selected items. A pinned item can be selected but not moved, resized or turned.
+- Edit > Unpin (Ctrl+Shift+P) unpins the selected items.
+
+## Adding pictures
+
+- Object > Photo (Ctrl+1) adds a photo to the page. Embellishment (Ctrl+2) and Paper Scrap (Ctrl+3) add the other two kinds. The Common toolbar has a button for each.
+- A window opens with the categories on the left and the files on the right. Pick a category, then a file, then press OK. OK with no file picked asks you to pick one.
+- Browse... opens the file picker, so you can pick a picture from your own folders.
+- Photo opens the file picker straight away.
+- The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of your copy of Scrapbook MAX! 2), My Documents and My Computer.
+- The file picker shows picture files: png, jpg, gif, bmp and tif.
+- The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
+- Properties (Ctrl+Enter) for a picture is not built yet.
+- Double-click an empty photo frame to pick a photo for it. The photo fills the frame. It is cropped from its middle to the frame's shape. Undo takes it back.
+- Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
+- Tick "Don't ask me this anymore" to skip the question until openscrap closes.
+- The new item's top left goes where you let go.
+- When you drop several files, the question comes for each one. Cancel skips only that one.
+- The picture is copied into the scrapbook. Once the scrapbook is saved, the original file can be moved or deleted.
+
+## Saving your scrapbook
+
+- File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.
+- File > Save As... makes a copy under a new name, in its own folder inside your Documents folder: openscrap, Projects, then the name.
+- The name cannot be empty or hold these characters: \ / : * ? " < > |
+- If the name is taken, openscrap asks before it replaces that scrapbook.
+- New, Open and Exit ask first when there are changes you have not saved. Yes saves and carries on, No drops the changes and carries on, and Cancel stops.
+- A new scrapbook has a name and is saved from the start. Save keeps your changes in its project file.
+
+## Opening a scrapbook
+
+- File > Open... (Ctrl+O) shows the Select A Scrapbook window.
+- It lists your scrapbooks, and those from Scrapbook MAX! 2.
+- Pick a picture and press OK, or double-click it.
+- To open a scrapbook kept somewhere else, press Browse and pick its project file.
+- To delete a scrapbook, right-click its picture and choose Delete. It goes to the trash.
+- You cannot delete the scrapbook that is open.
+- The File menu lists the last ten scrapbooks you opened or saved. Pick one to open it.
+
+## Pages
+
+- Click a page tab to show that page.
+- Page Down shows the next page and Page Up the previous one.
+- Page > Add (Ins) adds a page after the last one. Pick Blank Page or a page of a theme, type a name, then press OK. A blank page is as large as the largest page of your scrapbook.
+- Page > Remove (Ctrl+Del) removes the page shown. A scrapbook keeps at least one page.
+- Page > Rename gives the page shown another name. No two pages can have the same name.
+- Page > Duplicate (Ctrl+Shift+D) adds a copy of the page shown after the last one.
+- Page > Import adds pages from another saved scrapbook. Pick the scrapbook on the left and a page on the right, Ctrl-click to pick more pages, then press OK. Their pictures are copied into your scrapbook when you save.
+- Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
+- Edit > Undo takes back each of these, too.
+- A scrapbook has at most 250 pages.
+
+## Templates
+
+A template is a scrapbook kept as a file. Make a new scrapbook from it, or add its pages to one. You can make a template from your scrapbook, or use one someone else made.
+
+### Export a template
+
+- File > Export Template... opens the Export Template box.
+- Template name holds your scrapbook's name. It cannot be empty, hold these characters: \ / : * ? " < > |, or start or end with a dot.
+- Blank Scrapbook is not a name you can use.
+- Tick the options you want:
+  - Remove photos: the photo frames stay, but empty. Ticked at first.
+  - Optimize embellishment sizes: makes big embellishments smaller, to the size the pages show them. Not ticked at first.
+  - Ungroup/unpin/unlock objects: takes groups apart, and unpins and unlocks every object. Ticked at first.
+- Optional Details: Designer, Tags, Website, Email and Copyright. Tags start with your scrapbook's tags, and are a list separated by commas. Designer, Website, Email and Copyright are kept for the next export in this session.
+- Press OK. The template is saved to your Documents folder, in openscrap, Templates, as the name and .sm2t.
+- Your scrapbook is not saved by the export. Only the template is written.
+- If a template has the same name, openscrap asks before it replaces it.
+- Export Complete has Open templates folder, ticked at first. Press OK to open the Templates folder. Untick it to stay where you are.
+
+### Import a template or a gallery pack
+
+- File > Import Template... opens a file window.
+- Pick a template (.sm2t or .smt), or a gallery pack (.smb). Files of type shows only one kind.
+- A template is copied to openscrap, Templates. It then shows in New and in Page > Add.
+- A gallery pack puts its pictures in openscrap, Gallery, in the folders the pack names. Its templates go to openscrap, Templates.
+- If a file with the same name is already there, openscrap asks before it replaces it. For a pack, one question covers all the files that would be replaced. Files that are already the same are not asked about. Two files of one name in a pack are both kept: the second gets a number.
+- A file that is not a template or a gallery pack is refused with a message.
+- After an import, press Details... to see where each file went.
+- A pack's fonts are not installed. The box says so, and Details lists each font. Install them yourself, as you would any font.
+
+### Where the files go
+
+- Your templates: openscrap, Templates, in your Documents folder.
+- Pictures from a gallery pack: openscrap, Gallery, in your Documents folder. Pick a picture from that folder to use it.
+- New and Page > Add list these and the themes in your copy of Scrapbook MAX! 2.
+
+## Help window
+
+- Pick a topic on the left to read it on the right.
+- The menu topics list every command with its shortcut and what it does.
+- You can keep this window open while you work. Drag its title to move it and its edges to resize it.
+- Close it with the cross at its top right.
+
+## User's Guide
+
+Help > Scrapbook MAX! User's Guide opens the original's own book, a PDF file, in your PDF reader. It is read from your own copy of Scrapbook MAX! 2. The command is grey when openscrap finds no copy, or the copy has no guide.
+
+The guide describes the original, so not everything in it works in openscrap yet.
+
+## About box
+
+Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it.

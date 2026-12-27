@@ -11,17 +11,20 @@ use parley::{
     GenericFamily, Layout, LayoutContext, LineHeight, StyleProperty,
 };
 
+use super::glyphs::LetterFonts;
 #[allow(unused_imports)]
 use super::pictures::Images;
 
 /// Lays text out with parley: the fonts on this machine, found once, and parley's scratch space.
 pub struct TextLayouts {
-    fonts: FontContext,
+    pub(super) fonts: FontContext,
     layouts: LayoutContext<()>,
     /// Font folders already added.
     folders: Vec<PathBuf>,
     /// Picture folders whose fonts were already looked for.
     roots: Vec<PathBuf>,
+    /// The letters made for text items, by font.
+    pub(super) letter_fonts: LetterFonts,
 }
 
 /// The Windows family names (name 1 of the Windows platform's names, as Windows programs name
@@ -120,6 +123,7 @@ impl TextLayouts {
             layouts: LayoutContext::new(),
             folders: Vec::new(),
             roots: Vec::new(),
+            letter_fonts: LetterFonts::new(),
         }
     }
 
@@ -128,6 +132,8 @@ impl TextLayouts {
     pub fn add_font_file(&mut self, path: &Path) -> Result<Vec<String>, String> {
         let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let windows_names = windows_family_names(&data);
+        // A font named before this file was added may be in it.
+        self.letter_fonts.clear();
         let blob = Blob::from(data);
         let families = self.fonts.collection.register_fonts(blob.clone(), None);
         let mut names: Vec<String> = Vec::new();

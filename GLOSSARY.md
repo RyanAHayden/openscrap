@@ -99,21 +99,28 @@ _In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
 _Avoid_: rotate knob
 
 **Toolbar**:
-The strip of buttons above the page that runs common commands, such as adding a Caption or Ribbon Text.
+The rows of icon buttons under the menu bar that run commands: Standard, Common and Align. Each button shows a tooltip and runs one command from the command table.
 _Said_: toolbar
-_On screen_: Caption, Ribbon Text buttons
-_In code_: Editor::add_toolbar, Editor::add_caption, Editor::add_ribbon_text
+_On screen_: Standard, Common and Align rows, e.g. the Caption and Ribbon Text buttons
+_In code_: app::toolbars, App::toolbars, Tool
 _Avoid_: button bar, ribbon
 
 **Picture look**:
-How a picture is shown in its frame: mirrored, and cut by its shape and by the eraser
+How a picture is shown in its frame: mirrored, cropped, see-through, with a shadow and changed colours, and cut by its shape and by the eraser
 _Said_: a picture's flips, shape and eraser
-_On screen_: Flip Horizontal, Flip Vertical, Custom shape, Invert shape, Eraser
-_In code_: PictureLook, Mask, draw_with_look
+_On screen_: Flip Horizontal, Flip Vertical, Crop, Transparency, Shadow, Adjust color, Custom shape, Invert shape, Eraser
+_In code_: PictureLook, Crop, Shadow, ShadowStyle, AdjustColour, Mask, draw_with_look, draw_shadow
 _Avoid_: style, effects
 
+**Global shadow**:
+The shadow settings a page keeps for all its items whose shadow is marked Global
+_Said_: the global shadow, the page's shadow
+_On screen_: Global in Shadow Settings
+_In code_: Page::global_shadow, Page::set_shadow
+_Avoid_: page shadow, shared shadow
+
 **App window**:
-The main window: the menu bar over the page editor, which is the part under the menus.
+The main window: the menu bar, the toolbars under it, then the page editor, which is the part under the toolbars.
 _Said_: the window, the app
 _On screen_: openscrap (window title)
 _In code_: app::App, app::run
@@ -125,3 +132,192 @@ _Said_: command, menu item
 _On screen_: the item's name in its menu, with its shortcut, e.g. Undo (Ctrl+Z)
 _In code_: app::commands::Command, MENUS
 _Avoid_: action, menu action
+
+**Picture effect**:
+A change to a picture's pixels, such as Blur or Mosaic, that gives a new picture file; its settings are not kept.
+_Said_: effect
+_On screen_: Image Effects
+_In code_: effects, effects::basic
+_Avoid_: filter
+
+**Stage**:
+The grey area round the page. The view scrolls over it; the page sits on it.
+_Said_: stage
+_On screen_: the grey area round the page
+_In code_: Editor::stage, STAGE
+_Avoid_: canvas, workspace
+
+**Fit All**:
+The zoom that keeps the whole page in view, whatever the window size.
+_Said_: fit all
+_On screen_: Fit All (Ctrl+0)
+_In code_: Editor::fit_all
+_Avoid_: fit to window
+
+**Status bar**:
+The bar along the bottom of the App window. It shows the zoom, the pointer's place, the selected item's place and size, and the help for the menu row or toolbar button under the pointer.
+_Said_: status bar
+_On screen_: the bar at the bottom (View > Status Bar)
+_In code_: app::status_bar
+_Avoid_: footer
+
+**Ruler**:
+The strips along the top and left of the page editor, in inches. The page's top-left corner is 0.
+_Said_: ruler
+_On screen_: Ruler (View menu), the strips along the top and left
+_In code_: app::rulers
+_Avoid_: scale
+
+**Help window**:
+openscrap's own help, opened with F1: topics about each part of the app, and every command with its shortcut and what it does
+_Said_: help page, help
+_On screen_: openscrap Help
+_In code_: app::help::Help, help::page, docs/help.md
+_Avoid_: manual, User's Guide (that is the original's own book)
+
+**Dominant object**:
+Of several selected objects, the last one selected; aligning and sizing follow it
+_Said_: the last one selected
+_On screen_: the object with the solid outline and the handles
+_In code_: Editor::selected, Editor::selection
+_Avoid_: primary, active object
+
+**Clipboard**:
+What was last cut or copied: the objects with all their properties, ready to be pasted on any page
+_Said_: clipboard
+_On screen_: Cut, Copy and Paste in the Edit menu
+_In code_: Editor::copy, Editor::paste, CopiedItem
+_Avoid_: buffer, pasteboard
+
+**To Page**:
+A switch: while it is on, the Align commands go by the page instead of the dominant object, and one selected object is enough
+_Said_: to page, align to the page
+_On screen_: To Page (Align menu, Ctrl+Alt+9)
+_In code_: Editor::align_to_page
+_Avoid_: page mode, snap to page
+
+**Scrapbooks folder**:
+The folder Save As puts each new scrapbook in, as a folder of its own named after it
+_Said_: where my scrapbooks are saved
+_On screen_: Documents/openscrap/Projects
+_In code_: app::save::Save::folder
+_Avoid_: library, workspace
+
+**Snapping**:
+While an object is moved, its edge jumps onto the page's edge when it comes close; Ctrl held during the move stops it
+_Said_: snap to the page edge
+_On screen_: no words: the object stops on the page's edge
+_In code_: editor::SNAP_REACH, snap_offset, Snapping
+_Avoid_: magnet, sticky edges
+
+**Bendable caption**:
+A caption whose top and bottom lines can be bent; it resizes only with Shift held
+_Said_: bendable caption
+_On screen_: Bendable
+_In code_: TextItem::bendable
+_Avoid_: curved caption, warped text
+
+**Recent projects**:
+The last ten scrapbooks opened or saved, newest first, kept between starts
+_Said_: recent list
+_On screen_: the numbered rows above Exit in the File menu
+_In code_: app::recent::Recent, Entry::Recent
+_Avoid_: history, MRU
+
+**Thumbnail**:
+A small picture of a scrapbook's first page, kept beside its project file
+_Said_: thumbnail, small picture
+_On screen_: the pictures in the Select A Scrapbook window
+_In code_: app::thumbnails, thumbnail.dat
+_Avoid_: preview, icon
+
+**Cut-out**:
+A mask of a photo's subject: it shows the subject and hides the background round it
+_Said_: remove background, cut the subject out
+_On screen_: Remove Background
+_In code_: cutout::cut_out_subject, src/cutout.rs
+_Avoid_: segmentation, matte, select subject
+
+**Text look**:
+How a text's letters are drawn and set: fill, outline, bold, italic, underline, strikethrough, alignment, spacing and, for ribbon text, its curve and overlap settings
+_Said_: text fill, outline, bold, spacing
+_On screen_: Fill, Outline, Spacing, Options in a text's Properties
+_In code_: model::TextStyle, TextItem.style
+_Avoid_: text format, font style
+
+**Overlap mode**:
+Which letters of a ribbon text are kept from running into each other: neighbours, those of a word, of two words, or all
+_Said_: ribbon's overlap modes
+_On screen_: Prevent overlapping
+_In code_: model::OverlapMode, TextStyle.prevent_overlapping
+_Avoid_: collision mode
+
+**Theme**:
+A ready-made set of pages with pictures and fonts that a new scrapbook starts from; the original install brings some, and Blank Scrapbook is one empty page
+_Said_: theme, template
+_On screen_: Select a Theme
+_In code_: template::Theme, themes, new_scrapbook::Themes
+_Avoid_: style, skin
+
+**Welcome screen**:
+The first screen of the app: make a new scrapbook or open a saved one
+_Said_: welcome screen, start screen
+_On screen_: What would you like to do?
+_In code_: app::welcome
+_Avoid_: splash, launcher
+
+**Group**:
+Several objects joined into one: they are selected, moved, sized, turned and layered together until ungrouped
+_Said_: group, grouped objects
+_On screen_: Group, Ungroup (Edit menu); a green outline
+_In code_: model::Group, Page::group_objects, Page::objects, Editor::group
+_Avoid_: cluster, set
+
+**Locked object**:
+An object that clicks go through, so it cannot be selected by mistake; Unlock All frees it
+_Said_: locked
+_On screen_: Lock, Unlock All (Edit menu)
+_In code_: Page::is_locked, Editor::lock
+_Avoid_: frozen, disabled
+
+**Pinned object**:
+An object that can be selected but not moved, sized or turned
+_Said_: pinned
+_On screen_: Pin, Unpin (Edit menu); a maroon outline
+_In code_: Page::is_pinned, Editor::pin
+_Avoid_: fixed, anchored
+
+**Caption lines**:
+The top and the bottom line of a bendable caption; its letters are stretched between them
+_Said_: top and bottom lines
+_On screen_: no words: the lines a bendable caption's letters stand between
+_In code_: TextItem::lines, CaptionLines, page_render::bend
+_Avoid_: envelope, warp path
+
+**Picture picker**:
+The plain Windows-style window that asks for the picture a new Photo, Embellishment or Paper Scrap is made from: a category list and a file grid, with Browse... to the file picker.
+_Said_: select window
+_On screen_: Select Photo / Select Embellishment / Select Paper Scrap
+_In code_: picture_picker::Picker
+_Avoid_: select dialog, file dialog, picture window
+
+**Drag and Drop Assistant**:
+The window that asks what to make from a picture file dropped on the page: Photo, Embellishment, Paper Scrap, Background or Background (tile).
+_Said_: which object question
+_On screen_: Drag and Drop Assistant
+_In code_: drop::Dropped, drop::AddAs
+_Avoid_: drop dialog, drop prompt, which object window
+
+**Gallery pack**:
+A file of pictures for the gallery, made for others to import: a ZIP with a list of the folder each file goes in, and any fonts it brings.
+_Said_: gallery pack, pack, .smb
+_On screen_: Gallery Packs (*.smb)
+_In code_: src/template/pack.rs, template::pack::Pack
+_Avoid_: booster pack, bundle
+
+**Template**:
+A file that keeps a scrapbook's pages with their pictures, to make a new scrapbook from or add pages from, and to give to others. Exported from a scrapbook, or imported from another copy.
+_Said_: template, .sm2t file
+_On screen_: Export Template..., Import Template..., Template Files (*.sm2t, *.smt)
+_In code_: src/template.rs, src/template/export.rs, src/app/templates.rs
+_Avoid_: theme file, layout, preset

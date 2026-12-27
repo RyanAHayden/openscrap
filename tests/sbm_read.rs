@@ -341,8 +341,8 @@ fn rejects_broken_files() {
     let wrong_root = sbm::read(b"<Project></Project>").unwrap_err();
     assert!(wrong_root.message.contains("DocumentData"), "{wrong_root}");
 
-    let unclosed = sbm::read(&latin1_crlf("<DocumentData>\n<Page Name=\"x\">\n</DocumentData>"))
-        .unwrap_err();
+    let unclosed =
+        sbm::read(&latin1_crlf("<DocumentData>\n<Page Name=\"x\">\n</DocumentData>")).unwrap_err();
     assert_eq!(unclosed.line, Some(3), "{unclosed}");
 
     let bad_colour = BLANK.replace("Color=\"ffffffff\"", "Color=\"white\"");
@@ -471,8 +471,18 @@ fn reads_projects_saved_by_the_original_when_present() {
             // The page's pixel size agrees with its size in its own units.
             let w = page.size.to_pixels(page.size.width).expect("known unit");
             let h = page.size.to_pixels(page.size.height).expect("known unit");
-            assert!((w - page.width_px).abs() < 1.0, "{rel} {}: {w} vs {}", page.name, page.width_px);
-            assert!((h - page.height_px).abs() < 1.0, "{rel} {}: {h} vs {}", page.name, page.height_px);
+            assert!(
+                (w - page.width_px).abs() < 1.0,
+                "{rel} {}: {w} vs {}",
+                page.name,
+                page.width_px
+            );
+            assert!(
+                (h - page.height_px).abs() < 1.0,
+                "{rel} {}: {h} vs {}",
+                page.name,
+                page.height_px
+            );
             for obj in &page.objects {
                 if let Some(img) = &obj.image {
                     let t = img.transforms.as_ref().unwrap_or_else(|| panic!("{rel} {}", obj.name));

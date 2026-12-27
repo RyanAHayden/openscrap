@@ -11,6 +11,7 @@ use egui::{
 use super::App;
 use super::commands::{Command, Entry, MENUS};
 use super::icons::{self, Icon};
+use super::status_bar;
 
 /// A menu's face.
 const FACE: Color32 = Color32::from_gray(245);
@@ -26,12 +27,14 @@ const GREYED: Color32 = Color32::from_gray(120);
 /// A row's height, and a line's.
 const ROW: f32 = 20.0;
 const LINE: f32 = 8.0;
+/// The box a tick is in, as wide as this, at the row's left end.
+const TICK: f32 = 20.0;
 /// Where the names start, left of which are the icons.
 const NAME_AT: f32 = 26.0;
 /// The least space between the names and the shortcuts, and right of the shortcuts.
 const GAP: f32 = 14.0;
 const AFTER: f32 = 20.0;
-const FONT: FontId = FontId::proportional(12.0);
+pub(super) const FONT: FontId = FontId::proportional(12.0);
 
 /// Show the menu bar. Returns the command picked from it, if any.
 pub(super) fn bar(app: &App, ui: &mut Ui) -> Option<&'static Command> {
@@ -75,7 +78,7 @@ fn bar_look(style: &mut Style) {
 }
 
 /// A menu's own look.
-fn menu_look(style: &mut Style) {
+pub(super) fn menu_look(style: &mut Style) {
     style.spacing.menu_margin = Margin::same(2);
     style.spacing.item_spacing = vec2(0.0, 0.0);
     style.visuals.menu_corner_radius = CornerRadius::ZERO;
@@ -85,23 +88,42 @@ fn menu_look(style: &mut Style) {
 }
 
 /// A menu's rows, submenus opening beside theirs.
-fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>) {
-    ui.set_width(width(entries, ui));
+pub(super) fn rows(
+    entries: &[Entry],
+    app: &App,
+    ui: &mut Ui,
+    picked: &mut Option<&'static Command>,
+) {
+    ui.set_width(width(entries, app, ui));
     for entry in entries {
         match entry {
-            Entry::Line => {
-                let (rect, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
-                let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
-                ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+            Entry::Line => line(ui),
+            Entry::Recent(commands) => {
+                let names = app.recent.names();
+                for (command, name) in commands.iter().zip(&names) {
+                    let response = row(ui, name, "", None, command.enabled(app), false);
+                    if response.clicked() {
+                        *picked = Some(command);
+                        ui.close();
+                    }
+                    status_bar::explain(&response, command);
+                }
+                if !names.is_empty() {
+                    line(ui);
+                }
             }
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
                 let shortcut = command.shortcut_text();
-                if row(ui, command.name, &shortcut, command.icon, enabled, false).clicked() {
+                let response = row(ui, command.name, &shortcut, command.icon, enabled, false);
+                if let Some(ticked) = command.ticked {
+                    tick(ui, &response, ticked(app), command.icon);
+                }
+                if response.clicked() {
                     *picked = Some(command);
                     ui.close();
                 }
+                status_bar::explain(&response, command);
             }
             Entry::Menu(name, entries) => {
                 let response = row(ui, name, "", None, true, true);
@@ -111,14 +133,49 @@ fn rows(entries: &[Entry], app: &App, ui: &mut Ui, picked: &mut Option<&'static 
     }
 }
 
+/// The line between groups of rows.
+fn line(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
+    let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
+    ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+}
+
+/// A row that is no command of the table, for a right-click menu of its own.
+pub(super) fn plain_row(ui: &mut Ui, name: &str) -> Response {
+    row(ui, name, "", None, true, false)
+}
+
+/// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box, or its icon in
+/// that box when it has one.
+fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
+    ui.ctx().accesskit_node_builder(row.id, |node| node.set_toggled(ticked.into()));
+    if !ticked {
+        return;
+    }
+    let at = egui::Rect::from_min_size(row.rect.min, vec2(TICK, row.rect.height()));
+    ui.painter().rect_filled(at, CornerRadius::ZERO, PICKED);
+    if let Some(icon) = icon {
+        icons::draw(ui.painter(), icon_place(row.rect), icon, true);
+        return;
+    }
+    let middle = at.center();
+    let mark = vec![middle + vec2(-3.5, 0.0), middle + vec2(-1.0, 3.0), middle + vec2(4.0, -3.5)];
+    ui.painter().add(egui::Shape::line(mark, Stroke::new(1.5, TEXT)));
+}
+
 /// How wide a menu is: its longest name beside its longest shortcut.
-fn width(entries: &[Entry], ui: &Ui) -> f32 {
+fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
     let measure =
         |text: String| ui.painter().layout_no_wrap(text, FONT, Color32::PLACEHOLDER).size().x;
     let (mut name, mut shortcut) = (0.0_f32, 0.0_f32);
     for entry in entries {
         match entry {
             Entry::Line => {}
+            Entry::Recent(_) => {
+                for recent in app.recent.names() {
+                    name = name.max(measure(recent));
+                }
+            }
             Entry::Command(command) => {
                 name = name.max(measure(command.name.to_string()));
                 shortcut = shortcut.max(measure(command.shortcut_text()));
@@ -127,6 +184,12 @@ fn width(entries: &[Entry], ui: &Ui) -> f32 {
         }
     }
     (NAME_AT + name + GAP + shortcut + AFTER).ceil()
+}
+
+/// Where a row's icon goes.
+fn icon_place(row: egui::Rect) -> egui::Rect {
+    let corner = pos2(row.left() + 2.0, row.center().y - icons::SIZE / 2.0);
+    egui::Rect::from_min_size(corner, vec2(icons::SIZE, icons::SIZE))
 }
 
 /// One row: icon, name, and its shortcut or the arrow of a menu that opens beside it.
@@ -156,11 +219,7 @@ fn row(
     let text = if enabled { TEXT } else { GREYED };
     let middle = rect.center().y;
     if let Some(icon) = icon {
-        let at = egui::Rect::from_min_size(
-            pos2(rect.left() + 2.0, middle - icons::SIZE / 2.0),
-            vec2(icons::SIZE, icons::SIZE),
-        );
-        icons::draw(painter, at, icon, enabled);
+        icons::draw(painter, icon_place(rect), icon, enabled);
     }
     painter.text(pos2(rect.left() + NAME_AT, middle), Align2::LEFT_CENTER, name, FONT, text);
     if opens {

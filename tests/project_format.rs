@@ -128,7 +128,16 @@ fn the_embellishment_sample_has_four_objects_back_to_front() {
     assert_eq!(c.text, "Summer 2026");
     assert_eq!(
         c.font,
-        Font { typeface: String::new(), height: 100.0, width: 0.0, weight: 700, charset: Some(1) }
+        Font {
+            typeface: String::new(),
+            height: 100.0,
+            width: 0.0,
+            weight: 700,
+            italic: false,
+            underline: false,
+            strikeout: false,
+            charset: Some(1)
+        }
     );
     assert_eq!(c.top.points, [Point { x: 0.0, y: 0.0 }, Point { x: 512.0, y: 0.0 }]);
     assert_eq!(c.bottom.points[1], Point { x: 512.0, y: 96.0 });

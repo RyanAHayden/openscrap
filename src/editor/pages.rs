@@ -2,11 +2,16 @@
 
 use std::path::{Path, PathBuf};
 
-use super::Editor;
+use super::zoom::Look;
+use super::{Editor, Step};
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
 use crate::project::Document;
-use crate::project_model::ProjectPages;
+use crate::project_model::{CopiedItem, DEFAULT_DPI, LoadedPage, ProjectPages};
+
+mod list;
+pub use list::MAX_PAGES;
+pub(super) use list::PageChange;
 
 /// A project file open in the editor: its pages, the folder it is kept in, and which page is shown.
 #[derive(Debug, Clone)]
@@ -16,6 +21,8 @@ pub(super) struct OpenProject {
     pages: ProjectPages,
     /// The folder that holds the project file and its `Resources`.
     folder: Option<PathBuf>,
+    /// The project file itself, once it was opened from one or saved to one.
+    file: Option<PathBuf>,
     /// The index of the page shown.
     current: usize,
     /// Each page's extras marks and selection, kept while another page is shown. Undo and Redo
@@ -27,26 +34,80 @@ pub(super) struct OpenProject {
 #[derive(Debug, Clone, Default)]
 pub(super) struct PageState {
     uses: Vec<(ItemId, Extra)>,
-    /// The page's selected item, selected again when the page is shown, as the original keeps
-    /// it. An Undo or Redo made while the page was not shown selects the item it put back
+    /// The page's selected items, selected again when the page is shown, as the original keeps
+    /// them. An Undo or Redo made while the page was not shown selects the items it put back
     /// (research/page-tabs.md, Undo across pages).
-    selected: Option<ItemId>,
+    selection: Vec<ItemId>,
+    /// The page's zoom and scroll; `None` until the page was shown once.
+    look: Option<Look>,
 }
 
-/// The item an Undo or Redo put back: the first item of the restored page that is not the same
-/// on the page it replaced (moved, resized, turned or changed), or one the replaced page lacks.
-fn restored_item(restored: &Page, replaced: &Page) -> Option<ItemId> {
-    restored.items().iter().find(|item| replaced.get(item.id) != Some(*item)).map(|item| item.id)
+/// The name of a scrapbook's first page.
+pub(super) const FIRST_PAGE: &str = "Page 1";
+
+/// Each page as it is now, with its name, to tell later what changed.
+fn names_and_pages(pages: &ProjectPages) -> Vec<(String, Page)> {
+    pages.pages.iter().map(|page| (page.name().to_string(), page.page.clone())).collect()
+}
+
+/// The objects to select after an Undo or Redo; `None` leaves the selection as it is. They are
+/// those of the objects the change was made to (`made_to`, in that order) that are not the same on
+/// the page it replaced (moved, resized, turned or changed) or that the replaced page lacks. When
+/// there is none of them, the first such object of the restored page. When only the layers' order,
+/// pins or locks changed, the objects the change was made to, but for those that are locked again.
+fn restored_objects(restored: &Page, replaced: &Page, made_to: &[ItemId]) -> Option<Vec<ItemId>> {
+    let mut selection = Vec::new();
+    for id in made_to {
+        // A group stands for its members on the page where it is taken apart, the lowest one
+        // dominant, and they for the group where it is not.
+        let members = replaced.group(*id).map(|group| group.members.iter().rev().copied());
+        let there: Vec<ItemId> = match (restored.object_of(*id), members) {
+            (Some(object), _) => vec![object],
+            (None, Some(members)) => members.filter_map(|id| restored.object_of(id)).collect(),
+            (None, None) => Vec::new(),
+        };
+        for id in there {
+            selection.retain(|other| *other != id);
+            selection.push(id);
+        }
+    }
+    let objects = restored.objects();
+    let same = |id: &ItemId| {
+        let parts = restored.with_contents(*id);
+        replaced.object_of(*id) == Some(*id)
+            && parts.iter().all(|part| {
+                restored.get(*part) == replaced.get(*part)
+                    && restored.group(*part) == replaced.group(*part)
+            })
+    };
+    let changed: Vec<ItemId> = objects.iter().copied().filter(|id| !same(id)).collect();
+    if changed.is_empty() {
+        let marks_changed = objects.iter().any(|id| {
+            restored.is_pinned(*id) != replaced.is_pinned(*id)
+                || restored.is_locked(*id) != replaced.is_locked(*id)
+        });
+        let order_changed = restored.len() == replaced.len() && restored.ids() != replaced.ids();
+        selection.retain(|id| !restored.is_locked(*id) || replaced.is_locked(*id));
+        return (marks_changed || order_changed).then_some(selection);
+    }
+    selection.retain(|id| changed.contains(id));
+    Some(if selection.is_empty() { changed.into_iter().take(1).collect() } else { selection })
 }
 
 impl Editor {
     /// An editor on a project file's first page, nothing selected. The file's folder is kept
     /// ([`Editor::folder`]): it holds the `Resources` the pictures are copied into.
     pub fn open(path: &Path, extras: Extras) -> Result<Editor, String> {
+        // Saved to later, from whatever folder the app is in then.
+        let path = &std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         let document = Document::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let folder = path.parent().map(Path::to_path_buf);
-        Editor::from_project(ProjectPages::load(&document), folder, extras)
-            .map_err(|e| format!("{}: {e}", path.display()))
+        let mut editor = Editor::from_project(ProjectPages::load(&document), folder, extras)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if let Some(open) = &mut editor.project {
+            open.file = Some(path.to_path_buf());
+        }
+        Ok(editor)
     }
 
     /// An editor on a project's first page, nothing selected. `folder` is the folder that holds
@@ -64,8 +125,81 @@ impl Editor {
             editor.images.add_project(folder);
         }
         let kept = vec![PageState::default(); pages.pages.len()];
-        editor.project = Some(OpenProject { pages, folder, current: 0, kept });
+        editor.saved = names_and_pages(&pages);
+        editor.project = Some(OpenProject { pages, folder, file: None, current: 0, kept });
         Ok(editor)
+    }
+
+    /// The project file the editor's pages are kept in; `None` until they are saved.
+    pub fn file(&self) -> Option<&Path> {
+        self.project.as_ref()?.file.as_deref()
+    }
+
+    /// Whether a page, its name or the pages' order is not as it was when opened or last saved. A
+    /// change that was undone is none.
+    pub fn changed(&self) -> bool {
+        let Some(open) = &self.project else {
+            return !matches!(&self.saved[..], [(_, page)] if *page == self.page);
+        };
+        let pages = open.pages.pages.iter().enumerate();
+        let mut now =
+            pages.map(|(i, p)| (p.name(), if i == open.current { &self.page } else { &p.page }));
+        let same = |(name, page): &(String, Page)| now.next() == Some((name.as_str(), page));
+        self.saved.len() != self.page_count() || !self.saved.iter().all(same)
+    }
+
+    /// The pages as a project: the one that is open, or a new one with the lone page.
+    pub fn as_project(&self) -> ProjectPages {
+        self.project().unwrap_or_else(|| {
+            let mut pages = ProjectPages::load(&Document::new_blank(""));
+            pages.pages = vec![LoadedPage::new(FIRST_PAGE, self.page.clone())];
+            pages
+        })
+    }
+
+    /// The pages Undo and Redo can bring back.
+    pub(crate) fn pages_in_history(&self) -> impl Iterator<Item = &Page> {
+        self.undo.iter().chain(&self.redo).filter_map(|step| match step {
+            Step::Page { page, .. } => Some(page),
+            Step::List(change) => change.page().map(|page| &page.page),
+        })
+    }
+
+    /// The pages were saved to this project file: it is the open one from now on, and its folder
+    /// is where pictures are looked for. Undo, Redo and the selection go on.
+    pub fn saved_to(&mut self, file: &Path) {
+        let folder = file.parent().map(Path::to_path_buf);
+        let old = self.folder().map(Path::to_path_buf);
+        if old != folder
+            && let Some(folder) = &folder
+        {
+            self.images.move_project(old.as_deref(), folder);
+        }
+        let pages = self.as_project();
+        self.saved = names_and_pages(&pages);
+        let file = Some(file.to_path_buf());
+        match &mut self.project {
+            Some(open) => (open.folder, open.file) = (folder, file),
+            None => {
+                let kept = vec![PageState::default()];
+                self.project = Some(OpenProject { pages, folder, file, current: 0, kept });
+            }
+        }
+    }
+
+    /// Show another scrapbook's editor in place of this one, with this one's page renderer, the
+    /// install's folders its pictures are looked up in, and To Page.
+    pub fn show_instead(&mut self, mut other: Editor) {
+        let own = self.folder().map(|folder| [folder.join("Resources"), folder.to_path_buf()]);
+        for root in self.images.roots() {
+            if !own.as_ref().is_some_and(|own| own.contains(root)) {
+                other.images.add_root(root.clone());
+            }
+        }
+        other.align_to_page = self.align_to_page;
+        other.view = self.view.take();
+        other.forget_drawn_page();
+        *self = other;
     }
 
     /// The project open in the editor, with the shown page's edits in it; `None` on a lone page.
@@ -86,6 +220,12 @@ impl Editor {
         self.project.as_ref().map_or(1, |p| p.pages.pages.len())
     }
 
+    /// The shown page's pixels per inch, when it is a project's.
+    pub(super) fn shown_page_dpi(&self) -> Option<f64> {
+        let open = self.project.as_ref()?;
+        open.pages.pages.get(open.current).map(|page| page.dpi())
+    }
+
     /// The index of the page shown, from 0.
     pub fn page_index(&self) -> usize {
         self.project.as_ref().map_or(0, |p| p.current)
@@ -95,34 +235,71 @@ impl Editor {
     pub fn page_name(&self, index: usize) -> Option<String> {
         match &self.project {
             Some(p) => p.pages.pages.get(index).map(|lp| lp.name().to_string()),
-            None => (index == 0).then(|| "Page 1".to_string()),
+            None => (index == 0).then(|| FIRST_PAGE.to_string()),
         }
     }
 
     /// Put this page in place of page `index` of the project (the shown page, or one kept while
     /// another is shown) and give back the page that was there. Undo and Redo use it to change a
     /// page without showing it. On a lone page, every index is the page shown.
-    pub(super) fn swap_page(&mut self, index: usize, page: Page) -> Page {
-        match self.project.as_mut() {
+    pub(super) fn swap_page(&mut self, index: usize, mut page: Page) -> Page {
+        let there = match self.project.as_mut() {
             Some(open) if index != open.current && index < open.pages.pages.len() => {
-                std::mem::replace(&mut open.pages.pages[index].page, page)
+                &mut open.pages.pages[index].page
             }
-            _ => std::mem::replace(&mut self.page, page),
+            _ => &mut self.page,
+        };
+        page.keep_ids_of(there);
+        std::mem::replace(there, page)
+    }
+
+    /// The project's page that is shown, with its edits in it; `None` on a lone page.
+    fn shown_loaded_page(&mut self) -> Option<&mut LoadedPage> {
+        let open = self.project.as_mut()?;
+        let shown = open.pages.pages.get_mut(open.current)?;
+        shown.page = self.page.clone();
+        Some(shown)
+    }
+
+    /// A copy of an object of the page shown, with what its project file says of it.
+    pub(super) fn copy_item(&mut self, id: ItemId) -> Option<CopiedItem> {
+        let folder = self.folder().map(Path::to_path_buf);
+        match self.shown_loaded_page() {
+            Some(shown) => shown.copy_item(id, folder.as_deref()),
+            None => CopiedItem::new(&self.page, id),
         }
     }
 
-    /// An Undo or Redo put `restored` in place of `replaced` on page `index`. The item it put
-    /// back becomes that page's selection, as the original does: selected at once on the page
-    /// shown (or a lone page), and when the page is shown again on any other page.
-    pub(super) fn note_restored(&mut self, index: usize, restored: &Page, replaced: &Page) {
-        let item = restored_item(restored, replaced);
+    /// Put a copied object on top of the page shown, this many page pixels right and down of where
+    /// it was.
+    pub(super) fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
+        let Some(shown) = self.shown_loaded_page() else {
+            return copied.paste_on(&mut self.page, DEFAULT_DPI, shift);
+        };
+        let id = shown.paste_item(copied, shift);
+        self.page = shown.page.clone();
+        id
+    }
+
+    /// An Undo or Redo put `restored` in place of `replaced` on page `index`, taking back or
+    /// doing again a change made to the items `made_to`. The items it put back become that page's
+    /// selection, as the original does: selected at once on the page shown (or a lone page), and
+    /// when the page is shown again on any other page.
+    pub(super) fn note_restored(
+        &mut self,
+        index: usize,
+        restored: &Page,
+        replaced: &Page,
+        made_to: &[ItemId],
+    ) {
+        let Some(items) = restored_objects(restored, replaced, made_to) else { return };
         match self.project.as_mut() {
             Some(open) if index != open.current => {
                 if let Some(state) = open.kept.get_mut(index) {
-                    state.selected = item.or(state.selected);
+                    state.selection = items;
                 }
             }
-            _ => self.selected = item.or(self.selected),
+            _ => self.select(items),
         }
     }
 
@@ -130,25 +307,40 @@ impl Editor {
     /// it is shown again, and the page shown gets back its own selection, as the original keeps
     /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
-        let Some(open) = self.project.as_mut() else { return index == 0 };
+        let Some(open) = &self.project else { return index == 0 };
         if index >= open.pages.pages.len() {
             return false;
         }
         if index == open.current {
             return true;
         }
-        let leaving = open.current;
-        open.pages.pages[leaving].page =
-            std::mem::replace(&mut self.page, open.pages.pages[index].page.clone());
-        open.kept[leaving] =
-            PageState { uses: std::mem::take(&mut self.uses), selected: self.selected.take() };
+        self.put_away_page();
+        self.take_out_page(index);
+        true
+    }
+
+    /// Put the page shown back among the project's, with its edits, its selection and how it is
+    /// looked at, before another one is shown.
+    fn put_away_page(&mut self) {
+        let (look, selection) = (Some(self.look()), self.selection());
+        let Some(open) = self.project.as_mut() else { return };
+        open.pages.pages[open.current].page = self.page.clone();
+        let uses = std::mem::take(&mut self.uses);
+        open.kept[open.current] = PageState { uses, selection, look };
+    }
+
+    /// Show this page of the project; the one shown before was put away.
+    fn take_out_page(&mut self, index: usize) {
+        let Some(open) = self.project.as_mut() else { return };
+        self.page = open.pages.pages[index].page.clone();
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
-        self.selected = state.selected.filter(|id| self.page.get(*id).is_some());
+        self.select(state.selection);
+        self.select(self.selection());
+        self.look_as(state.look);
         self.gesture = None;
         self.before_gesture = None;
-        true
     }
 
     /// Show the next page (Page Down). Returns false on the last page.

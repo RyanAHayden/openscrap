@@ -304,3 +304,59 @@ fn the_crafty_ribbon_matches_the_originals_saved_image() {
     assert!(o1.abs_diff(t1) <= 16, "our ribbon ink ends at page x {o1}, the original's at {t1}");
     assert!(covered > 0.5, "ours covers {covered:.2} of the original's ribbon ink");
 }
+
+/// F44a's journal text, "words" at 12 pt on a page of 200 pixels per inch, against the original's
+/// Save As Image under Wine (`context/dumps/f44a`, git-ignored; skipped where it is missing). The
+/// original rounds each letter's advance up to a whole hundredth of the letters' height, so
+/// letters laid out by their exact advances fall behind along the word (B15).
+#[test]
+fn journal_text_letters_stand_where_the_originals_do() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("context/dumps/f44a");
+    if !root.join("p1.png").exists() {
+        eprintln!("skipped: F44a's project and export are not on this machine");
+        return;
+    }
+    let Some(mut gpu) = gpu() else { return };
+    let pages = openscrap::project_model::ProjectPages::load(
+        &openscrap::project::Document::read(&root.join("save.sbm")).unwrap(),
+    );
+    let page = &pages.pages[0];
+    let mut images = Images::new();
+    images.add_project(&root);
+    let ours = render_page(&mut gpu, &page.page, &mut images, page.dpi()).unwrap();
+    let theirs = image::open(root.join("p1.png")).unwrap().to_rgba8();
+    assert_eq!(ours.dimensions(), theirs.dimensions());
+    // The text's box.
+    let crop = |img: &RgbaImage| image::imageops::crop_imm(img, 800, 800, 400, 200).to_image();
+    let (ours, theirs) = (crop(&ours), crop(&theirs));
+    save(&ours, "journal-letters-ours");
+    save(&theirs, "journal-letters-theirs");
+    let off: u64 = ours
+        .pixels()
+        .zip(theirs.pixels())
+        .map(|(a, b)| (0..3).map(|i| u64::from(a[i].abs_diff(b[i]))).sum::<u64>())
+        .sum();
+    let mean = off as f64 / f64::from(ours.width() * ours.height()) / 3.0;
+    // The middle of the ink of the last letter, "s": the word's last 15 columns.
+    let dark = |img: &RgbaImage, x: u32| -> f64 {
+        (0..img.height()).map(|y| 255.0 - f64::from(img.get_pixel(x, y)[1])).sum()
+    };
+    let last_letter = |img: &RgbaImage| {
+        let end = (0..img.width()).rev().find(|&x| dark(img, x) > 0.0).unwrap();
+        let columns = || (end - 14..=end).map(|x| (f64::from(x), dark(img, x)));
+        columns().map(|(x, d)| x * d).sum::<f64>() / columns().map(|(_, d)| d).sum::<f64>()
+    };
+    let (s_ours, s_theirs) = (last_letter(&ours), last_letter(&theirs));
+    let ends = |img: &RgbaImage| {
+        let mut inked = (0..img.width()).filter(|&x| dark(img, x) > 0.0);
+        (inked.next().unwrap(), inked.next_back().unwrap())
+    };
+    eprintln!(
+        "text box: mean {mean:.3} of 255; ink x {:?}, theirs {:?}; the s at {s_ours:.2}, theirs \
+         {s_theirs:.2}",
+        ends(&ours),
+        ends(&theirs)
+    );
+    assert!(mean < 0.2, "the text box is {mean:.3} of 255 off");
+    assert!((s_ours - s_theirs).abs() < 0.25, "the s is at {s_ours:.2}, theirs at {s_theirs:.2}");
+}

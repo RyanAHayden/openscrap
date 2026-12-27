@@ -1,5 +1,13 @@
 # Ribbon Text along its curve, measured in the running original (T26)
 
+**F46 update.** F46 superseded the "15 px below" baseline guess in Findings below, and openscrap's old constants
+(`RIBBON_BASELINE_BELOW` and `draw_on_path`'s baseline offset). The full rules are in [text-look.md](text-look.md).
+
+- `DistBelowPath` is the baseline's distance below the curve, in px. -3 means 3 px above it. This is the real rule, with a real font.
+- The crafty ribbon's baseline was measured here as about 15 px below the curve. That is not re-explained. Treat the 15 px as a
+  mismeasure from matching ink, unless the file shows otherwise.
+- The history below is kept as it was measured.
+
 Ribbon Text (`Object Type="6"`, `InteractiveBendableText`) is drawn along the smooth curve through its control points.
 F22 placed the words centred on the curve with the baseline on it, matched against 136 px page images only.
 T26 compared it with Scrapbook MAX! 2.0.7 running under Wine at 100% zoom, on the Crafty Charm template's page 1.
@@ -55,8 +63,10 @@ instead of Wine (`context/screenshots/t33/win-crafty-page1-full.png`, git-ignore
 
 ## Not found
 
-- What `DistBelowPath` (-3 in every file seen) and `Spacing` (1) mean: one sample cannot tell them apart from the
-  15 px drop. Changing them in the app was not tried.
+- ~~What `DistBelowPath` (-3 in every file seen) and `Spacing` (1) mean: one sample cannot tell them apart from the
+  15 px drop. Changing them in the app was not tried.~~ Answered in F46: `DistBelowPath` is the baseline's distance below
+  the curve; `Spacing` is the character spacing, as in [text-look.md](text-look.md).
 - Whether the drop is a fixed share of the font size or the font's own line gap: only kawoszeh at one size was measured.
-- How the words sit on a curve shorter than them, or when the text is right or centre aligned (no such sample).
+- ~~How the words sit on a curve shorter than them~~ Answered in F46: letters that do not fit are dropped.
+  Still open: when the text is right or centre aligned (no such sample).
 - The heavier strokes and the shadow: not drawn by openscrap.

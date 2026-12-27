@@ -1,0 +1,145 @@
+//! The Help window: openscrap's own help (docs/help.md) and every menu's commands, a list of
+//! topics on the left and the picked topic on the right.
+
+use egui::{Color32, FontId, RichText, ScrollArea, Ui, vec2};
+
+use crate::app::commands::{Action, Command, Entry, MENUS};
+
+/// The help's text. Each `## ` heading starts a topic; under it are paragraphs and `- ` bullets,
+/// each on one line, in plain words with no other markdown.
+const TEXT: &str = include_str!("../../../docs/help.md");
+
+const TITLE: FontId = FontId::proportional(20.0);
+const HEADING: FontId = FontId::proportional(15.0);
+const BODY: FontId = FontId::proportional(13.0);
+const INK: Color32 = Color32::from_gray(30);
+const QUIET: Color32 = Color32::from_gray(95);
+/// The topic list's width.
+const LIST: f32 = 160.0;
+/// The window's size when it first opens.
+const SIZE: egui::Vec2 = vec2(640.0, 440.0);
+
+/// What a topic shows.
+enum Topic {
+    /// These lines of the help's text.
+    Text(Vec<&'static str>),
+    /// A menu's commands.
+    Menu(&'static [Entry]),
+}
+
+/// The topics with their titles: the help's text, then the menus.
+fn topics() -> Vec<(String, Topic)> {
+    let mut found: Vec<(String, Topic)> = Vec::new();
+    for line in TEXT.lines().filter(|line| !line.is_empty()) {
+        if let Some(title) = line.strip_prefix("## ") {
+            found.push((title.to_string(), Topic::Text(Vec::new())));
+        } else if let Some((_, Topic::Text(lines))) = found.last_mut() {
+            lines.push(line);
+        }
+    }
+    let menus = MENUS.iter().map(|m| (format!("{} menu", m.name), Topic::Menu(m.entries)));
+    found.extend(menus);
+    found
+}
+
+/// The place of the topic with this title.
+pub(super) fn topic_named(title: &str) -> Option<usize> {
+    topics().iter().position(|(name, _)| name == title)
+}
+
+/// Show the Help window, on the topic at `picked`. It closes when `picked` becomes `None`.
+pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bool) {
+    let Some(mut at) = *picked else { return };
+    let mut open = true;
+    egui::Window::new(super::HELP.name)
+        .open(&mut open)
+        .collapsible(false)
+        // One opened from a box is over it.
+        .order(if over_box { egui::Order::Foreground } else { egui::Order::Middle })
+        .default_size(SIZE)
+        // In the middle, clear of the menu bar and toolbars.
+        .default_pos(ctx.content_rect().center() - vec2(SIZE.x / 2.0, SIZE.y / 2.0 - 30.0))
+        .min_size(vec2(420.0, 200.0))
+        .show(ctx, |ui| {
+            let topics = topics();
+            let tall = ui.available_height();
+            ui.horizontal_top(|ui| {
+                ScrollArea::vertical().id_salt("help topics").max_height(tall).show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(LIST);
+                        for (index, (title, _)) in topics.iter().enumerate() {
+                            let title = RichText::new(title).font(BODY);
+                            if ui.selectable_label(index == at, title).clicked() {
+                                at = index;
+                            }
+                        }
+                    });
+                });
+                ui.separator();
+                // Each topic keeps its own place, so a new one starts at its top.
+                ScrollArea::vertical()
+                    .id_salt(("help topic", at))
+                    .max_height(tall)
+                    .auto_shrink(false)
+                    .show(ui, |ui| ui.vertical(|ui| topic(ui, &topics[at])));
+            });
+        });
+    *picked = open.then_some(at);
+}
+
+fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
+    ui.label(RichText::new(title).font(TITLE).color(INK));
+    ui.add_space(6.0);
+    match topic {
+        Topic::Text(lines) => {
+            for line in lines {
+                match line.strip_prefix("- ") {
+                    Some(bullet) => {
+                        ui.horizontal_top(|ui| {
+                            ui.label(RichText::new("•").font(BODY).color(INK));
+                            // Its own column, so a long bullet wraps beside its dot.
+                            ui.vertical(|ui| ui.label(RichText::new(bullet).font(BODY).color(INK)));
+                        });
+                    }
+                    None => {
+                        ui.label(RichText::new(*line).font(BODY).color(INK));
+                    }
+                }
+                ui.add_space(3.0);
+            }
+        }
+        Topic::Menu(entries) => commands(ui, entries),
+    }
+}
+
+/// The commands of a menu, each submenu's under its name.
+fn commands(ui: &mut Ui, entries: &[Entry]) {
+    for entry in entries {
+        match entry {
+            Entry::Line | Entry::Recent(_) => {}
+            Entry::Command(command) => describe(ui, command),
+            Entry::Menu(name, entries) => {
+                ui.add_space(4.0);
+                ui.label(RichText::new(*name).font(HEADING).color(INK));
+                ui.indent(*name, |ui| commands(ui, entries));
+                ui.add_space(4.0);
+            }
+        }
+    }
+}
+
+/// A command's name and shortcut, and what it does under them.
+fn describe(ui: &mut Ui, command: &Command) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(command.name).font(BODY).color(INK).strong());
+        let shortcut = command.shortcut_text();
+        if !shortcut.is_empty() {
+            ui.label(RichText::new(shortcut).font(BODY).color(QUIET));
+        }
+        if matches!(command.action, Action::NotBuilt) {
+            ui.label(RichText::new("(not built yet)").font(BODY).color(QUIET).italics());
+        }
+    });
+    ui.label(RichText::new(command.help).font(BODY).color(QUIET));
+    ui.add_space(5.0);
+}

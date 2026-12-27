@@ -73,7 +73,7 @@ fn an_item_using_an_extra_is_highlighted_only_while_the_extra_is_on() {
         .into_iter()
         .filter_map(|o| match o.kind {
             OutlineKind::Extra(h) => Some((o.item, h)),
-            OutlineKind::Selected => None,
+            _ => None,
         })
         .collect();
     assert_eq!(extra.len(), 1);
@@ -374,22 +374,6 @@ fn caption_and_ribbon_text_commands_add_the_originals_defaults_and_save_as_capti
     assert!(ed.borrow_mut().undo() && ed.borrow_mut().undo());
     assert_eq!(ed.borrow().page.items().len(), before);
     assert_eq!(ed.borrow().selected, None);
-
-    // The toolbar's Caption and Ribbon Text buttons do the same.
-    use egui_kittest::kittest::Queryable;
-    h.get_by_label("Caption").click();
-    h.run();
-    h.get_by_label("Ribbon Text").click();
-    h.run();
-    let ed = ed.borrow();
-    let kinds: Vec<TextKind> = ed.page.items()[before..]
-        .iter()
-        .map(|it| match &it.kind {
-            ItemKind::Text(t) => t.kind,
-            other => panic!("{other:?}"),
-        })
-        .collect();
-    assert_eq!(kinds, [TextKind::Caption, TextKind::Ribbon]);
 }
 
 #[test]
@@ -481,6 +465,12 @@ fn new_ribbon_text_in_another_font_gets_the_box_the_original_gives_it_when_prese
     };
     if !use_the_originals_fonts() {
         eprintln!("context/wine-full not present: skipped");
+        return;
+    }
+    if !openscrap::text_metrics::has_fallback_font() {
+        eprintln!(
+            "no Tahoma, DejaVu Sans or Wine on this machine (BuilderMarker has no |): skipped"
+        );
         return;
     }
     // The original turned its BuilderMarker ribbon text about the curve's right end, so that

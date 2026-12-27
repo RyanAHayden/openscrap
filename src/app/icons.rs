@@ -80,7 +80,7 @@ impl Pen<'_> {
     }
 
     /// Part of a circle, between two angles in degrees (0 right, 90 down).
-    fn arc(&self, x: f32, y: f32, radius: f32, from: f32, to: f32, width: f32, ink: Ink) {
+    fn arc(&self, x: f32, y: f32, radius: f32, (from, to): (f32, f32), width: f32, ink: Ink) {
         let points: Vec<(f32, f32)> = (0..=12)
             .map(|k| {
                 let angle = (from + (to - from) * k as f32 / 12.0).to_radians();
@@ -263,20 +263,20 @@ pub fn screensaver(p: &Pen) {
 // The Edit menu.
 
 pub fn undo(p: &Pen) {
-    p.arc(8.5, 9.0, 4.8, 200.0, 420.0, 2.2, BLUE);
+    p.arc(8.5, 9.0, 4.8, (200.0, 420.0), 2.2, BLUE);
     p.fill(&[(0.8, 6.5), (7.5, 5.5), (3.5, 11.0)], BLUE);
 }
 
 pub fn redo(p: &Pen) {
-    p.arc(7.5, 9.0, 4.8, 340.0, 120.0, 2.2, BLUE);
+    p.arc(7.5, 9.0, 4.8, (340.0, 120.0), 2.2, BLUE);
     p.fill(&[(15.2, 6.5), (8.5, 5.5), (12.5, 11.0)], BLUE);
 }
 
 pub fn cut(p: &Pen) {
     p.line(&[(4.0, 1.5), (10.5, 11.5)], 1.6, GREY);
     p.line(&[(12.0, 1.5), (5.5, 11.5)], 1.6, GREY);
-    p.arc(4.0, 12.5, 2.0, 0.0, 360.0, 1.4, BLUE);
-    p.arc(12.0, 12.5, 2.0, 0.0, 360.0, 1.4, BLUE);
+    p.arc(4.0, 12.5, 2.0, (0.0, 360.0), 1.4, BLUE);
+    p.arc(12.0, 12.5, 2.0, (0.0, 360.0), 1.4, BLUE);
 }
 
 pub fn copy(p: &Pen) {
@@ -334,7 +334,7 @@ pub fn group(p: &Pen) {
 }
 
 pub fn lock(p: &Pen) {
-    p.arc(8.0, 6.0, 3.3, 180.0, 360.0, 1.8, GREY);
+    p.arc(8.0, 6.0, 3.3, (180.0, 360.0), 1.8, GREY);
     p.line(&[(4.7, 6.0), (4.7, 8.0)], 1.8, GREY);
     p.line(&[(11.3, 6.0), (11.3, 8.0)], 1.8, GREY);
     p.boxed(3.0, 7.5, 10.0, 7.0, YELLOW, BROWN);
@@ -494,7 +494,7 @@ pub fn ribbon_text(p: &Pen) {
     p.words(3.2, 7.5, 7.5, "A", BLUE);
     p.words(8.0, 5.5, 7.5, "B", BLUE);
     p.words(12.8, 7.5, 7.5, "C", BLUE);
-    p.arc(8.0, 19.0, 9.0, 230.0, 310.0, 1.4, ORANGE);
+    p.arc(8.0, 19.0, 9.0, (230.0, 310.0), 1.4, ORANGE);
 }
 
 pub fn journal_text(p: &Pen) {
@@ -506,11 +506,11 @@ pub fn journal_text(p: &Pen) {
 }
 
 pub fn properties(p: &Pen) {
-    p.boxed(1.5, 2.0, 13.0, 12.0, WHITE, DARK);
-    for y in [5.0, 8.0, 11.0] {
-        p.boxed(3.5, y - 1.0, 2.0, 2.0, SKY, BLUE);
-        p.line(&[(7.0, y), (12.5, y)], 1.0, DARK);
-    }
+    // A magnifier.
+    p.line(&[(9.5, 9.5), (14.0, 14.0)], 2.6, BROWN);
+    p.disc(6.5, 6.5, 5.2, BLUE);
+    p.disc(6.5, 6.5, 3.8, SKY);
+    p.arc(6.5, 6.5, 2.4, (180.0, 270.0), 1.0, WHITE);
 }
 
 // The Effects menu.
@@ -548,19 +548,6 @@ pub fn users_guide(p: &Pen) {
     p.words(9.5, 7.5, 9.0, "?", WHITE);
 }
 
-pub fn ordering(p: &Pen) {
-    p.boxed(1.0, 4.0, 14.0, 9.0, SKY, BLUE);
-    p.line(&[(1.5, 6.8), (14.5, 6.8)], 1.8, DARK);
-    p.line(&[(3.0, 10.5), (7.0, 10.5)], 1.0, WHITE);
-}
-
-pub fn buy_online(p: &Pen) {
-    p.line(&[(1.0, 2.5), (3.5, 2.5), (5.5, 10.5), (13.0, 10.5)], 1.4, DARK);
-    p.fill(&[(4.0, 4.0), (15.0, 4.0), (13.0, 9.0), (5.2, 9.0)], YELLOW);
-    p.disc(6.5, 13.2, 1.5, DARK);
-    p.disc(12.0, 13.2, 1.5, DARK);
-}
-
 pub fn home_page(p: &Pen) {
     p.globe();
 }
@@ -572,14 +559,93 @@ pub fn community(p: &Pen) {
     }
 }
 
-pub fn check_update(p: &Pen) {
-    p.globe();
-    p.block_arrow(11.5, 15.5, false, ORANGE);
-}
-
 pub fn about(p: &Pen) {
     p.disc(8.0, 8.0, 7.0, GREY);
     p.disc(8.0, 8.0, 6.0, WHITE);
     p.disc(8.0, 4.6, 1.2, BLUE);
     p.line(&[(8.0, 6.8), (8.0, 12.2)], 2.2, BLUE);
+}
+
+// The status bar.
+
+pub fn magnifier(p: &Pen) {
+    p.line(&[(9.0, 9.0), (14.0, 14.0)], 2.6, ORANGE);
+    p.disc(6.0, 6.0, 5.0, BLUE);
+    p.disc(6.0, 6.0, 3.8, SKY);
+    p.disc(4.8, 4.6, 1.3, WHITE);
+}
+
+pub fn mouse(p: &Pen) {
+    // An egg lying on its side, tail end up on the right.
+    let egg = |long: f32, wide: f32| -> Vec<(f32, f32)> {
+        (0..24)
+            .map(|k| {
+                let (sin, cos) = (k as f32 * 15.0).to_radians().sin_cos();
+                let (along, aside) = (cos * long, sin * wide);
+                (8.0 + along * 0.87 + aside * 0.5, 8.5 - along * 0.5 + aside * 0.87)
+            })
+            .collect()
+    };
+    p.fill(&egg(7.5, 4.8), GREY);
+    p.fill(&egg(6.5, 3.8), WHITE);
+    p.disc(5.0, 9.5, 1.5, BLUE);
+}
+
+pub fn position(p: &Pen) {
+    p.line(&[(0.5, 4.0), (15.0, 4.0)], 1.2, BLUE);
+    p.line(&[(4.0, 0.5), (4.0, 15.0)], 1.2, BLUE);
+    p.boxed(6.0, 6.0, 7.0, 7.0, YELLOW, BROWN);
+}
+
+pub fn size(p: &Pen) {
+    p.boxed(1.5, 1.5, 13.0, 13.0, WHITE, BLUE);
+    p.boxed(5.5, 5.5, 5.0, 5.0, YELLOW, BROWN);
+    for (x, y) in [(8.0, 3.8), (12.2, 8.0), (8.0, 12.2), (3.8, 8.0)] {
+        p.disc(x, y, 1.2, ORANGE);
+    }
+}
+
+// The places in Select Photo.
+
+pub fn back(p: &Pen) {
+    p.fill(&[(2.0, 8.0), (8.0, 2.5), (8.0, 13.5)], BLUE);
+    p.fill(&[(7.5, 6.0), (14.0, 6.0), (14.0, 10.0), (7.5, 10.0)], BLUE);
+}
+
+pub fn folder_up(p: &Pen) {
+    folder(p);
+    p.block_arrow(8.0, 5.0, true, GREEN);
+}
+
+pub fn folder(p: &Pen) {
+    p.boxed(1.5, 3.0, 6.0, 4.0, SKY, FOLD);
+    p.boxed(1.5, 5.0, 13.0, 8.5, SKY, FOLD);
+}
+
+pub fn drive(p: &Pen) {
+    p.boxed(1.5, 6.0, 13.0, 6.0, PALE, DARK);
+    p.disc(12.0, 9.0, 1.0, GREEN);
+}
+
+pub fn pictures_folder(p: &Pen) {
+    p.boxed(1.0, 2.0, 6.0, 4.0, YELLOW, BROWN);
+    p.boxed(1.0, 4.0, 14.0, 10.5, YELLOW, BROWN);
+    p.picture(4.0, 6.0, 8.5, 6.5);
+}
+
+pub fn gallery(p: &Pen) {
+    p.boxed(1.0, 1.0, 9.0, 9.0, WHITE, FOLD);
+    p.disc(5.5, 4.5, 2.0, SKIN);
+    p.fill(&[(2.5, 9.0), (4.0, 7.0), (7.0, 7.0), (8.5, 9.0)], RED);
+    p.picture(6.0, 7.0, 9.0, 8.0);
+}
+
+pub fn documents_folder(p: &Pen) {
+    p.boxed(1.0, 2.0, 6.0, 4.0, YELLOW, BROWN);
+    p.boxed(1.0, 4.0, 14.0, 10.5, YELLOW, BROWN);
+    p.sheet(4.5, 5.5, 7.0, 8.0);
+}
+
+pub fn computer(p: &Pen) {
+    p.screen(SKY);
 }

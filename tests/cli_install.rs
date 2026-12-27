@@ -54,6 +54,8 @@ fn run(args: &[&str], envs: &[(&str, &Path)], home: &Path) -> Output {
         .env_remove("ProgramFiles(x86)")
         .env_remove("ProgramFiles")
         .env_remove("USERPROFILE")
+        .env_remove("XDG_CONFIG_HOME")
+        .env("APPDATA", home.join(".config"))
         .env("HOME", home);
     for (k, v) in envs {
         cmd.env(k, v);
@@ -92,6 +94,27 @@ fn find_install_lists_content_folders_of_install_from_env() {
     ] {
         assert!(stdout.contains(line), "missing {line:?} in: {stdout}");
     }
+}
+
+#[test]
+fn the_folder_in_the_settings_is_used_and_the_search_goes_on_when_it_is_gone() {
+    let tmp = TempDir::new("kept");
+    let (home, mine) = (tmp.0.join("home"), tmp.0.join("mine"));
+    let usual = home.join(".wine/drive_c/Program Files/Scrapbook MAX! 2.0");
+    fake_install(&mine);
+    fake_install(&usual);
+    fs::create_dir_all(home.join(".config/openscrap")).unwrap();
+    let line = format!("install = {}\n", mine.display());
+    fs::write(home.join(".config/openscrap/settings"), line).unwrap();
+    let found = |envs: &[(&str, &Path)]| text(&run(&["--find-install"], envs, &home).stdout);
+    let at = |root: &Path| format!("found at {}", root.display());
+
+    assert!(found(&[]).contains(&at(&mine)));
+    assert!(found(&[("OPENSCRAP_INSTALL", &usual)]).contains(&at(&usual)));
+    let bad = tmp.0.join("bad");
+    assert!(found(&[("OPENSCRAP_INSTALL", &bad)]).contains(&at(&mine)));
+    fs::remove_dir_all(&mine).unwrap();
+    assert!(found(&[]).contains(&at(&usual)));
 }
 
 #[test]

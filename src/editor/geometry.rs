@@ -1,20 +1,66 @@
 //! The editor's geometry: turned frames, hit tests and what resizing and turning do to a
 //! placement. Plain functions on [`Placement`], with no window or GPU, so they are tested alone.
 
-use crate::model::{ItemKind, Placement};
+use egui::{Pos2, Rect, Vec2, vec2};
+
+use super::scroll::BAR;
+use crate::model::{ItemKind, Placement, Size, TextKind};
+
+/// The least stage left free on each side of the page, in screen points, as in the original.
+pub const STAGE_MARGIN: f32 = 6.0;
+
+/// Where the page stands on the stage.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StageLayout {
+    /// The part of the window the page is seen through, scroll bars left out.
+    pub view: Rect,
+    /// The page's top-left corner on the screen.
+    pub origin: Pos2,
+    /// How far right and down the page is scrolled, in screen points.
+    pub scroll: Vec2,
+    /// How far it can be scrolled.
+    pub reach: Vec2,
+    /// Whether there is a horizontal and a vertical scroll bar.
+    pub bars: [bool; 2],
+}
+
+/// Put a page of this size (screen points) on the part of the window `room`: in the middle where
+/// it fits, else scrolled this far, as far as it goes, with a scroll bar that takes room itself.
+pub fn lay_out_stage(room: Rect, page: Vec2, scroll: Vec2) -> StageLayout {
+    let whole = page + Vec2::splat(2.0 * STAGE_MARGIN);
+    // A hair too big is no reason to scroll: Fit All comes out so by rounding.
+    let over = |whole: f32, room: f32| whole > room + 0.5;
+    let mut across = over(whole.x, room.width());
+    let down = over(whole.y, room.height() - if across { BAR } else { 0.0 });
+    across = across || (down && over(whole.x, room.width() - BAR));
+    let bars = vec2(if down { BAR } else { 0.0 }, if across { BAR } else { 0.0 });
+    let view = Rect::from_min_size(room.min, (room.size() - bars).max(Vec2::ZERO));
+    let reach = (whole - view.size()).max(Vec2::ZERO);
+    let scroll = scroll.clamp(Vec2::ZERO, reach);
+    let before = ((view.size() - page) / 2.0).max(Vec2::splat(STAGE_MARGIN));
+    StageLayout { view, origin: view.min + before - scroll, scroll, reach, bars: [across, down] }
+}
+
+/// The screen points per inch at which a page of this size (inches) just fits a room of this size.
+pub fn fit_scale(room: Vec2, page: Vec2) -> f32 {
+    let free = room - Vec2::splat(2.0 * STAGE_MARGIN);
+    (free.x / page.x).min(free.y / page.y).max(0.01)
+}
+
+/// The upright box round a placement's turned frame, in inches: its top-left and bottom-right.
+pub fn bounds(p: &Placement) -> [(f64, f64); 2] {
+    let c = corners(p);
+    let ends = |v: [f64; 4]| {
+        (v.into_iter().fold(f64::MAX, f64::min), v.into_iter().fold(f64::MIN, f64::max))
+    };
+    let (left, right) = ends(c.map(|c| c.0));
+    let (top, bottom) = ends(c.map(|c| c.1));
+    [(left, top), (right, bottom)]
+}
 
 /// The four corners of a placement, in inches, turned clockwise about its centre.
 pub fn corners(p: &Placement) -> [(f64, f64); 4] {
-    let (w, h) = (p.size.width, p.size.height);
-    let (cx, cy) = (p.x + w / 2.0, p.y + h / 2.0);
-    let (sin, cos) = p.rotation.to_radians().sin_cos();
-    let turn = |dx: f64, dy: f64| (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
-    [
-        turn(-w / 2.0, -h / 2.0),
-        turn(w / 2.0, -h / 2.0),
-        turn(w / 2.0, h / 2.0),
-        turn(-w / 2.0, h / 2.0),
-    ]
+    p.corners()
 }
 
 /// Whether a page point (inches) is inside a placement's turned frame.
@@ -26,6 +72,33 @@ pub fn contains(p: &Placement, point: (f64, f64)) -> bool {
     // Turn the point back by the rotation, into the item's own frame.
     let (lx, ly) = (dx * cos + dy * sin, -dx * sin + dy * cos);
     lx.abs() <= w / 2.0 && ly.abs() <= h / 2.0
+}
+
+/// How far a page point is from a placement's turned frame, in inches: 0 inside it.
+pub fn distance(p: &Placement, point: (f64, f64)) -> f64 {
+    let (w, h) = (p.size.width, p.size.height);
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    let (dx, dy) = (point.0 - p.x - w / 2.0, point.1 - p.y - h / 2.0);
+    // The point turned back by the rotation, into the item's own frame.
+    let (lx, ly) = (dx * cos + dy * sin, -dx * sin + dy * cos);
+    (lx.abs() - w / 2.0).max(0.0).hypot((ly.abs() - h / 2.0).max(0.0))
+}
+
+/// Whether the upright rectangle between two page points (inches) touches a placement's turned
+/// frame.
+pub fn touches(p: &Placement, from: (f64, f64), to: (f64, f64)) -> bool {
+    let frame = corners(p);
+    let rect = [from, (to.0, from.1), to, (from.0, to.1)];
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    // Two such shapes are apart only when they are apart along a side of one of them.
+    [(1.0, 0.0), (0.0, 1.0), (cos, sin), (-sin, cos)].into_iter().all(|(ax, ay)| {
+        let reach = |points: [(f64, f64); 4]| {
+            let along = points.map(|(x, y)| x * ax + y * ay);
+            (along.into_iter().fold(f64::MAX, f64::min), along.into_iter().fold(f64::MIN, f64::max))
+        };
+        let (a, b) = (reach(frame), reach(rect));
+        a.0 <= b.1 && b.0 <= a.1
+    })
 }
 
 /// Radius of a drawn resize handle (a white circle), in screen points. The original's handles
@@ -168,16 +241,27 @@ pub fn resize_cursor(handle: Handle, rotation: f64) -> Option<egui::CursorIcon> 
     })
 }
 
+/// Whether an item resizes only while Shift is held: ribbon text and bendable captions, whose
+/// handles are for bending them, as in the original.
+pub fn resizes_with_shift_only(kind: &ItemKind) -> bool {
+    matches!(kind, ItemKind::Text(text) if text.kind == TextKind::Ribbon || text.bendable)
+}
+
 /// Whether a resize by this handle keeps the item's aspect: corner handles keep it for pictures
-/// and papers, side handles do not; text keeps it on neither. Shift flips the rule, as in the
-/// original (`research/ui-inventory.md`, section 6).
+/// and papers, side handles do not; captions and journal text keep it on neither. Shift flips the
+/// rule. What resizes only with Shift always keeps it, also once Shift is let go. All as in the
+/// original (`research/snapping.md`, "Resize rules").
 pub fn keeps_aspect(kind: &ItemKind, handle: Handle, shift: bool) -> bool {
+    if resizes_with_shift_only(kind) {
+        return true;
+    }
     let by_default = matches!(handle, Handle::Corner(_)) && !matches!(kind, ItemKind::Text(_));
     by_default != shift
 }
 
 /// The placement after dragging `handle` of an item placed at `start` to the page point `to`
-/// (inches). The opposite corner or side stays where it was; the turn is kept.
+/// (inches). The opposite corner or side stays where it was; the turn is kept. A side that keeps
+/// the aspect grows the other way from the item's top or left side, as in the original.
 pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: bool) -> Placement {
     let (w, h) = (start.size.width, start.size.height);
     let (cx, cy) = (start.x + w / 2.0, start.y + h / 2.0);
@@ -202,9 +286,9 @@ pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: b
         nh = h * scale;
     }
     // The new centre in the item's frame: the fixed point plus half the new size towards the
-    // handle (a side handle keeps the centre line).
-    let (ncx, ncy) = (ax + sx * nw / 2.0, ay + sy * nh / 2.0);
-    let (ncx, ncy) = (if sx == 0.0 { 0.0 } else { ncx }, if sy == 0.0 { 0.0 } else { ncy });
+    // handle, and for a side handle the top or left side plus half the new size.
+    let ncx = if sx == 0.0 { (nw - w) / 2.0 } else { ax + sx * nw / 2.0 };
+    let ncy = if sy == 0.0 { (nh - h) / 2.0 } else { ay + sy * nh / 2.0 };
     let (gx, gy) = (cx + ncx * cos - ncy * sin, cy + ncx * sin + ncy * cos);
     Placement::new(gx - nw / 2.0, gy - nh / 2.0, nw, nh).rotated(start.rotation)
 }
@@ -227,4 +311,49 @@ pub fn rotated(start: &Placement, from: (f64, f64), to: (f64, f64)) -> Placement
     let a0 = (from.1 - cy).atan2(from.0 - cx);
     let a1 = (to.1 - cy).atan2(to.0 - cx);
     start.rotated(start.rotation + (a1 - a0).to_degrees())
+}
+
+/// Where items placed at `starts` go when `handle` of the box `frame` round them is dragged to the
+/// page point `to` (inches). They all grow or shrink by one scale and keep their turn. The box's
+/// opposite corner stays where it was; for a side, the box's top or left end of the opposite one.
+pub fn resized_together(
+    frame: &Placement,
+    starts: &[Placement],
+    handle: Handle,
+    to: (f64, f64),
+) -> Vec<Placement> {
+    let wanted = resized(frame, handle, to, true).size.width / frame.size.width;
+    // No item gets smaller than one resized alone can.
+    let least = starts.iter().map(|p| MIN_SIDE / p.size.width.min(p.size.height));
+    let scale = wanted.max(least.fold(0.0, f64::max).min(1.0));
+    let (sx, sy) = handle.signs();
+    let fixed_x = if sx < 0.0 { frame.x + frame.size.width } else { frame.x };
+    let fixed_y = if sy < 0.0 { frame.y + frame.size.height } else { frame.y };
+    let place = |p: &Placement| Placement {
+        x: fixed_x + (p.x - fixed_x) * scale,
+        y: fixed_y + (p.y - fixed_y) * scale,
+        size: Size::new(p.size.width * scale, p.size.height * scale),
+        rotation: p.rotation,
+    };
+    starts.iter().map(place).collect()
+}
+
+/// Where items placed at `starts` go when they are turned as one about the centre of `frame`,
+/// grabbed at the page point `from` and dragged to `to` (inches).
+pub fn turned_together(
+    frame: &Placement,
+    starts: &[Placement],
+    from: (f64, f64),
+    to: (f64, f64),
+) -> Vec<Placement> {
+    let degrees = rotated(frame, from, to).rotation - frame.rotation;
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (cx, cy) = (frame.x + frame.size.width / 2.0, frame.y + frame.size.height / 2.0);
+    let place = |p: &Placement| {
+        let (w, h) = (p.size.width, p.size.height);
+        let (dx, dy) = (p.x + w / 2.0 - cx, p.y + h / 2.0 - cy);
+        let (x, y) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+        Placement::new(x - w / 2.0, y - h / 2.0, w, h).rotated(p.rotation + degrees)
+    };
+    starts.iter().map(place).collect()
 }

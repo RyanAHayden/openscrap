@@ -3,17 +3,24 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::save::{self, Next};
+use super::{App, icons, open, recent, templates};
 
-pub static NEW: Command =
-    Command::new("New", "Create a new scrapbook").key(Modifiers::COMMAND, Key::N).icon(icons::new);
+pub static NEW: Command = Command::new("New", "Create a new scrapbook")
+    .key(Modifiers::COMMAND, Key::N)
+    .icon(icons::new)
+    .on_app(|app| save::ask(app, Next::New), |_| true);
 pub static OPEN: Command = Command::new("Open...", "Open an existing scrapbook")
     .key(Modifiers::COMMAND, Key::O)
-    .icon(icons::open);
-pub static SAVE: Command =
-    Command::new("Save", "Save the scrapbook").key(Modifiers::COMMAND, Key::S).icon(icons::save);
+    .icon(icons::open)
+    .on_app(open::open, |_| true);
+pub static SAVE: Command = Command::new("Save", "Save the scrapbook")
+    .key(Modifiers::COMMAND, Key::S)
+    .icon(icons::save)
+    .on_app(save::save, |app: &App| app.editor.changed());
 pub static SAVE_AS: Command =
-    Command::new("Save As...", "Save the current scrapbook to a different name");
+    Command::new("Save As...", "Save the current scrapbook to a different name")
+        .on_app(save::save_as, |_| true);
 pub static EMAIL: Command =
     Command::new("Email...", "Email your scrapbook pages to a friend").icon(icons::email);
 pub static PRINT_SETUP: Command = Command::new(
@@ -28,11 +35,14 @@ pub static PRINT: Command =
 pub static ORDER_PRINTS: Command =
     Command::new("Order Prints Online...", "Order prints of your scrapbook online");
 pub static EXPORT_TEMPLATE: Command =
-    Command::new("Export Template...", "Export your scrapbook project to a template");
+    Command::new("Export Template...", "Export your scrapbook project to a template")
+        .on_app(templates::export, |_| true);
 pub static IMPORT_TEMPLATE: Command =
-    Command::new("Import Template...", "Import a project template");
-pub static EXIT: Command =
-    Command::new("Exit", "Quit the application").key(Modifiers::COMMAND, Key::Q);
+    Command::new("Import Template...", "Import a project template")
+        .on_app(templates::import, |_| true);
+pub static EXIT: Command = Command::new("Exit", "Quit the application")
+    .key(Modifiers::COMMAND, Key::Q)
+    .on_app(|app| save::ask(app, Next::Exit), |_| true);
 
 pub static IMAGES: Command =
     Command::new("Images...", "Publish your scrapbook to images in a folder").icon(icons::images);
@@ -70,7 +80,7 @@ pub static PUBLISH_TO: &[Entry] = &[
     Entry::Command(&SCREENSAVER),
 ];
 
-/// The File menu. The recent projects list goes above Exit once there is one.
+/// The File menu, with the recent projects list above Exit once there is one.
 pub static MENU: &[Entry] = &[
     Entry::Command(&NEW),
     Entry::Command(&OPEN),
@@ -88,5 +98,6 @@ pub static MENU: &[Entry] = &[
     Entry::Command(&EXPORT_TEMPLATE),
     Entry::Command(&IMPORT_TEMPLATE),
     Entry::Line,
+    Entry::Recent(&recent::ROWS),
     Entry::Command(&EXIT),
 ];

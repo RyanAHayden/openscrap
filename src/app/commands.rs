@@ -28,6 +28,8 @@ pub struct Command {
     pub icon: Option<Icon>,
     /// What it does, and when it can.
     pub action: Action,
+    /// Whether what it shows or hides is shown, when it is such a command: a tick in its menu.
+    pub ticked: Option<fn(&App) -> bool>,
 }
 
 /// What a command does.
@@ -54,7 +56,15 @@ pub enum Action {
 impl Command {
     /// A command that is not built yet.
     pub const fn new(name: &'static str, help: &'static str) -> Command {
-        Command { name, shortcut: None, also: None, help, icon: None, action: Action::NotBuilt }
+        Command {
+            name,
+            shortcut: None,
+            also: None,
+            help,
+            icon: None,
+            action: Action::NotBuilt,
+            ticked: None,
+        }
     }
 
     /// With this shortcut.
@@ -88,6 +98,12 @@ impl Command {
     /// Doing this to the app, whenever `enabled` says it can.
     pub const fn on_app(mut self, run: fn(&mut App), enabled: fn(&App) -> bool) -> Command {
         self.action = Action::OnApp { run, enabled };
+        self
+    }
+
+    /// With a tick in its menu while `ticked` says so.
+    pub const fn ticked(mut self, ticked: fn(&App) -> bool) -> Command {
+        self.ticked = Some(ticked);
         self
     }
 
@@ -133,12 +149,19 @@ impl Command {
     }
 
     /// Whether one of its shortcuts was pressed this frame; the key press is used up.
-    fn pressed(&self, ctx: &egui::Context) -> bool {
+    pub(super) fn pressed(&self, ctx: &egui::Context) -> bool {
         let keys = [self.shortcut, self.also];
         ctx.input_mut(|input| {
             let before = input.events.len();
             input.events.retain(|event| {
-                let Event::Key { key, pressed: true, modifiers, .. } = event else { return true };
+                // egui gives Ctrl+C, Ctrl+X and Ctrl+V as what they ask for, not as keys.
+                let (key, modifiers) = match event {
+                    Event::Key { key, pressed: true, modifiers, .. } => (key, modifiers),
+                    Event::Copy => (&Key::C, &Modifiers::COMMAND),
+                    Event::Cut => (&Key::X, &Modifiers::COMMAND),
+                    Event::Paste(_) | Event::PasteImage(_) => (&Key::V, &Modifiers::COMMAND),
+                    _ => return true,
+                };
                 // Exactly these modifiers: Ctrl+Alt+4 is not Ctrl+4, nor Ctrl+Shift+P Ctrl+P.
                 !keys.iter().flatten().any(|shortcut| {
                     shortcut.logical_key == *key && modifiers.matches_exact(shortcut.modifiers)
@@ -179,6 +202,8 @@ pub enum Entry {
     Line,
     /// A menu that opens beside this one.
     Menu(&'static str, &'static [Entry]),
+    /// The recent projects, a command for each, and a line under them; nothing when there are none.
+    Recent(&'static [Command]),
 }
 
 /// One menu of the menu bar.
@@ -208,7 +233,7 @@ pub fn all() -> Vec<&'static Command> {
         for entry in entries {
             match entry {
                 Entry::Command(command) => found.push(command),
-                Entry::Line => {}
+                Entry::Line | Entry::Recent(_) => {}
                 Entry::Menu(_, entries) => walk(entries, found),
             }
         }

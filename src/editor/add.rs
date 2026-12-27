@@ -1,5 +1,5 @@
 //! Adding items to the page: the original's Caption (Ctrl+4) and Ribbon Text (Ctrl+5) commands,
-//! on the toolbar strip above the page and from the keyboard.
+//! which the command table runs from the menu, the toolbar and the keyboard.
 //!
 //! The original opens the item's Properties dialog first; OK on its defaults puts the item on
 //! the page. openscrap has no such dialog yet, so the commands put the item there straight away
@@ -7,7 +7,6 @@
 //! with its default font (see `research/project-writer.md`, "New captions and ribbon text").
 
 use super::Editor;
-use crate::app::object;
 use crate::model::{ItemId, ItemKind, Placement, TextItem};
 use crate::text_metrics;
 
@@ -85,7 +84,7 @@ impl Editor {
     }
 
     /// Put an item on top of the page, select it and remember the page before, for Undo.
-    fn add_item(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
+    pub(super) fn add_item(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
         let before = self.page.clone();
         let id = self.page.add(kind, placement);
         self.selected = Some(id);
@@ -93,20 +92,5 @@ impl Editor {
         self.before_gesture = None;
         self.remember(before);
         id
-    }
-
-    /// The toolbar strip above the page: the Caption and Ribbon Text buttons, with the
-    /// original's tooltips.
-    pub(super) fn add_toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            for command in [&object::CAPTION, &object::RIBBON_TEXT] {
-                let tip = format!("{} ({})", command.help, command.shortcut_text());
-                let button = egui::Button::new(command.name);
-                let enabled = command.enabled_on_editor(self);
-                if ui.add_enabled(enabled, button).on_hover_text(tip).clicked() {
-                    command.run_on_editor(self);
-                }
-            }
-        });
     }
 }

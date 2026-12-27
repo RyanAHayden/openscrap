@@ -165,7 +165,7 @@ journal) `<InteractiveRectangle>`.
 
 - `<Shadow Enabled Angle Distance BlurRadius Color>`: the object's own shadow, same fields as `GlobalShadow`. `Enabled="0"` in all
   new objects here; ticking "Shadow" in the caption dialog wrote `Enabled="1"` with the same default angle/distance/blur/colour
-  (R12). `GlobalShadowEnabled` stayed `1` either way; exact interplay of the two: **not verified**.
+  (R12). With `GlobalShadowEnabled="1"` and the object's own `Enabled="0"`, the page draws no shadow: only the object's own `<Shadow>` is drawn (see `research/picture-look.md`).
 - `Locked` and `Pinned` (R12): Edit > Lock wrote `Locked="1"` on that object; Edit > Pin wrote `Pinned="1"`. Everything else on the object
   was unchanged. A locked object is skipped by Select All, so it is not pulled into a Group made from a Select All.
 
@@ -188,6 +188,7 @@ journal) `<InteractiveRectangle>`.
 - `ImageTransforms`: `SourceWidth/SourceHeight` are the picture's own pixel size (100x100 paper, 300x200 photo, 400x390 embellishment).
   Identity matrix `sx=1 shy=0 shx=0 sy=1 tx=0 ty=0` and Zoom 1, offsets 0, scale 1 in every sample before R12. Matrix attribute meaning
   follows the usual 2D affine order (sx, shy, shx, sy, tx, ty), as the names say.
+- Flips are drawn from the Preadjust matrix, not from `FlipX`/`FlipY` alone: see `research/picture-look.md`.
 - **Flip** (R12, Effects > Flip Horizontal): `ImageTransforms FlipX="1"` and the `Preadjust` matrix becomes `sx="-1" shy="-0" shx="0" sy="1"
   tx="<SourceWidth>" ty="0"` (300 for a 300-wide picture): the flip is mirrored about the picture's own width. Note the text `-0`.
 - **Crop** (R12, Crop button in the Photo dialog, one corner dragged in): the corner points of the object become the new frame and
@@ -230,6 +231,10 @@ journal) `<InteractiveRectangle>`.
 - `Typeface` was `""` when the Font box was empty and `"Arial"` on the next save (the font box fell back to Arial; Arial is not installed
   under Wine, which caused a "font not found" warning on each open). Fonts are referenced by family name only; nothing is embedded.
 - The caption has no `<Alignment>`/`<Text>` element: its text is an attribute here.
+- F46: a caption's outline width is `Thickness` x the font `Height` in px. It is part of the font height, not of the box.
+  `ContourWidth` in `OutlinePipeline` does not change a caption. It matters for journal and ribbon text only.
+- F46: `Font` may carry `Italic="1"`, `Underline="1"` and `Strikeout="1"` when those are on.
+- F46: `FillStyle` 2 is the image fill, for captions too. See `research/text-look.md`.
 
 - Fill styles (R12, caption dialog "Style"): `FillStyle` **0 = Solid Color, 1 = Color Blend** (two colours, `ColorOne` top to `ColorTwo` bottom
   on screen: black to blue by default). The third entry, Image/Pattern, is `FillStyle` 2 (R13, one sample; `PatternImage` holds the path).
@@ -279,6 +284,10 @@ R12 grouped two pictures (Edit > Group): one `<Object Type="30" Name="Group1" ..
 `AspectRatio="1"` although the box is 278 x 244, so do not trust it) and `<Children>` holding the member `<Object>` blocks in full, in
 the order of the page. Children keep **page coordinates** (not relative to the group). Name counter: `Group1`. A locked object was not
 included (see Locked). Nested groups, ungroup depth and pinned or locked members: see "R18 findings" and "F14 findings".
+
+- F33: `AspectRatio` is 1 until the group is resized or turned. After that it is width / height. openscrap does the same.
+- F33: the group's `<Shadow>` is the page's, with `Enabled="0"`. The group has `GlobalShadowEnabled="1"` and `MaintainAspectRatio="1"`.
+- F33: the name is `GroupN`, the lowest N that no object outside any group has. Names inside the group are kept.
 
 ## Coordinates and units
 
@@ -557,6 +566,7 @@ R18 drove the original (2.0.7.0, under Wine) and saved one project, `r18-nest`, 
   member's pin. (One sample.)
 - A Ctrl+click on a pinned or locked object did **not** add it to the selection (Group stayed greyed). A rubber-band selection did add
   the pinned object, but not the locked one.
+- Correction (F31): a Ctrl+click on a pinned object did add it; the outline was drawn round both objects. Group staying greyed is not proof.
 - Locked member: a locked object (`Locked="1"`) is not picked up by Ctrl+click or by rubber-band selection, so it could not be put in a
   group. It stayed outside as `Locked="1"` (Caption3) at page level. A saved group with a locked member was therefore not produced by
   this route. The `Locked` attribute of member objects exists in the format, but the UI route to one was not found.
@@ -692,6 +702,7 @@ R13 drove the original (2.0.7.0, under Wine) and saved one rich project, `r13-ri
   `Transforms SourceWidth="100" SourceHeight="100"`. `ColorOne` and `ColorTwo` stayed `000000ff` and `0000ffff`. The file was copied into
   `Resources\AutoPlay\Images\`.
 - So `FillStyle` is: **0 = solid, 1 = colour blend, 2 = image or pattern.**
+- F46: `Closed="1"` on the `InteractiveSmoothedPolyline` joins the curve's last point to its first.
 
 ### Journal text (Type 2)
 

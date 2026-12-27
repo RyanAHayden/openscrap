@@ -6,7 +6,7 @@
 //! page into a page model; [`ProjectPages::save`] turns the page models back into
 //! a project file.
 //!
-//! The file holds much more than the page model does (shadows, crops, fills,
+//! The file holds much more than the page model does (text's shadows, fills and
 //! outlines, object names, kinds of text, groups, objects this reader does not
 //! know). Those are kept aside at load, keyed by item id, and written back as they
 //! were. An item whose placement and content did not change is written exactly as
@@ -21,40 +21,57 @@
 //!   pixels), the fill's first colour and which of the three it is
 //!   ([`TextKind`]). New text of each kind is saved as the original writes a
 //!   caption, journal text or ribbon text it adds itself.
+//! - A picture's look ([`crate::model::PictureLook`]): its flips and crop come from its two
+//!   matrices (the original draws by those, and may leave `FlipX`/`FlipY` at 0 beside a mirrored
+//!   one), its transparency, shape, eraser, shadow and colour change from their attributes.
+//!   What changed is written back (a changed shape or eraser is not yet); the rest stays as read.
+//! - A text's look ([`crate::model::TextStyle`]): its fill, outline, font style, alignment and
+//!   spacing, a ribbon's smoothness, connected ends and overlap mode; and its shadow, as a
+//!   picture's. What changed is written back. A shown outline has an `<OutlinePipeline>` element
+//!   beside `<Outline>`: journal and ribbon text keep the thickness there, a caption draws by
+//!   `<Outline>`'s own `Thickness`, a part of the font's height.
+//! - The page's global shadow, which each object marked global has a copy of.
 //! - A caption's box runs from the ends of its top line to the ends of its bottom
 //!   line; ribbon text's box is the unrotated bounds of its curve.
-//! - Groups are not page-model items: their members are laid out flat on the page,
-//!   in order, and the group is kept in [`LoadedPage::groups`] with its own
-//!   placement. On save the members are put back inside it, at the layer of its
-//!   lowest member (members moved apart in the stack come back together). When
+//! - Groups keep their box and are loaded with their members laid out flat on the page, in
+//!   order ([`crate::model::Group`]). On save the members are put back inside, at the layer of
+//!   the lowest one (members moved apart in the stack come back together). When
 //!   a member moved and the group's box did not, the box is refitted round its
 //!   members, keeping the box's turn. A group whose items were all removed is
-//!   dropped; one that had no items to begin with is kept.
+//!   dropped; one that had no items to begin with is kept as read.
+//! - Which objects are pinned and which are locked.
 //! - Objects of a kind this reader does not know are kept aside, and saved just
 //!   above the item that was below them.
 //!
 //! When an item's placement changed, all of its points (corners, caption lines,
 //! ribbon curve) are moved, scaled and turned from the old box to the new one.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
+use crate::gallery;
 use crate::model::{
-    self, Item, ItemId, ItemKind, Paper, Placement, Rgba, Size, TextItem, TextKind,
+    self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Rgba, Size, TextAlign, TextFill,
+    TextItem, TextKind, TextStyle,
 };
 use crate::project::{
-    AdjustColor, Caption, Document, Eraser, Fill, Font, HexColour, Image, InteractiveRectangle,
-    JournalText, Object, ObjectBody, Outline, Picture, PictureKind, Point, RectangleSettings,
-    RibbonText, Segments, Shadow, SmoothedLine, Transforms,
+    AdjustColor, Caption, Document, Element, Eraser, Fill, Font, HexColour, Image,
+    InteractiveRectangle, JournalText, Matrix, Object, ObjectBody, Outline, Picture, PictureKind,
+    Point, RectangleSettings, RibbonText, Segments, Shadow, SmoothedLine, Transforms,
 };
 use crate::text_metrics;
+
+mod groups;
+
+pub use groups::Group;
+use groups::{GroupSource, Kept};
 
 /// Points per inch, for font sizes.
 const POINTS_PER_INCH: f64 = 72.0;
 
 /// The resolution a page gets when its file gives none.
-const DEFAULT_DPI: f64 = 200.0;
+pub const DEFAULT_DPI: f64 = 200.0;
 
 /// What can stop a page model from being saved to a project file.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,25 +96,11 @@ impl fmt::Display for SaveError {
 
 impl std::error::Error for SaveError {}
 
-/// A group as the page model sees it: a box round some items, moved as one.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Group {
-    /// The group's object name ("Group1").
-    pub name: String,
-    /// The group's box. Change it to move, scale or turn the box itself; the
-    /// members keep their own placements.
-    pub placement: Placement,
-    /// The items inside it (in groups inside it too), bottom first.
-    pub items: Vec<ItemId>,
-}
-
 /// One project page as a page model, with what the page model does not hold.
 #[derive(Debug, Clone)]
 pub struct LoadedPage {
     /// The page model: size in inches, background and items.
     pub page: model::Page,
-    /// The groups on the page, outer ones before the groups inside them.
-    groups: Vec<Group>,
     /// The page as read (or a new blank one), for what the page model lacks.
     source: crate::project::Page,
     /// The page's pixels per inch.
@@ -105,12 +108,13 @@ pub struct LoadedPage {
     /// The page model as loaded, to tell what changed.
     loaded_size: Size,
     loaded_background: Paper,
-    /// Each loaded item's object as read, and its kind and placement at load.
+    loaded_global_shadow: model::ShadowStyle,
+    /// Each loaded or pasted item's object as read, and its kind and placement then.
     sources: BTreeMap<ItemId, Source>,
-    /// Each loaded group as read, by index in `groups`.
-    group_sources: Vec<GroupSource>,
-    /// The page's objects as a tree, in file order.
-    layout: Vec<Node>,
+    /// Each loaded or pasted group as read.
+    group_sources: BTreeMap<ItemId, GroupSource>,
+    /// The objects the page model does not show, in file order.
+    kept: Vec<Kept>,
 }
 
 #[derive(Debug, Clone)]
@@ -118,24 +122,91 @@ struct Source {
     object: Object,
     kind: ItemKind,
     placement: Placement,
+    look: model::PictureLook,
 }
 
-/// A group's object as read (without its members), and its placement and items at load.
+/// An object copied from a page, to paste on that page or another: an item, or a group with all in
+/// it.
 #[derive(Debug, Clone)]
-struct GroupSource {
-    shell: Object,
-    placement: Placement,
-    items: Vec<ItemId>,
+pub struct CopiedItem {
+    /// A page with only this object on it.
+    page: model::Page,
+    /// The object as the project file would hold it, with what the page model does not show;
+    /// `None` for one from a lone page, or that no file can hold.
+    object: Option<Object>,
+    /// The pixels per inch of the page it is from.
+    dpi: f64,
 }
 
-#[derive(Debug, Clone)]
-enum Node {
-    /// A page-model item.
-    Item(ItemId),
-    /// A group (index in `groups`) and what is inside it.
-    Group(usize, Vec<Node>),
-    /// An object the page model does not show, kept as read.
-    Kept(Box<Object>),
+impl CopiedItem {
+    /// A copy of an object of a page that is in no project. `None` when it is not on the page.
+    pub fn new(page: &model::Page, id: ItemId) -> Option<CopiedItem> {
+        page.placement(id)?;
+        let mut only = page.clone();
+        for other in page.objects() {
+            if other != id {
+                only.remove_object(other);
+            }
+        }
+        Some(CopiedItem { page: only, object: None, dpi: DEFAULT_DPI })
+    }
+
+    /// Put it on top of a page of `dpi` pixels per inch, `shift` pixels right and down of where it
+    /// was. Like the original, it keeps its place and size in pixels, and a global shadow that is
+    /// on takes the page's settings.
+    pub fn paste_on(&self, page: &mut model::Page, dpi: f64, shift: f64) -> ItemId {
+        let scale = self.dpi / dpi;
+        let place = |was: Placement| Placement {
+            x: was.x * scale + shift / dpi,
+            y: was.y * scale + shift / dpi,
+            size: Size::new(was.size.width * scale, was.size.height * scale),
+            rotation: was.rotation,
+        };
+        // The new id of each item and group.
+        let mut ids = BTreeMap::new();
+        let mut last = ItemId(0);
+        for item in self.page.items() {
+            last = paste_item_on(page, item, place(item.placement), scale);
+            ids.insert(item.id, last);
+        }
+        for group in self.page.groups() {
+            let members = group.members.iter().filter_map(|id| ids.get(id).copied()).collect();
+            let name = match self.page.parent(group.id) {
+                Some(_) => group.name.clone(),
+                None => page.free_group_name(&group.name),
+            };
+            last = page.add_group(name, place(group.placement), members);
+            ids.insert(group.id, last);
+        }
+        for (was, id) in ids {
+            page.set_pinned(id, self.page.is_pinned(was));
+            page.set_locked(id, self.page.is_locked(was));
+        }
+        // The outermost group comes after those inside it.
+        last
+    }
+}
+
+/// Put a copy of an item on top of a page, here, its lengths in pixels kept by `scale`.
+fn paste_item_on(page: &mut model::Page, item: &Item, placement: Placement, scale: f64) -> ItemId {
+    let mut kind = item.kind.clone();
+    if let ItemKind::Text(text) = &mut kind {
+        text.point_size *= scale;
+        let style = &mut text.style;
+        style.outline.thickness *= scale;
+        style.below_curve *= scale;
+        style.fill_place = style.fill_place.map(|v| v * scale);
+    }
+    let mut look = item.look.clone();
+    if look.shadow.global && look.shadow.enabled {
+        look.shadow.style = page.global_shadow;
+    } else {
+        look.shadow.style.distance *= scale;
+        look.shadow.style.blur *= scale;
+    }
+    let id = page.add(kind, placement);
+    let _ = page.set_look(id, look);
+    id
 }
 
 /// A whole project as page models.
@@ -161,7 +232,8 @@ impl ProjectPages {
     /// are written as they were read.
     ///
     /// New pictures get no source size (`SourceWidth="0"`): the original fills
-    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it.
+    /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it. A new picture's
+    /// crop offset and flips are counted in its pixels, so they need `save_in` too.
     pub fn save(&self) -> Result<Document, SaveError> {
         self.save_with(None)
     }
@@ -169,7 +241,7 @@ impl ProjectPages {
     /// Like [`ProjectPages::save`], for a project kept in `folder` (the folder
     /// that holds the `.sbm` file and `Resources`): a new picture gets its
     /// file's pixel size as its source size, as the original writes. A picture
-    /// file that cannot be read (or is not PNG or JPEG) gets none.
+    /// file that cannot be read (or is no picture) gets none.
     pub fn save_in(&self, folder: &Path) -> Result<Document, SaveError> {
         self.save_with(Some(folder))
     }
@@ -193,18 +265,50 @@ impl LoadedPage {
         loaded
     }
 
-    /// The groups on the page, outer ones before the groups inside them. A group
-    /// whose items were all removed from the page is left out on save.
-    pub fn groups(&self) -> &[Group] {
-        &self.groups
+    /// A new empty white page of another page's size and resolution.
+    pub fn blank_like(name: &str, other: &LoadedPage) -> LoadedPage {
+        let size = other.page.size;
+        LoadedPage::load(&crate::project::Page::new(name, size.width, size.height, other.dpi))
     }
 
-    /// Moves, scales or turns a group's box (the `index`th of [`LoadedPage::groups`]).
-    /// The items inside keep their own placements: move them through the page model.
-    pub fn place_group(&mut self, index: usize, placement: Placement) {
-        if let Some(g) = self.groups.get_mut(index) {
-            g.placement = placement.rotated(placement.rotation);
+    /// How many pixels the page has.
+    pub fn area(&self) -> f64 {
+        self.page.size.width * self.page.size.height * self.dpi * self.dpi
+    }
+
+    /// Give the page this name.
+    pub fn set_name(&mut self, name: &str) {
+        self.source.name = name.to_string();
+    }
+
+    /// Name no thumbnail for the page: the one it names is another page's.
+    pub fn forget_thumbnail(&mut self) {
+        self.source.thumbnail.clear();
+    }
+
+    /// A copy of an object of the page, with all it holds. `folder` is the project's, to
+    /// read a new picture's size from, as [`ProjectPages::save_in`] does.
+    pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {
+        let copied = CopiedItem::new(&self.page, id)?;
+        let z = self.layers();
+        let saver = Saver { page: self, z: &z, dpi: self.dpi, index: 0, folder };
+        let object = saver.object(id, &mut self.names()).ok();
+        Some(CopiedItem { object, dpi: self.dpi, ..copied })
+    }
+
+    /// Put a copied object on top of the page, `shift` page pixels right and down of where it was,
+    /// and give back its new id. Like the original, it keeps its name when no other object of the
+    /// page has it, its place and size in pixels, and a global shadow that is on takes the page's
+    /// settings.
+    pub fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
+        if let Some(object) = &copied.object {
+            let mut object = object.clone();
+            self.fit_to_page(&mut object, shift);
+            if let Some(id) = self.add_tree(&object) {
+                return id;
+            }
         }
+        copied.paste_on(&mut self.page, self.dpi, shift)
     }
 
     /// The page's pixels per inch.
@@ -222,27 +326,23 @@ impl LoadedPage {
         let size = Size::new(source.width / dpi, source.height / dpi);
         let mut page = model::Page::new(size);
         page.background = background_paper(&source.background);
-        let mut loader = Loader {
-            page,
-            dpi,
-            groups: Vec::new(),
-            group_sources: Vec::new(),
-            sources: BTreeMap::new(),
-        };
-        let layout = loader.nodes(&source.objects);
+        page.background_tiled = source.background.tile_image;
+        page.global_shadow = shadow_style(&source.shadow, dpi);
         let mut source = source.clone();
-        source.objects.clear();
-        LoadedPage {
+        let objects = std::mem::take(&mut source.objects);
+        let mut loaded = LoadedPage {
             loaded_size: size,
-            loaded_background: loader.page.background.clone(),
-            page: loader.page,
-            groups: loader.groups,
+            loaded_background: page.background.clone(),
+            loaded_global_shadow: page.global_shadow,
+            page,
             source,
             dpi,
-            sources: loader.sources,
-            group_sources: loader.group_sources,
-            layout,
-        }
+            sources: BTreeMap::new(),
+            group_sources: BTreeMap::new(),
+            kept: Vec::new(),
+        };
+        loaded.add_objects(&objects);
+        loaded
     }
 
     fn save(&self, index: usize, folder: Option<&Path>) -> Result<crate::project::Page, SaveError> {
@@ -268,81 +368,39 @@ impl LoadedPage {
                 }
             }
         }
-
-        let z: BTreeMap<ItemId, usize> =
-            self.page.items().iter().enumerate().map(|(i, item)| (item.id, i)).collect();
-        let mut names = Names::default();
-        collect_names(&self.layout, self, &mut names);
-
-        // Items the layout does not hold (new ones, or ones whose kind changed
-        // family) go on the page's top level as new objects.
-        let in_layout: BTreeSet<ItemId> = self.sources.keys().copied().collect();
-        let mut top = self.layout.clone();
-        for item in self.page.items() {
-            if !in_layout.contains(&item.id) {
-                top.push(Node::Item(item.id));
-            }
+        out.background.tile_image = self.page.background_tiled;
+        if self.page.global_shadow != self.loaded_global_shadow {
+            write_shadow_style(&mut out.shadow, &self.page.global_shadow, dpi);
         }
 
+        let z = self.layers();
         let saver = Saver { page: self, z: &z, dpi, index, folder };
-        out.objects = saver.objects(&top, &mut names)?.into_iter().map(|(_, o)| o).collect();
+        out.objects = saver.objects(None, &mut self.names())?;
         Ok(out)
     }
 }
 
 // ---------------------------------------------------------------- loading
 
-struct Loader {
-    page: model::Page,
-    dpi: f64,
-    groups: Vec<Group>,
-    group_sources: Vec<GroupSource>,
-    sources: BTreeMap<ItemId, Source>,
-}
-
-impl Loader {
-    fn nodes(&mut self, objects: &[Object]) -> Vec<Node> {
-        objects.iter().map(|o| self.node(o)).collect()
+/// Add the item an object is to a page, on top. `None` for a kind the page model does not show.
+fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(ItemId, Source)> {
+    let (kind, placement) = item_of(object, dpi)?;
+    let id = page.add(kind.clone(), placement);
+    let global = object.global_shadow_enabled;
+    let look = match &object.body {
+        ObjectBody::Picture(p) => Some(picture_look(p, global, dpi)),
+        text => text_shadow(text).map(|shadow| model::PictureLook {
+            shadow: shadow_of(shadow, global, dpi),
+            ..model::PictureLook::default()
+        }),
+    };
+    if let Some(look) = look {
+        let _ = page.set_look(id, look);
     }
-
-    fn node(&mut self, object: &Object) -> Node {
-        if let ObjectBody::Group(g) = &object.body {
-            let placement = corners_placement(&g.rectangle.points, self.dpi);
-            let at = self.groups.len();
-            self.groups.push(Group { name: object.name.clone(), placement, items: Vec::new() });
-            let mut shell = object.clone();
-            if let ObjectBody::Group(g) = &mut shell.body {
-                g.objects.clear();
-            }
-            self.group_sources.push(GroupSource { shell, placement, items: Vec::new() });
-            let children = self.nodes(&g.objects);
-            let mut items = Vec::new();
-            leaf_items(&children, &mut items);
-            self.groups[at].items = items.clone();
-            self.group_sources[at].items = items;
-            return Node::Group(at, children);
-        }
-        let Some((kind, placement)) = item_of(object, self.dpi) else {
-            return Node::Kept(Box::new(object.clone()));
-        };
-        let id = self.page.add(kind.clone(), placement);
-        if let ObjectBody::Picture(p) = &object.body {
-            let _ = self.page.set_look(id, picture_look(&p.image));
-        }
-        let placement = self.page.get(id).map(|i| i.placement).unwrap_or(placement);
-        self.sources.insert(id, Source { object: object.clone(), kind, placement });
-        Node::Item(id)
-    }
-}
-
-fn leaf_items(nodes: &[Node], out: &mut Vec<ItemId>) {
-    for n in nodes {
-        match n {
-            Node::Item(id) => out.push(*id),
-            Node::Group(_, children) => leaf_items(children, out),
-            Node::Kept(_) => {}
-        }
-    }
+    let item = page.get(id);
+    let placement = item.map(|i| i.placement).unwrap_or(placement);
+    let look = item.map(|i| i.look.clone()).unwrap_or_default();
+    Some((id, Source { object: object.clone(), kind, placement, look }))
 }
 
 fn background_paper(b: &crate::project::Background) -> Paper {
@@ -353,18 +411,137 @@ fn background_paper(b: &crate::project::Background) -> Paper {
     }
 }
 
-/// How a picture object shows its picture: its flips (`ImageTransforms FlipX/FlipY`), its shape
-/// (`ApplyShape`, `InvertShape`, `ShapeFile`) and its eraser (`ApplyEraser`, `InvertEraser`,
-/// `EraserFile`). A shape or eraser that is not applied, or names no file, is left out.
-fn picture_look(image: &crate::project::Image) -> model::PictureLook {
+/// How a picture object shows its picture. A shape or eraser that is not applied, or names no
+/// file, is left out.
+fn picture_look(picture: &Picture, global: bool, dpi: f64) -> model::PictureLook {
+    let image = &picture.image;
     let mask = |apply: bool, invert: bool, file: &str| {
         (apply && !file.is_empty()).then(|| model::Mask { source: file.to_string(), invert })
     };
+    let (flip_x, flip_y, crop) = shown_part(&image.transforms);
+    let adjust = &picture.adjust_color;
     model::PictureLook {
-        flip_x: image.transforms.flip_x,
-        flip_y: image.transforms.flip_y,
+        crop,
+        opacity: (image.alpha / 255.0).clamp(0.0, 1.0),
+        shadow: shadow_of(&picture.shadow, global, dpi),
+        adjust: model::AdjustColour {
+            enabled: adjust.enabled,
+            hue: adjust.hue,
+            hue_relative: adjust.relative_hue != 0.0,
+            saturation: adjust.saturation,
+            saturation_relative: adjust.relative_saturation != 0.0,
+            lightness: adjust.lightness,
+        },
+        flip_x,
+        flip_y,
         shape: mask(image.apply_shape, image.invert_shape, &image.shape_file),
         eraser: image.eraser.as_ref().and_then(|e| mask(e.apply, e.invert, &e.file)),
+    }
+}
+
+/// Which part of its picture a transform shows: mirrored left to right, top to bottom, and the
+/// crop. The crop's offset is in picture pixels; with no picture size it is unknown, and 0.
+fn shown_part(t: &Transforms) -> (bool, bool, model::Crop) {
+    let part = |pixels: f64, size: Option<f64>| match size {
+        Some(size) if size > 0.0 => pixels / size,
+        _ => 0.0,
+    };
+    let m = &t.crop_matrix;
+    let crop = model::Crop {
+        x: part(m.tx, t.source_width),
+        y: part(m.ty, t.source_height),
+        width: m.sx,
+        height: m.sy,
+    };
+    (t.preadjust_matrix.sx < 0.0, t.preadjust_matrix.sy < 0.0, crop)
+}
+
+/// Make a transform show this part of its picture, whose size it already has.
+fn write_shown_part(t: &mut Transforms, (flip_x, flip_y, crop): (bool, bool, model::Crop)) {
+    let (w, h) = (t.source_width.unwrap_or(0.0), t.source_height.unwrap_or(0.0));
+    let m = &mut t.preadjust_matrix;
+    if flip_x != (m.sx < 0.0) {
+        t.flip_x = flip_x;
+        (m.sx, m.tx) = (-m.sx, 0.0);
+    }
+    if flip_y != (m.sy < 0.0) {
+        t.flip_y = flip_y;
+        (m.sy, m.ty) = (-m.sy, 0.0);
+    }
+    if flip_x {
+        m.tx = w;
+    }
+    if flip_y {
+        m.ty = h;
+    }
+    t.crop_scale_x = as_written(crop.width);
+    t.crop_scale_y = as_written(crop.height);
+    let m = &mut t.crop_matrix;
+    (m.sx, m.tx) = (t.crop_scale_x, as_written(crop.x * w));
+    (m.sy, m.ty) = (t.crop_scale_y, as_written(crop.y * h));
+}
+
+/// An object's shadow in the page model.
+fn shadow_of(shadow: &Shadow, global: bool, dpi: f64) -> model::Shadow {
+    model::Shadow { enabled: shadow.enabled, global, style: shadow_style(shadow, dpi) }
+}
+
+/// A shadow's settings in the page model's units. The file's angle is a quarter turn more than
+/// the dialog's, in radians; its lengths are page pixels.
+fn shadow_style(shadow: &Shadow, dpi: f64) -> model::ShadowStyle {
+    let default = model::ShadowStyle::default();
+    let degrees = shadow.angle.to_degrees() - 90.0;
+    // The file's radians give 314.99999999999994 for the dialog's 315.
+    let whole = degrees.round();
+    let degrees = if (degrees - whole).abs() < 1e-6 { whole } else { degrees };
+    model::ShadowStyle {
+        angle: degrees.rem_euclid(360.0),
+        distance: shadow.distance / dpi,
+        blur: shadow.blur_radius / dpi,
+        colour: shadow.color.rgba().unwrap_or(default.colour),
+    }
+}
+
+fn write_shadow_style(shadow: &mut Shadow, style: &model::ShadowStyle, dpi: f64) {
+    shadow.angle = as_written((style.angle + 90.0).to_radians());
+    shadow.distance = as_written(style.distance * dpi);
+    shadow.blur_radius = as_written(style.blur * dpi);
+    shadow.color = HexColour::from_rgba(style.colour);
+}
+
+fn text_shadow(body: &ObjectBody) -> Option<&Shadow> {
+    match body {
+        ObjectBody::Caption(c) => Some(&c.shadow),
+        ObjectBody::JournalText(j) => Some(&j.shadow),
+        ObjectBody::RibbonText(r) => Some(&r.shadow),
+        _ => None,
+    }
+}
+
+/// An object's shadow, a picture's or a text's.
+fn object_shadow(body: &mut ObjectBody) -> Option<&mut Shadow> {
+    match body {
+        ObjectBody::Picture(p) => Some(&mut p.shadow),
+        ObjectBody::Caption(c) => Some(&mut c.shadow),
+        ObjectBody::JournalText(j) => Some(&mut j.shadow),
+        ObjectBody::RibbonText(r) => Some(&mut r.shadow),
+        ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
+    }
+}
+
+/// The name a new object of this kind gets, before its number.
+fn default_name(body: &ObjectBody) -> &'static str {
+    match body {
+        ObjectBody::Caption(_) => "Caption",
+        ObjectBody::JournalText(_) => "Journal Text",
+        ObjectBody::RibbonText(_) => "Ribbon Text",
+        ObjectBody::Picture(p) => match p.image.kind {
+            PictureKind::Embellishment => "Embellishment",
+            PictureKind::PaperScrap => "Paper Scrap",
+            _ => "Photo",
+        },
+        ObjectBody::Group(_) => "Group",
+        ObjectBody::Other { .. } => "Object",
     }
 }
 
@@ -383,15 +560,23 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
             Some((kind, corners_placement(&p.rectangle.points, dpi)))
         }
         ObjectBody::Caption(c) => {
-            let kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, dpi);
-            Some((kind, corners_placement(&caption_corners(c), dpi)))
+            let placement = corners_placement(&caption_corners(c), dpi);
+            let mut kind = text_kind(TextKind::Caption, &c.text, &c.font, &c.fill, object, dpi);
+            if let ItemKind::Text(t) = &mut kind {
+                t.bendable = c.rectangle_mode == 0;
+                t.style.smoothness = c.top.smoothness;
+                if t.bendable {
+                    t.lines = caption_lines(c, &placement, dpi);
+                }
+            }
+            Some((kind, placement))
         }
         ObjectBody::JournalText(j) => {
-            let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, dpi);
+            let kind = text_kind(TextKind::Journal, &j.text, &j.font, &j.fill, object, dpi);
             Some((kind, corners_placement(&j.rectangle.points, dpi)))
         }
         ObjectBody::RibbonText(r) => {
-            let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, dpi);
+            let mut kind = text_kind(TextKind::Ribbon, &r.text, &r.font, &r.fill, object, dpi);
             let (placement, curve) = ribbon_placement(&r.curve.points, dpi);
             if let ItemKind::Text(t) = &mut kind {
                 t.curve = curve;
@@ -402,7 +587,14 @@ fn item_of(object: &Object, dpi: f64) -> Option<(ItemKind, Placement)> {
     }
 }
 
-fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> ItemKind {
+fn text_kind(
+    kind: TextKind,
+    text: &str,
+    font: &Font,
+    fill: &Fill,
+    object: &Object,
+    dpi: f64,
+) -> ItemKind {
     ItemKind::Text(TextItem {
         text: text.to_string(),
         font: font.typeface.clone(),
@@ -410,7 +602,207 @@ fn text_kind(kind: TextKind, text: &str, font: &Font, fill: &Fill, dpi: f64) -> 
         colour: fill.color_one.rgba().unwrap_or(Rgba::BLACK),
         kind,
         curve: Vec::new(),
+        bendable: false,
+        lines: model::CaptionLines::default(),
+        style: text_style(object, dpi),
     })
+}
+
+/// The parts of a text object that every kind has.
+fn text_parts(body: &mut ObjectBody) -> Option<(&mut Fill, &mut Outline, &mut Font)> {
+    match body {
+        ObjectBody::Caption(c) => Some((&mut c.fill, &mut c.outline, &mut c.font)),
+        ObjectBody::JournalText(j) => Some((&mut j.fill, &mut j.outline, &mut j.font)),
+        ObjectBody::RibbonText(r) => Some((&mut r.fill, &mut r.outline, &mut r.font)),
+        ObjectBody::Picture(_) | ObjectBody::Group(_) | ObjectBody::Other { .. } => None,
+    }
+}
+
+/// A weight above this is bold.
+const BOLD_ABOVE: i32 = 550;
+/// The element a shown outline's thickness is in, and the thickness with none.
+const OUTLINE_PIPELINE: &str = "OutlinePipeline";
+const OUTLINE_THICKNESS: f64 = 5.0;
+
+/// How a text object's letters look, in the page model's units.
+fn text_style(object: &Object, dpi: f64) -> TextStyle {
+    let default = TextStyle::default();
+    let (fill, outline, font) = match &object.body {
+        ObjectBody::Caption(c) => (&c.fill, &c.outline, &c.font),
+        ObjectBody::JournalText(j) => (&j.fill, &j.outline, &j.font),
+        ObjectBody::RibbonText(r) => (&r.fill, &r.outline, &r.font),
+        ObjectBody::Picture(_) | ObjectBody::Group(_) | ObjectBody::Other { .. } => return default,
+    };
+    let thickness = if let ObjectBody::Caption(_) = &object.body {
+        outline.thickness * font.height.abs()
+    } else {
+        let pipeline = object.extra.iter().find(|e| e.name == OUTLINE_PIPELINE);
+        let width = pipeline.and_then(|e| e.attributes.iter().find(|(n, _)| n == "ContourWidth"));
+        width.and_then(|(_, v)| v.trim().parse().ok()).unwrap_or(OUTLINE_THICKNESS)
+    };
+    let m = &fill.transforms.preadjust_matrix;
+    let place = [m.sx, m.shy, m.shx, m.sy, m.tx, m.ty];
+    let mut style = TextStyle {
+        fill: match fill.fill_style {
+            1 => TextFill::Blend,
+            2 => TextFill::Image,
+            _ => TextFill::Solid,
+        },
+        colour_two: fill.color_two.rgba().unwrap_or(default.colour_two),
+        fill_image: fill.pattern_image.clone(),
+        fill_place: place.map(|v| v * DEFAULT_DPI / dpi),
+        outline: model::TextOutline {
+            visible: outline.visible,
+            colour: outline.color.rgba().unwrap_or(default.outline.colour),
+            thickness: thickness / dpi,
+        },
+        bold: font.weight > BOLD_ABOVE,
+        italic: font.italic,
+        underline: font.underline,
+        strikethrough: font.strikeout,
+        ..default
+    };
+    match &object.body {
+        ObjectBody::Caption(c) => style.character_spacing = c.spacing,
+        ObjectBody::JournalText(j) => {
+            style.align = if j.align < 0.25 {
+                TextAlign::Left
+            } else if j.align <= 0.75 {
+                TextAlign::Centre
+            } else {
+                TextAlign::Right
+            };
+            style.character_spacing = j.character_spacing;
+            style.line_spacing = j.line_spacing;
+        }
+        ObjectBody::RibbonText(r) => {
+            style.character_spacing = r.spacing;
+            style.smoothness = r.curve.smoothness;
+            style.closed = r.curve.closed;
+            style.prevent_overlapping = r.prevent_overlapping;
+            style.overlap_mode = match r.overlap_mode {
+                1 => OverlapMode::WithinWords,
+                2 => OverlapMode::AdjacentWords,
+                3 => OverlapMode::WholeText,
+                _ => OverlapMode::AdjacentCharacters,
+            };
+            style.below_curve = r.dist_below_path / dpi;
+        }
+        _ => {}
+    }
+    style
+}
+
+/// Write what changed in the look of a text object's letters into it, once its font has its size.
+fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: f64) {
+    let caption = matches!(object.body, ObjectBody::Caption(_));
+    let Some((fill, outline, font)) = text_parts(&mut object.body) else { return };
+    if now.fill != was.fill {
+        fill.fill_style = match now.fill {
+            TextFill::Solid => 0,
+            TextFill::Blend => 1,
+            TextFill::Image => 2,
+        };
+    }
+    if now.colour_two != was.colour_two {
+        fill.color_two = HexColour::from_rgba(now.colour_two);
+    }
+    if now.fill_image != was.fill_image {
+        fill.pattern_image = now.fill_image.clone();
+    }
+    if now.fill_place != was.fill_place {
+        let [sx, shy, shx, sy, tx, ty] = now.fill_place.map(|v| as_written(v * dpi / DEFAULT_DPI));
+        fill.transforms.preadjust_matrix = Matrix { sx, shy, shx, sy, tx, ty };
+    }
+    let line = &now.outline;
+    if line.colour != was.outline.colour {
+        outline.color = HexColour::from_rgba(line.colour);
+    }
+    outline.visible = line.visible;
+    // A part of the font's height, which may have changed too.
+    let height = font.height.abs();
+    let drawn = outline.thickness * height / dpi;
+    if caption && height > 0.0 && (line.thickness - drawn).abs() > 1e-9 {
+        outline.thickness = as_written(line.thickness * dpi / height);
+    }
+    if now.bold != was.bold {
+        font.weight = if now.bold { 700 } else { 400 };
+    }
+    font.italic = now.italic;
+    font.underline = now.underline;
+    font.strikeout = now.strikethrough;
+    match &mut object.body {
+        ObjectBody::Caption(c) => {
+            c.spacing = now.character_spacing;
+            if now.smoothness != was.smoothness {
+                // The bottom line has it too, unless it has one of its own.
+                if c.bottom.smoothness == c.top.smoothness {
+                    c.bottom.smoothness = now.smoothness;
+                }
+                c.top.smoothness = now.smoothness;
+            }
+        }
+        ObjectBody::JournalText(j) => {
+            if now.align != was.align {
+                j.align = match now.align {
+                    TextAlign::Left => 0.0,
+                    TextAlign::Centre => 0.5,
+                    TextAlign::Right => 1.0,
+                };
+            }
+            j.character_spacing = now.character_spacing;
+            j.line_spacing = now.line_spacing;
+        }
+        ObjectBody::RibbonText(r) => {
+            r.spacing = now.character_spacing;
+            r.curve.smoothness = now.smoothness;
+            r.curve.closed = now.closed;
+            r.prevent_overlapping = now.prevent_overlapping;
+            if now.overlap_mode != was.overlap_mode {
+                r.overlap_mode = match now.overlap_mode {
+                    OverlapMode::AdjacentCharacters => 0,
+                    OverlapMode::WithinWords => 1,
+                    OverlapMode::AdjacentWords => 2,
+                    OverlapMode::WholeText => 3,
+                };
+            }
+            if now.below_curve != was.below_curve {
+                r.dist_below_path = as_written(now.below_curve * dpi);
+            }
+        }
+        _ => {}
+    }
+    if *line != was.outline {
+        write_outline_pipeline(&mut object.extra, line, dpi);
+    }
+}
+
+/// Write a text's outline thickness into the element the original keeps it in, which it writes
+/// for a shown outline only.
+fn write_outline_pipeline(extra: &mut Vec<Element>, line: &model::TextOutline, dpi: f64) {
+    if !line.visible {
+        extra.retain(|e| e.name != OUTLINE_PIPELINE);
+        return;
+    }
+    let width = as_written(line.thickness * dpi).to_string();
+    let Some(pipeline) = extra.iter_mut().find(|e| e.name == OUTLINE_PIPELINE) else {
+        let attributes = [
+            ("WorldUnits", "1"),
+            ("ContourWidth", &width),
+            ("ContourJoin", "2"),
+            ("ContourInnerJoin", "3"),
+        ];
+        extra.push(Element {
+            name: OUTLINE_PIPELINE.into(),
+            attributes: attributes.map(|(n, v)| (n.to_string(), v.to_string())).to_vec(),
+            ..Element::default()
+        });
+        return;
+    };
+    match pipeline.attributes.iter_mut().find(|(name, _)| name == "ContourWidth") {
+        Some((_, value)) => *value = width,
+        None => pipeline.attributes.push(("ContourWidth".into(), width)),
+    }
 }
 
 /// A ribbon curve's control points as fractions of their bounds (a flat side counts as 0.5).
@@ -455,6 +847,32 @@ fn ribbon_placement(points: &[Point], dpi: f64) -> (Placement, Vec<(f64, f64)>) 
     (placement, curve_in_box(&local))
 }
 
+/// Ribbon text's control points on the page, in inches, from its box and its curve (fractions of
+/// the box; empty: the default arch).
+pub(crate) fn ribbon_points(p: &Placement, curve: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let arch = [(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)];
+    let curve = if curve.len() >= 2 { curve } else { &arch };
+    let (w, h) = (p.size.width, p.size.height);
+    let (cx, cy) = centre(*p, 1.0);
+    let place = |&(across, down): &(f64, f64)| {
+        let (x, y) = turn((across - 0.5) * w, (down - 0.5) * h, p.rotation.to_radians());
+        (cx + x, cy + y)
+    };
+    curve.iter().map(place).collect()
+}
+
+/// The box and curve of ribbon text with these control points on the page, in inches.
+pub(crate) fn ribbon_box(points: &[(f64, f64)]) -> (Placement, Vec<(f64, f64)>) {
+    let points: Vec<Point> = points.iter().map(|&(x, y)| Point { x, y }).collect();
+    ribbon_placement(&points, 1.0)
+}
+
+/// Ribbon text's control points as its object keeps them, in page pixels.
+fn ribbon_pixels(p: &Placement, curve: &[(f64, f64)], dpi: f64) -> Vec<Point> {
+    let points = ribbon_points(p, curve).into_iter();
+    points.map(|(x, y)| Point { x: as_written(x * dpi), y: as_written(y * dpi) }).collect()
+}
+
 /// A caption's box: the ends of its top line, then of its bottom line.
 fn caption_corners(c: &crate::project::Caption) -> Vec<Point> {
     let (top, bottom) = (&c.top.points, &c.bottom.points);
@@ -462,6 +880,45 @@ fn caption_corners(c: &crate::project::Caption) -> Vec<Point> {
         (Some(a), Some(b), Some(c), Some(d)) => vec![*a, *b, *c, *d],
         _ => top.iter().chain(bottom).copied().collect(),
     }
+}
+
+/// A bendable caption's two lines, as fractions of its box.
+fn caption_lines(c: &crate::project::Caption, p: &Placement, dpi: f64) -> model::CaptionLines {
+    let (cx, cy) = centre(*p, dpi);
+    let fraction = |v: f64, side: f64| if side > 1e-9 { v / (side * dpi) + 0.5 } else { 0.5 };
+    let line = |points: &[Point]| {
+        let place = |q: &Point| {
+            let (x, y) = turn(q.x - cx, q.y - cy, -p.rotation.to_radians());
+            (fraction(x, p.size.width), fraction(y, p.size.height))
+        };
+        points.iter().map(place).collect()
+    };
+    let bottom_smoothness =
+        (c.bottom.smoothness != c.top.smoothness).then_some(c.bottom.smoothness);
+    model::CaptionLines {
+        top: line(&c.top.points),
+        bottom: line(&c.bottom.points),
+        bottom_smoothness,
+    }
+}
+
+/// Write a caption's two lines, and whether it is bendable, into its object. A line that is not
+/// bent is its box's edge: its two ends, and the middle between them when the caption is bendable,
+/// as the original gives one.
+fn write_caption_lines(c: &mut Caption, t: &TextItem, p: &Placement, dpi: f64) {
+    c.rectangle_mode = i32::from(!t.bendable);
+    let points = |line: &[(f64, f64)], y: f64| {
+        let edge: &[(f64, f64)] = &[(0.0, y), (0.5, y), (1.0, y)];
+        let line = match t.bendable {
+            true if line.len() >= 2 => line,
+            true => edge,
+            false => &[(0.0, y), (1.0, y)],
+        };
+        ribbon_pixels(p, line, dpi)
+    };
+    c.top.points = points(&t.lines.top, 0.0);
+    c.bottom.points = points(&t.lines.bottom, 1.0);
+    c.bottom.smoothness = t.lines.bottom_smoothness.unwrap_or(c.top.smoothness);
 }
 
 /// The placement of four corners (top-left first, clockwise); any other count
@@ -501,104 +958,10 @@ struct Saver<'a> {
     folder: Option<&'a Path>,
 }
 
-/// A saved object and its place in the page model's stack (`None`: no item of
-/// its own, it rides above the one before it).
-type Placed = (Option<usize>, Object);
+/// A saved object, its layer in the page model's stack, and its id.
+type Placed = (usize, ItemId, Object);
 
 impl Saver<'_> {
-    /// The objects for some sibling nodes, ordered by the page model's stack.
-    fn objects(&self, nodes: &[Node], names: &mut Names) -> Result<Vec<Placed>, SaveError> {
-        // Runs: an object with a stack place, and the kept objects above it.
-        let mut runs: Vec<(Option<usize>, Vec<Object>)> = Vec::new();
-        for node in nodes {
-            let Some((key, object)) = self.object(node, names)? else { continue };
-            match (key, runs.last_mut()) {
-                (None, Some(run)) => run.1.push(object),
-                _ => runs.push((key, vec![object])),
-            }
-        }
-        // Stable sort keeps leading kept objects (no key) at the bottom.
-        runs.sort_by_key(|(key, _)| key.map_or(0, |k| k + 1));
-        Ok(runs
-            .into_iter()
-            .flat_map(|(key, objects)| {
-                let mut first = Some(key);
-                objects.into_iter().map(move |o| (first.take().flatten(), o))
-            })
-            .collect())
-    }
-
-    fn object(&self, node: &Node, names: &mut Names) -> Result<Option<Placed>, SaveError> {
-        match node {
-            Node::Kept(o) => Ok(Some((None, (**o).clone()))),
-            Node::Item(id) => {
-                let (Some(item), Some(&z)) = (self.page.page.get(*id), self.z.get(id)) else {
-                    return Ok(None); // removed from the page
-                };
-                Ok(Some((Some(z), self.item_object(item, names)?)))
-            }
-            Node::Group(at, children) => {
-                let inner = self.objects(children, names)?;
-                let key = inner.iter().filter_map(|(k, _)| *k).min();
-                let source = &self.page.group_sources[*at];
-                if key.is_none() && !source.items.is_empty() {
-                    return Ok(None); // every item in it was removed
-                }
-                let changed = self.group_changed(children);
-                let loaded = &source.placement;
-                let placement = self.page.groups[*at].placement;
-                let mut object = source.shell.clone();
-                if let ObjectBody::Group(g) = &mut object.body {
-                    if placement != *loaded {
-                        let map = Mapping::new(*loaded, placement, self.dpi);
-                        map.points(&mut g.rectangle.points);
-                    } else if changed {
-                        let corners = self.member_corners(children);
-                        if !corners.is_empty() {
-                            g.rectangle.points = box_round(&corners, placement.rotation);
-                        }
-                    }
-                    if placement != *loaded || changed {
-                        set_aspect(&mut g.rectangle.settings, &g.rectangle.points);
-                    }
-                    g.objects = inner.into_iter().map(|(_, o)| o).collect();
-                }
-                Ok(Some((key, object)))
-            }
-        }
-    }
-
-    /// Whether any item in the group (or a group inside it) was moved, removed,
-    /// added or changed its layer order.
-    fn group_changed(&self, children: &[Node]) -> bool {
-        let mut items = Vec::new();
-        leaf_items(children, &mut items);
-        let mut last = None;
-        for id in items {
-            let (Some(item), Some(src), Some(&z)) =
-                (self.page.page.get(id), self.page.sources.get(&id), self.z.get(&id))
-            else {
-                return true;
-            };
-            if item.placement != src.placement || last.is_some_and(|l| l > z) {
-                return true;
-            }
-            last = Some(z);
-        }
-        false
-    }
-
-    /// The corners, in page pixels, of the items still in a group.
-    fn member_corners(&self, children: &[Node]) -> Vec<Point> {
-        let mut items = Vec::new();
-        leaf_items(children, &mut items);
-        items
-            .iter()
-            .filter_map(|id| self.page.page.get(*id))
-            .flat_map(|item| placement_corners(item.placement, self.dpi))
-            .collect()
-    }
-
     fn item_object(&self, item: &Item, names: &mut Names) -> Result<Object, SaveError> {
         if let Some(src) = self.page.sources.get(&item.id)
             && same_family(&src.kind, &item.kind)
@@ -611,6 +974,23 @@ impl Saver<'_> {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
                 map.object(&mut object);
             }
+            // A curve of another shape is more than its old one moved.
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
+                && was.curve != now.curve
+                && let ObjectBody::RibbonText(r) = &mut object.body
+            {
+                r.curve.points = ribbon_pixels(&item.placement, &now.curve, self.dpi);
+            }
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
+                write_text_style(&mut object, &was.style, &now.style, self.dpi);
+            }
+            if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
+                && (was.bendable, &was.lines) != (now.bendable, &now.lines)
+                && let ObjectBody::Caption(c) = &mut object.body
+            {
+                write_caption_lines(c, now, &item.placement, self.dpi);
+            }
+            write_look(&mut object, &src.look, &item.look, self.dpi);
             return Ok(object);
         }
         new_object(item, self.dpi, self.folder, names)
@@ -656,8 +1036,11 @@ fn set_content(
                 let t = &mut p.image.transforms;
                 if t.source_width.is_some() || t.source_height.is_some() {
                     let (w, h) = source_size(folder, file);
+                    // The matrices count in picture pixels: keep the same part of the new one.
+                    let shown = shown_part(t);
                     t.source_width = Some(w);
                     t.source_height = Some(h);
+                    write_shown_part(t, shown);
                 }
             }
         }
@@ -688,6 +1071,47 @@ fn set_content(
     }
 }
 
+/// Write what changed in an item's look into its object: a text has only a shadow.
+fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::PictureLook, dpi: f64) {
+    if new == old {
+        return;
+    }
+    let Some(shadow) = object_shadow(&mut object.body) else { return };
+    object.global_shadow_enabled = new.shadow.global;
+    shadow.enabled = new.shadow.enabled;
+    if new.shadow.style != old.shadow.style {
+        write_shadow_style(shadow, &new.shadow.style, dpi);
+    }
+    let ObjectBody::Picture(p) = &mut object.body else { return };
+    if new.adjust != old.adjust {
+        let flag = |on: bool| if on { 1.0 } else { 0.0 };
+        p.adjust_color = AdjustColor {
+            enabled: new.adjust.enabled,
+            hue: as_written(new.adjust.hue),
+            relative_hue: flag(new.adjust.hue_relative),
+            saturation: as_written(new.adjust.saturation),
+            relative_saturation: flag(new.adjust.saturation_relative),
+            lightness: as_written(new.adjust.lightness),
+        };
+    }
+    let image = &mut p.image;
+    if new.opacity != old.opacity {
+        // Cut down, as the original does: 30% transparency is 178, not 179.
+        image.alpha = (new.opacity * 255.0 + 1e-6).floor().clamp(0.0, 255.0);
+    }
+    let part = |l: &model::PictureLook| (l.flip_x, l.flip_y, l.crop);
+    if part(new) != part(old) {
+        write_shown_part(&mut image.transforms, part(new));
+    }
+    // The eraser has a mirror of its own, which the original turns over with the picture's.
+    if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
+        && (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y)
+    {
+        let (.., crop) = shown_part(t);
+        write_shown_part(t, (new.flip_x, new.flip_y, crop));
+    }
+}
+
 /// Moves, scales and turns points from one box to another, in page pixels.
 struct Mapping {
     from_centre: (f64, f64),
@@ -712,6 +1136,12 @@ impl Mapping {
             scale: (ratio(to.size.width, from.size.width), ratio(to.size.height, from.size.height)),
             shift,
         }
+    }
+
+    /// Only a shift, by this many page pixels.
+    fn shift(dx: f64, dy: f64) -> Mapping {
+        let at = Placement::new(0.0, 0.0, 0.0, 0.0);
+        Mapping { shift: Some((dx, dy)), ..Mapping::new(at, at, DEFAULT_DPI) }
     }
 
     fn point(&self, p: &mut Point) {
@@ -745,7 +1175,11 @@ impl Mapping {
                 self.points(&mut c.bottom.points);
             }
             ObjectBody::RibbonText(r) => self.points(&mut r.curve.points),
-            ObjectBody::Group(_) | ObjectBody::Other { .. } => {}
+            ObjectBody::Group(g) => {
+                self.points(&mut g.rectangle.points);
+                g.objects.iter_mut().for_each(|member| self.object(member));
+            }
+            ObjectBody::Other { .. } => {}
         }
     }
 }
@@ -845,7 +1279,7 @@ fn source_size(folder: Option<&Path>, file: &str) -> (f64, f64) {
     for part in file.split(['\\', '/']).filter(|p| !p.is_empty()) {
         path.push(part);
     }
-    match image::image_dimensions(&path) {
+    match gallery::picture_size(&path) {
         Ok((w, h)) => (f64::from(w), f64::from(h)),
         Err(_) => (0.0, 0.0),
     }
@@ -875,23 +1309,6 @@ impl Names {
     }
 }
 
-fn collect_names(nodes: &[Node], page: &LoadedPage, names: &mut Names) {
-    for node in nodes {
-        match node {
-            Node::Item(id) => {
-                if let Some(src) = page.sources.get(id) {
-                    names.note(&src.object.name);
-                }
-            }
-            Node::Group(at, children) => {
-                names.note(&page.group_sources[*at].shell.name);
-                collect_names(children, page, names);
-            }
-            Node::Kept(o) => names.note(&o.name),
-        }
-    }
-}
-
 /// An empty transform, as the original writes for unused erasers and shapes.
 fn unused_transforms() -> Transforms {
     Transforms::identity("0000", 0.0, 0.0)
@@ -914,7 +1331,7 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
             ("Caption", new_caption(t, item.placement, points, dpi))
         }
         ItemKind::Text(t) if t.kind == TextKind::Ribbon => {
-            ("Ribbon Text", new_ribbon_text(t, &points, dpi))
+            ("Ribbon Text", new_ribbon_text(t, &item.placement, &points, dpi))
         }
         ItemKind::Text(t) => {
             let rectangle = InteractiveRectangle {
@@ -980,14 +1397,29 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
             (prefix, body)
         }
     };
-    Some(Object {
+    let mut object = Object {
         name: names.next(prefix),
         locked: false,
         pinned: false,
         global_shadow_enabled: true,
         body,
         extra: Vec::new(),
-    })
+    };
+    // The file's defaults are in pixels, the page model's in inches.
+    let style = shadow_style(&Shadow::default_with(false), dpi);
+    let shadow = model::Shadow { style, ..model::Shadow::default() };
+    let written = model::PictureLook { shadow, ..model::PictureLook::default() };
+    write_look(&mut object, &written, &item.look, dpi);
+    if let ItemKind::Text(t) = &item.kind {
+        let written = text_style(&object, dpi);
+        write_text_style(&mut object, &written, &t.style, dpi);
+        if t.bendable
+            && let ObjectBody::Caption(c) = &mut object.body
+        {
+            write_caption_lines(c, t, &item.placement, dpi);
+        }
+    }
+    Some(object)
 }
 
 /// A new text object's fill: solid, in the item's colour; the second colour is
@@ -1013,6 +1445,9 @@ fn new_text_font(t: &TextItem, weight: i32, dpi: f64) -> Font {
         height: font_height(t.point_size, dpi),
         width: 0.0,
         weight,
+        italic: false,
+        underline: false,
+        strikeout: false,
         charset: Some(1),
     }
 }
@@ -1031,8 +1466,9 @@ const CAPTION_Y_FONT_ADJUSTMENT: f64 = 23.0;
 /// font is not on this machine, the default font's values, scaled with the font height.
 fn caption_metrics(t: &TextItem, height: f64) -> (f64, f64) {
     let scale = height / text_metrics::MEASURE_HEIGHT;
+    let weight = if t.style.bold { 700.0 } else { 400.0 };
     let words = format!("{}{}", t.text, text_metrics::HEIGHT_SAMPLE);
-    match text_metrics::measure(&words, &t.font, 700.0) {
+    match text_metrics::measure(&words, &t.font, weight) {
         Some(e) => (as_written(e.height() * scale), as_written(e.below * scale)),
         None => (
             (CAPTION_BASEHEIGHT * height / CAPTION_FONT_HEIGHT).round(),
@@ -1094,9 +1530,10 @@ fn new_caption(t: &TextItem, placement: Placement, corners: Vec<Point>, dpi: f64
 
 /// New ribbon text: an arch across the item's box, from its bottom-left corner
 /// up to the middle of its top edge and down to its bottom-right corner, the
-/// shape the original gives new ribbon text (Ribbon Text, then OK).
-fn new_ribbon_text(t: &TextItem, corners: &[Point], dpi: f64) -> ObjectBody {
+/// shape the original gives new ribbon text (Ribbon Text, then OK), or along its own curve.
+fn new_ribbon_text(t: &TextItem, placement: &Placement, corners: &[Point], dpi: f64) -> ObjectBody {
     let curve = match corners {
+        _ if t.curve.len() >= 2 => ribbon_pixels(placement, &t.curve, dpi),
         [a, b, c, d] => {
             let top = Point { x: as_written((a.x + b.x) / 2.0), y: as_written((a.y + b.y) / 2.0) };
             vec![*d, top, *c]

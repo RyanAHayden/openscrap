@@ -12,6 +12,7 @@
 //! Fonts are the system's and any font folder added ([`add_fonts_for_root`]), as for the page
 //! renderer: the user's install brings the original's fonts.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
@@ -75,6 +76,13 @@ pub fn add_fonts_for_root(root: &Path) {
     }
 }
 
+/// Whether this machine has a font to take a glyph from that the text's own font lacks: one of
+/// the system's or an added folder's, or the Tahoma of the Wine on the `PATH`. Without one, such
+/// a glyph measures as the font's missing-glyph box, unlike the original.
+pub fn has_fallback_font() -> bool {
+    FONTS.lock().is_ok_and(|mut fonts| fonts.load_fallback(400.0).is_some())
+}
+
 static FONTS: LazyLock<Mutex<Fonts>> = LazyLock::new(|| Mutex::new(Fonts::new()));
 
 struct Fonts {
@@ -132,10 +140,19 @@ impl Fonts {
         let names: Vec<&str> =
             if font.trim().is_empty() { DEFAULT_FAMILIES.to_vec() } else { vec![font.trim()] };
         let main = self.load(&names, weight)?;
-        let fallback = self.load(&FALLBACK_FAMILIES, weight);
+        let fallback = self.load_fallback(weight);
         let mut faces = vec![face(&main)?];
         faces.extend(fallback.as_ref().and_then(face));
         Some(extent(&faces, text))
+    }
+
+    /// The font for glyphs the text's own font lacks: a family of [`FALLBACK_FAMILIES`], else
+    /// Wine's own Tahoma, which Wine keeps out of the system's fonts.
+    fn load_fallback(&mut self, weight: f32) -> Option<Loaded> {
+        self.load(&FALLBACK_FAMILIES, weight).or_else(|| {
+            let blob = wine_tahoma(weight > 550.0)?;
+            Some(Loaded { blob, index: 0, fake_bold: false })
+        })
     }
 
     /// The first of these families on this machine, in the face nearest `weight`.
@@ -154,6 +171,30 @@ impl Fonts {
 /// Where Wine finds a glyph the font lacks (BuilderMarker has no `|`): its own Tahoma, which is
 /// made from DejaVu Sans (the same `|`).
 const FALLBACK_FAMILIES: [&str; 2] = ["Tahoma", "DejaVu Sans"];
+
+/// Wine's own Tahoma, regular and bold, read once from the Wine on the `PATH`.
+static WINE_TAHOMA: LazyLock<[Option<Blob<u8>>; 2]> = LazyLock::new(|| {
+    let folder = std::env::var_os("PATH").and_then(|path| wine_font_folder(&path));
+    ["tahoma.ttf", "tahomabd.ttf"]
+        .map(|file| std::fs::read(folder.as_ref()?.join(file)).ok().map(Blob::from))
+});
+
+/// Wine's own Tahoma, which it keeps out of the system's fonts: where it finds a letter that a
+/// text's own font lacks.
+pub(crate) fn wine_tahoma(bold: bool) -> Option<Blob<u8>> {
+    let [regular, heavy] = &*WINE_TAHOMA;
+    if bold { heavy } else { regular }.clone()
+}
+
+/// The fonts folder of the first Wine on this `PATH` that has one: `share/wine/fonts` beside the
+/// `bin` folder the `wine` command is really in (it is often a link).
+fn wine_font_folder(path: &OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path).find_map(|dir| {
+        let wine = dir.join("wine").canonicalize().ok()?;
+        let fonts = wine.parent()?.parent()?.join("share/wine/fonts");
+        fonts.is_dir().then_some(fonts)
+    })
+}
 
 /// A font file's data and which font in it.
 struct Loaded {
@@ -248,4 +289,30 @@ fn extent(faces: &[Face], text: &str) -> Extent {
         advance += width.ceil();
     }
     Extent { above, below, advance }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn wines_fonts_are_found_through_a_link_to_wine() {
+        let root =
+            std::env::temp_dir().join(format!("openscrap-wine-fonts-{}", std::process::id()));
+        let (links, bin) = (root.join("links"), root.join("wine/bin"));
+        let fonts = root.join("wine/share/wine/fonts");
+        for dir in [&links, &bin, &fonts] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(bin.join("wine"), "").unwrap();
+        std::os::unix::fs::symlink(bin.join("wine"), links.join("wine")).unwrap();
+        let path = std::env::join_paths([root.join("empty"), links]).unwrap();
+        let found = wine_font_folder(&path);
+        let expected = fonts.canonicalize().unwrap();
+        let none = wine_font_folder(root.join("empty").as_os_str());
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, Some(expected));
+        assert_eq!(none, None);
+    }
 }

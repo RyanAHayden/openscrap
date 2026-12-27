@@ -168,17 +168,14 @@ Reset Menu|Ctrl+Alt+R
 -
 Previous Page|Page Up
 Next Page|Page Down";
-/// The help and About items name openscrap where the original's name itself.
+/// The help and About items name openscrap where the original's name itself. The original's
+/// Ordering Information, Buy Online and Check for Update... are left out (F63).
 const HELP: &str = "\
 openscrap Help|F1
 Scrapbook MAX! User's Guide
 -
-Ordering Information
-Buy Online
--
 Home Page
 Online Community
-Check for Update...
 -
 About openscrap|F12";
 const EXPECTED: [(&str, &str); 8] = [
@@ -212,9 +209,11 @@ fn harness(app: &RefCell<App>) -> Harness<'_> {
     h
 }
 
-/// A menu's title in the menu bar ("Page" and "Align" are also names elsewhere).
+/// A menu's title in the menu bar ("Page" and "Align" are also names elsewhere). The Help toolbar
+/// button has a menu's name too: the menu bar is above it.
 fn open_menu(h: &mut Harness<'_>, name: &str) {
-    h.get_by_role_and_label(Role::Button, name).click();
+    let named = h.query_all_by_role_and_label(Role::Button, name);
+    named.min_by(|a, b| a.rect().top().total_cmp(&b.rect().top())).unwrap().click();
     h.run();
 }
 
@@ -305,7 +304,19 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     app.borrow_mut().editor.undo();
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
-    assert_eq!(lit, ["Undo", "Redo", "Caption", "Ribbon Text", "Previous Page", "Next Page"]);
+    let mut built = vec!["New", "Open...", "Save", "Save As..."];
+    built.extend(["Export Template...", "Import Template...", "Exit"]);
+    built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
+    built.push("Unlock All");
+    built.push("To Page");
+    built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
+    built.extend(["Photo", "Embellishment", "Paper Scrap", "Caption", "Ribbon Text"]);
+    built.extend(["Zoom In", "Zoom Out", "Fit All"]);
+    built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
+    built.extend(["Standard", "Common", "Align"]);
+    built.extend(["Status Bar", "Ruler", "Previous Page", "Next Page"]);
+    built.extend(["openscrap Help", "About openscrap"]);
+    assert_eq!(lit, built);
 }
 
 #[test]
@@ -313,7 +324,8 @@ fn a_greyed_item_does_nothing_and_leaves_the_menu_open() {
     let app = blank();
     let mut h = harness(&app);
     open_menu(&mut h, "Edit");
-    assert!(rows(&h).iter().all(|r| r.2 == matches!(r.0.as_str(), "Select" | "Arrange")));
+    let lit = |name: &str| ["Select", "Arrange", "Unlock All"].iter().any(|n| name.starts_with(n));
+    assert!(rows(&h).iter().all(|r| r.2 == lit(r.0.as_str())));
     h.get_by_role_and_label(Role::MenuItem, "Undo").click();
     h.run();
     assert_eq!(rows(&h).len(), 15, "still open");
@@ -422,7 +434,8 @@ fn a_command_on_the_app_runs_only_while_it_is_lit() {
     assert!(TWICE.run(&mut app) && !TWICE.run(&mut app));
     assert_eq!(app.editor.page.items().len(), 2);
     assert!(edit::UNDO.run(&mut app) && object::CAPTION.run(&mut app));
-    assert!(matches!(edit::CUT.action, Action::NotBuilt) && !edit::CUT.run(&mut app));
+    let not_built = &edit::PREFERENCES;
+    assert!(matches!(not_built.action, Action::NotBuilt) && !not_built.run(&mut app));
 }
 
 /// Runs `ui` with a renderer of its own, or `None` when this machine has no GPU. Set

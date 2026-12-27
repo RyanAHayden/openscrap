@@ -1,0 +1,125 @@
+# Opening: what the original does (F38)
+
+Measured on Scrapbook MAX! 2.0.7 under Wine, on 2026-12-26.
+Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine copy is `context/wine-f38`.
+
+## The Select A Scrapbook window
+
+- Title: "Open Scrapbook".
+- Caption: "Select A Scrapbook:".
+- Thumbnails: 4 a row, each 136 x 136.
+  - A name sits under each one.
+  - The first one is picked when the window opens.
+- Buttons: OK, Cancel.
+- There is no Browse button.
+- Double-click on a thumbnail opens that scrapbook.
+- OK with none picked shows a Notice: "Please select a scrapbook."
+
+## What it lists
+
+- Every `.sbm` in `Documents\Scrapbook MAX! 2.0\Projects`, and in every folder below it.
+  - Nested folders are listed.
+  - A loose file directly in `Projects` is listed.
+  - Two projects in one folder are both listed.
+- The list is sorted by the project file's name, not the folder's name.
+- An empty folder is not listed.
+- A scrapbook with no `thumbnail.dat` shows a cream sheet with a folded corner.
+
+## Right-click: Delete
+
+- Right-click picks that scrapbook.
+- A menu opens with one row: Delete.
+- Delete asks:
+  - Title: "Confirm Delete".
+  - A question sign.
+  - Text: 'Send project "Delta" to the Recycle Bin?'
+  - Buttons: OK (the default), Cancel.
+- OK sends everything in the project's folder to the Recycle Bin.
+- Nothing is picked afterwards.
+
+### Danger in the original
+
+- Deleting a loose project file (one directly in `Projects`) sent every scrapbook in `Projects` to the Recycle Bin.
+- This was seen.
+
+### The open scrapbook
+
+- The original deletes the open scrapbook with no warning.
+- The app goes on with it open.
+
+## The recent list
+
+- The File menu lists the last ten scrapbooks, newest first.
+- The list sits above Exit, with a line under it.
+- A row looks like `1 C:\users\...\A8\A8.sbm`.
+  - The middle of a long path is left out.
+  - A row is about 30 characters.
+- Opening a scrapbook puts it first.
+- Save As puts the new project first.
+- Deleting a scrapbook leaves its row in the list.
+- Picking a row whose file is gone:
+  - A message says "Error: couldn't load <path>".
+  - The row goes from the list.
+  - The app is left with an untitled page.
+
+## Where openscrap differs
+
+- Browse is added.
+  - The task asks for it.
+  - Without it, a scrapbook outside those folders could not be opened.
+  - It uses the system's own file window.
+- The list shows openscrap's own scrapbooks folder and the original's.
+  - The original's folder is the user's Documents folder.
+  - On Linux, it is the documents folder of each user of the Windows drive the install is on.
+  - The same folder reached by a link is listed once.
+- Hidden folders, `Resources` and `Pages` are not searched.
+- Hovering over a thumbnail shows its full path.
+- The Delete item says "Trash" instead of "Recycle Bin", except on Windows.
+- Delete takes only what is the scrapbook's own:
+  - The whole folder, when it lies inside a scrapbooks folder and holds only the project file, `Resources`, `Pages` and `thumbnail.dat`.
+  - Those parts alone, when the folder holds other files too. The other files stay.
+  - The project file alone, when the folder is a scrapbooks folder itself or holds another project file.
+- The open scrapbook is refused with a Notice.
+- A deleted scrapbook leaves the recent list.
+- A missing recent project leaves the open scrapbook open.
+- The artwork is drawn by openscrap, not copied from the original.
+- Arrow keys, Tab, Enter and Escape work in the window.
+- The recent list is a text file named `recent`, beside the settings file (`~/.config/openscrap/recent`).
+  - It holds one path per line.
+- Save and Save As now draw page 1 as `thumbnail.dat`.
+  - It is a JPEG, 136 x 136, with the page centred on white.
+  - This needs a graphics card that can draw it.
+  - Two project files in one folder would share it. So it is not written there, and both show the blank sheet.
+
+## Browse and the Recycle Bin on Windows [seen T39]
+
+Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwaway build that had the page renderer switched off. Browse and Delete code in it was unchanged. The driver is in `journal/2026-12-26-T39-browse-and-recycle-bin-on-windows/ui.py`.
+
+- Browse opens Windows' own file window, titled "Open Scrapbook".
+  - It starts in the Projects folder, with the filter "Scrapbooks (*.sbm)".
+  - Its Cancel brings the Select A Scrapbook window back.
+  - Going to another folder and double-clicking a scrapbook opens it. It goes into the recent list.
+- Right-click > Delete asks: Send project "Beach" to the Recycle Bin? Then OK.
+  - The whole folder goes to the Recycle Bin, with its original place.
+  - Windows' Restore puts it back, with the same files and sizes.
+  - A scrapbook with a non-ASCII name goes to the bin as well.
+  - A folder with another file (notes.txt) in it: only the project file and Pages go. notes.txt stays.
+  - The open scrapbook is refused with the Notice "That scrapbook is open...".
+  - A scrapbook another program holds open: a Notice, and nothing is deleted. The raw error text is B21.
+- Documents moved to a network share: its scrapbooks are listed. Windows keeps a Recycle Bin there, and Delete uses it.
+- A share with no Recycle Bin: Delete is refused with a Notice, and the scrapbook stays.
+- Flaws filed:
+  - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened.
+  - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap.
+  - B19: openscrap crashes at start with no graphics card. Windows then uses its software renderer (WARP), and the page renderer crashes on it.
+- Not tried on Windows:
+  - A scrapbook too big for the Recycle Bin. The trash code says it refuses rather than deleting for good.
+  - The unchanged build with a real graphics card.
+- macOS Browse and Trash are not checked. The trash code deletes through Finder by osascript, so macOS may ask once to let openscrap control Finder. A refusal should give the "could not be deleted" Notice. That comes from reading the code, not from a run.
+
+## Not checked
+
+- macOS. What is left on Windows is in the section above.
+- How the original draws the thumbnail of a page that is not square.
+- Whether the original keeps the recent list in the registry.
+- Pages (`*.ptn`) are still not redrawn on save.
