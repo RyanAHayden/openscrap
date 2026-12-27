@@ -1,6 +1,6 @@
 # TODO — open tasks, in order
 
-Goal: openscrap: a Rust remake of Scrapbook MAX! 2 that opens and saves the original's projects and uses the user's own installed content. Now: recreate the original's whole interface and everything it does, so a person can make, edit, save, print and publish a scrapbook without the original. research/ui-inventory.md is the checklist: done means every box is ticked, or has a written reason why not. Parity first, then improvements (extras).
+Goal: openscrap: a standalone clean-room Rust digital scrapbooking app inspired by Scrapbook MAX! 2 that opens and saves .sbm/.sm2t projects and ships its own copyright-free starter content (shapes, paper scraps, backgrounds, embellishments, starter templates, OFL fonts) plus built-in clipart and stock photo search — requiring no original Scrapbook MAX! 2 install. Build clean-room from existing research/ specs (no Wine/original parity runs, no Movie or Slideshow publishing).
 
 ### Next
 - [ ] **F40a** Page menu: Add (theme thumbnails, name box, default 'Page N')…: the rest of F40 | files: src/app/page.rs, src/app/page_dialogs.rs, src/editor/pages.rs, src/project_model.rs, research/page-tabs.md, tests/app_pages.rs
