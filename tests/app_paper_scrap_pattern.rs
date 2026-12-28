@@ -380,7 +380,7 @@ fn the_preview_shows_the_pattern_where_it_is() {
     let middle = open(&mut h);
     // What the mouse holds stays under it. This is in the middle of a red stripe.
     let mut held = middle + vec2((25.0 / PIXELS) as f32, 0.0);
-    let mut shot = |h: &mut Harness<'_>, name: &str, at: Pos2| {
+    let shot = |h: &mut Harness<'_>, name: &str, at: Pos2| {
         // The pointer is drawn, too.
         h.hover_at(egui::pos2(20.0, 600.0));
         h.run();
