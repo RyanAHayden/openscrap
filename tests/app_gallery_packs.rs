@@ -192,6 +192,8 @@ fn an_imported_packs_sets_are_in_the_picture_window_beside_the_built_in_ones() {
         pick(&mut h, set);
         pick(&mut h, file);
         press(&mut h, "OK");
+        // Its properties come first.
+        press(&mut h, "OK");
     }
     let app = app.borrow();
     let [shell, dune] = app.editor.page.items() else { panic!("one of each was added") };
@@ -210,6 +212,7 @@ fn an_imported_packs_photos_are_behind_the_gallery_shortcut() {
     press(&mut h, "Gallery");
     assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery", "Summer", "harbour.png"]);
     pick(&mut h, "harbour.png");
+    press(&mut h, "OK");
     press(&mut h, "OK");
     let app = app.borrow();
     assert!(matches!(
@@ -238,6 +241,7 @@ fn the_gallery_shortcut_reaches_both_galleries_without_photos() {
             press(&mut h, "OK");
         }
         pick(&mut h, file);
+        press(&mut h, "OK");
         press(&mut h, "OK");
     }
     assert_eq!(app.borrow().editor.page.items().len(), 2, "one from each");

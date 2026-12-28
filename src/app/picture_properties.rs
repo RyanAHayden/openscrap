@@ -1,0 +1,595 @@
+//! Object > Properties of a photo, an embellishment and a paper scrap: the window that sets the crop,
+//! the picture, its transparency, shape, shadow and colours, all in one step to undo. A new picture
+//! goes through it before it is on the page.
+//!
+//! What the original does, and where this differs, is in `research/picture-properties.md`.
+
+use std::path::{Path, PathBuf};
+
+use egui::{Button, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder};
+use egui::{Color32, CornerRadius, WidgetInfo, vec2};
+
+use super::page_settings::{group, tab_button, words};
+use super::plain_window::{buttons, window as plain_window};
+use super::save::Dialog;
+use super::shadow_settings::{self, ShadowSettings, slider, solid, transparency};
+use super::{App, help, icons, picture_picker};
+use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
+use crate::gallery;
+use crate::model::{
+    AdjustColour, Crop, ItemId, ItemKind, Mask, Paper, PictureLook, Shadow, ShadowStyle, Size,
+};
+use crate::page_render;
+use crate::project::PictureKind;
+
+mod crop;
+mod preview;
+
+use preview::{ERASER, Preview, SHAPE, Shown};
+
+const WINDOW: egui::Vec2 = vec2(400.0, 566.0);
+/// How high the preview is.
+const PREVIEW: f32 = 214.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Settings,
+    Advanced,
+}
+
+/// What the window is of.
+#[derive(Debug, Clone, PartialEq)]
+enum Of {
+    /// An object of the page.
+    Item(ItemId),
+    /// A new one, that shows this file.
+    New(PathBuf),
+}
+
+/// The shape that is picked.
+#[derive(Debug, Clone, PartialEq)]
+struct Shape {
+    /// What the page calls it; `None` for a file that is not in the project yet.
+    own: Option<String>,
+    /// Its file, when it is found.
+    file: Option<PathBuf>,
+}
+
+/// The window: what is set in it.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Properties {
+    of: Of,
+    kind: PictureKind,
+    tab: Tab,
+    /// The frame's size in inches, for the crop in `base`.
+    size: Size,
+    base: Crop,
+    /// It is pinned: its frame stays as it is.
+    pinned: bool,
+    /// The picture's own size; `None` while there is none, or it is not found.
+    pixels: Option<(u32, u32)>,
+    /// An empty photo frame.
+    empty: bool,
+    /// The file it is to show instead.
+    changed: Option<PathBuf>,
+    /// All but the shape of a photo or a paper scrap, which is in the next three.
+    look: PictureLook,
+    shape: Option<Shape>,
+    shaped: bool,
+    invert: bool,
+    /// What the page's global shadows share.
+    shared: ShadowStyle,
+    /// Shadow Settings was answered.
+    shadow_set: bool,
+    /// Whether Crop is on.
+    cropping: bool,
+    keep_aspect: bool,
+    drag: Option<crop::Drag>,
+    preview: Preview,
+    /// The Shadow Settings window, when it is open over this one.
+    shadow: Option<ShadowSettings>,
+}
+
+fn title(kind: PictureKind) -> &'static str {
+    match kind {
+        PictureKind::Embellishment => "Embellishment Properties",
+        PictureKind::PaperScrap => "Paper Scrap Properties",
+        _ => "Photo Properties",
+    }
+}
+
+fn frame_of_new(editor: &Editor, kind: PictureKind, (width, height): (u32, u32)) -> Size {
+    let (picture, dpi) = ((f64::from(width), f64::from(height)), editor.page.dpi());
+    let (width, height) = new_picture_size(kind, picture, editor.page_pixels());
+    Size::new(width / dpi, height / dpi)
+}
+
+impl Properties {
+    /// The properties an object of the page has. `None` when it is no picture.
+    fn of_item(editor: &mut Editor, id: ItemId) -> Option<Properties> {
+        let item = editor.page.get(id)?.clone();
+        let kind = PictureKind::of(&item.kind)?;
+        let source = match &item.kind {
+            ItemKind::Photo { source }
+            | ItemKind::Embellishment { source }
+            | ItemKind::Paper { paper: Paper::Image(source) } => source.clone(),
+            ItemKind::Paper { paper: Paper::Solid(_) } | ItemKind::Text(_) => return None,
+        };
+        let look = item.look;
+        let preview = Preview::default();
+        let picture = editor.images.get(&source);
+        if let Some(picture) = &picture {
+            preview.use_picture(picture, editor.images.resolve(&source));
+        }
+        let find = |name: &str, mask: &Option<Mask>| {
+            let file = editor.images.resolve(&mask.as_ref()?.source)?;
+            preview.use_mask(name, &file);
+            Some(file)
+        };
+        find(ERASER, &look.eraser);
+        let file = find(SHAPE, &look.shape);
+        let shape = look.shape.as_ref();
+        Some(Properties {
+            of: Of::Item(id),
+            kind,
+            tab: Tab::Settings,
+            size: item.placement.size,
+            base: look.crop,
+            pinned: editor.page.is_pinned(id),
+            pixels: picture.map(|picture| picture.own_size),
+            empty: source.is_empty(),
+            changed: None,
+            shaped: shape.is_some(),
+            invert: shape.is_some_and(|shape| shape.invert),
+            shape: shape.map(|shape| Shape { own: Some(shape.source.clone()), file }),
+            look,
+            shared: editor.page.global_shadow,
+            shadow_set: false,
+            cropping: false,
+            keep_aspect: true,
+            drag: None,
+            preview,
+            shadow: None,
+        })
+    }
+
+    /// The properties a new item of this kind starts with. An error when the file is no picture.
+    fn of_new(editor: &Editor, kind: PictureKind, file: &Path) -> Result<Properties, String> {
+        let picture = page_render::read_picture(file)?;
+        let preview = Preview::default();
+        preview.use_picture(&picture, Some(file.to_path_buf()));
+        let shadow = Shadow { style: editor.page.global_shadow, ..Shadow::default() };
+        Ok(Properties {
+            of: Of::New(file.to_path_buf()),
+            kind,
+            tab: Tab::Settings,
+            size: frame_of_new(editor, kind, picture.own_size),
+            base: Crop::WHOLE,
+            pinned: false,
+            pixels: Some(picture.own_size),
+            empty: false,
+            changed: None,
+            look: PictureLook { shadow, ..PictureLook::default() },
+            shape: None,
+            shaped: false,
+            invert: false,
+            shared: editor.page.global_shadow,
+            shadow_set: false,
+            cropping: false,
+            keep_aspect: true,
+            drag: None,
+            preview,
+            shadow: None,
+        })
+    }
+
+    /// Show this file's picture instead. Its middle part fills the frame; a paper scrap repeats it.
+    /// An error when it is no picture.
+    pub(super) fn change_picture(&mut self, editor: &Editor, file: &Path) -> Result<(), String> {
+        let picture = page_render::read_picture(file)?;
+        self.preview.use_picture(&picture, Some(file.to_path_buf()));
+        let own = picture.own_size;
+        if let Of::New(new) = &mut self.of {
+            *new = file.to_path_buf();
+            self.size = frame_of_new(editor, self.kind, own);
+            self.look.crop = Crop::WHOLE;
+        } else {
+            self.changed = Some(file.to_path_buf());
+            self.size = self.frame();
+            if self.kind != PictureKind::PaperScrap {
+                self.look.crop = fitting_crop((f64::from(own.0), f64::from(own.1)), self.size);
+            }
+        }
+        self.base = self.look.crop;
+        self.pixels = Some(own);
+        self.empty = false;
+        self.cropping = false;
+        // What was erased was of the other picture.
+        self.look.eraser = None;
+        Ok(())
+    }
+
+    /// Cut the picture by the shape in this file. An error when it is no picture.
+    pub(super) fn use_shape(&mut self, file: &Path) -> Result<(), String> {
+        gallery::picture_size(file).map_err(|why| why.to_string())?;
+        self.preview.use_mask(SHAPE, file);
+        self.shape = Some(Shape { own: None, file: Some(file.to_path_buf()) });
+        self.shaped = true;
+        Ok(())
+    }
+
+    /// The frame's size, in inches. A crop to another shape takes the frame along, inside the one it
+    /// had, so that the picture is not stretched by it.
+    fn frame(&self) -> Size {
+        let shape = |crop: Crop| crop.height / crop.width;
+        let taller = shape(self.look.crop) / shape(self.base);
+        let Size { width, height } = self.size;
+        if self.pinned || !taller.is_finite() || taller <= 0.0 || (taller - 1.0).abs() < 1e-9 {
+            self.size
+        } else if taller > 1.0 {
+            Size::new(width / taller, height)
+        } else {
+            Size::new(width, height * taller)
+        }
+    }
+
+    /// Whether the window has Custom shape. An embellishment's shape is kept, but never shown.
+    fn has_shape(&self) -> bool {
+        self.kind != PictureKind::Embellishment
+    }
+
+    /// The look that is set, with its shape and eraser under these names, or under their own.
+    fn look_with(&self, names: Option<(&str, &str)>) -> PictureLook {
+        let mut look = self.look.clone();
+        if self.has_shape() {
+            let shape = self.shape.as_ref().filter(|_| self.shaped);
+            look.shape = shape.map(|shape| Mask {
+                source: shape.own.clone().unwrap_or_default(),
+                invert: self.invert,
+            });
+        }
+        if let Some((shape, eraser)) = names {
+            for (mask, name) in [(&mut look.shape, shape), (&mut look.eraser, eraser)] {
+                if let Some(mask) = mask {
+                    mask.source = name.to_string();
+                }
+            }
+            // As it is set in the window over this one.
+            if let Some(shadow) = &self.shadow {
+                look.shadow = shadow.shadow();
+            }
+        }
+        look
+    }
+
+    /// What to give the item.
+    fn given(&self) -> PictureProperties {
+        let shape = self.shape.as_ref().filter(|shape| self.shaped && shape.own.is_none());
+        PictureProperties {
+            picture: self.changed.clone(),
+            look: self.look_with(None),
+            shape: shape.and_then(|shape| shape.file.clone()),
+            shadow_set: self.shadow_set,
+            size: self.frame(),
+        }
+    }
+}
+
+/// Whether Object > Properties can open: the dominant object is a picture that is not locked.
+pub(super) fn can_open(app: &App) -> bool {
+    app.editor.picture_selected().is_some()
+}
+
+/// Object > Properties.
+pub(super) fn open(app: &mut App) {
+    app.editor.end_drag();
+    let id = app.editor.picture_selected();
+    if let Some(properties) = id.and_then(|id| Properties::of_item(&mut app.editor, id)) {
+        app.save.show(Dialog::Properties(Box::new(properties)));
+    }
+}
+
+/// An object was double-clicked: an empty photo frame asks for its photo, another picture shows its
+/// properties.
+pub(super) fn double_clicked(app: &mut App, id: ItemId) {
+    let kind = app.editor.page.get(id).map(|item| &item.kind);
+    if matches!(kind, Some(ItemKind::Photo { source }) if source.is_empty()) {
+        picture_picker::fill(app, id);
+    } else if app.editor.picture_selected() == Some(id) {
+        open(app);
+    }
+}
+
+/// The window of a new item that shows this file. An error when it is no picture.
+pub(super) fn of_new(app: &App, kind: PictureKind, file: &Path) -> Result<Box<Properties>, String> {
+    Properties::of_new(&app.editor, kind, file).map(Box::new)
+}
+
+/// What was done in the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Answer {
+    Ok,
+    Cancel,
+    Help,
+    ChangePicture,
+    SelectShape,
+    ShadowSettings,
+}
+
+/// Show the window and do what is answered.
+pub(super) fn show(
+    app: &mut App,
+    ctx: &egui::Context,
+    mut properties: Box<Properties>,
+    fresh: bool,
+) {
+    if properties.shadow.is_some() {
+        return show_shadow(app, ctx, properties, fresh);
+    }
+    let answer = window(app, ctx, &mut properties, true, fresh);
+    if answer.is_some() {
+        // What it leads to is drawn next, without waiting for the pointer.
+        ctx.request_repaint();
+    }
+    match answer {
+        None => app.save.keep(Dialog::Properties(properties)),
+        Some(Answer::Ok) => apply(app, properties),
+        Some(Answer::Cancel) => app.save.close(),
+        Some(Answer::Help) => {
+            app.save.keep(Dialog::Properties(properties));
+            help::open_topic(app, "Picture Properties");
+        }
+        Some(Answer::ChangePicture) => {
+            picture_picker::change(app, properties.kind, properties);
+        }
+        Some(Answer::SelectShape) => picture_picker::shape(app, properties),
+        Some(Answer::ShadowSettings) => {
+            let page = &app.editor.page;
+            let settings =
+                ShadowSettings::new(properties.look.shadow, page.global_shadow, page.dpi());
+            properties.shadow = Some(settings);
+            app.save.show(Dialog::Properties(properties));
+        }
+    }
+}
+
+/// Shadow Settings, over the window it was opened from.
+fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>, fresh: bool) {
+    window(app, ctx, &mut properties, false, false);
+    let Some(settings) = &mut properties.shadow else { return };
+    let answer = shadow_settings::show(ctx, settings, fresh);
+    if answer.is_some() {
+        ctx.request_repaint();
+    }
+    match answer {
+        Some(shadow_settings::Answer::Ok) => {
+            properties.look.shadow = settings.shadow();
+            properties.shadow_set = true;
+        }
+        Some(shadow_settings::Answer::Cancel) => {}
+        Some(shadow_settings::Answer::Help) | None => {
+            app.save.keep(Dialog::Properties(properties));
+            if answer.is_some() {
+                help::open_topic(app, "Picture Properties");
+            }
+            return;
+        }
+    }
+    properties.shadow = None;
+    app.save.show(Dialog::Properties(properties));
+}
+
+fn apply(app: &mut App, properties: Box<Properties>) {
+    let given = properties.given();
+    let (done, what) = match &properties.of {
+        Of::Item(id) => (app.editor.set_picture_properties(*id, given), "changed"),
+        Of::New(file) => {
+            let added = app.editor.add_picture_with(properties.kind, file, given);
+            (added.map(|_| ()), "added")
+        }
+    };
+    match done {
+        Ok(()) => app.save.close(),
+        Err(why) => {
+            let text = format!("The picture could not be {what}.\n{why}");
+            app.save.notice(&text, Some(Dialog::Properties(properties)));
+        }
+    }
+}
+
+/// The window as it stands, under one that is open over it.
+pub(super) fn behind(app: &App, ctx: &egui::Context, properties: &Properties) {
+    window(app, ctx, &mut properties.clone(), false, false);
+}
+
+/// Draw the window. `live`: it takes keys and clicks.
+fn window(
+    app: &App,
+    ctx: &egui::Context,
+    properties: &mut Properties,
+    live: bool,
+    fresh: bool,
+) -> Option<Answer> {
+    let keys = live && !fresh && !egui::Popup::is_any_open(ctx);
+    // Enter on a focused button, checkbox or number is that one's.
+    let free = ctx.memory(|memory| memory.focused()).is_none();
+    let escape = keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+    let enter = keys && free && ctx.input(|input| input.key_pressed(Key::Enter));
+    let answer = plain_window(ctx, title(properties.kind), WINDOW, |ui| {
+        let all = ui.max_rect();
+        let (above, foot) = all.split_top_bottom_at_y(all.bottom() - 37.0);
+        let mut answer = None;
+        ui.scope_builder(UiBuilder::new().max_rect(above), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (tab, name) in [(Tab::Settings, "Settings"), (Tab::Advanced, "Advanced")] {
+                    if tab_button(ui, name, properties.tab == tab).clicked() {
+                        properties.tab = tab;
+                    }
+                }
+            });
+            ui.add_space(4.0);
+            ui.label(words("Preview"));
+            let size = vec2(ui.available_width(), PREVIEW);
+            let (at, _) = ui.allocate_exact_size(size, Sense::hover());
+            preview(app, ui, at, properties);
+            ui.add_space(4.0);
+            match properties.tab {
+                Tab::Settings => answer = settings_tab(ui, properties),
+                Tab::Advanced => advanced_tab(ui, &mut properties.look.adjust),
+            }
+        });
+        let foot = foot.with_min_y(foot.bottom() - 26.0);
+        let button = buttons(ui, foot, &["OK", "Cancel", "Help"]);
+        button.map(|at| [Answer::Ok, Answer::Cancel, Answer::Help][at]).or(answer)
+    });
+    let key = escape.then_some(Answer::Cancel).or(enter.then_some(Answer::Ok));
+    answer.or(key).filter(|_| live)
+}
+
+/// Draw the picture as it will be, or with Crop on the whole of it under the crop box.
+fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
+    let mut look = properties.look_with(Some((SHAPE, ERASER)));
+    let mut size = properties.frame();
+    let whole =
+        properties.pixels.filter(|_| properties.cropping && properties.tab == Tab::Settings);
+    if let Some((width, height)) = whole {
+        look = PictureLook {
+            adjust: look.adjust,
+            flip_x: look.flip_x,
+            flip_y: look.flip_y,
+            eraser: look.eraser,
+            ..PictureLook::default()
+        };
+        let dpi = app.editor.page.dpi();
+        size = Size::new(f64::from(width) / dpi, f64::from(height) / dpi);
+    }
+    let shown = Shown {
+        kind: properties.kind,
+        empty: properties.empty,
+        look,
+        size,
+        resolution: app.editor.page.resolution,
+        editor: &app.editor,
+        loader: &app.pictures.loader,
+    };
+    let frame = properties.preview.draw(ui, at, shown);
+    if whole.is_some() {
+        let (keep, drag) = (properties.keep_aspect, &mut properties.drag);
+        crop::show(ui, at, frame, &mut properties.look.crop, keep, drag);
+    }
+    let edge = Stroke::new(1.0, Color32::from_gray(120));
+    ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
+}
+
+fn settings_tab(ui: &mut Ui, properties: &mut Properties) -> Option<Answer> {
+    let mut answer = None;
+    ui.horizontal(|ui| {
+        // The original's paper scraps have no Crop.
+        if properties.kind != PictureKind::PaperScrap {
+            let there = properties.pixels.is_some();
+            if crop_button(ui, there, properties.cropping) {
+                properties.cropping = !properties.cropping;
+                properties.drag = None;
+            }
+        }
+        if ui.button("Change Picture...").clicked() {
+            answer = Some(Answer::ChangePicture);
+        }
+        if properties.cropping {
+            ui.checkbox(&mut properties.keep_aspect, words("Keep aspect"));
+        }
+    });
+    group(ui, "Transparency", |ui| {
+        ui.add_enabled_ui(!properties.cropping, |ui| {
+            let now = transparency(properties.look.opacity * 255.0);
+            if let Some(set) = slider(ui, "Transparency:", now, 0..=100, " %") {
+                properties.look.opacity = f64::from(solid(set)) / 255.0;
+            }
+        });
+    });
+    group(ui, "Options", |ui| {
+        if properties.has_shape() {
+            ui.horizontal(|ui| {
+                let ticked = ui.checkbox(&mut properties.shaped, words("Custom shape")).changed();
+                if ui.button("Select...").clicked() {
+                    answer = Some(Answer::SelectShape);
+                } else if ticked && properties.shaped && properties.shape.is_none() {
+                    // There is none yet: ask which. It is ticked once one is picked.
+                    properties.shaped = false;
+                    answer = Some(Answer::SelectShape);
+                }
+            });
+            ui.add_enabled_ui(properties.shaped, |ui| {
+                ui.checkbox(&mut properties.invert, words("Invert shape"));
+            });
+        }
+        ui.horizontal(|ui| {
+            let shadow = &mut properties.look.shadow;
+            let ticked = ui.checkbox(&mut shadow.enabled, words("Shadow")).changed();
+            if ticked && shadow.enabled && shadow.global && !properties.shadow_set {
+                // One that was off may have missed what the others were given.
+                shadow.style = properties.shared;
+            }
+            if ui.button("Settings...").clicked() {
+                answer = Some(Answer::ShadowSettings);
+            }
+        });
+    });
+    answer
+}
+
+/// The button that turns Crop on and off. Whether it was clicked.
+fn crop_button(ui: &mut Ui, there: bool, on: bool) -> bool {
+    let button = Button::new("      Crop").selected(on);
+    let response = ui.add_enabled(there, button).on_hover_text("Crop the image");
+    response.widget_info(|| WidgetInfo::selected(Role::Button, there, on, "Crop"));
+    let left = response.rect.left_center() + vec2(5.0, -icons::SIZE / 2.0);
+    let icon = Rect::from_min_size(left, vec2(icons::SIZE, icons::SIZE));
+    icons::draw(ui.painter(), icon, icons::crop, there);
+    response.clicked()
+}
+
+fn advanced_tab(ui: &mut Ui, adjust: &mut AdjustColour) {
+    group(ui, "Color/Tint", |ui| {
+        ui.checkbox(&mut adjust.enabled, words("Adjust color"));
+        ui.add_enabled_ui(adjust.enabled, |ui| {
+            let percent = |share: f64| (share * 100.0).round() as i32;
+            ui.horizontal(|ui| {
+                let range = if adjust.hue_relative { -180..=180 } else { 0..=360 };
+                let now = (adjust.hue * 360.0).round() as i32;
+                if let Some(set) = slider(ui, "Hue:", now, range, "") {
+                    adjust.hue = f64::from(set) / 360.0;
+                }
+                if relative(ui, "Relative hue", &mut adjust.hue_relative) {
+                    // The same place on the colour circle.
+                    let hue = adjust.hue.rem_euclid(1.0);
+                    let back = adjust.hue_relative && hue > 0.5;
+                    adjust.hue = if back { hue - 1.0 } else { hue };
+                }
+            });
+            ui.horizontal(|ui| {
+                let range = if adjust.saturation_relative { -100..=100 } else { 0..=100 };
+                if let Some(set) = slider(ui, "Saturation:", percent(adjust.saturation), range, "")
+                {
+                    adjust.saturation = f64::from(set) / 100.0;
+                }
+                if relative(ui, "Relative saturation", &mut adjust.saturation_relative) {
+                    adjust.saturation = adjust.saturation.max(0.0);
+                }
+            });
+            let now = percent(adjust.lightness);
+            if let Some(set) = slider(ui, "Lightness:", now, -100..=100, "") {
+                adjust.lightness = f64::from(set) / 100.0;
+            }
+        });
+    });
+}
+
+/// A tick that says Relative; `name` tells which to a screen reader. Whether it was changed.
+fn relative(ui: &mut Ui, name: &str, ticked: &mut bool) -> bool {
+    let response = ui.checkbox(ticked, words("Relative"));
+    let (enabled, ticked) = (ui.is_enabled(), *ticked);
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, ticked, name));
+    response.changed()
+}

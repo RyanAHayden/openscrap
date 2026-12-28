@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, picture_picker};
+use super::{App, icons, picture_picker, picture_properties};
 use crate::editor::Editor;
 use crate::project::PictureKind;
 
@@ -36,7 +36,8 @@ pub static JOURNAL_TEXT: Command = Command::new("Journal Text", "Add Journal Tex
 pub static PROPERTIES: Command =
     Command::new("Properties", "View the selected object's properties")
         .key(CTRL, Key::Enter)
-        .icon(icons::properties);
+        .icon(icons::properties)
+        .on_app(picture_properties::open, picture_properties::can_open);
 
 // These are only in an object's right-click menu.
 pub static UNLOCK: Command = Command::new("Unlock", "Unlock the selected object(s)")

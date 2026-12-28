@@ -14,6 +14,7 @@ use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
+use super::picture_properties::{self, Properties};
 use super::{App, autosave, preferences, thumbnails, welcome};
 use crate::editor::Editor;
 
@@ -67,6 +68,8 @@ pub(super) enum Dialog {
     Page(PageDialog),
     /// Which picture to put on the page.
     Pictures(Picker),
+    /// The properties of a picture on the page, or of a new one.
+    Properties(Box<Properties>),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
     /// Edit > Preferences.
@@ -472,6 +475,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 picture_picker::show(app, ctx, picker, fresh);
                 None
             }
+            Dialog::Properties(properties) => {
+                picture_properties::show(app, ctx, properties, fresh);
+                None
+            }
             Dialog::Dropped(dropped) => {
                 drop::show(app, ctx, dropped, fresh);
                 None
@@ -487,6 +494,9 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::Welcome) => welcome::behind(ctx),
                     Some(Dialog::Page(page)) => page_dialogs::behind(app, ctx, page),
                     Some(Dialog::Pictures(picker)) => picture_picker::behind(app, ctx, picker),
+                    Some(Dialog::Properties(properties)) => {
+                        picture_properties::behind(app, ctx, properties);
+                    }
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     _ => {}
                 }
@@ -527,7 +537,8 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
-        (Dialog::Pictures(_) | Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
+        (Dialog::Pictures(_) | Dialog::Properties(_), _) => {}
+        (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),
