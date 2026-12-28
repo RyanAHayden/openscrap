@@ -71,7 +71,7 @@ fn in_a_new_process() -> Took {
     Took { first: next(), second: next(), listing: next() }
 }
 
-/// How long the longest frame is while a new app's first text window opens.
+/// How long a new app's first text window takes to show, or a frame just after if that is longer.
 fn open_one() -> Duration {
     let mut app = App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), Extras::none()));
     let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
@@ -86,14 +86,16 @@ fn open_one() -> Duration {
     std::thread::sleep(Duration::from_millis(500));
     let from = Instant::now();
     assert!(object::CAPTION.run(&mut app.borrow_mut()));
+    // The window is measured in its first frame and shown in the next.
+    h.step();
     h.step();
     let mut longest = from.elapsed();
-    // The window is measured in its first frame and shown in the next; more may come after.
-    for _ in 0..4 {
+    assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_some(), "no window yet");
+    // Nor is it held up just after.
+    for _ in 0..3 {
         let from = Instant::now();
         h.step();
         longest = longest.max(from.elapsed());
     }
-    assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_some(), "no window yet");
     longest
 }

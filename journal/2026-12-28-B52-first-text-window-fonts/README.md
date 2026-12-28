@@ -1,6 +1,6 @@
 # B52: the first text window no longer waits for the system's fonts
 
-The first text window (Object > Caption) of a run no longer takes 41 to 46 ms in release. It now takes about 6 ms, under the 16 ms goal.
+The first text window (Object > Caption) of a run no longer takes 41 to 46 ms in release. It now takes 7 to 8 ms at best, under the 16 ms goal.
 
 ## Reported
 
@@ -24,6 +24,9 @@ The first text window (Object > Caption) of a run no longer takes 41 to 46 ms in
 - It starts five new processes. Each one:
   - opens its first text window with the built-in content, then a second one;
   - times one font listing.
+- It times the whole opening: both frames until the window shows, or the three frames after it if those take longer.
+  - Before a review asked for this, it timed only the longest single frame.
+  - So the numbers in "Measured before the fix" and "Tried and dropped" are longest single frames. The whole opening took longer than those.
 - Release: the quickest first window must take under 16 ms.
 - Debug: it fails when, in all five, the first window takes longer than the second by at least one listing and at least 50 ms.
   - The 50 ms floor stops a machine with few fonts from failing on noise.
@@ -48,7 +51,9 @@ Main's src, same test.
 - `system_fonts::prepare_beside` (src/system_fonts.rs) runs on a thread named "fonts".
   - It is called from `App::use_content`, which the real app calls at start.
   - It lists the system's fonts and reads the default font.
-  - It reads the files of openscrap's built-in Fonts folder into memory.
+  - It reads the font files of every content folder known at the start: openscrap's own, the user's own, and an opened project's.
+  - They stay in memory. Before, the page renderer and text measuring each kept a copy of their own; now they share one.
+  - A font file replaced on disk during the run is used in its old form.
 - The page renderer and text measuring take the file data from `system_fonts::read`.
   - They still add the fonts themselves when they did before, so nothing is measured differently.
 - Text measured while the system's fonts are being listed waits for that.
@@ -67,12 +72,23 @@ Main's src, same test.
 
 Same test, same machine.
 
-- Release: it passes.
-  - Top result: about 6 ms for the first window.
-  - Single tries: 5.7 to 18.5 ms.
+- Release: it passes. Whole opening, three runs of five tries.
+  - Single tries: 7.1 to 15.4 ms, all under 16.
+  - Quickest of five: 7.1 to 7.5 ms.
+  - A second window: 5.9 to 12.8 ms.
+- Longest single frame, measured before the test was changed:
   - Quickest of five: 5.7 to 6.1 ms.
-  - A later window: 4 to 8 ms.
+  - Single tries: up to 18.5 ms on a busy machine.
 - Debug: it passes. Not re-measured in detail.
+
+## Review
+
+- Reviewed by a fresh reviewer.
+- Fixed:
+  - The test times the whole opening, not only the longest frame.
+  - The journal names the folders whose font files are read.
+- Kept:
+  - The debug check. The merge gate only runs debug builds, so it is the check that runs there.
 
 ## Left as is
 
