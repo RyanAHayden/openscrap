@@ -117,6 +117,20 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwawa
   - The unchanged build with a real graphics card.
 - macOS Browse and Trash are not checked. The trash code deletes through Finder by osascript, so macOS may ask once to let openscrap control Finder. A refusal should give the "could not be deleted" Notice. That comes from reading the code, not from a run.
 
+## Documents moved to OneDrive on Windows [seen T44]
+
+Measured on Windows Server 2025 (build 26100) in the windows-vm, with the unchanged debug build. Documents was moved to `C:\users\<user>\OneDrive\Documents`. The driver is in `journal/2026-12-27-T44-onedrive-documents-on-windows/`.
+
+- Open a Saved Scrapbook (Welcome screen) and File > Open both list the same three project files in the moved folder.
+  - Two are in `OneDrive\Documents\openscrap\Projects`.
+  - One is in `OneDrive\Documents\Scrapbook MAX! 2.0\Projects`.
+  - The project file in the old `Documents\openscrap\Projects` is not listed. Browse is the way to it; Browse was not tried here.
+- Opening one with OK works.
+- Save As puts the new project file in `OneDrive\Documents\openscrap\Projects`.
+- Online-only project files (cloud sync folder, Windows Cloud Files API):
+  - All four are still listed after a restart of openscrap.
+  - With no sync program running, opening one gives a Notice: "The scrapbook could not be opened. ... The cloud file provider is not running. (os error 362)". No crash.
+
 ## Not checked
 
 - macOS. What is left on Windows is in the section above.
