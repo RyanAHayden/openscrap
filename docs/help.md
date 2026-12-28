@@ -104,9 +104,9 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of the galleries), My Documents and My Computer.
 - The file picker shows picture files: png, jpg, gif, bmp and tif.
 - After you pick a picture, its Properties window opens. OK puts the picture on the page, and Cancel adds nothing.
-- Clipart Search and Stock Photos work the same way. Filling an empty photo frame and dropped files do not open the window.
+- Clipart Search and Stock Photos work the same way. Filling an empty photo frame does not open this window. It opens Adjust to Fit instead. Dropped files do not open either window.
 - The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
-- Double-click an empty photo frame to pick a photo for it. The photo fills the frame. It is cropped from its middle to the frame's shape. Undo takes it back.
+- Double-click an empty photo frame to pick a photo for it. Then Adjust to Fit opens and asks which part of the photo to use. A box on the photo keeps the frame's shape. Drag inside the box to move it, or drag a handle to resize it. OK puts the photo in the frame, and Undo takes it back. Cancel leaves the frame empty.
 - Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
 - Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
 - The new item's top left goes where you let go.
@@ -121,7 +121,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Type a word and press Enter. For one shape only, pick Landscape, Portrait or Square.
 - Each photo has a badge: CC0, PD, Pexels or Unsplash. Hover over a photo to see its title, photographer, license and source.
 - Load More shows the next part of the results.
-- Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, the photo goes in at once.
+- Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, Adjust to Fit opens first. OK puts the photo in the frame.
 - You need the internet to search and to add a photo. After that the photo is kept in the scrapbook.
 - The words go to Wikimedia Commons, or to Openverse when Commons is busy or finds none.
 - To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first.
@@ -197,6 +197,28 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - A new journal text starts 579 pixels wide (200 to the inch), and as high as its words need. When its words no longer fit, the box grows down. It never gets smaller.
 - A pinned text keeps its frame, even if its words do not fit.
 - Changing only the colours, outline or shadow keeps the frame.
+
+## Image Effects
+
+The Effects menu works on the selected photo or embellishment. When several are selected, it works on the one selected last.
+
+- Its commands are greyed for a text, a paper scrap, an empty photo frame and a locked object.
+- Flip Horizontal and Flip Vertical mirror the picture. A crop moves with the flip, so the same part stays shown.
+- Adjust Color opens the Properties window on its Advanced tab.
+- Grayscale and Sepia are color settings, not new pictures. Adjust Color can change them or turn them off again.
+- Remove Scratches, Blur, Sharpen, Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize and Watercolor make a new picture file. The original file is left as it was.
+- Advanced... opens the Image Effects window.
+- Pick one of the 31 effects in the Effect list. The up and down arrow keys also move through the list.
+- Set the effect, then click Apply to see it in the preview.
+- You can apply several effects one after another. Undo takes back the last Apply. With a very large photo, Undo may skip some of the older ones, but it always gets back to the picture you started with.
+- Default puts the picked effect's settings back to their defaults.
+- OK gives the object the picture as it is shown. One Edit > Undo (Ctrl+Z) takes that back.
+- Cancel changes nothing.
+- Each effect opens with the settings it had at its last Apply.
+- Oil Painting and Watercolor cannot be used on a picture with see-through parts. The window says so.
+- "Processing image..." shows while an effect works. Cancel stops waiting for it.
+- Drag the bottom right corner of the window to resize it.
+- Red Eye Removal and Eraser are not built yet.
 
 ## Saving your scrapbook
 

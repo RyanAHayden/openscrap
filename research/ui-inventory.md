@@ -110,13 +110,13 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 
 ### Effects (greyed out unless a photo or embellishment is selected; effects work only on those two)
 - [ ] Red Eye Removal... (section 5) [seen R8]
-- [ ] Remove Scratches
+- [x] Remove Scratches [openscrap F52: built; makes a new picture file; see research/effects.md]
 - [ ] Eraser (E): opens the Eraser dialog (section 5) [seen R8]. Also the toolbar button.
-- [ ] Flip Horizontal, Flip Vertical
-- [ ] Adjust Color (= Advanced tab of Photo Properties, section 5) [seen R8], Grayscale, Sepia
-- [ ] Blur, Sharpen
-- [ ] Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize, Watercolor
-- [ ] Advanced...: Image Effects dialog (section 5) [seen R8]
+- [x] Flip Horizontal, Flip Vertical [openscrap F52: built; see research/effects.md]
+- [x] Adjust Color (= Advanced tab of Photo Properties, section 5) [seen R8], Grayscale, Sepia [openscrap F52: built; Grayscale and Sepia are color settings; see research/effects.md]
+- [x] Blur, Sharpen [openscrap F52: built; see research/effects.md]
+- [x] Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize, Watercolor [openscrap F52: built; see research/effects.md]
+- [x] Advanced...: Image Effects dialog (section 5) [seen R8] [openscrap F52: built; see research/effects.md]
 
 ### View
 - [x] Zoom In, Zoom Out (also Ctrl + mouse wheel) [openscrap F30: both menu items step the zoom; the wheel is in section 6]
@@ -183,8 +183,8 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md] [openscrap F47: Journal Text is no longer greyed; see research/text-properties.md]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F47: a text's Properties is no longer greyed; see research/text-properties.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
-- [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F47: a text's Properties is no longer greyed; see research/text-properties.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are built (F52) except Red Eye Removal and Eraser; see research/right-click-menus.md]
+- [x] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help] [openscrap F52: built; Effects is in the Object right-click menu; see research/right-click-menus.md]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
 ## 5. Dialogs
@@ -248,45 +248,45 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Order Prints Online: opens a web page; not opened.
 
 ### Effects dialogs
-- [ ] Effects menu items [seen R8]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (R16 could not reproduce it: see "R16 findings" below).
-- [ ] Image Effects [seen R8] (Effects > Advanced..., or right-click): group "Effect:" (scrolling list, 31 entries); group "Settings:" (per effect); buttons Apply and Default (Default greyed when an effect has no settings); group "Preview:" (checkerboard with the picture); bottom Undo, OK, Cancel, Help. Resizable; F1 opens help for the focused effect [help]. The list in order, with each effect's settings at their default values:
-  - [ ] Blur: Filter size 8, Intensity 57 %
-  - [ ] Brightness/Contrast: Brightness slider, Contrast slider
-  - [ ] Crackle: Depth 50, Mode 2
-  - [ ] Edge Detector: Detail 3, Low 50 %, High 80 %
-  - [ ] Elliptical: X Radius 100, Y Radius 100, X Offset 0, Y Offset 0, Mode Horizontal
-  - [ ] Emboss: Light angle 45 degrees, Light height 35 degrees, Depth 7
-  - [ ] Gaussian Noise: Intensity 2000, Monochromatic ticked
-  - [ ] Gauze: Blur 50 %, Sharpen 60 %, Clarity 50 %, Mode Full Color
-  - [ ] Grayscale: no settings ("There are no settings for this effect.")
-  - [ ] Halftone: Dot size 3, Smooth dots ticked
-  - [ ] Lens: Max radius 100, X Center offset 0, Y Center offset 0
-  - [ ] Mosaic: Square size 15
-  - [ ] Motion Blur: Style Linear, Angle 45, Distance 5, Blur steps 5
-  - [ ] Negative Noise: Intensity 1000, Monochromatic ticked
-  - [ ] Offset: X Offset 50, Y Offset 50, Mode Wrap Both
-  - [ ] Oil Painting: Brush size 5, Density 128, Blend edges ticked
-  - [ ] Perlin: Amount 10, X Scale 15, Y Scale 15
-  - [ ] Pinch: Max radius 100, Intensity 10, X Center offset 0, Y Center offset 0
-  - [ ] Random: Amount 5
-  - [ ] Remove Scratches: Filter size 7, Detail 50, Blend percent 100 %
-  - [ ] Scribble: Mode 0, Line darkness 90, Filter first unticked
-  - [ ] Sepia: Tint color swatch, brown
-  - [ ] Sharpen: Filter size 3, Intensity 20 %
-  - [ ] Solarize: no settings
-  - [ ] Spin: Max radius 150, Angle offset 45, X Center offset 0, Y Center offset 0
-  - [ ] Spin Wave: Max radius 350, Angle offset 45, Waves 3, X Center offset 0, Y Center offset 0
-  - [ ] Stipple: Spot size 50, Filter 0, Noise first ticked
-  - [ ] Tint: a Red to Green slider
-  - [ ] Uniform Noise: Intensity 500, Monochromatic ticked
-  - [ ] Watercolor: Blur 50 %, Increase contrast and Lighten image unticked
-  - [ ] Wow: Style Wow, Max radius 500
+- [x] Effects menu items [seen R8] [openscrap F52: built; see research/effects.md]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (R16 could not reproduce it: see "R16 findings" below).
+- [x] Image Effects [seen R8] [openscrap F52: built; see research/effects.md] (Effects > Advanced..., or right-click): group "Effect:" (scrolling list, 31 entries); group "Settings:" (per effect); buttons Apply and Default (Default greyed when an effect has no settings); group "Preview:" (checkerboard with the picture); bottom Undo, OK, Cancel, Help. Resizable; F1 opens help for the focused effect [help]. The list in order, with each effect's settings at their default values:
+  - [x] Blur: Filter size 8, Intensity 57 %
+  - [x] Brightness/Contrast: Brightness slider, Contrast slider
+  - [x] Crackle: Depth 50, Mode 2
+  - [x] Edge Detector: Detail 3, Low 50 %, High 80 %
+  - [x] Elliptical: X Radius 100, Y Radius 100, X Offset 0, Y Offset 0, Mode Horizontal
+  - [x] Emboss: Light angle 45 degrees, Light height 35 degrees, Depth 7
+  - [x] Gaussian Noise: Intensity 2000, Monochromatic ticked
+  - [x] Gauze: Blur 50 %, Sharpen 60 %, Clarity 50 %, Mode Full Color
+  - [x] Grayscale: no settings ("There are no settings for this effect.")
+  - [x] Halftone: Dot size 3, Smooth dots ticked
+  - [x] Lens: Max radius 100, X Center offset 0, Y Center offset 0
+  - [x] Mosaic: Square size 15
+  - [x] Motion Blur: Style Linear, Angle 45, Distance 5, Blur steps 5
+  - [x] Negative Noise: Intensity 1000, Monochromatic ticked
+  - [x] Offset: X Offset 50, Y Offset 50, Mode Wrap Both
+  - [x] Oil Painting: Brush size 5, Density 128, Blend edges ticked
+  - [x] Perlin: Amount 10, X Scale 15, Y Scale 15
+  - [x] Pinch: Max radius 100, Intensity 10, X Center offset 0, Y Center offset 0
+  - [x] Random: Amount 5
+  - [x] Remove Scratches: Filter size 7, Detail 50, Blend percent 100 %
+  - [x] Scribble: Mode 0, Line darkness 90, Filter first unticked
+  - [x] Sepia: Tint color swatch, brown
+  - [x] Sharpen: Filter size 3, Intensity 20 %
+  - [x] Solarize: no settings
+  - [x] Spin: Max radius 150, Angle offset 45, X Center offset 0, Y Center offset 0
+  - [x] Spin Wave: Max radius 350, Angle offset 45, Waves 3, X Center offset 0, Y Center offset 0
+  - [x] Stipple: Spot size 50, Filter 0, Noise first ticked
+  - [x] Tint: a Red to Green slider
+  - [x] Uniform Noise: Intensity 500, Monochromatic ticked
+  - [x] Watercolor: Blur 50 %, Increase contrast and Lighten image unticked
+  - [x] Wow: Style Wow, Max radius 500
   - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
   - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
   - Settings stay from the last use, even after a restart, except Spin's X Center offset; Default brings back the defaults. Oil Painting and Watercolor refuse see-through pictures. See `research/effects.md`.
 - [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
 - [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
-- [ ] Adjust Color [seen R8]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
+- [x] Adjust Color [seen R8] [openscrap F52: built; see research/effects.md]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 
 ### Other dialogs
 - [x] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help] [openscrap F42: built; no Properties window after the drop; see research/adding-pictures.md]

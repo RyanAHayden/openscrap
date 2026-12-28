@@ -385,6 +385,13 @@ _On screen_: Key assignments, Press new shortcut key:
 _In code_: customize::shortcuts::Shortcuts
 _Avoid_: hotkey, accelerator
 
+**Adjust to Fit**:
+The window that asks which part of a photo an empty photo frame shows, after the photo is picked
+_Said_: crop to fit, pick the crop
+_On screen_: Adjust to Fit
+_In code_: app::adjust_to_fit::AdjustToFit
+_Avoid_: crop dialog
+
 **Publish**:
 Make files of the scrapbook's pages or objects for others to look at, such as pictures; the scrapbook itself stays as it is
 _Said_: save pages as pictures, export

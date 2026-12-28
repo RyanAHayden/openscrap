@@ -121,6 +121,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - `pexels key = ...` and `unsplash key = ...` go in the settings file. There is no field for them in Preferences.
 - A key goes only to its own service.
 - Unsplash is told when its photo is used, as it asks.
+- A new Unsplash key allows 50 requests an hour (its documentation).
 
 ### Adding
 
@@ -130,3 +131,5 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 ### Testing
 
 - Pexels and Unsplash were only tested against a stand-in server.
+- A wrong key gets 401 from both (measured 2026-12-28).
+- `tests/stock_photo_live.rs` checks the real services when run by hand with `PEXELS_KEY` or `UNSPLASH_KEY`.

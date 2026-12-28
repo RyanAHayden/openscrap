@@ -18,8 +18,9 @@ use egui::{
     RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::adjust_to_fit::AdjustToFit;
 use super::clipart_search::{self, Clipart};
-use super::open::Picture;
+use super::open::{Picture, double_clicked};
 use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
 use super::picture_properties::{self, Properties};
@@ -297,12 +298,13 @@ enum Wanted {
     Fill,
 }
 
-/// The window this one was opened from. It is shown again after it.
+/// The window that is shown after this one: the one it was opened from, or what is asked next.
 #[derive(Debug, Clone, PartialEq)]
 enum Back {
     Settings(Box<Settings>),
     Properties(Box<Properties>),
     Text(Box<TextProperties>),
+    Adjust(Box<AdjustToFit>),
 }
 
 impl Back {
@@ -311,6 +313,7 @@ impl Back {
             Back::Settings(settings) => page_settings::back_to(app, settings),
             Back::Properties(properties) => app.save.show(Dialog::Properties(properties)),
             Back::Text(properties) => app.save.show(Dialog::Text(properties)),
+            Back::Adjust(fit) => app.save.show(Dialog::AdjustToFit(fit)),
         }
     }
 }
@@ -591,12 +594,15 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
     app.save.keep(Dialog::Pictures(picker));
 }
 
-/// Put the picked file where it is wanted. A new item's properties are shown first.
+/// Put the picked file where it is wanted. A new item's properties are shown first, and which part of
+/// it an empty photo frame gets is asked.
 fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
     let done = match (picker.wanted, &mut picker.back) {
         (Wanted::New(kind), back) => picture_properties::of_new(app, kind, file)
             .map(|properties| *back = Some(Back::Properties(properties))),
-        (Wanted::Frame(frame), _) => app.editor.fill_frame(frame, file),
+        (Wanted::Frame(frame), back) => {
+            AdjustToFit::new(app, frame, file).map(|fit| *back = Some(Back::Adjust(Box::new(fit))))
+        }
         (Wanted::Change(_), Some(Back::Properties(one))) => one.change_picture(&app.editor, file),
         (Wanted::Shape, Some(Back::Properties(one))) => one.use_shape(file),
         (_, Some(Back::Settings(one))) => one.use_file(file),
@@ -961,7 +967,7 @@ fn files(
                 if response.clicked() {
                     picker.picked = Some(at);
                 }
-                if response.double_clicked() {
+                if double_clicked(&response) {
                     answer = Some(Answer::Ok);
                 }
                 response.on_hover_text(one.path.display().to_string());

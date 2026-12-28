@@ -10,6 +10,7 @@ fn system_clipboard_text() -> Option<String> {
 /// Open the app's window. Returns when it closes.
 pub fn run(mut app: App) -> Result<(), String> {
     let options = eframe::NativeOptions {
+        wgpu_options: super::device::configuration(),
         viewport: egui::ViewportBuilder::default()
             .with_title(crate::NAME)
             .with_inner_size([1000.0, 720.0]),

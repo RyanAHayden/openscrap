@@ -1,5 +1,5 @@
-//! The preview of the Properties windows: the picture or the text as the page will show it, drawn by
-//! the page renderer, a picture from a smaller copy, so that it follows a slider.
+//! The preview of the Properties windows and Adjust to Fit: the picture or the text as the page will
+//! show it, drawn by the page renderer, a picture from a smaller copy, so that it follows a slider.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -67,7 +67,7 @@ pub(in crate::app) struct Object<'a> {
 }
 
 /// The picture to show.
-pub(super) struct Shown<'a> {
+pub(in crate::app) struct Shown<'a> {
     pub kind: PictureKind,
     /// An empty photo frame has no picture.
     pub empty: bool,
@@ -82,7 +82,7 @@ pub(super) struct Shown<'a> {
 
 impl Preview {
     /// Show this picture from now on, which is in that file.
-    pub(super) fn use_picture(&self, picture: &Picture, file: Option<PathBuf>) {
+    pub(in crate::app) fn use_picture(&self, picture: &Picture, file: Option<PathBuf>) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         state.images.picture_added(PICTURE, None, smaller(picture));
         state.file = file;
@@ -109,7 +109,7 @@ impl Preview {
     }
 
     /// Draw it here. Gives back where its frame is.
-    pub(super) fn draw(&self, ui: &Ui, at: Rect, shown: Shown<'_>) -> Rect {
+    pub(in crate::app) fn draw(&self, ui: &Ui, at: Rect, shown: Shown<'_>) -> Rect {
         let source = if shown.empty { String::new() } else { PICTURE.to_string() };
         let kind = match shown.kind {
             PictureKind::PaperScrap => ItemKind::Paper { paper: Paper::Image(source) },

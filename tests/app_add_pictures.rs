@@ -351,6 +351,8 @@ fn a_double_click_on_an_empty_frame_fills_it() {
     assert!(listed(&h).contains(&"Beach.jpg".to_string()), "Select Photo is open");
     pick(&mut h, "Beach.jpg");
     press(&mut h, "OK");
+    // Adjust to Fit has the middle picked.
+    press(&mut h, "OK");
     let filled = &items(&app)[0];
     assert_eq!(seen(filled), ("photo", "Beach.jpg".into(), [200.0, 200.0, 600.0, 600.0]));
     let crop = filled.look.crop;
@@ -676,7 +678,8 @@ fn a_filled_frame_is_saved_as_the_original_saves_it() {
     let name = source(&after[at]).unwrap().rsplit('\\').next().unwrap().to_string();
     let photo = folder.0.join(&name);
     picture(&photo, (300, 200), RED);
-    editor.fill_frame(before[at].id, &photo).unwrap();
+    let crop = fitting_crop((300.0, 200.0), before[at].placement.size);
+    editor.fill_frame(before[at].id, &photo, crop).unwrap();
     let ours = items(&editor);
     assert_eq!(source(&ours[at]), source(&after[at]));
     assert_eq!(ours[at].placement, after[at].placement);
@@ -752,6 +755,7 @@ fn the_windows_and_the_added_pictures_are_drawn() {
     let at = app.borrow().editor.to_screen((2.0, 2.0));
     double_click(&mut h, at);
     pick(&mut h, "Beach.jpg");
+    press(&mut h, "OK");
     press(&mut h, "OK");
     shot(&mut h, "filled", BLUE, 1000);
     let tile = folder.pictures().join("tile.png");
