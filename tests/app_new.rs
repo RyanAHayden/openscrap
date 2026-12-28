@@ -212,13 +212,15 @@ fn a_blank_scrapbook_is_made_saved_and_opened_again() {
     ctrl(&mut h, Key::S);
     let again = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((again.page_count(), again.page.len()), (1, 1));
-    assert_eq!((again.page.size.width, again.page.size.height), (11.0, 8.5));
-    // No settings file: Letter - Wide at 400 pixels per inch.
+    // No settings file: 4K at 400 pixels per inch.
+    assert_eq!(again.page_pixels(), (3840.0, 2160.0));
+    assert_eq!((again.page.size.width, again.page.size.height), (9.6, 5.4));
+    assert_eq!(again.page.dpi(), 400.0);
     let page = &Document::read(&file).unwrap().pages[0];
-    assert_eq!((page.width, page.height), (4400.0, 3400.0));
+    assert_eq!((page.width, page.height), (3840.0, 2160.0));
     let size = &page.size;
-    assert_eq!((size.width, size.height, size.resolution), (11.0, 8.5, 400.0));
-    assert_eq!((size.resolution_unit, size.height_width_unit), (0, 1));
+    assert_eq!((size.width, size.height, size.resolution), (3840.0, 2160.0, 400.0));
+    assert_eq!((size.resolution_unit, size.height_width_unit), (0, 0));
 }
 
 #[test]
@@ -496,7 +498,7 @@ fn a_blank_scrapbook_needs_no_theme() {
         .unwrap();
     let editor = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((editor.page_count(), editor.page.len()), (1, 0));
-    assert_eq!((editor.page.size.width, editor.page.size.height), (11.0, 8.5));
+    assert_eq!((editor.page.size.width, editor.page.size.height), (9.6, 5.4));
 }
 
 #[test]

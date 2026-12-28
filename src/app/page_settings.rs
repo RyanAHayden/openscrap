@@ -32,23 +32,30 @@ const MOST_DPI: f64 = 2400.0;
 /// A tile is not drawn smaller than this in the preview, in points: it would be a blur.
 const LEAST_TILE: f32 = 3.0;
 
-/// The original's page sizes: name, and width and height in inches. All are at 200 pixels per
-/// inch. After them its list has Custom, for any other size.
-pub const PRESETS: [(&str, f64, f64); 13] = [
-    ("Large Scrapbook - Square (12 x 12)", 12.0, 12.0),
-    ("Regular Scrapbook - Square (8 x 8)", 8.0, 8.0),
-    ("Brag Book - Square (6 x 6)", 6.0, 6.0),
-    ("Letter - Tall (8.5 x 11)", 8.5, 11.0),
-    ("Letter - Wide (11 x 8.5)", 11.0, 8.5),
-    ("Large Photo - Tall (8 x 10)", 8.0, 10.0),
-    ("Large Photo - Wide (10 x 8 inches)", 10.0, 8.0),
-    ("Medium Photo - Tall (5 x 7)", 5.0, 7.0),
-    ("Medium Photo - Wide (7 x 5)", 7.0, 5.0),
-    ("Small Photo - Tall (4 x 6)", 4.0, 6.0),
-    ("Small Photo - Wide (6 x 4)", 6.0, 4.0),
-    ("Photo Card - Tall (4 x 8)", 4.0, 8.0),
-    ("Photo Card - Wide (8 x 4)", 8.0, 4.0),
+/// The page sizes to pick from, by name: our own 4K, then the original's, which are all in inches
+/// at 200 pixels per inch. After them the list has Custom, for any other size.
+pub const PRESETS: [(&str, BlankPage); 14] = [
+    ("4K - Wide (3840 x 2160)", BlankPage::FOUR_K),
+    ("Large Scrapbook - Square (12 x 12)", inches(12.0, 12.0)),
+    ("Regular Scrapbook - Square (8 x 8)", inches(8.0, 8.0)),
+    ("Brag Book - Square (6 x 6)", inches(6.0, 6.0)),
+    ("Letter - Tall (8.5 x 11)", inches(8.5, 11.0)),
+    ("Letter - Wide (11 x 8.5)", LETTER_WIDE),
+    ("Large Photo - Tall (8 x 10)", inches(8.0, 10.0)),
+    ("Large Photo - Wide (10 x 8 inches)", inches(10.0, 8.0)),
+    ("Medium Photo - Tall (5 x 7)", inches(5.0, 7.0)),
+    ("Medium Photo - Wide (7 x 5)", inches(7.0, 5.0)),
+    ("Small Photo - Tall (4 x 6)", inches(4.0, 6.0)),
+    ("Small Photo - Wide (6 x 4)", inches(6.0, 4.0)),
+    ("Photo Card - Tall (4 x 8)", inches(4.0, 8.0)),
+    ("Photo Card - Wide (8 x 4)", inches(8.0, 4.0)),
 ];
+const LETTER_WIDE: BlankPage = inches(11.0, 8.5);
+
+const fn inches(width: f64, height: f64) -> BlankPage {
+    BlankPage { width, height, unit: SizeUnit::Inches, resolution: Resolution::per_inch(200.0) }
+}
+
 /// What the list says of a size that is none of them.
 pub const CUSTOM: &str = "Custom";
 
@@ -169,25 +176,14 @@ impl SizeFields {
         self.per_cm = per_cm;
     }
 
-    /// The place in [`PRESETS`] of the size that is set. The size a blank scrapbook starts with has
-    /// its preset's name too, though it is finer.
+    /// The place in [`PRESETS`] of the size that is set. Letter - Wide has its name at 400 pixels per
+    /// inch too: a blank scrapbook started with that for a while.
     fn preset(&self) -> Option<usize> {
-        let inches = self.unit == SizeUnit::Inches;
-        let usual = inches && self.resolution() == Some(Resolution::default())
-            || self.blank() == Ok(BlankPage::default());
-        let size = number(&self.width).zip(number(&self.height)).filter(|_| usual)?;
-        PRESETS.iter().position(|(_, width, height)| (*width, *height) == size)
-    }
-
-    fn use_preset(&mut self, (_, width, height): (&str, f64, f64)) {
-        let resolution = Resolution::default();
-        *self = SizeFields {
-            width: width.to_string(),
-            height: height.to_string(),
-            unit: SizeUnit::Inches,
-            resolution: resolution.pixels.to_string(),
-            per_cm: resolution.per_cm,
-        };
+        let mut size = self.blank().ok()?;
+        if size == (BlankPage { resolution: Resolution::per_inch(400.0), ..LETTER_WIDE }) {
+            size = LETTER_WIDE;
+        }
+        PRESETS.iter().position(|(_, one)| *one == size)
     }
 }
 
@@ -530,14 +526,14 @@ pub(super) fn size_tab(ui: &mut Ui, size: &mut SizeFields) {
                 let mut picked = None;
                 for (at, one) in PRESETS.iter().enumerate() {
                     if ui.selectable_label(preset == Some(at), one.0).clicked() {
-                        picked = Some(*one);
+                        picked = Some(SizeFields::of_blank(&one.1));
                     }
                 }
                 // Any size typed is one.
                 let _ = ui.selectable_label(preset.is_none(), CUSTOM);
                 picked
             }) {
-                size.use_preset(picked);
+                *size = picked;
             }
             field(ui, "Width:", width_id, &mut size.width);
             field(ui, "Height:", height_id, &mut size.height);
@@ -589,7 +585,8 @@ fn list<T>(
 ) -> Option<T> {
     ui.label(words(name));
     let list = ComboBox::from_id_salt(name).selected_text(shown).width(width);
-    let list = list.height(330.0).show_ui(ui, contents);
+    // The presets and Custom, without scrolling.
+    let list = list.height(360.0).show_ui(ui, contents);
     let info = || WidgetInfo::labeled(Role::ComboBox, true, format!("{name} {shown}"));
     list.response.widget_info(info);
     ui.end_row();

@@ -96,13 +96,18 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 ### Blank Project Defaults
 
 - Width, Height, Size units, Resolution, Resolution units. The same size tab as Page Settings, with its presets.
-- The default is ours, by the person's decision: Letter - Wide, 11 by 8.5 inches, at 400 pixels per inch (4400 by 3400
-  pixels). The original's default is 8 by 8 inches at 200.
-- Presets shows Letter - Wide for exactly this default (11 by 8.5 inches, 400 per inch). It shows in Page Settings too,
-  since the size tab is shared. Any other size at a resolution other than 200 is Custom.
-- Picking a preset, Letter - Wide too, sets 200 per inch.
-- Limit: a person who pressed OK with 8 by 8 inches at 200 in an older version has no blank page line in the file. That
-  cannot be told from never having chosen, so they get the new default.
+- The default is ours, by the person's decision of 2026-12-28: 4K - Wide, 3840 by 2160 pixels, at 400 pixels per inch
+  (9.6 by 5.4 inches in print). It replaces F92's default, Letter - Wide, 11 by 8.5 inches at 400. The original's
+  default is 8 by 8 inches at 200.
+- Presets: 4K - Wide (3840 x 2160) is the first entry, then the original's 13. There are 14 presets and Custom. Each
+  preset is a whole page size with its unit and resolution. The list is shared with Page Settings.
+- A size shows as a preset only when width, height, unit and resolution all equal that preset's. The one exception is
+  11 by 8.5 inches at 400 per inch, which still shows as Letter - Wide, because blank scrapbooks started with it for a
+  while. So 4K changed to Inches (9.6 x 5.4) shows as Custom.
+- Picking 4K - Wide sets pixels at 400 per inch. Picking any other preset sets inches at 200 per inch.
+- Limit: a person who was on, or pressed OK with, the former default Letter - Wide at 400, or 8 by 8 inches at 200 in an
+  older version, has no blank page line in the file. That cannot be told from never having chosen, so they get 4K for
+  new blank scrapbooks. A settings file that has only some blank page lines reads the missing ones as 8 by 8 inches at 200.
 - Blank Scrapbook in New uses these. That is so also when a theme named Blank Scrapbook is in the built-in or the
   user's Templates.
 - Page > Add keeps following the largest page.

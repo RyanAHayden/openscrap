@@ -91,16 +91,19 @@ pub struct BlankPage {
 
 impl Default for BlankPage {
     fn default() -> BlankPage {
-        BlankPage {
-            width: 11.0,
-            height: 8.5,
-            unit: SizeUnit::Inches,
-            resolution: Resolution { pixels: 400.0, per_cm: false },
-        }
+        BlankPage::FOUR_K
     }
 }
 
 impl BlankPage {
+    /// As many pixels as a 4K screen has. In print it is 9.6 by 5.4 inches.
+    pub(super) const FOUR_K: BlankPage = BlankPage {
+        width: 3840.0,
+        height: 2160.0,
+        unit: SizeUnit::Pixels,
+        resolution: Resolution { pixels: 400.0, per_cm: false },
+    };
+
     /// The default there was before. A settings file from then has no line for what was at it.
     pub(super) const BEFORE: BlankPage = BlankPage {
         width: 8.0,

@@ -15,8 +15,8 @@ Project file, Original install, Gallery set, Picture picker, Page renderer, Page
   - Tile image.
   - Transparency, 0 to 100.
 - Size tab:
-  - Presets: the 13 presets and Custom (list in `research/ui-inventory.md`, "Blank Project Defaults").
-    11 by 8.5 inches at 400 per inch also shows as Letter - Wide. See `research/preferences.md`.
+  - Presets: 4K - Wide (3840 x 2160) first, then the 13 presets and Custom (list in `research/ui-inventory.md`,
+    "Blank Project Defaults"). 11 by 8.5 inches at 400 per inch also shows as Letter - Wide. See `research/preferences.md`.
   - Width and Height.
   - Size units: Pixels, Inches, Centimeters.
   - Resolution, and Resolution units: Pixels/Inch, Pixels/Centimeter.
@@ -54,8 +54,9 @@ Project file, Original install, Gallery set, Picture picker, Page renderer, Page
   A page that is already over them keeps its size until a size field is changed.
 - A comma is read as a decimal point.
 - A wrong value is said on OK. Then the window is back, to fix it.
-- Picking a preset sets inches and 200 pixels/inch. A size shows as a preset only when it has those two values,
-  or is the size a Blank Scrapbook starts with.
+- Picking a preset sets its own unit and resolution: 4K - Wide sets pixels at 400 per inch, the others inches at 200
+  pixels/inch. A size shows as a preset only when width, height, unit and resolution all equal that preset's. The one
+  exception is 11 by 8.5 inches at 400, which still shows as Letter - Wide, since blank scrapbooks started with it.
   Custom in the list changes nothing.
 - Sizes are shown and saved with the fewest decimals that still give the same whole number of pixels.
   Example: 2362 px at 78.74/cm shows as 30 cm.
