@@ -9,7 +9,7 @@ use egui::{
     TextureOptions, Ui, WidgetInfo, pos2, vec2,
 };
 
-use super::plain_window::EDGE;
+use super::colours;
 use crate::builtin_content::Content;
 use crate::page_render::{Images, font_families, font_sample, windows_family_names};
 
@@ -18,7 +18,6 @@ const ROW: f32 = 24.0;
 const EM: f32 = 15.0;
 /// How wide the open list is, and how high at most.
 const LIST: egui::Vec2 = vec2(260.0, 290.0);
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// What the list calls the font of a text that names none.
 const DEFAULT: &str = "Default";
 
@@ -121,14 +120,15 @@ pub(super) fn show(
     let shown = if now.is_empty() { DEFAULT } else { now };
     let name = format!("Font: {shown}");
     field.widget_info(|| WidgetInfo::labeled(Role::ComboBox, ui.is_enabled(), &name));
-    let edge = if field.hovered() || field.has_focus() { Color32::from_gray(90) } else { EDGE };
-    let edge = Stroke::new(1.0, edge);
-    ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    let colours = colours::windows::of(ui.ctx());
+    let lit = field.hovered() || field.has_focus();
+    let edge = Stroke::new(1.0, if lit { colours.edge_lit } else { colours.edge });
+    ui.painter().rect(at, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     let words = Rect::from_min_max(at.min + vec2(5.0, 1.0), at.max - vec2(20.0, 1.0));
-    fonts.write(ui, words, now, Color32::BLACK, images);
+    fonts.write(ui, words, now, colours.words, images);
     let tip = pos2(at.right() - 10.0, at.center().y + 2.5);
     let arrow = vec![tip - vec2(4.0, 5.0), tip + vec2(4.0, -5.0), tip];
-    ui.painter().add(egui::Shape::convex_polygon(arrow, Color32::from_gray(60), Stroke::NONE));
+    ui.painter().add(egui::Shape::convex_polygon(arrow, colours.arrow, Stroke::NONE));
 
     let id = Popup::default_response_id(&field);
     let was_open = Popup::is_id_open(ui.ctx(), id);
@@ -208,10 +208,11 @@ fn row(ui: &mut Ui, fonts: &Fonts, at: usize, picked: bool, images: &Images) -> 
     let (place, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
     let name = if font.is_empty() { DEFAULT } else { font };
     response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, picked, name));
-    let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+    let colours = colours::windows::of(ui.ctx());
+    let ink = if picked { colours.picked_words } else { colours.words };
     let fill = match (picked, response.hovered() || response.has_focus()) {
-        (true, _) => PICKED,
-        (false, true) => Color32::from_gray(225),
+        (true, _) => colours.picked,
+        (false, true) => colours.hovered,
         (false, false) => Color32::TRANSPARENT,
     };
     ui.painter().rect_filled(place, CornerRadius::ZERO, fill);

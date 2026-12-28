@@ -10,11 +10,10 @@ use egui::{
     Rect, RichText, Stroke, StrokeKind, UiBuilder, pos2, vec2,
 };
 
-use super::App;
 use super::open::Picture;
-use super::plain_window::{EDGE, buttons, window as plain_window};
-use super::preferences;
+use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
+use super::{App, colours, preferences};
 use crate::gallery;
 use crate::project::PictureKind;
 
@@ -250,26 +249,27 @@ fn window(
             let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             ui.painter().image(texture.id(), shown, whole, Color32::WHITE);
         }
-        let edge = Stroke::new(1.0, Color32::from_gray(120));
+        let colours = colours::windows::of(ui.ctx());
+        let edge = Stroke::new(1.0, colours.preview_edge);
         ui.painter().rect_stroke(preview, CornerRadius::ZERO, edge, StrokeKind::Inside);
 
         let group =
             Rect::from_min_size(preview.left_bottom() + vec2(0.0, 14.0), vec2(all.width(), 112.0));
-        let edge = Stroke::new(1.0, EDGE);
+        let edge = Stroke::new(1.0, colours.edge);
         ui.painter().rect_stroke(group, CornerRadius::ZERO, edge, StrokeKind::Inside);
         let font = FontId::proportional(12.0);
         let title = "Add Image to Scrapbook As".to_string();
-        let words = ui.painter().layout_no_wrap(title, font, Color32::BLACK);
+        let words = ui.painter().layout_no_wrap(title, font, colours.words);
         let at = Align2::LEFT_CENTER
             .anchor_size(group.left_top() + vec2(8.0, 0.0), words.size() + vec2(4.0, 0.0));
-        ui.painter().rect_filled(at, CornerRadius::ZERO, Color32::from_gray(245));
-        ui.painter().galley(at.min + vec2(2.0, 0.0), words, Color32::BLACK);
+        ui.painter().rect_filled(at, CornerRadius::ZERO, colours.face);
+        ui.painter().galley(at.min + vec2(2.0, 0.0), words, colours.words);
         let inside = group.shrink2(vec2(13.0, 11.0));
         ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.spacing_mut().interact_size.y = 18.0;
             for (index, (name, _)) in CHOICES.iter().enumerate() {
-                let text = RichText::new(*name).size(12.0).color(Color32::BLACK);
+                let text = RichText::new(*name).size(12.0).color(colours.words);
                 if ui.add(RadioButton::new(dropped.picked == index, text)).clicked() {
                     dropped.picked = index;
                 }
@@ -278,7 +278,7 @@ fn window(
         let below =
             Rect::from_min_size(group.left_bottom() + vec2(0.0, 6.0), vec2(all.width(), 20.0));
         ui.scope_builder(UiBuilder::new().max_rect(below), |ui| {
-            let text = RichText::new("Don't ask me this anymore").size(12.0).color(Color32::BLACK);
+            let text = RichText::new("Don't ask me this anymore").size(12.0).color(colours.words);
             ui.add(Checkbox::new(&mut dropped.always, text));
         });
         buttons(ui, all.with_min_y(all.bottom() - 26.0), &["OK", "Cancel"])
@@ -287,7 +287,8 @@ fn window(
     button.or(escape.then_some(false)).or(enter.then_some(true))
 }
 
-/// The grey and white squares behind a picture that is see-through.
+/// The grey and white squares behind a picture that is see-through, the same in Dark Mode: a preview
+/// keeps its true colours.
 pub(super) fn checkers(painter: &egui::Painter, at: Rect) {
     const SQUARE: f32 = 20.0;
     painter.rect_filled(at, CornerRadius::ZERO, Color32::WHITE);

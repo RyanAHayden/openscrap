@@ -17,10 +17,10 @@ use image::RgbaImage;
 
 use super::drop::checkers;
 use super::page_settings::{group, words};
-use super::plain_window::{EDGE, window as plain_window};
+use super::plain_window::window as plain_window;
 use super::save::{self, Dialog};
 use super::shadow_settings::{named, slider};
-use super::{App, colour_button, help};
+use super::{App, colour_button, colours, help};
 use crate::editor::{EffectFile, see_through};
 use crate::effects::more::NoiseSource;
 use crate::gallery;
@@ -44,7 +44,6 @@ const LEFT: f32 = 316.0;
 /// How high the settings are: room for the most an effect has.
 const SETTINGS: f32 = 132.0;
 const ROW: f32 = 20.0;
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// The longest side of what the preview shows, in pixels.
 const SIDE: u32 = 900;
 /// How many bytes the pictures kept for Undo may take together.
@@ -381,7 +380,8 @@ pub(super) fn grip(ui: &mut Ui, inside: Rect, size: &mut Vec2) {
         // From where it is, not by how far it went: a frame can be laid out twice.
         *size = ((to + at.size() / 2.0 - app.center()) * 2.0).clamp(LEAST, room);
     }
-    let line = Stroke::new(1.0, Color32::from_gray(if response.hovered() { 60 } else { 140 }));
+    let colours = colours::windows::of(ui.ctx());
+    let line = Stroke::new(1.0, if response.hovered() { colours.grip_lit } else { colours.grip });
     for from in [3.0, 6.5, 10.0] {
         let ends = [corner - vec2(from, 2.0), corner - vec2(2.0, from)];
         ui.painter().line_segment(ends, line);
@@ -431,8 +431,9 @@ fn effect_side(ui: &mut Ui, window: &mut Window, moved: bool) -> Option<Answer> 
 }
 
 fn effect_list(ui: &mut Ui, at: Rect, effect: &mut usize, moved: bool) {
-    let edge = Stroke::new(1.0, EDGE);
-    ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    ui.painter().rect(at, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     ui.scope_builder(UiBuilder::new().max_rect(at.shrink(2.0)), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
@@ -444,16 +445,16 @@ fn effect_list(ui: &mut Ui, at: Rect, effect: &mut usize, moved: bool) {
                     WidgetInfo::selected(Role::ListBoxOption, true, picked, one.name)
                 });
                 if picked {
-                    ui.painter().rect_filled(row, CornerRadius::ZERO, PICKED);
+                    ui.painter().rect_filled(row, CornerRadius::ZERO, colours.picked);
                     if moved {
                         response.scroll_to_me(None);
                     }
                 }
                 if response.has_focus() {
-                    let edge = Stroke::new(1.0, Color32::BLACK);
+                    let edge = Stroke::new(1.0, colours.words);
                     ui.painter().rect_stroke(row, CornerRadius::ZERO, edge, StrokeKind::Inside);
                 }
-                let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+                let ink = if picked { colours.picked_words } else { colours.words };
                 let (from, font) = (row.left_center() + vec2(6.0, 0.0), FontId::proportional(12.0));
                 ui.painter().text(from, Align2::LEFT_CENTER, one.name, font, ink);
                 if response.clicked() {
@@ -528,7 +529,7 @@ fn preview(ui: &mut Ui, at: Rect, window: &Window) {
         mesh.add_rect_with_uv(place, part, Color32::WHITE);
         ui.painter().add(Shape::mesh(mesh));
     }
-    let edge = Stroke::new(1.0, EDGE);
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     if window.doing.is_some() {
         working(ui, at);
@@ -538,8 +539,9 @@ fn preview(ui: &mut Ui, at: Rect, window: &Window) {
 /// Say in the middle of a preview that its picture is being worked on.
 pub(super) fn working(ui: &mut Ui, at: Rect) {
     let place = Rect::from_center_size(at.center(), vec2(170.0, 34.0));
-    let (edge, fill) = (Stroke::new(1.0, EDGE), Color32::from_gray(245));
-    ui.painter().rect(place, CornerRadius::ZERO, fill, edge, StrokeKind::Inside);
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    ui.painter().rect(place, CornerRadius::ZERO, colours.face, edge, StrokeKind::Inside);
     ui.put(place, egui::Label::new(words(WORKING)));
 }
 
