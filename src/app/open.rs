@@ -503,7 +503,7 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
 /// The second click came in after the frame before this one began, so that frame's time counts.
 fn double_clicked(response: &egui::Response) -> bool {
     let ctx = &response.ctx;
-    let id = egui::Id::new("first click on a thumbnail");
+    let id = egui::Id::unique("first click on a thumbnail");
     let most = ctx.options(|options| options.input_options.max_double_click_delay);
     let (now, frame) = ctx.input(|input| (input.time, f64::from(input.unstable_dt)));
     let first = ctx.data(|data| data.get_temp::<(egui::Id, f64)>(id));
