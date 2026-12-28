@@ -96,14 +96,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>
         Some(Answer::Cancel) => app.save.close(),
         Some(Answer::Ok) => match app.editor.fill_frame(fit.frame, &fit.file, fit.crop) {
             Ok(()) => app.save.close(),
-            Err(why) => match fit.picked_in.take() {
-                // It is not read yet: that will fail, too.
-                Some(picker) => picture_picker::not_added(app, ctx, *picker, &why),
-                None => {
-                    let text = format!("The picture could not be added.\n{why}");
-                    app.save.notice(&text, Some(Dialog::AdjustToFit(fit)));
-                }
-            },
+            Err(why) => {
+                let text = format!("The picture could not be added.\n{why}");
+                app.save.notice(&text, Some(Dialog::AdjustToFit(fit)));
+            }
         },
     }
 }

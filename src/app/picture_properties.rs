@@ -432,7 +432,7 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
     app.save.show(Dialog::Properties(properties));
 }
 
-fn apply(app: &mut App, mut properties: Box<Properties>) {
+fn apply(app: &mut App, properties: Box<Properties>) {
     let given = properties.given();
     let (done, what) = match &properties.of {
         Of::Item(id) => (app.editor.set_picture_properties(*id, given), "changed"),
@@ -445,12 +445,7 @@ fn apply(app: &mut App, mut properties: Box<Properties>) {
         Ok(()) => app.save.close(),
         Err(why) => {
             let text = format!("The picture could not be {what}.\n{why}");
-            let back = match properties.picked_in.take() {
-                // It is not read yet: that will fail, too.
-                Some(picker) => Dialog::Pictures(*picker),
-                None => Dialog::Properties(properties),
-            };
-            app.save.notice(&text, Some(back));
+            app.save.notice(&text, Some(Dialog::Properties(properties)));
         }
     }
 }
