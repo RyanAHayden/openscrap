@@ -50,6 +50,8 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Cut (Ctrl+X) takes the selected items off the page and keeps them for Paste.
 - Copy (Ctrl+C) keeps a copy of the selected items for Paste.
 - Paste (Ctrl+V) puts the copied items on the page, on top. It also works on another page.
+- Paste also works in another scrapbook, and in another openscrap window.
+- Pictures come along. They are copied into that scrapbook.
 - Delete (Del) removes the selected items.
 - The arrow keys move the selected items a tiny step. Hold Shift for a bigger step.
 - Edit > Arrange puts an item over or under the others.

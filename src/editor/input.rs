@@ -81,6 +81,7 @@ impl Editor {
     pub(super) fn handle_keys(&mut self, ctx: &egui::Context) {
         // A text field being typed in keeps its own keys (and its own undo).
         if !ctx.text_edit_focused() {
+            self.handle_paste(ctx);
             run_editor_shortcuts(self, ctx);
             self.handle_arrow_keys(ctx);
         }

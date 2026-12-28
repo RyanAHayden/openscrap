@@ -185,10 +185,17 @@ impl Images {
     /// The file `source` names is there now, in the project's `Resources` or, with `file`, at that
     /// place until the project has a folder. `picture` is what is in it.
     pub fn picture_added(&mut self, source: &str, file: Option<PathBuf>, picture: Picture) {
+        self.file_added(source, file);
+        self.cache.insert(source.to_string(), Some(picture));
+    }
+
+    /// The same for a file that is read when it is first drawn: a picture, a shape or an eraser.
+    pub fn file_added(&mut self, source: &str, file: Option<PathBuf>) {
         if let Some(file) = file {
             self.outside.insert(source.to_string(), file);
         }
-        self.cache.insert(source.to_string(), Some(picture));
+        self.cache.remove(source);
+        self.masks.retain(|(name, _), _| name != source);
         self.adjusted.retain(|(name, _, _)| name != source);
         self.shadows.clear();
         self.generation += 1;

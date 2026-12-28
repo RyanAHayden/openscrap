@@ -215,6 +215,14 @@ pub struct Editor {
     clipboard: Option<Clipboard>,
     /// Whether that was since the last frame: the system's clipboard is not told yet.
     just_copied: bool,
+    /// Reads the text on the system's clipboard; `None` when only Ctrl+V tells of it.
+    system_clipboard: Option<fn() -> Option<String>>,
+    /// Whether objects were on the system's clipboard when the window last became the active one.
+    objects_wait: bool,
+    /// Whether the window was the active one last frame.
+    was_active: bool,
+    /// Why the last Paste could not be done, until the app asks for it.
+    paste_failure: Option<String>,
     /// The empty photo frame that was double-clicked, until the app asks for it.
     clicked_frame: Option<ItemId>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
@@ -257,6 +265,10 @@ impl Editor {
             redo: Vec::new(),
             clipboard: None,
             just_copied: false,
+            system_clipboard: None,
+            objects_wait: false,
+            was_active: false,
+            paste_failure: None,
             clicked_frame: None,
             origin: Pos2::ZERO,
             project: None,
@@ -527,6 +539,7 @@ impl Editor {
         room.min += Vec2::splat(self.ruler_room);
         let response = ui.allocate_rect(room, Sense::click_and_drag());
 
+        self.look_at_system_clipboard(ui.ctx());
         self.handle_keys(ui.ctx());
         self.tell_system_clipboard(ui.ctx());
         self.handle_wheel(&response);

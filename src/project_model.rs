@@ -51,7 +51,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::gallery;
 use crate::model::{
@@ -65,6 +65,7 @@ use crate::project::{
 };
 use crate::text_metrics;
 
+mod copied;
 mod groups;
 mod rescale;
 
@@ -79,6 +80,9 @@ const PER_CM: i32 = 1;
 
 /// The resolution a page gets when its file gives none.
 pub const DEFAULT_DPI: f64 = 200.0;
+
+/// Finds the file on the disk of a picture that is named as a project file names it.
+pub type FindFile<'a> = &'a dyn Fn(&str) -> Option<PathBuf>;
 
 /// What can stop a page model from being saved to a project file.
 #[derive(Debug, Clone, PartialEq)]
@@ -245,7 +249,7 @@ impl ProjectPages {
     /// it in when it opens the file. Use [`ProjectPages::save_in`] to write it. A new picture's
     /// crop offset and flips are counted in its pixels, so they need `save_in` too.
     pub fn save(&self) -> Result<Document, SaveError> {
-        self.save_with(None)
+        self.save_with(&|_| None)
     }
 
     /// Like [`ProjectPages::save`], for a project kept in `folder` (the folder
@@ -253,13 +257,13 @@ impl ProjectPages {
     /// file's pixel size as its source size, as the original writes. A picture
     /// file that cannot be read (or is no picture) gets none.
     pub fn save_in(&self, folder: &Path) -> Result<Document, SaveError> {
-        self.save_with(Some(folder))
+        self.save_with(&|name| Some(in_resources(folder, name)))
     }
 
-    fn save_with(&self, folder: Option<&Path>) -> Result<Document, SaveError> {
+    fn save_with(&self, files: FindFile<'_>) -> Result<Document, SaveError> {
         let mut doc = self.document.clone();
         for (i, page) in self.pages.iter().enumerate() {
-            doc.pages.push(page.save(i, folder)?);
+            doc.pages.push(page.save(i, files)?);
         }
         Ok(doc)
     }
@@ -297,12 +301,12 @@ impl LoadedPage {
         self.source.thumbnail.clear();
     }
 
-    /// A copy of an object of the page, with all it holds. `folder` is the project's, to
-    /// read a new picture's size from, as [`ProjectPages::save_in`] does.
-    pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {
+    /// A copy of an object of the page, with all it holds. `files` finds a new
+    /// picture's file, to read its size from.
+    pub fn copy_item(&self, id: ItemId, files: FindFile<'_>) -> Option<CopiedItem> {
         let copied = CopiedItem::new(&self.page, id)?;
         let (z, page) = (self.layers(), self.as_read());
-        let saver = Saver { page: &page, z: &z, dpi: self.dpi, index: 0, folder };
+        let saver = Saver { page: &page, z: &z, dpi: self.dpi, index: 0, files };
         let object = saver.object(id, &mut self.names()).ok();
         Some(CopiedItem { object, ..copied })
     }
@@ -373,7 +377,7 @@ impl LoadedPage {
         loaded
     }
 
-    fn save(&self, index: usize, folder: Option<&Path>) -> Result<crate::project::Page, SaveError> {
+    fn save(&self, index: usize, files: FindFile<'_>) -> Result<crate::project::Page, SaveError> {
         let mut out = self.source.clone();
         let dpi = self.dpi;
 
@@ -384,7 +388,7 @@ impl LoadedPage {
             write_shadow_style(&mut out.shadow, &page.page.global_shadow, dpi);
         }
 
-        let saver = Saver { page: &page, z: &z, dpi, index, folder };
+        let saver = Saver { page: &page, z: &z, dpi, index, files };
         out.objects = saver.objects(None, &mut self.names())?;
         Ok(out)
     }
@@ -1003,8 +1007,8 @@ struct Saver<'a> {
     z: &'a BTreeMap<ItemId, usize>,
     dpi: f64,
     index: usize,
-    /// The project's folder, to read picture sizes from.
-    folder: Option<&'a Path>,
+    /// Finds pictures, to read their sizes.
+    files: FindFile<'a>,
 }
 
 /// A saved object, its layer in the page model's stack, and its id.
@@ -1017,7 +1021,7 @@ impl Saver<'_> {
         {
             let mut object = src.object.clone();
             if item.kind != src.kind {
-                set_content(&mut object, &src.kind, &item.kind, self.dpi, self.folder);
+                set_content(&mut object, &src.kind, &item.kind, self.dpi, self.files);
             }
             if item.placement != src.placement {
                 let map = Mapping::new(src.placement, item.placement, self.dpi);
@@ -1042,7 +1046,7 @@ impl Saver<'_> {
             write_look(&mut object, &src.look, &item.look, self.dpi);
             return Ok(object);
         }
-        new_object(item, self.dpi, self.folder, names)
+        new_object(item, self.dpi, self.files, names)
             .ok_or(SaveError::SolidPaperScrap { page: self.index, item: item.id })
     }
 }
@@ -1061,16 +1065,10 @@ fn same_family(a: &ItemKind, b: &ItemKind) -> bool {
 /// Write what changed in the item's content into its object.
 ///
 /// A picture whose file changed gets the new file's pixel size as its source
-/// size, read under `folder` as for a new picture (0 when it cannot be read,
+/// size, read from what `files` finds as for a new picture (0 when it cannot be read,
 /// which the original fills in on open). A file without the size fields (the
 /// oldest templates) stays without them.
-fn set_content(
-    object: &mut Object,
-    old: &ItemKind,
-    new: &ItemKind,
-    dpi: f64,
-    folder: Option<&Path>,
-) {
+fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64, files: FindFile<'_>) {
     match (&mut object.body, new) {
         (ObjectBody::Picture(p), kind) => {
             let (pk, file) = match kind {
@@ -1084,7 +1082,7 @@ fn set_content(
                 p.image.file = file.clone();
                 let t = &mut p.image.transforms;
                 if t.source_width.is_some() || t.source_height.is_some() {
-                    let (w, h) = source_size(folder, file);
+                    let (w, h) = source_size(files, file);
                     // The matrices count in picture pixels: keep the same part of the new one.
                     let shown = shown_part(t);
                     t.source_width = Some(w);
@@ -1319,18 +1317,18 @@ fn font_height(point_size: f64, dpi: f64) -> f64 {
     as_written(point_size * dpi / POINTS_PER_INCH)
 }
 
-/// A picture's pixel size, read from its file under the project folder's
-/// `Resources` (`File` is relative to it, with backslashes). `(0, 0)` when there
-/// is no folder or the file cannot be read.
-fn source_size(folder: Option<&Path>, file: &str) -> (f64, f64) {
-    let Some(folder) = folder else { return (0.0, 0.0) };
-    let mut path = folder.join("Resources");
-    for part in file.split(['\\', '/']).filter(|p| !p.is_empty()) {
-        path.push(part);
-    }
-    match gallery::picture_size(&path) {
-        Ok((w, h)) => (f64::from(w), f64::from(h)),
-        Err(_) => (0.0, 0.0),
+/// Where a project kept in this folder has a picture: `File` is relative to its `Resources`, with
+/// backslashes.
+fn in_resources(folder: &Path, file: &str) -> PathBuf {
+    let parts = file.split(['\\', '/']).filter(|part| !part.is_empty());
+    parts.fold(folder.join("Resources"), |path, part| path.join(part))
+}
+
+/// A picture's pixel size, read from its file. `(0, 0)` when it is not found or cannot be read.
+fn source_size(files: FindFile<'_>, file: &str) -> (f64, f64) {
+    match files(file).map(|path| gallery::picture_size(&path)) {
+        Some(Ok((w, h))) => (f64::from(w), f64::from(h)),
+        _ => (0.0, 0.0),
     }
 }
 
@@ -1368,7 +1366,7 @@ fn unused_transforms() -> Transforms {
 ///
 /// The defaults are what the original writes for an object it adds itself
 /// (checked in T12 by adding journal text in the original and saving).
-fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -> Option<Object> {
+fn new_object(item: &Item, dpi: f64, files: FindFile<'_>, names: &mut Names) -> Option<Object> {
     let points = placement_corners(item.placement, dpi);
     let aspect = if item.placement.size.height > 0.0 {
         as_written(item.placement.size.width / item.placement.size.height)
@@ -1433,7 +1431,7 @@ fn new_object(item: &Item, dpi: f64, folder: Option<&Path>, names: &mut Names) -
                     shape_file: String::new(),
                     eraser: Some(Eraser { apply: false, invert: false, file: String::new() }),
                     transforms: {
-                        let (w, h) = source_size(folder, file);
+                        let (w, h) = source_size(files, file);
                         Transforms::identity("00000000", w, h)
                     },
                     transforms_spelled_short: false,

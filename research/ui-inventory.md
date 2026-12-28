@@ -521,9 +521,32 @@ Measured on the original 2.0.7 under Wine, by saving after each step and reading
 - User's Guide: Paste from the right-click menu puts the object where you right-clicked. [help]
 - The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap]
 - openscrap F32: built as above. Differences:
-  - The clipboard is the app's own. Only one short line goes on the system's clipboard.
+  - Cut and Copy put the objects on the system's clipboard as text, shaped as the notes above describe. Paste reads it (F67; see "The clipboard's text" below).
   - Pinned objects do not move now (F33; see "Groups, locks and pins" below).
-  - New and Open empty the clipboard, so nothing can be pasted into another scrapbook yet (F67).
+  - What was copied stays when New or Open shows another scrapbook. Pictures, shapes and erasers are copied into that scrapbook's Resources\AutoPlay\Images (F67).
+
+### The clipboard's text [decided F67]
+
+These are openscrap's own decisions, where the notes on the original were silent. They are not facts seen in the original.
+
+- SourcePageName, SourceProjectName and DominantObjectName are written as attributes. Reading takes attributes or child elements.
+- MediaFiles is written inside each picture's Object, also for pictures in a group. Reading takes it from inside the object, or from right after it.
+- MediaFiles holds whole paths. It is empty when there is no file. The notes do not say whether the original's are whole paths.
+- Whole paths are written as Windows programs know them. On Linux and macOS that is Wine's drive Z:, the whole disk (`Z:\home\...`).
+- Reading takes plain paths too. Off Windows, Z: is the whole disk, and C: is the `drive_c` folder of the Wine prefix that the open project is in, or else of the user's own (`WINEPREFIX`, or `.wine` in the home folder). Other drives are not looked up.
+- SourceProjectName is the project file's whole path. It is empty when the scrapbook was never saved.
+- When MediaFiles gives no usable file, and it is a whole path, the picture is looked for in that project's Resources.
+- No XML declaration is written. One is accepted when reading.
+- Line ends are CRLF. Characters past ISO-8859-1 are character references, as in the project file.
+- For text from elsewhere, only files that are pictures are taken from the disk.
+- Paste shifts 10 pixels only when both the project file and the page name match. Otherwise the copy lands in the same place.
+- A picture that is not found stays missing. It gets a name that no picture here has.
+- Text on the clipboard that is not objects: Paste pastes what was last cut or copied in this window, as before F67.
+- Broken text: nothing is pasted, and a box says why.
+- Edit > Paste is lit when this window copied something. It is also lit when objects were on the system's clipboard as the window became the active one. That is read at that moment, not every frame.
+- Pasting objects from elsewhere onto a page never saved shows the page tab, as adding a page does.
+- Left out of the text: which extras an object uses, and paper scraps of plain colour, since no project file can hold them. Within one window they are kept.
+- A picture that fills letters has no place in MediaFiles. It is only found through SourceProjectName.
 
 ### Groups, locks and pins [seen F33]
 

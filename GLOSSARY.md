@@ -176,10 +176,10 @@ _In code_: Editor::selected, Editor::selection
 _Avoid_: primary, active object
 
 **Clipboard**:
-What was last cut or copied: the objects with all their properties, ready to be pasted on any page
+What was last cut or copied: the objects with all their properties, ready to be pasted on any page, in another scrapbook or another openscrap window. It also goes on the system's clipboard as text.
 _Said_: clipboard
 _On screen_: Cut, Copy and Paste in the Edit menu
-_In code_: Editor::copy, Editor::paste, CopiedItem
+_In code_: Editor::copy, Editor::paste, CopiedItem, CopiedObjects
 _Avoid_: buffer, pasteboard
 
 **To Page**:
