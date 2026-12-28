@@ -65,7 +65,9 @@ App window.
   - plain or Shift Escape, Enter and Space;
   - Control without Command on a Mac.
     Checked in T50 with a Mac's keys on Linux (tests/app_customize_mac.rs), not on macOS itself.
-    Shortcuts are still written "Ctrl+" on a Mac: follow-up B34.
+- On a Mac, shortcuts are written with "Command+" for "Ctrl+" (B34): in the box, Key assignments, menus,
+  ScreenTips and the Help window's command lists. Alt and Shift keep their names.
+  Decision: the settings file has "Ctrl+" on every system, so one file works on all of them.
 - Tab can be assigned.
 - Escape leaves the box.
 - Publish (F7) is listed under File, not under All Commands. The original's All Commands has it neither.

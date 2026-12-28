@@ -7,6 +7,7 @@
 //! [`all`] walks them. A command with no action yet ([`Action::NotBuilt`]) is greyed everywhere:
 //! building it means giving it [`Command::on_editor`] or [`Command::on_app`] in its own file.
 
+use egui::os::OperatingSystem;
 use egui::{Event, Key, KeyboardShortcut, Modifiers};
 
 use super::customize::shortcuts;
@@ -144,15 +145,17 @@ impl Command {
         }
     }
 
-    /// Its shortcut as the menus write it ("Ctrl+Shift+Up Arrow") until it is changed; empty when
-    /// it has none.
+    /// Its shortcut as the menus write it ("Ctrl+Shift+Up Arrow") on the system this was built for,
+    /// until it is changed; empty when it has none.
     pub fn shortcut_text(&self) -> String {
-        self.shortcut.map(|s| shortcut_text(&s)).unwrap_or_default()
+        let os = OperatingSystem::from_target_os();
+        self.shortcut.map(|s| shortcut_text(&s, os)).unwrap_or_default()
     }
 
-    /// The same for the shortcut it has now.
+    /// The same for the shortcut it has now, on the system the app runs on.
     pub(super) fn shortcut_text_in(&self, ctx: &egui::Context) -> String {
-        shortcuts::of(ctx, self).first().map(shortcut_text).unwrap_or_default()
+        let keys = shortcuts::of(ctx, self);
+        keys.first().map(|s| shortcut_text(s, ctx.os())).unwrap_or_default()
     }
 
     /// Whether one of its shortcuts was pressed this frame; the key press is used up.
@@ -179,11 +182,13 @@ impl Command {
     }
 }
 
-/// A shortcut as the original's menus write it.
-pub(super) fn shortcut_text(shortcut: &KeyboardShortcut) -> String {
+/// A shortcut as the original's menus write it, but with Command for Ctrl on a Mac: that is the key
+/// to hold there. The settings file has its own way ([`shortcuts::to_text`]), one for all systems.
+pub(super) fn shortcut_text(shortcut: &KeyboardShortcut, os: OperatingSystem) -> String {
     let held = shortcut.modifiers;
+    let command = if os.is_mac() { "Command+" } else { "Ctrl+" };
     let mut text = String::new();
-    for (on, name) in [(held.command, "Ctrl+"), (held.alt, "Alt+"), (held.shift, "Shift+")] {
+    for (on, name) in [(held.command, command), (held.alt, "Alt+"), (held.shift, "Shift+")] {
         if on {
             text.push_str(name);
         }
