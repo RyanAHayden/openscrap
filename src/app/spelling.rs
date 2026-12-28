@@ -19,6 +19,7 @@ use super::save::replace_file;
 
 pub(super) mod as_you_type;
 mod corrections;
+mod craft_words;
 mod dictionaries;
 pub(super) mod page;
 pub(super) mod window;
@@ -249,7 +250,10 @@ impl Main {
             // A broken file must not end the thread, or the window would wait for ever.
             let one = catch_unwind(AssertUnwindSafe(|| dictionaries::read(file)));
             match one.unwrap_or_else(|_| Err(format!("{}: it cannot be read", file.display()))) {
-                Ok(dictionary) => read.push(dictionary),
+                Ok(mut dictionary) => {
+                    craft_words::add_to(&mut dictionary, file);
+                    read.push(dictionary);
+                }
                 Err(why) => problems.push(why),
             }
         }
