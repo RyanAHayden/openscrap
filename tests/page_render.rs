@@ -277,6 +277,7 @@ fn editor_shot(
     ed.borrow_mut().attach_gpu(&rs).unwrap();
     let mut h = egui_kittest::Harness::builder()
         .with_size(size)
+        .with_max_steps(200)
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
         .build_ui(|ui| ed.borrow_mut().ui(ui));
     h.step();

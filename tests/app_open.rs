@@ -655,6 +655,7 @@ fn the_window_and_the_recent_list_are_drawn() {
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made);
     let mut h = Harness::builder()
         .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
         .renderer(renderer)
         .build_ui(|ui| app.borrow_mut().ui(ui));
     h.run();

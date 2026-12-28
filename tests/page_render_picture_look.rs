@@ -556,6 +556,7 @@ fn a_large_photo_keeps_its_old_colours_on_screen_until_the_new_are_worked_out() 
     let mut export = Gpu::new(rs.device.clone(), rs.queue.clone()).unwrap();
     let mut h = egui_kittest::Harness::builder()
         .with_size(egui::vec2(400.0, 400.0))
+        .with_max_steps(200)
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
         .build_ui(|ui| editor.borrow_mut().ui(ui));
     h.run();

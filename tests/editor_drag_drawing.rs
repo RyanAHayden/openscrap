@@ -111,6 +111,7 @@ impl<'a> Window<'a> {
         let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs.clone());
         let mut harness = egui_kittest::Harness::builder()
             .with_size(vec2(WINDOW.0, WINDOW.1))
+            .with_max_steps(200)
             .renderer(renderer)
             .with_render_cursor(false)
             .build_ui(|ui| editor.borrow_mut().ui(ui));

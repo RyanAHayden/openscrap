@@ -70,7 +70,7 @@ fn welcome_and_create_new_scrapbook_need_no_install() {
         app.editor.attach_gpu(made).unwrap();
     }
     let app = RefCell::new(app);
-    let mut builder = Harness::builder().with_size(vec2(1000.0, 720.0));
+    let mut builder = Harness::builder().with_size(vec2(1000.0, 720.0)).with_max_steps(200);
     let drawn = made.is_some();
     if let Some(made) = made {
         builder = builder.renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made));
