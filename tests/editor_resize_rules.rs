@@ -160,10 +160,11 @@ fn ribbon_text_and_bendable_captions_resize_only_with_shift() {
         let what = format!("{kind:?}");
         let ItemKind::Text(text) = &kind else { unreachable!() };
         let size = text.point_size;
+        // Without Shift the corners have control dots, that bend it (tests/editor_bend.rs).
+        let moved = resize(kind.clone(), Handle::Side(1), (1.0, 0.2), NONE);
+        assert_box(&moved, 4.0, 3.2, 4.0, 2.0, &what);
+        assert_eq!(point_size(&moved), size);
         for handle in [Handle::Corner(2), Handle::Side(1)] {
-            let moved = resize(kind.clone(), handle, (1.0, 0.2), NONE);
-            assert_box(&moved, 4.0, 3.2, 4.0, 2.0, &what);
-            assert_eq!(point_size(&moved), size);
             let resized = resize(kind.clone(), handle, (1.0, 0.2), SHIFT);
             assert_box(&resized, 3.0, 3.0, 5.0, 2.5, &what);
             let grown = point_size(&resized) / size;
@@ -266,7 +267,8 @@ fn shift_counts_when_the_button_goes_down_on_ribbon_text() {
     for (first, then, x, w) in [(SHIFT, NONE, 3.0, 5.0), (NONE, SHIFT, 4.0, 4.0)] {
         let (app, ids) = app(&[(ribbon(), BOX)]);
         let mut h = harness(&app);
-        let at = app.borrow().editor.to_screen((7.0, 5.0));
+        // Just inside the right side: a corner has a control dot without Shift.
+        let at = app.borrow().editor.to_screen((7.0, 4.0)) - vec2(2.0, 0.0);
         let scale = app.borrow().editor.points_per_inch;
         drag(&mut h, at, first, &[(vec2(1.0, 0.0) * scale, then)]);
         let p = item(&app, ids[0]).placement;
@@ -282,7 +284,7 @@ fn the_pointer_over_ribbon_texts_corner_resizes_only_with_shift() {
         let app = app.borrow();
         app.editor.pointer_at(app.editor.to_screen((7.0, 5.0)))
     };
-    assert_eq!(pointer(&app), Pointer::Move);
+    assert_eq!(pointer(&app), Pointer::Bend);
     hold(&mut h, SHIFT);
     assert_eq!(pointer(&app), Pointer::Resize(egui::CursorIcon::ResizeNwSe));
 }

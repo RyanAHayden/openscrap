@@ -1,7 +1,8 @@
 //! Ribbon text: a curve through control points, and letters standing along it.
 
 use vello::kurbo::{
-    Affine, BezPath, Cap, Join, PathEl, Point, Shape, Stroke, StrokeOpts, Vec2, flatten, stroke,
+    Affine, BezPath, Cap, Join, ParamCurve, ParamCurveNearest, PathEl, Point, Shape, Stroke,
+    StrokeOpts, Vec2, flatten, stroke,
 };
 
 use super::PAPER_TILE_DPI;
@@ -47,6 +48,39 @@ pub fn smooth_ribbon_path(
     });
     out.dedup();
     out
+}
+
+/// The place on the smooth curve through these control points ([`smooth_ribbon_path`]) nearest to
+/// `to`: where a control point put there goes among the others, the place, and how far it is.
+pub fn nearest_on_ribbon(
+    points: &[(f64, f64)],
+    smoothness: f64,
+    closed: bool,
+    to: (f64, f64),
+) -> Option<(usize, (f64, f64), f64)> {
+    // Each point that is not on the one before it, and its index.
+    let mut kept: Vec<(usize, Point)> = Vec::new();
+    for (index, point) in points.iter().enumerate() {
+        let point = Point::from(*point);
+        if kept.last().is_none_or(|(_, last)| *last != point) {
+            kept.push((index, point));
+        }
+    }
+    let closed = closed && kept.len() > 2;
+    let mut end = points.len();
+    if closed && kept.first().map(|p| p.1) == kept.last().map(|p| p.1) {
+        end = kept.pop()?.0;
+    }
+    let through: Vec<Point> = kept.iter().map(|(_, point)| *point).collect();
+    let to = Point::from(to);
+    // One piece of the curve goes from each point to the next.
+    let pieces = smooth_through(&through, smoothness, closed);
+    let near = pieces.segments().enumerate().map(|(at, piece)| {
+        let near = piece.nearest(to, CURVE_TOLERANCE);
+        let index = kept.get(at + 1).map_or(end, |(index, _)| *index);
+        (index, piece.eval(near.t), near.distance_sq.sqrt())
+    });
+    near.min_by(|a, b| a.2.total_cmp(&b.2)).map(|(index, at, far)| (index, (at.x, at.y), far))
 }
 
 /// The curve through these points the original draws: each piece leaves and enters its points
