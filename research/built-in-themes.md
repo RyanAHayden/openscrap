@@ -45,7 +45,7 @@ Licence and names: `assets/LICENSES-templates.md`. Builder: `src/builtin_content
   - The builder now uses one page renderer for all pages of a theme again. The fresh-renderer workaround is removed.
   - The fix is in `src/page_render/atlas.rs`.
   - How it decides: the atlas check runs vello's own placing code on each drawing's pictures, in step with the page renderer. If a picture would be left out, or the check is unsure, `src/page_render/gpu.rs` starts a new renderer on the same device first.
-  - If one drawing's pictures do not fit even a new renderer, it is not restarted again for them. That page still lacks pictures; filed as a follow-up.
+  - If one drawing's pictures do not fit even a new renderer, it is not restarted again for them. B29 fixed that: such a page now draws its biggest pictures as scaled-down copies. See `research/picture-look.md`, section "A page with more picture than the graphics card's atlas holds".
   - A new renderer took 0.13 to 0.21 s here in a debug build.
 - The new test on main, before the fix, failed with "3 of 12 pages lost pictures". The earlier count was 4 of 12.
 
