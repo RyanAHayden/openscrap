@@ -489,7 +489,7 @@ fn copy_in(
 }
 
 /// This picture's name, then with `_1`, `_2`... before its ending.
-fn numbered(name: &str) -> impl Iterator<Item = String> {
+pub(super) fn numbered(name: &str) -> impl Iterator<Item = String> {
     let start = name.rfind('\\').map_or(0, |at| at + 1);
     let dot = name[start..].rfind('.').map_or(name.len(), |at| start + at);
     let (stem, ending) = (name[..dot].to_string(), name[dot..].to_string());
@@ -510,7 +510,7 @@ fn same(one: &Path, other: &Path) -> Result<bool, String> {
 
 /// Every place in the page that names a picture: its background, what its pictures show and are cut
 /// by, and what its letters are filled with.
-fn picture_names(page: &mut Page) -> Vec<&mut String> {
+pub(super) fn picture_names(page: &mut Page) -> Vec<&mut String> {
     let mut names = vec![&mut page.background.image_file];
     page.objects.iter_mut().for_each(|object| names_in(object, &mut names));
     names.retain(|name| !name.is_empty());

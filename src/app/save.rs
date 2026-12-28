@@ -19,7 +19,7 @@ use crate::editor::Editor;
 
 mod files;
 pub(crate) use files::replace_file;
-pub(super) use files::{create, picture_files, save_copy};
+pub(super) use files::{create, save_copy};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
