@@ -42,7 +42,7 @@ fn the_gallery_lists_every_shape_in_its_set() {
     assert!(category.picture_count() >= 40, "only {}", category.picture_count());
     assert!(category.pictures.is_empty(), "every shape is in a set");
     let names: Vec<_> = category.sets.iter().map(|set| set.name.as_str()).collect();
-    assert_eq!(names, ["Basic", "Fancy", "Frames", "Objects"]);
+    assert_eq!(names, ["Basic", "Faded", "Fancy", "Frames", "Objects"]);
     let mut seen = BTreeSet::new();
     for set in &category.sets {
         let drawn = SETS.iter().find(|one| one.name == set.name).unwrap();
@@ -69,7 +69,8 @@ fn every_set_has_an_icon() {
 
 #[test]
 fn every_shape_is_a_crisp_mask() {
-    for picture in category().sets.iter().flat_map(|set| &set.pictures) {
+    let sets = category().sets;
+    for (set, picture) in sets.iter().flat_map(|set| set.pictures.iter().map(move |p| (set, p))) {
         let name = &picture.name;
         assert_eq!(picture.format, PictureFormat::Png, "{name}");
         let mask = picture.load().unwrap_or_else(|e| panic!("{e}"));
@@ -89,12 +90,98 @@ fn every_shape_is_a_crisp_mask() {
             assert_eq!(pixel[0], 0, "{name} runs off its edge at ({x}, {y})");
         }
         // Only an outline is grey, but for the soft shapes and the fibres of torn paper.
-        if !name.starts_with("Soft ") && !name.starts_with("Torn ") {
+        if set.name != "Faded" && !name.starts_with("Soft ") && !name.starts_with("Torn ") {
             let grey = mask.pixels().filter(|p| !matches!(p[0], 0 | 255)).count();
             let grey = grey as f64 / f64::from(w * h);
             assert!(grey < 0.03, "{name} is blurred: {grey:.3} of it is grey");
         }
     }
+}
+
+/// The sides where a smooth fade of the Faded set reaches black, as `[left, right, top, bottom]`
+/// looked at from the middle. `None` for the rough ones. The corners are looked at aslant.
+fn fading_sides(name: &str) -> Option<[bool; 4]> {
+    Some(match name {
+        "Fade Misty" | "Fade Brushed" | "Fade Speckled" => return None,
+        "Fade Left" => [true, false, false, false],
+        "Fade Right" => [false, true, false, false],
+        "Fade Top" => [false, false, true, false],
+        "Fade Bottom" => [false, false, false, true],
+        "Fade Sides" => [true, true, false, false],
+        "Fade Top And Bottom" => [false, false, true, true],
+        _ if name.starts_with("Fade Corner ") => [false; 4],
+        _ => [true; 4],
+    })
+}
+
+/// A smooth fade shows no bands: from white to black it takes many steps, and each is small.
+#[test]
+fn every_smooth_fade_goes_from_white_to_black_in_many_small_steps() {
+    const BORDER: u32 = 4;
+    let category = category();
+    let set = category.sets.iter().find(|set| set.name == "Faded").expect("the Faded set");
+    assert!(set.pictures.len() >= 16, "only {}", set.pictures.len());
+    let mut smooth = 0;
+    for picture in &set.pictures {
+        let name = picture.name.as_str();
+        let Some(sides) = fading_sides(name) else { continue };
+        smooth += 1;
+        let mask = picture.load().unwrap().to_luma8();
+        let (w, h) = mask.dimensions();
+        let (right, bottom) = (w - 1 - BORDER, h - 1 - BORDER);
+
+        // No two pixels side by side differ much, anywhere inside the black border.
+        for (x, y, here) in mask.enumerate_pixels() {
+            if x < BORDER || y < BORDER || x > right || y > bottom {
+                continue;
+            }
+            for (x2, y2) in [(x + 1, y), (x, y + 1)] {
+                if x2 <= right && y2 <= bottom {
+                    let step = here[0].abs_diff(mask.get_pixel(x2, y2)[0]);
+                    assert!(step <= 5, "{name} jumps by {step} at ({x}, {y})");
+                }
+            }
+        }
+
+        // From the whitest place out to each side: down to black, or white all the way.
+        let middle = (w / 2, h / 2);
+        let ends = [(BORDER, h / 2), (right, h / 2), (w / 2, BORDER), (w / 2, bottom)];
+        let mut lines: Vec<_> = ends.into_iter().zip(sides).map(|(e, f)| (middle, e, f)).collect();
+        if let Some(corner) = name.strip_prefix("Fade Corner ") {
+            let corners = [(BORDER, BORDER), (right, BORDER), (BORDER, bottom), (right, bottom)];
+            let names = ["Top Left", "Top Right", "Bottom Left", "Bottom Right"];
+            assert!(names.contains(&corner), "{name}");
+            lines.clear();
+            for (i, (at, one)) in corners.into_iter().zip(names).enumerate() {
+                // Each corner is looked at from the one across from it.
+                let from = corners[3 - i];
+                if one == corner {
+                    lines.push((from, at, true));
+                }
+                assert_eq!(mask.get_pixel(at.0, at.1)[0] < 5, one == corner, "{name}: {one}");
+            }
+        }
+        for (from, to, fades) in lines {
+            let count = from.0.abs_diff(to.0).max(from.1.abs_diff(to.1));
+            let along = |a: u32, b: u32, i: u32| {
+                let (a, b) = (f64::from(a), f64::from(b));
+                (a + (b - a) * f64::from(i) / f64::from(count)).round() as u32
+            };
+            let greys: Vec<u8> = (0..=count)
+                .map(|i| mask.get_pixel(along(from.0, to.0, i), along(from.1, to.1, i))[0])
+                .collect();
+            let (first, last) = (greys[0], greys[greys.len() - 1]);
+            if !fades {
+                assert!(greys.iter().all(|&g| g == 255), "{name} fades toward {to:?}");
+                continue;
+            }
+            assert!(first >= 254 && last <= 2, "{name}: {first} to {last} toward {to:?}");
+            assert!(greys.is_sorted_by(|a, b| a >= b), "{name} gets lighter toward {to:?}");
+            let steps = greys.iter().collect::<BTreeSet<_>>().len();
+            assert!(steps >= 90, "{name} has only {steps} greys toward {to:?}");
+        }
+    }
+    assert!(smooth >= 16, "only {smooth} smooth fades");
 }
 
 #[test]

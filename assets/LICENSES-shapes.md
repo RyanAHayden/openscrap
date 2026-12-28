@@ -10,8 +10,9 @@ These shapes come with openscrap. They are in `Gallery/Images/Shapes`.
 
 ## Where they came from
 
-- Every shape is drawn from curves and lines.
-- `src/builtin_content/shapes.rs` draws each one.
+- Every shape is drawn by code: from curves and lines, or from a formula worked out pixel by pixel (the Faded set).
+  - Soft Heart, in the Faded set, is a blurred path.
+- `src/builtin_content/shapes.rs` draws each one, with `src/builtin_content/faded.rs` (a child module of it) for the Faded set.
   - It writes each shape as an 8-bit grey PNG.
 - Each set's icon (`_sbmax.jpg`) is drawn the same way.
 - No photos went in.
@@ -49,6 +50,33 @@ These shapes come with openscrap. They are in `Gallery/Images/Shapes`.
 - Rounded Rectangle
 - Rounded Square
 - Triangle
+
+### Faded
+
+- Fade All Light
+- Fade All Light Tall
+- Fade All Medium
+- Fade All Medium Tall
+- Fade All Wide
+- Fade All Wide Tall
+- Fade Bottom
+- Fade Brushed
+- Fade Corner Bottom Left
+- Fade Corner Bottom Right
+- Fade Corner Top Left
+- Fade Corner Top Right
+- Fade Left
+- Fade Misty
+- Fade Right
+- Fade Sides
+- Fade Speckled
+- Fade Top
+- Fade Top And Bottom
+- Soft Circle
+- Soft Heart
+- Soft Oval Tall
+- Soft Rounded Rectangle
+- Soft Square
 
 ### Fancy
 

@@ -15,6 +15,8 @@ use vello::kurbo::{
     Stroke, StrokeOpts, Vec2, flatten, stroke,
 };
 
+mod faded;
+
 /// The longer side of every shape, in pixels: an 8 inch photo at 200 pixels per inch.
 pub const LONG_SIDE: u32 = 1600;
 /// The width and height of a set's icon.
@@ -29,13 +31,24 @@ const SUBROWS: usize = 16;
 /// One shape: its file name without `.png`, and its drawing.
 pub struct Shape {
     pub name: &'static str,
-    draw: fn() -> Drawing,
+    art: Art,
+}
+
+/// How a shape is made.
+enum Art {
+    /// Filled paths.
+    Paths(fn() -> Drawing),
+    /// A grey worked out for each pixel.
+    Fade(fn() -> GrayImage),
 }
 
 impl Shape {
     /// The mask, [`LONG_SIDE`] pixels on its longer side.
     pub fn render(&self) -> GrayImage {
-        (self.draw)().render(LONG_SIDE)
+        match self.art {
+            Art::Paths(draw) => draw().render(LONG_SIDE),
+            Art::Fade(draw) => draw(),
+        }
     }
 }
 
@@ -98,11 +111,11 @@ pub fn write_all(to: &Path) -> image::ImageResult<()> {
 }
 
 macro_rules! shapes {
-    ($($name:literal => $draw:expr),* $(,)?) => { &[$(Shape { name: $name, draw: $draw }),*] };
+    ($($name:literal => $draw:expr),* $(,)?) => { &[$(Shape { name: $name, art: Art::Paths($draw) }),*] };
 }
 
 /// Every shape, by set.
-pub static SETS: [ShapeSet; 4] = [
+pub static SETS: [ShapeSet; 5] = [
     ShapeSet {
         name: "Basic",
         icon: (["Circle", "Rounded Square", "Hexagon", "Diamond"], [250, 243, 230]),
@@ -130,6 +143,7 @@ pub static SETS: [ShapeSet; 4] = [
             "Plus" => plus,
         },
     },
+    faded::SET,
     ShapeSet {
         name: "Fancy",
         icon: (["Heart", "Star", "Flower", "Badge"], [240, 246, 238]),

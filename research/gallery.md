@@ -94,13 +94,16 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
 
 ## Built-in shapes (F74)
 
-openscrap ships its own Shapes set: `Gallery/Images/Shapes` with four sets. Drawn by `src/builtin_content/shapes.rs`, licence in `assets/LICENSES-shapes.md`.
+openscrap ships its own Shapes set: `Gallery/Images/Shapes` with five sets. Drawn by `src/builtin_content/shapes.rs` (the Faded set by its child module `faded.rs`), licence in `assets/LICENSES-shapes.md`.
 
-- Sets and counts: Basic 17, Fancy 16, Frames 19, Objects 22 (74 shapes). Each set has an icon, `_sbmax.jpg`.
+- Sets and counts: Basic 17, Fancy 16, Frames 19, Objects 22, Faded 24 (98 shapes). Each set has an icon, `_sbmax.jpg`.
 - Each shape is an 8-bit grey PNG. White keeps, black cuts away, as in the shipped gallery.
 - The longer side is 1600 px: an 8 inch photo at 200 per inch.
 - A 4 px black border, so an edge is never cut off at the picture's edge.
-- Grey is used only on outlines, except Soft Rectangle and Soft Oval (blurred) and the Torn shapes (torn fibres half showing, 45%).
+- Fade shapes keep the 4 px black border too, so sides that do not fade are cut 4 px in, crisply, like the other sets.
+- Fades use a smoothstep curve (gentle at both ends), so no line shows where a fade begins.
+- Fade reach: one-side fades cover half the way across, two-side fades a third each, all-side fades 12%, 26% and 46% of the shorter side.
+- Grey is used only on outlines, except the Faded set, Soft Rectangle and Soft Oval (blurred) and the Torn shapes (torn fibres half showing, 45%).
 - Icons are 100 x 100 JPEG, showing four shapes of the set.
 - Shape names are unique across sets, because a scrapbook keeps its shapes in one Resources folder.
 - The shape is stretched to the photo's frame, so some shapes come in wide and tall versions (Oval and Oval Tall, Gift Tag and Gift Tag Tall, and so on).
