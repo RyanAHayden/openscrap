@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use spellbook::Dictionary;
 
+mod slips;
+
 /// The folders where systems and LibreOffice keep dictionaries.
 pub(super) fn folders() -> Vec<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
@@ -117,8 +119,13 @@ pub(super) fn read(file: &Path) -> Result<Dictionary, String> {
     let encoding = encoding(&rules)
         .map_err(|name| format!("{}: its encoding, {name}, is not known", file.display()))?;
     let text = |bytes: &[u8]| encoding.decode(bytes).0.into_owned();
-    Dictionary::new(&text(&rules), &text(&words))
-        .map_err(|why| format!("{}: it is no Hunspell dictionary ({why})", file.display()))
+    let (rules, words) = (text(&rules), text(&words));
+    Dictionary::new(&rules, &words).or_else(|why| {
+        let (rules, words) = slips::put_right(&rules, &words);
+        // The first error has the line in the file.
+        Dictionary::new(&rules, &words)
+            .map_err(|_| format!("{}: it is no Hunspell dictionary ({why})", file.display()))
+    })
 }
 
 /// How a dictionary is written, by the `SET` line of its rules.
