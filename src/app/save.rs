@@ -11,13 +11,16 @@ use egui::{
 
 use super::adjust_to_fit::{self, AdjustToFit};
 use super::drop::{self, Dropped};
+use super::eraser;
 use super::image_effects::{self, MenuEffect};
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
 use super::picture_properties::{self, Properties};
-use super::{App, autosave, preferences, publish_images, text_properties, thumbnails, welcome};
+use super::{
+    App, autosave, preferences, publish_images, red_eye, text_properties, thumbnails, welcome,
+};
 use crate::editor::Editor;
 
 mod files;
@@ -78,6 +81,10 @@ pub(super) enum Dialog {
     AdjustToFit(Box<AdjustToFit>),
     /// Effects > Advanced.
     ImageEffects(Box<image_effects::Window>),
+    /// Effects > Red Eye Removal.
+    RedEye(Box<red_eye::Window>),
+    /// Effects > Eraser.
+    Eraser(Box<eraser::Window>),
     /// An effect picked in the Effects menu is being worked out.
     Effect(MenuEffect),
     /// What to make of a picture file dropped on the page.
@@ -508,6 +515,14 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 image_effects::show(app, ctx, window, fresh);
                 None
             }
+            Dialog::RedEye(window) => {
+                red_eye::show(app, ctx, window, fresh);
+                None
+            }
+            Dialog::Eraser(window) => {
+                eraser::show(app, ctx, window, fresh);
+                None
+            }
             Dialog::Effect(effect) => {
                 image_effects::show_working(app, ctx, effect, fresh);
                 None
@@ -539,6 +554,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     }
                     Some(Dialog::AdjustToFit(fit)) => adjust_to_fit::behind(app, ctx, fit),
                     Some(Dialog::ImageEffects(window)) => image_effects::behind(ctx, window),
+                    Some(Dialog::RedEye(window)) => red_eye::behind(ctx, window),
+                    Some(Dialog::Eraser(window)) => eraser::behind(ctx, window),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
                     _ => {}
@@ -582,6 +599,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
         (Dialog::Pictures(_) | Dialog::Properties(_) | Dialog::AdjustToFit(_), _) => {}
         (Dialog::Text(_) | Dialog::ImageEffects(_) | Dialog::Effect(_), _) => {}
+        (Dialog::RedEye(_) | Dialog::Eraser(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

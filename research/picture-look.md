@@ -60,6 +60,7 @@ Project file.
 - Its mirror is its own matrix in EraserTransforms. The app keeps it in step with the picture's (T18).
 - An eraser whose size is not the picture's was ignored in the export (one hand-made case).
 - Ours stretches such an eraser over the picture.
+- openscrap writes a changed eraser since F53: a new file on each OK (see `research/effects.md`, section 10).
 
 ## Shape
 

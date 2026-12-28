@@ -147,7 +147,7 @@ pub(crate) use input::keep_tab;
 pub use page_settings::{BackgroundPicture, PageSettings};
 pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
-pub use picture_effects::{EffectFile, see_through};
+pub use picture_effects::{EffectFile, grey_png, see_through};
 pub use picture_properties::PictureProperties;
 pub use pictures::{fitting_crop, new_picture_size};
 pub use preferences::EditorPreferences;
