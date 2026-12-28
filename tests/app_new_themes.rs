@@ -58,7 +58,7 @@ impl Folder {
         app.save.folder = Some(self.0.join("documents/Projects"));
         app.open.trash = |path| {
             let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
-            fs::rename(path, to).map_err(|e| e.to_string())
+            fs::rename(path, to).map_err(|e| trash::Error::Unknown { description: e.to_string() })
         };
         RefCell::new(app)
     }
@@ -267,7 +267,7 @@ fn a_read_only_install_gives_a_notice() {
     key(&mut h, Key::Enter);
     menu(&mut h, "Garden", "Delete");
     key(&mut h, Key::Enter);
-    let deleted = shows(&h, "The template could not be deleted.");
+    let deleted = shows(&h, "The template could not be sent to the ");
     key(&mut h, Key::Enter);
     let left = listed(&h);
     allow(0o755);

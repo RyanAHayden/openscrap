@@ -26,12 +26,12 @@ thread_local! {
 }
 
 /// Put this in the test's trash. One of the same name there stays, as in the system's.
-fn to_trash(path: &Path) -> Result<(), String> {
+fn to_trash(path: &Path) -> Result<(), trash::Error> {
     let mut to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
     while to.exists() {
         to.as_mut_os_string().push(" again");
     }
-    fs::rename(path, to).map_err(|e| e.to_string())
+    fs::rename(path, to).map_err(|e| trash::Error::Unknown { description: e.to_string() })
 }
 
 /// A folder of the test's own, gone when the test ends.
@@ -86,7 +86,7 @@ impl Folder {
             None => App::blank(Extras::none()),
         };
         app.save.folder = Some(self.scrapbooks());
-        app.open.browse = |_| {
+        app.open.browse = |_, _| {
             let (tell, answer) = channel();
             tell.send(BROWSED.take()).unwrap();
             Browsing::new(answer)
@@ -478,11 +478,15 @@ fn a_folder_the_trash_refuses_is_not_replaced() {
     let zoo = folder.zoo();
     let trip = folder.trip();
     let app = folder.app(Some(&trip));
-    app.borrow_mut().open.trash = |_| Err("the trash is full".to_string());
+    // Windows' code for a full disk.
+    app.borrow_mut().open.trash = |_| {
+        let description = "windows error".to_string();
+        Err(trash::Error::Os { code: 0x8027_0032_u32 as i32, description })
+    };
     let mut h = harness(&app);
     save_over_zoo(&mut h);
     assert!(shows(&h, "The scrapbook could not be saved."));
-    assert!(shows(&h, "the trash is full"));
+    assert!(shows(&h, "could not go to the trash because the disk is full."));
     assert_eq!(names(&folder.scrapbooks()), ["Zoo"], "nothing else is left there");
     assert_whole_zoo(&zoo);
     assert_eq!(app.borrow().editor.file(), Some(trip.as_path()));

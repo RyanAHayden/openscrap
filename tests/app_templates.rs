@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
 
+use eframe::egui_wgpu::wgpu::rwh::{
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle, XlibWindowHandle,
+};
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::Harness;
@@ -27,6 +30,8 @@ use zip::write::SimpleFileOptions;
 thread_local! {
     /// The way to answer the file window this test opened last.
     static BROWSER: RefCell<Option<Sender<Option<PathBuf>>>> = const { RefCell::new(None) };
+    /// What the last file window was made from.
+    static FILE_WINDOW: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 /// A folder of the test's own, gone when the test ends.
@@ -77,7 +82,8 @@ impl Folder {
         app.save.folder = Some(self.documents().join("Projects"));
         app.open.originals.clear();
         app.help.open_file = |_| Ok(());
-        app.templates.browse = |_| {
+        app.templates.browse = |dialog, _| {
+            FILE_WINDOW.set(format!("{dialog:?}"));
             let (tell, answer) = channel();
             BROWSER.set(Some(tell));
             Browsing::new(answer)
@@ -361,6 +367,32 @@ fn a_file_that_leads_out_of_the_folder_is_refused() {
         assert!(matches!(template.check(), Err(TemplateError::BadName(_))), "{}", bad.0);
     }
     assert!(!folder.documents().exists(), "nothing was written");
+}
+
+/// Stands for the app's window, which a test has none of.
+struct AppWindow;
+
+impl HasWindowHandle for AppWindow {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        // Safety: it is a number that nothing here looks up.
+        Ok(unsafe { WindowHandle::borrow_raw(XlibWindowHandle::new(7741).into()) })
+    }
+}
+
+impl HasDisplayHandle for AppWindow {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        Err(HandleError::Unavailable)
+    }
+}
+
+#[test]
+fn the_file_window_of_import_belongs_to_the_apps_window() {
+    let folder = Folder::new();
+    let app = folder.app();
+    app.borrow_mut().own_file_windows(&AppWindow);
+    assert!(IMPORT_TEMPLATE.run(&mut app.borrow_mut()));
+    let made_from = FILE_WINDOW.take();
+    assert!(made_from.contains("7741"), "{made_from}");
 }
 
 #[test]

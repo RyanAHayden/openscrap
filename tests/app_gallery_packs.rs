@@ -51,7 +51,7 @@ impl Folder {
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.pictures.pictures = None;
         app.pictures.documents = Some(self.0.join("Documents"));
-        app.templates.browse = |_| {
+        app.templates.browse = |_, _| {
             let (tell, answer) = channel();
             BROWSER.set(Some(tell));
             Browsing::new(answer)

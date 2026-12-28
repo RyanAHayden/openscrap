@@ -26,8 +26,8 @@ use crate::template::{self, Template, TemplateError};
 /// What Import Template works with, and what Export Template was told last.
 #[derive(Debug, Clone)]
 pub struct Templates {
-    /// Asks for a template or a gallery pack, starting in this folder.
-    pub browse: fn(Option<&Path>) -> Browsing,
+    /// Asks for a template or a gallery pack, with this file window, starting in this folder.
+    pub browse: fn(rfd::AsyncFileDialog, Option<&Path>) -> Browsing,
     /// The file window's answer, while it is open.
     browsing: Option<Browsing>,
     /// Who made the last template exported: the next one is likely theirs too.
@@ -47,8 +47,8 @@ impl Default for Templates {
     }
 }
 
-fn ask_system(folder: Option<&Path>) -> Browsing {
-    let mut dialog = rfd::AsyncFileDialog::new()
+fn ask_system(dialog: rfd::AsyncFileDialog, folder: Option<&Path>) -> Browsing {
+    let mut dialog = dialog
         .set_title("Import")
         .add_filter("Template Files (*.sm2t, *.smt)", &["sm2t", "smt", "SM2T", "SMT"])
         .add_filter("Gallery Packs (*.smb)", &["smb", "SMB"])
@@ -107,7 +107,8 @@ pub(super) fn export(app: &mut App) {
 pub(super) fn import(app: &mut App) {
     app.editor.end_drag();
     let folder = save::user_documents();
-    app.templates.browsing = Some((app.templates.browse)(folder.as_deref()));
+    app.templates.browsing =
+        Some((app.templates.browse)(app.file_window.clone(), folder.as_deref()));
     open(app, TemplateDialog::Importing);
 }
 
