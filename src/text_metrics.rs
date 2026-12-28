@@ -60,6 +60,14 @@ pub fn measure(text: &str, font: &str, weight: f32) -> Option<Extent> {
     FONTS.lock().ok()?.measure(text, font, weight)
 }
 
+/// How long the text is on one line, measured as [`measure`] does, with its letters this many times
+/// a space's width apart (1: as the font sets them).
+pub fn line_length(text: &str, font: &str, weight: f32, spacing: f64) -> Option<f64> {
+    let gaps = text.chars().count().saturating_sub(1) as f64;
+    let gap = (spacing - 1.0) * measure(" ", font, weight)?.advance;
+    Some((measure(text, font, weight)?.advance + gaps * gap).max(0.0))
+}
+
 /// Use the fonts in this folder too (its `.ttf`, `.otf` and `.ttc` files), once.
 pub fn add_font_folder(folder: &Path) {
     if let Ok(mut fonts) = FONTS.lock() {

@@ -1055,6 +1055,9 @@ impl Saver<'_> {
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
                 write_text_style(&mut object, &was.style, &now.style, self.dpi, self.files);
+                if let ObjectBody::Caption(c) = &mut object.body {
+                    write_caption_measures(c, was, now, item.placement.size.width * self.dpi);
+                }
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
                 && (was.bendable, &was.lines) != (now.bendable, &now.lines)
@@ -1593,6 +1596,21 @@ fn caption_metrics(t: &TextItem, height: f64) -> (f64, f64) {
             (CAPTION_Y_FONT_ADJUSTMENT * height / CAPTION_FONT_HEIGHT).round(),
         ),
     }
+}
+
+/// Measure a caption again when its letters changed, as a new one with them is. `wide`: its box's
+/// width in pixels, for a font that is not on this machine.
+fn write_caption_measures(c: &mut Caption, was: &TextItem, now: &TextItem, wide: f64) {
+    let letters = |t: &TextItem| (t.point_size, t.style.bold, t.style.character_spacing);
+    if (&was.text, &was.font, letters(was)) == (&now.text, &now.font, letters(now)) {
+        return;
+    }
+    let height = c.font.height.abs();
+    (c.baseheight, c.y_font_adjustment) = caption_metrics(now, height);
+    let weight = if now.style.bold { 700.0 } else { 400.0 };
+    let long = text_metrics::line_length(&now.text, &now.font, weight, now.style.character_spacing);
+    let long = long.map(|long| long * height / text_metrics::MEASURE_HEIGHT);
+    c.text_width = long.unwrap_or(wide).round();
 }
 
 /// A line of a caption or ribbon curve, as the original writes it.
