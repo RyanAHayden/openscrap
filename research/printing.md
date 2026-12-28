@@ -141,6 +141,9 @@ Code:
 - If a printer tells no papers, the fourteen known ones are offered (the list in the CUPS decisions above), and
   asked for by size.
   - Why: a printer that tells nothing still gets a paper. Asking by size works without a name.
+  - A paper picked on another printer is asked for by size too, when this one does not list its number.
+- If the printer's default paper has no size, Letter is used when it has that, else its first paper.
+  - Why: the same as with CUPS.
 - Source lists the printer's trays, except Windows' own automatic one (number 7).
   - Why: the app has "Automatically Select" already. A picked tray that is gone is an error, not a silent other
     tray.

@@ -21,6 +21,8 @@ pub use calls::Windows;
 const TENTHS: f64 = 254.0;
 /// The tray Windows calls "pick one yourself". The app has a choice of its own for that.
 const ANY_TRAY: u16 = 7;
+/// Windows' number for Letter.
+const LETTER: u16 = 1;
 
 /// A paper a printer takes, as Windows tells of it.
 #[derive(Debug, Clone, PartialEq)]
@@ -153,7 +155,7 @@ impl<C: WindowsCalls> PrintSystem for WindowsPrinting<C> {
         progress: &Progress,
     ) -> Result<(), PublishError> {
         let told = self.calls.printer(&ticket.printer)?;
-        let mut settings = settings(ticket, sheets.landscape, &told)?;
+        let mut settings = settings(ticket, sheets, &told)?;
         let mut order = sheets.order.clone();
         if ticket.copies > 1 && !(told.collates && told.most_copies >= ticket.copies) {
             settings.copies = 1;
@@ -208,15 +210,18 @@ fn repeated(order: &[Option<usize>], copies: u32, two_sided: bool) -> Vec<Option
 }
 
 /// What Windows is asked for this ticket.
-fn settings(ticket: &Ticket, landscape: bool, told: &ToldPrinter) -> Result<Settings, String> {
-    let paper = match ticket.media.parse() {
-        Ok(id) => AskedPaper::Id(id),
-        // A paper known here, of a printer that did not tell which it takes.
-        Err(_) => {
-            let paper = Paper::of(&ticket.media)
-                .ok_or(format!("The printer does not know the paper {}.", ticket.media))?;
-            let tenths = |inches: f64| (inches * TENTHS).round() as i16;
-            AskedPaper::Size([tenths(paper.size.width), tenths(paper.size.height)])
+fn settings(ticket: &Ticket, sheets: &Sheets, told: &ToldPrinter) -> Result<Settings, String> {
+    let its_own = |id: &u16| told.papers.iter().any(|paper| paper.id == *id);
+    let paper = match ticket.media.parse().ok().filter(its_own) {
+        Some(id) => AskedPaper::Id(id),
+        // The printer did not tell which papers it takes, so the number, if it is one, is another
+        // printer's.
+        None => {
+            let size = sheets.sheets.first().ok_or("There are no pages to print.")?.size;
+            let turned = sheets.landscape;
+            let (width, height) =
+                if turned { (size.height, size.width) } else { (size.width, size.height) };
+            AskedPaper::Size([width, height].map(|inches| (inches * TENTHS).round() as i16))
         }
     };
     let tray = match &ticket.source {
@@ -227,13 +232,15 @@ fn settings(ticket: &Ticket, landscape: bool, told: &ToldPrinter) -> Result<Sett
         }
     };
     let (copies, properties) = (ticket.copies, ticket.properties);
-    Ok(Settings { paper, landscape, copies, tray, properties })
+    Ok(Settings { paper, landscape: sheets.landscape, copies, tray, properties })
 }
 
 /// A printer from what Windows tells of it.
 fn printer_from(name: String, default: bool, told: ToldPrinter) -> Printer {
     let status = status_text(told.status, told.offline).to_string();
-    let paper = told.papers.iter().find(|paper| Some(paper.id) == told.paper);
+    let paper = |id| told.papers.iter().find(|paper| Some(paper.id) == id).and_then(paper_from);
+    // Its default can be one without a size: Letter then, when it has that.
+    let paper = paper(told.paper).or_else(|| paper(Some(LETTER)));
     let mut sources: Vec<String> = Vec::new();
     for (id, tray) in told.trays {
         if id != ANY_TRAY && !tray.is_empty() && !sources.contains(&tray) {
@@ -244,7 +251,7 @@ fn printer_from(name: String, default: bool, told: ToldPrinter) -> Printer {
         name,
         default,
         status,
-        paper: paper.and_then(paper_from),
+        paper,
         papers: told.papers.iter().filter_map(paper_from).collect(),
         kind: told.driver,
         place: told.place,

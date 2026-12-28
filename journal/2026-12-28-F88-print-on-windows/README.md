@@ -26,6 +26,8 @@ openscrap now lists Windows printers and draws the pages on the one picked, thro
 - `src/publish/print/system.rs`'s send took PDF bytes. Windows would have to read a PDF back to draw it. So send now takes `Sheets`, and CUPS makes the PDF itself.
 - That change touched `src/publish/pdf.rs`, `src/publish/print.rs`, `src/app/print.rs` and `tests/app_print.rs`. These are outside the task's file list.
 
+- The review found that a paper picked on one printer could be sent by its number to another that lists no papers. It is asked for by its size now. A default paper without a size now gives Letter. Both came after the VM runs and are tested with the stand-in.
+
 ## VM state
 
 - windows-vm was stopped when this began (it had been up shortly before), and is stopped again.

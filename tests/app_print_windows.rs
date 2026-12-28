@@ -33,7 +33,7 @@ struct Printed {
     sides: Vec<Side>,
 }
 
-/// Windows, with the printers Office (the default one), Old and Away. Away does not answer.
+/// Windows, with the printers Office (the default one), Old, Away and Odd. Away does not answer.
 #[derive(Debug, Clone, Default)]
 struct StandIn {
     printed: Arc<Mutex<Vec<Printed>>>,
@@ -66,7 +66,7 @@ fn office() -> ToldPrinter {
 
 impl WindowsCalls for StandIn {
     fn names(&self) -> Result<Vec<String>, String> {
-        Ok(["Old", "Office", "Away"].map(str::to_string).to_vec())
+        Ok(["Old", "Office", "Away", "Odd"].map(str::to_string).to_vec())
     }
 
     fn default_name(&self) -> Option<String> {
@@ -76,6 +76,7 @@ impl WindowsCalls for StandIn {
     fn printer(&self, name: &str) -> Result<ToldPrinter, String> {
         match name {
             "Office" => Ok(office()),
+            "Odd" => Ok(ToldPrinter { paper: Some(256), ..office() }),
             "Old" => Ok(ToldPrinter { status: 0x10, most_copies: 1, ..ToldPrinter::default() }),
             _ => Err(format!("{name} does not answer.")),
         }
@@ -178,9 +179,9 @@ fn printers_are_read_with_their_papers_and_trays() {
     let system = WindowsPrinting { calls: StandIn::default() };
     let printers = system.printers().unwrap();
     let names: Vec<_> = printers.iter().map(|one| (one.name.as_str(), one.default)).collect();
-    assert_eq!(names, [("Old", false), ("Office", true), ("Away", false)]);
+    assert_eq!(names, [("Old", false), ("Office", true), ("Away", false), ("Odd", false)]);
     let statuses: Vec<_> = printers.iter().map(|one| one.status.as_str()).collect();
-    assert_eq!(statuses, ["Out of paper", "Ready", "Not available"]);
+    assert_eq!(statuses, ["Out of paper", "Ready", "Not available", "Ready"]);
 
     let office = &printers[1];
     let told = [&office.kind, &office.place, &office.comment];
@@ -195,6 +196,7 @@ fn printers_are_read_with_their_papers_and_trays() {
     assert_eq!(office.paper.as_ref().unwrap().name, "A4");
     assert_eq!(office.sources, ["Tray 2"], "the app has its own Automatically Select");
     assert!(office.two_sided);
+    assert_eq!(printers[3].paper.as_ref().unwrap().name, "Letter", "its default has no size");
 }
 
 #[test]
@@ -238,9 +240,15 @@ fn copies_not_collated_and_empty_sides_keep_their_order() {
 }
 
 #[test]
-fn a_paper_of_no_printer_is_asked_by_its_size() {
-    let printed = printed(&ticket("Old", "12x12"), &sheets(&[RED]));
-    assert_eq!(printed.settings.paper, AskedPaper::Size([3048, 3048]));
+fn a_paper_the_printer_does_not_list_is_asked_by_its_size() {
+    let letter = AskedPaper::Size([2159, 2794]);
+    let upright = sheets(&[RED]);
+    assert_eq!(printed(&ticket("Old", "Letter"), &upright).settings.paper, letter);
+    // Another printer's number, picked before this printer was.
+    assert_eq!(printed(&ticket("Old", "300"), &upright).settings.paper, letter);
+    let mut turned = Sheets { landscape: true, ..upright };
+    turned.sheets[0].size = Size::new(11.0, 8.5);
+    assert_eq!(printed(&ticket("Old", "300"), &turned).settings.paper, letter, "upright");
 }
 
 #[test]
@@ -250,7 +258,6 @@ fn what_cannot_be_printed_is_said_and_nothing_starts() {
     for (ticket, said) in [
         (gone, "The printer no longer has the paper source Tray 9."),
         (ticket("Away", "1"), "Away does not answer."),
-        (ticket("Office", "Napkin"), "The printer does not know the paper Napkin."),
     ] {
         let failed = system.send(&ticket, &sheets(&[RED]), &Progress::default());
         assert_eq!(failed, Err(PublishError::Failed(said.to_string())));
@@ -280,6 +287,7 @@ fn windows_prints_on_the_printer_named_for_it() {
     let printers = system.printers().unwrap();
     println!("{printers:#?}");
     let printer = printers.iter().find(|one| one.name == name).expect("it is listed");
+    assert_eq!(printer.kind, "Microsoft Print To PDF", "never a real printer");
     let letter = printer.papers.iter().find(|one| one.size == Size::new(8.5, 11.0));
     let media = &letter.expect("it takes Letter").media;
     let landscape = std::env::var_os("OPENSCRAP_TEST_LANDSCAPE").is_some();
