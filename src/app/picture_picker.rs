@@ -19,7 +19,7 @@ use egui::{
 };
 
 use super::clipart_search::{self, Clipart};
-use super::open::Picture;
+use super::open::{Picture, double_clicked};
 use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
 use super::picture_properties::{self, Properties};
@@ -945,7 +945,7 @@ fn files(
                 if response.clicked() {
                     picker.picked = Some(at);
                 }
-                if response.double_clicked() {
+                if double_clicked(&response) {
                     answer = Some(Answer::Ok);
                 }
                 response.on_hover_text(one.path.display().to_string());

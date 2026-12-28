@@ -357,9 +357,10 @@ fn page_list(ui: &mut Ui, import: &mut Import, follow: Option<usize>, editor: &E
         }
         let picked = import.picked.contains(&at);
         let response = open::thumbnail(ui, place, ("page", at), name, picture, picked);
+        let twice = open::double_clicked(&response);
         if clicked(ui, &response) {
             pick = Some(at);
-            double |= response.double_clicked();
+            double |= twice;
         }
     });
     if let Some(at) = pick {

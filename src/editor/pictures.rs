@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Editor;
+use crate::app::open::double_clicked;
 use crate::gallery;
 use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
 use crate::page_render::{self, Picture};
@@ -122,7 +123,7 @@ impl Editor {
     /// to show its properties.
     pub(super) fn note_double_click(&mut self, response: &egui::Response) {
         let held = response.ctx.input(|input| input.modifiers);
-        if !response.double_clicked() || held.command || held.shift {
+        if !double_clicked(response) || held.command || held.shift {
             return;
         }
         // The first click selected it.
