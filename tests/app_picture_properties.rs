@@ -399,8 +399,8 @@ fn crop_keeps_what_is_in_the_box() {
     assert!(ticked(&h, "Keep aspect").is_none());
     press(&mut h, "Crop");
     assert_eq!(ticked(&h, "Keep aspect"), Some(true));
-    let sliders = h.query_all_by_role_and_label(Role::SpinButton, "Transparency:");
-    assert!(sliders.map(|one| one.accesskit_node().is_disabled()).all(|greyed| greyed));
+    let transparency = h.get_by_role_and_label(Role::SpinButton, "Transparency:");
+    assert!(transparency.accesskit_node().is_disabled());
     let picture = beach_in_preview(&h);
     // The top handle, down a quarter: the right side comes along.
     let top = picture.center_top();
