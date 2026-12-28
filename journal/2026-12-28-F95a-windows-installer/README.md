@@ -11,13 +11,13 @@ upgrade, and uninstall were checked in the Windows Server 2025 VM, also as a use
 - `tests/windows_installer.rs` checks the two file lists in the .nsi against the package.
 - The terms text (`LICENSE-MS.txt`) is written with a byte order mark, so NSIS shows its curly quotes right.
 - `docs/SETUP.md` ("The Windows download") and `README.md` ("Make the Windows download") are updated.
-- Nothing was committed. No app code changed.
+- Nothing was published. No app code changed.
 
 ## Decisions
 
 - Explicit file lists, not wildcards. The uninstaller deletes only the files it put there, so it never deletes user
   files.
-- No folder page. The `/D=` switch of NSIS still works, but it is untested.
+- No folder page. NSIS's own `/D=` switch should still set one (not tried).
 - An update overwrites the files. It does not run the old uninstaller first.
 - Unpacked built-in content is left on uninstall. The task names only the documents and the settings as kept. The
   content in `%LOCALAPPDATA%\openscrap` is the F82-era content cache, about 38 MB, as in the repo's assets.
@@ -44,12 +44,13 @@ Run in the Windows VM: Windows Server 2025, build 26100, no graphics card.
   without admin rights (medium integrity). All passed.
   - `uninstall.exe` stayed in the folder. The driver used NSIS's `_?=` switch to wait, and that switch keeps the
     uninstaller in place.
-- Clicked through by hand, with a driver and pictures:
+- Clicked through by a driver (`ui.py`), and its pictures looked at:
   - The terms page.
   - The "openscrap is open" question.
   - The uninstall pages.
   - The finish page. This was seen with an installer without Microsoft's DLLs. That one shows no terms page and
     installs just `openscrap.exe`.
+  - The saved `ui.py` is the second run, with `setup` only. The first run had `nodxc-setup` in its list too.
 - Sizes: setup.exe 55 MB, zip 68 MB.
 - Misled: the first UI run did not find the installer window, because NSIS's window title ends in a space.
 - Not tried: Retry in the installer after closing openscrap. It was clicked in the uninstaller, and it worked.
