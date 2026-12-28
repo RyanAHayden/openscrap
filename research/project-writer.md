@@ -86,6 +86,7 @@ Fields the original always rewrites:
   - Opening such a file also shows a "Missing Fonts" box that lists Arial under Wine. This happens for its own file too.
 - A plain Save (Ctrl+S, after a change) writes the page's `Thumbnail` as the full path of `Pages\page.ptn` in the project folder. Save As keeps `Thumbnail` as read.
 - A caption's `TextWidth` is not recomputed when only its text changed. The original kept our old value.
+  - openscrap measures all three again since B33: see "A changed caption" below.
 
 Fixed in `src/project_model.rs`. These differed before the fix:
 
@@ -165,6 +166,14 @@ Tests in `tests/project_model.rs`:
 - `new_captions_and_ribbon_text_get_the_defaults_the_original_writes` (always runs, with the values above)
 - `new_captions_and_ribbon_text_save_as_the_original_adds_them_when_present` (skipped when the files are absent)
 - `text_that_changes_kind_saves_as_a_new_object_of_that_kind`
+
+## A changed caption (B33)
+
+- When a saved caption's words, font, size, bold or character spacing change, `Baseheight`, `yFontAdjustment` and `TextWidth` are measured again. They get the values a new caption with those words has.
+- `TextWidth` is then the words' own width in whole pixels, not the box's, as the box may have been resized. Where the font is not on this machine, it is the box's width.
+- Any other change (place, size of the box, colours, underline) keeps the three as read.
+- The original keeps `TextWidth` when only the font changes (`research/text-metrics.md`). openscrap does not, so that the three always match the words.
+- Test: `tests/project_text_measures.rs`.
 
 ## Turned and other-font captions and ribbon text (F18)
 

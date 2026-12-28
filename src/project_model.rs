@@ -55,8 +55,8 @@ use std::path::{Path, PathBuf};
 
 use crate::gallery;
 use crate::model::{
-    self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Resolution, Rgba, Size, SizeUnit,
-    TextAlign, TextFill, TextItem, TextKind, TextStyle,
+    self, Item, ItemId, ItemKind, OverlapMode, PATTERN_AS_IS, Paper, Placement, Resolution, Rgba,
+    Size, SizeUnit, TextAlign, TextFill, TextItem, TextKind, TextStyle,
 };
 use crate::project::{
     AdjustColor, Caption, Document, Element, Eraser, Fill, Font, HexColour, Image,
@@ -67,6 +67,7 @@ use crate::text_metrics;
 
 mod copied;
 mod groups;
+mod pattern;
 mod rescale;
 
 pub use groups::Group;
@@ -472,6 +473,10 @@ fn picture_look(picture: &Picture, global: bool, dpi: f64) -> model::PictureLook
         (apply && !file.is_empty()).then(|| model::Mask { source: file.to_string(), invert })
     };
     let (flip_x, flip_y, crop) = shown_part(&image.transforms);
+    let ((flip_x, flip_y), pattern) = match image.kind {
+        PictureKind::PaperScrap => pattern::read(&image.transforms),
+        _ => ((flip_x, flip_y), PATTERN_AS_IS),
+    };
     let adjust = &picture.adjust_color;
     model::PictureLook {
         crop,
@@ -489,6 +494,7 @@ fn picture_look(picture: &Picture, global: bool, dpi: f64) -> model::PictureLook
         flip_y,
         shape: mask(image.apply_shape, image.invert_shape, &image.shape_file),
         eraser: image.eraser.as_ref().and_then(|e| mask(e.apply, e.invert, &e.file)),
+        pattern,
     }
 }
 
@@ -1049,6 +1055,9 @@ impl Saver<'_> {
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
                 write_text_style(&mut object, &was.style, &now.style, self.dpi, self.files);
+                if let ObjectBody::Caption(c) = &mut object.body {
+                    write_caption_measures(c, was, now, item.placement.size.width * self.dpi);
+                }
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
                 && (was.bendable, &was.lines) != (now.bendable, &now.lines)
@@ -1098,9 +1107,13 @@ fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64, fi
                     let (w, h) = source_size(files, file);
                     // The matrices count in picture pixels: keep the same part of the new one.
                     let shown = shown_part(t);
+                    let placed = (pk == PictureKind::PaperScrap).then(|| pattern::read(t));
                     t.source_width = Some(w);
                     t.source_height = Some(h);
-                    write_shown_part(t, shown);
+                    match placed {
+                        Some((flips, place)) => pattern::write(t, flips, shown.2, place),
+                        None => write_shown_part(t, shown),
+                    }
                 }
             }
         }
@@ -1165,9 +1178,17 @@ fn write_look(
         // Cut down, as the original does: 30% transparency is 178, not 179.
         image.alpha = (new.opacity * 255.0 + 1e-6).floor().clamp(0.0, 255.0);
     }
+    // Only a paper scrap's picture is a pattern.
+    let scrap = image.kind == PictureKind::PaperScrap;
     let part = |l: &model::PictureLook| (l.flip_x, l.flip_y, l.crop);
-    if part(new) != part(old) {
-        write_shown_part(&mut image.transforms, part(new));
+    let placed = scrap && new.pattern != old.pattern;
+    if part(new) != part(old) || placed {
+        let t = &mut image.transforms;
+        if scrap {
+            pattern::write(t, (new.flip_x, new.flip_y), new.crop, new.pattern);
+        } else {
+            write_shown_part(t, part(new));
+        }
     }
     if new.shape != old.shape {
         image.apply_shape = new.shape.is_some();
@@ -1199,10 +1220,16 @@ fn write_look(
     }
     // The eraser has a mirror of its own, which the original turns over with the picture's.
     if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
-        && (new.eraser != old.eraser || (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y))
+        && (placed
+            || new.eraser != old.eraser
+            || (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y))
     {
         let (.., crop) = shown_part(t);
-        write_shown_part(t, (new.flip_x, new.flip_y, crop));
+        if scrap {
+            pattern::write(t, (new.flip_x, new.flip_y), crop, new.pattern);
+        } else {
+            write_shown_part(t, (new.flip_x, new.flip_y, crop));
+        }
     }
 }
 
@@ -1569,6 +1596,21 @@ fn caption_metrics(t: &TextItem, height: f64) -> (f64, f64) {
             (CAPTION_Y_FONT_ADJUSTMENT * height / CAPTION_FONT_HEIGHT).round(),
         ),
     }
+}
+
+/// Measure a caption again when its letters changed, as a new one with them is. `wide`: its box's
+/// width in pixels, for a font that is not on this machine.
+fn write_caption_measures(c: &mut Caption, was: &TextItem, now: &TextItem, wide: f64) {
+    let letters = |t: &TextItem| (t.point_size, t.style.bold, t.style.character_spacing);
+    if (&was.text, &was.font, letters(was)) == (&now.text, &now.font, letters(now)) {
+        return;
+    }
+    let height = c.font.height.abs();
+    (c.baseheight, c.y_font_adjustment) = caption_metrics(now, height);
+    let weight = if now.style.bold { 700.0 } else { 400.0 };
+    let long = text_metrics::line_length(&now.text, &now.font, weight, now.style.character_spacing);
+    let long = long.map(|long| long * height / text_metrics::MEASURE_HEIGHT);
+    c.text_width = long.unwrap_or(wide).round();
 }
 
 /// A line of a caption or ribbon curve, as the original writes it.

@@ -2,7 +2,8 @@
 //! how see-through it is. A picture's place is changed with the mouse in the preview.
 
 use egui::{
-    Button, CursorIcon, Event, MouseWheelUnit, Pos2, Rect, Role, Sense, Ui, WidgetInfo, vec2,
+    Button, CursorIcon, Event, MouseWheelUnit, Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo,
+    vec2,
 };
 
 use super::page_settings::{choice, group};
@@ -101,8 +102,21 @@ pub(super) fn place_picture(
     }
     let middle = from_frame(frame.center());
     let middle = (middle.0 - start.0, middle.1 - start.1);
+    with_mouse(ui, &response, frame, pixels, middle, &mut text.style.fill_place);
+}
+
+/// Change a picture's place with the mouse over a preview, where what it fills is at `frame`, with
+/// this many picture pixels to a point. `middle`: what it is turned and zoomed about, from where it
+/// is repeated, in picture pixels.
+pub(super) fn with_mouse(
+    ui: &Ui,
+    response: &Response,
+    frame: Rect,
+    pixels: f64,
+    middle: (f64, f64),
+    place: &mut [f64; 6],
+) {
     let held = ui.input(|input| input.modifiers);
-    let place = &mut text.style.fill_place;
     let by = response.drag_delta();
     if response.dragged()
         && by != egui::Vec2::ZERO

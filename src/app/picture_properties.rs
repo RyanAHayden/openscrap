@@ -17,12 +17,14 @@ use super::{App, help, icons, picture_picker, text_properties};
 use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
 use crate::gallery;
 use crate::model::{
-    AdjustColour, Crop, ItemId, ItemKind, Mask, Paper, PictureLook, Shadow, ShadowStyle, Size,
+    AdjustColour, Crop, ItemId, ItemKind, Mask, PATTERN_AS_IS, Paper, PictureLook, Shadow,
+    ShadowStyle, Size,
 };
 use crate::page_render;
 use crate::project::PictureKind;
 
 pub(super) mod crop;
+mod pattern;
 pub(super) mod preview;
 
 use preview::{ERASER, Preview, SHAPE, Shown};
@@ -204,8 +206,9 @@ impl Properties {
         self.pixels = Some(own);
         self.empty = false;
         self.cropping = false;
-        // What was erased was of the other picture.
+        // What was erased was of the other picture, and so was the pattern's place.
         self.look.eraser = None;
+        self.look.pattern = PATTERN_AS_IS;
         Ok(())
     }
 
@@ -491,6 +494,8 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
     if whole.is_some() {
         let (keep, drag) = (properties.keep_aspect, &mut properties.drag);
         crop::show(ui, at, frame, &mut properties.look.crop, keep, drag);
+    } else if properties.kind == PictureKind::PaperScrap && properties.pixels.is_some() {
+        pattern::place(ui, at, frame, size.width * app.editor.page.dpi(), &mut properties.look);
     }
     let edge = Stroke::new(1.0, Color32::from_gray(120));
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);

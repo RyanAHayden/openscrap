@@ -62,9 +62,10 @@ pub(super) fn draw_shadow(
     let half = |v: f64| ((v - v.floor()) * 2.0).round() / 2.0 % 1.0;
     let phase = (half(centre.0), half(centre.1));
     let key = format!(
-        "{source}|{:?}|{:?}|{:?}|{:?}|{:?}|{w} {h} {} {ppi} {} {:?} {phase:?}",
+        "{source}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{w} {h} {} {ppi} {} {:?} {phase:?}",
         content.kind(),
         look.crop,
+        look.pattern,
         (look.flip_x, look.flip_y),
         look.shape,
         look.eraser,
@@ -175,7 +176,7 @@ impl<'a> Sampler<'a> {
         ppi: f64,
     ) -> Sampler<'a> {
         let c = from_frame.as_coeffs();
-        let shrink = c[0].abs().max(c[3].abs()) / ppi;
+        let shrink = c[0].hypot(c[1]).max(c[2].hypot(c[3])) / ppi;
         let steps = shrink.ceil().clamp(1.0, 4.0) as usize;
         Sampler {
             pixels: pic.data.data.data(),

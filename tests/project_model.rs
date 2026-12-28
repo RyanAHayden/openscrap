@@ -490,7 +490,16 @@ fn edits_save_as_the_original_saves_them_again_when_present() {
     let ours = String::from_utf8_lossy(&p.save().unwrap().to_bytes())
         .replace(r#"Typeface="""#, r#"Typeface="Arial""#);
     let theirs = resaved("Copy of t12-caption").unwrap();
-    assert!(ours.as_bytes() == String::from_utf8_lossy(&theirs).as_bytes(), "caption");
+    // The original kept the old words' TextWidth of the file it opened. Since B33 openscrap
+    // measures the new words (tests/project_text_measures.rs).
+    let theirs = String::from_utf8_lossy(&theirs).into_owned();
+    let width = |text: &str| {
+        let from = text.find("TextWidth=").unwrap();
+        let long = text[from..].find(" RectangleMode").unwrap();
+        text[from..from + long].to_string()
+    };
+    let ours = ours.replacen(&width(&ours), &width(&theirs), 1);
+    assert!(ours == theirs, "caption");
 
     // A new photo and new journal text.
     let mut p = orig("s-photo").unwrap();

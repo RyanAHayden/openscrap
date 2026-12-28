@@ -65,13 +65,12 @@ pub(super) fn ribbon_box(text: &TextItem) -> Placement {
 /// original measures them. `None` where the font is not on this machine.
 pub(super) fn measured(text: &TextItem) -> Option<(f64, f64)> {
     let weight = if text.style.bold { 700.0 } else { 400.0 };
-    let measure = |words: &str| text_metrics::measure(words, &text.font, weight);
-    let words = measure(&text.text)?;
-    let high = measure(&format!("{}{}", text.text, text_metrics::HEIGHT_SAMPLE))?;
-    let gaps = text.text.chars().count().saturating_sub(1) as f64;
-    let gap = (text.style.character_spacing - 1.0) * measure(" ")?.advance;
+    let spacing = text.style.character_spacing;
+    let long = text_metrics::line_length(&text.text, &text.font, weight, spacing)?;
+    let words = format!("{}{}", text.text, text_metrics::HEIGHT_SAMPLE);
+    let high = text_metrics::measure(&words, &text.font, weight)?;
     let scale = text.point_size * MEASURED_DPI / 72.0 / text_metrics::MEASURE_HEIGHT / MEASURED_DPI;
-    Some(((words.advance + gaps * gap).max(0.0) * scale, high.height() * scale))
+    Some((long * scale, high.height() * scale))
 }
 
 impl Editor {

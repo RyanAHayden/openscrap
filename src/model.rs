@@ -371,7 +371,14 @@ pub struct PictureLook {
     pub shape: Option<Mask>,
     /// The eraser's mask: stretched over the frame and mirrored with the picture.
     pub eraser: Option<Mask>,
+    /// Where a paper scrap's (mirrored) picture is repeated from, turned and as large as this, in
+    /// page pixels: `[a, b, c, d, e, f]` puts (x, y) at (a x + c y + e, b x + d y + f). Other
+    /// pictures have none.
+    pub pattern: [f64; 6],
 }
+
+/// A paper scrap's pattern that was not moved, turned or zoomed.
+pub const PATTERN_AS_IS: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
 impl Default for PictureLook {
     /// The whole picture, solid, with no shadow and its own colours.
@@ -385,6 +392,7 @@ impl Default for PictureLook {
             flip_y: false,
             shape: None,
             eraser: None,
+            pattern: PATTERN_AS_IS,
         }
     }
 }
