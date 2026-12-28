@@ -21,6 +21,7 @@ use super::picture_properties::preview::{Object, Preview};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, solid, transparency};
+use super::spelling::{self, as_you_type};
 use super::{App, drop, fill_picker, help, icons, picture_picker};
 use crate::editor::{CAPTION_WORDS, Editor, JOURNAL_WORDS, RIBBON_WORDS, TextProperties};
 use crate::gallery;
@@ -106,6 +107,7 @@ pub(super) struct Properties {
     select_words: bool,
     /// The Shadow Settings window, when it is open over this one.
     shadow_window: Option<ShadowSettings>,
+    spelling: as_you_type::InText,
 }
 
 fn title(kind: TextKind) -> &'static str {
@@ -143,6 +145,7 @@ impl Properties {
             plain: Plain::default(),
             select_words: true,
             shadow_window: None,
+            spelling: as_you_type::InText::default(),
             text,
         }
     }
@@ -193,6 +196,8 @@ pub(super) fn add(app: &mut App, kind: TextKind) {
         TextKind::Journal => TextItem::new(JOURNAL_WORDS, "", JOURNAL_SIZE),
     };
     let shadow = Shadow { style: app.editor.page.global_shadow, ..Shadow::default() };
+    // What is wrong with the dictionaries is told when the Spelling button is pressed.
+    spelling::prepare(app);
     let properties = Properties::new(app, None, text, shadow);
     app.save.show(Dialog::Text(Box::new(properties)));
 }
@@ -200,6 +205,7 @@ pub(super) fn add(app: &mut App, kind: TextKind) {
 /// Object > Properties of the text that is selected.
 pub(super) fn open(app: &mut App) {
     app.editor.end_drag();
+    spelling::prepare(app);
     let Some(id) = app.editor.text_selected() else { return };
     let Some(item) = app.editor.page.get(id) else { return };
     let ItemKind::Text(text) = &item.kind else { return };
@@ -215,6 +221,7 @@ enum Answer {
     Help,
     SelectImage,
     ShadowSettings,
+    Spelling,
 }
 
 /// Show the window and do what is answered.
@@ -227,13 +234,27 @@ pub(super) fn show(
     if properties.shadow_window.is_some() {
         return show_shadow(app, ctx, properties, fresh);
     }
+    if properties.spelling.check.is_some() {
+        return show_spelling(app, ctx, properties, fresh);
+    }
     let answer = window(app, ctx, &mut properties, true, fresh);
     if answer.is_some() {
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
+    if let Some(picked) = properties.spelling.picked.take() {
+        ctx.request_repaint();
+        let Properties { text, spelling, .. } = &mut *properties;
+        let say = spelling::window::picked(app, &text.text, spelling, picked);
+        return after_spelling(app, properties, say);
+    }
     match answer {
         None => app.save.keep(Dialog::Text(properties)),
+        Some(Answer::Spelling) => {
+            let Properties { text, spelling, .. } = &mut *properties;
+            let say = spelling::window::start(app, &text.text, spelling);
+            after_spelling(app, properties, say);
+        }
         Some(Answer::Ok) => apply(app, properties),
         Some(Answer::Cancel) => app.save.close(),
         Some(Answer::Help) => {
@@ -249,6 +270,27 @@ pub(super) fn show(
             properties.shadow_window = Some(ShadowSettings::new(properties.shadow, shared, dpi));
             app.save.show(Dialog::Text(properties));
         }
+    }
+}
+
+/// The Spelling window, over the window it was opened from.
+fn show_spelling(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>, fresh: bool) {
+    window(app, ctx, &mut properties, false, false);
+    let Properties { text, spelling, .. } = &mut *properties;
+    let say = spelling::window::show(app, ctx, &mut text.text, spelling, fresh);
+    if say.is_none() && properties.spelling.check.is_some() {
+        return app.save.keep(Dialog::Text(properties));
+    }
+    after_spelling(app, properties, say);
+}
+
+/// Show the text's window again, or the one over it, after what there is to say.
+fn after_spelling(app: &mut App, mut properties: Box<Properties>, say: Option<String>) {
+    properties.spelling.go_back = properties.spelling.check.is_none();
+    let back = Dialog::Text(properties);
+    match say {
+        Some(say) => app.save.notice(&say, Some(back)),
+        None => app.save.show(back),
     }
 }
 
@@ -463,7 +505,9 @@ impl Plain {
 
 fn settings_tab(app: &App, ui: &mut Ui, properties: &mut Properties) -> Option<Answer> {
     let mut answer = None;
-    group(ui, "Text", |ui| words_box(ui, properties));
+    if group(ui, "Text", |ui| words_box(app, ui, properties)) {
+        answer = Some(Answer::Spelling);
+    }
     ui.columns(2, |columns| {
         group(&mut columns[0], "Font", |ui| {
             ui.set_min_height(54.0);
@@ -519,12 +563,9 @@ fn settings_tab(app: &App, ui: &mut Ui, properties: &mut Properties) -> Option<A
     answer
 }
 
-/// The box to type the words in, and what is beside or under it.
-fn words_box(ui: &mut Ui, properties: &mut Properties) {
-    // The spell checker is not built yet (task F61).
-    let spelling = |ui: &mut Ui| {
-        fill_picker::icon_button(ui, false, "Spelling", icons::spelling);
-    };
+/// The box to type the words in, and what is beside or under it. Whether Spelling was pressed.
+fn words_box(app: &App, ui: &mut Ui, properties: &mut Properties) -> bool {
+    let spelling = |ui: &mut Ui| fill_picker::icon_button(ui, true, "Spelling", icons::spelling);
     let text = &mut properties.text;
     let mut field = |ui: &mut Ui, edit: fn(&mut String) -> TextEdit<'_>, width: f32| {
         let edit = edit(&mut text.text).id(words_id()).desired_width(width);
@@ -535,17 +576,18 @@ fn words_box(ui: &mut Ui, properties: &mut Properties) {
         if std::mem::take(&mut properties.select_words) {
             let all = CCursorRange::select_all(&shown.galley);
             shown.state.cursor.set_char_range(Some(all));
-            shown.state.store(ui.ctx(), shown.response.id);
+            shown.state.clone().store(ui.ctx(), shown.response.id);
             shown.response.request_focus();
         }
+        as_you_type::check(app, ui, &mut shown, &mut text.text, &mut properties.spelling);
     };
     if text.kind != TextKind::Journal {
-        ui.horizontal(|ui| {
+        let row = ui.horizontal(|ui| {
             let width = ui.available_width() - 96.0;
             field(ui, |text| TextEdit::singleline(text), width);
-            spelling(ui);
+            spelling(ui)
         });
-        return;
+        return row.inner;
     }
     let row = ui.text_style_height(&egui::TextStyle::Body);
     let height = row * ROWS as f32 + 4.0;
@@ -567,8 +609,9 @@ fn words_box(ui: &mut Ui, properties: &mut Properties) {
                 text.style.align = align;
             }
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), spelling);
-    });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), spelling).inner
+    })
+    .inner
 }
 
 /// A button that stays down while `on`. Gives back where it is.

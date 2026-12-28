@@ -54,6 +54,7 @@ pub mod rulers;
 pub mod save;
 pub mod settings;
 mod shadow_settings;
+pub mod spelling;
 pub mod status_bar;
 pub mod stock_photo_search;
 pub mod templates;
@@ -109,6 +110,8 @@ pub struct App {
     pub publishing: publish_images::Publishing,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
+    /// The spell checker's dictionaries.
+    pub spelling: spelling::Spelling,
     /// What the picture effects keep from one use to the next.
     pub effects: image_effects::Effects,
     /// What each of the system's file windows is made from.
@@ -139,6 +142,7 @@ impl App {
             settings: None,
             publishing: publish_images::Publishing::default(),
             autosave: autosave::AutoSave::default(),
+            spelling: spelling::Spelling::default(),
             effects: image_effects::Effects::default(),
             file_window: rfd::AsyncFileDialog::new(),
         }
@@ -160,6 +164,7 @@ impl App {
         if let Some(settings) = &self.settings {
             self.effects = image_effects::Effects::kept_in(settings.with_file_name("effects"));
         }
+        spelling::use_system(self);
         self.recent = recent::Recent::for_user();
         if let Some(file) = self.editor.file() {
             self.recent.add(file);
