@@ -34,6 +34,8 @@ thread's start.
 - Each PDF page is one JPG over the whole page. The Page renderer draws it.
   - Why: masks, shadows, frames and effects look exactly as in the Page editor.
   - Cost: text in the PDF cannot be selected or searched.
+  - This differs from `research/gui-stack.md`, which recommends krilla for a PDF with real text. That needs a second
+    drawing of every effect, mask, frame and bent text, which could then look different from the page.
 - Print resolution is the page's own resolution, usually 200 per inch. JPEG quality is 95.
   - Why: the page keeps its own detail. The numbers are our decision; the notes only name the two choices.
 - Screen resolution is 96 per inch, never more than the page has. JPEG quality is 80.
@@ -64,7 +66,8 @@ thread's start.
 - Web pages left from an earlier publish with more pages are not deleted. Nothing links to them.
   - Why: openscrap does not delete files it did not just write.
 - All pages are drawn before anything is written.
-  - Why: Cancel then leaves nothing new and changes no old file. A half-written PDF or folder is worse.
+  - Why: Cancel then leaves nothing new and changes no old file. A PDF is written whole or not at all.
+  - Web pages are written one file at a time. If the disk fills up part way, some files are new and some are not.
 - A failure is said, and the window comes back, so the place or size can be fixed.
 - While it works, a box shows "Saving page N of M" with Cancel. The app does not close meanwhile.
   - Why: the same as Publish To > Images. Closing would cut the work off without a word.
