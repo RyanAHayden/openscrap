@@ -13,6 +13,7 @@ use egui::{
 
 use super::commands::{Command, Entry};
 use super::customize::{self, Dragged};
+use super::menus::layout::menu_of;
 use super::{App, align, edit, effects, file, help, icons, menus, object, page, status_bar, view};
 
 pub mod bars;
@@ -246,7 +247,7 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
         let corner = Rect::from_min_size(ui.cursor().min, vec2(0.0, 0.0));
         let start = ui.interact(corner, Id::unique("hidden toolbar menu"), Sense::hover());
         let menu = Id::unique("hidden toolbar menu's list");
-        tool_menu(app, ui, &start, menu, &PUBLISH, file::PUBLISH_TO, picked);
+        tool_menu(app, ui, &start, menu, &publish, picked);
     }
     let Some(last) = bars.last() else {
         if app.customize.dragged.is_some() && ui.input(|input| input.pointer.any_released()) {
@@ -273,14 +274,14 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
             let place = Rect::from_min_size(from, vec2(wide, sizes.button));
             let id = Id::unique(("toolbar button", &bar.name, tool.path()));
             let look = |enabled, open| Look { app, sizes, id, enabled, open, customizing };
-            let (command, tip, entries) = match *tool {
+            let (command, tip, opens) = match *tool {
                 Tool::Line => {
                     let long = (place.top() + 2.0)..=(place.bottom() - 2.0);
                     ui.painter().vline(place.left() + LINE_AT, long, Stroke::new(1.0, LINE));
                     continue;
                 }
-                Tool::Button(command, tip) => (command, tip, None),
-                Tool::Menu(command, tip, entries) => (command, tip, Some(entries)),
+                Tool::Button(command, tip) => (command, tip, false),
+                Tool::Menu(command, tip, _) => (command, tip, true),
             };
             let response = if customizing {
                 let response = button(ui, place, command, tip, look(true, false));
@@ -289,11 +290,11 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
                     changes.push(Change::Drag(Dragged { tool: *tool, from }));
                 }
                 response
-            } else if let Some(entries) = entries {
+            } else if opens {
                 let menu = id.with("menu");
                 let open = Popup::is_id_open(ui.ctx(), menu);
                 let response = button(ui, place, command, tip, look(true, open));
-                tool_menu(app, ui, &response, menu, command, entries, picked);
+                tool_menu(app, ui, &response, menu, tool, picked);
                 response
             } else {
                 let response = button(ui, place, command, tip, look(command.enabled(app), false));
@@ -428,7 +429,7 @@ fn add_or_remove(
         tooltip(&response, ADD_OR_REMOVE);
     }
 
-    let mut entries: Vec<Entry> = drawn
+    let left_out: Vec<Entry> = drawn
         .left_out
         .iter()
         .filter_map(|tool| match *tool {
@@ -437,9 +438,6 @@ fn add_or_remove(
             Tool::Line => None,
         })
         .collect();
-    if !entries.is_empty() {
-        entries.push(Entry::Line);
-    }
     let last = [Entry::Command(&CUSTOMIZE)];
     let look = || menus::menu_look as fn(&mut Style);
     let stays = PopupCloseBehavior::CloseOnClickOutside;
@@ -449,9 +447,20 @@ fn add_or_remove(
             .map(|bar| (app.toolbars.bars[*bar].name.clone(), String::new()))
             .collect();
         let width = menus::width_of(ui, &names);
-        let width = width.max(menus::width(&entries, app, ui)).max(menus::width(&last, app, ui));
+        let width = width.max(menus::width(&left_out, app, ui)).max(menus::width(&last, app, ui));
         ui.set_width(width);
-        menus::fill(&entries, app, ui, picked);
+        for (tool, entry) in drawn.left_out.iter().zip(&left_out) {
+            if let Tool::Menu(_, tip, _) = tool {
+                let row = menus::opening_row(ui, tip);
+                let menu = menu_of(tool);
+                SubMenu::new().show(ui, &row, |ui| menus::list(menu, app, ui, picked));
+            } else {
+                menus::fill(std::slice::from_ref(entry), app, ui, picked);
+            }
+        }
+        if !left_out.is_empty() {
+            menus::line(ui);
+        }
         for bar in beside {
             let row = menus::opening_row(ui, &app.toolbars.bars[*bar].name);
             let config = MenuConfig::new().style(look()).close_behavior(stays).submenu_gap(0.0);
@@ -503,18 +512,18 @@ fn tool_menu(
     ui: &Ui,
     under: &Response,
     id: Id,
-    command: &Command,
-    entries: &[Entry],
+    tool: &Tool,
     picked: &mut Option<&'static Command>,
 ) {
-    if !ui.ctx().text_edit_focused() && command.pressed(ui.ctx()) {
+    let pressed = |command: &Command| !ui.ctx().text_edit_focused() && command.pressed(ui.ctx());
+    if tool.command().is_some_and(pressed) {
         Popup::toggle_id(ui.ctx(), id);
     }
     Popup::menu(under)
         .id(id)
         .style(menus::menu_look as fn(&mut Style))
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .show(|ui| menus::rows(entries, app, ui, picked));
+        .show(|ui| menus::list(menu_of(tool), app, ui, picked));
 }
 
 /// The room a button or line takes. A button with no icon shows its name.

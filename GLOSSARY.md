@@ -419,3 +419,10 @@ _Said_: the eraser
 _On screen_: Eraser
 _In code_: PictureLook::eraser, Mask, app::eraser
 _Avoid_: alpha, cut-out
+
+**Own menu**:
+A menu the person made by dragging New Menu out of the Customize window to the menu bar or into another menu. It holds commands and menus, and can be renamed and deleted.
+_Said_: menus I made, new menu
+_On screen_: New Menu
+_In code_: menus::layout::Menus, Item, changing
+_Avoid_: custom menu, user menu
