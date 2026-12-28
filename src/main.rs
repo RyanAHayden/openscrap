@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use openscrap::app::{self, App};
+use openscrap::app::{self, App, crash_message};
 use openscrap::{editor::Editor, features};
 
 const USAGE: &str = "Usage: openscrap [--version | --editor [FILE.sbm]]
@@ -27,6 +27,8 @@ fn main() -> ExitCode {
         ["--editor", file] => {
             open_app(|extras| Editor::open(Path::new(file), extras).map(App::new))
         }
+        [crash_message::OPTION] => show_crash(None),
+        [crash_message::OPTION, file] => show_crash(Some(Path::new(file))),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -34,8 +36,26 @@ fn main() -> ExitCode {
     }
 }
 
-/// Opens the app window on what `start` makes with the user's extras.
+/// Shows the message about a crash of an openscrap before this one.
+fn show_crash(file: Option<&Path>) -> ExitCode {
+    match crash_message::show(file) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("cannot open the window: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Opens the app window on what `start` makes with the user's extras, and says so if it crashes.
 fn open_app(start: impl FnOnce(features::Extras) -> Result<App, String>) -> ExitCode {
+    crash_message::watch(|| run_app(start)).unwrap_or_else(|crash| {
+        crash.tell();
+        ExitCode::FAILURE
+    })
+}
+
+fn run_app(start: impl FnOnce(features::Extras) -> Result<App, String>) -> ExitCode {
     let extras = features::Extras::for_user();
     for problem in extras.problems() {
         eprintln!("{problem}");
