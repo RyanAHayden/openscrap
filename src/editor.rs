@@ -173,7 +173,7 @@ enum Step {
         /// The index of the project page it was made on.
         index: usize,
         /// That page on the other side of the change.
-        page: Page,
+        page: Box<Page>,
         /// What was selected when it was made, the dominant item last.
         selection: Vec<ItemId>,
         /// The page's extras marks on that side.
@@ -466,7 +466,7 @@ impl Editor {
             Step::List(change) => return self.change_pages(change).map(Step::List),
         };
         let restored = page.clone();
-        let now = self.swap_page(index, page);
+        let now = Box::new(self.swap_page(index, *page));
         let uses = self.swap_uses(index, uses);
         self.note_restored(index, &restored, &now, &selection);
         Some(Step::Page { index, page: now, selection, uses })
@@ -483,7 +483,7 @@ impl Editor {
             return;
         }
         let (index, uses) = (self.page_index(), self.uses.clone());
-        self.remember_step(Step::Page { index, page: before, selection, uses });
+        self.remember_step(Step::Page { index, page: Box::new(before), selection, uses });
     }
 
     /// Add a change to the history. Clears Redo.

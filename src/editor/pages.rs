@@ -172,7 +172,7 @@ impl Editor {
     /// The pages Undo and Redo can bring back.
     pub(crate) fn pages_in_history(&self) -> impl Iterator<Item = &Page> {
         self.undo.iter().chain(&self.redo).filter_map(|step| match step {
-            Step::Page { page, .. } => Some(page),
+            Step::Page { page, .. } => Some(&**page),
             Step::List(change) => change.page().map(|page| &page.page),
         })
     }

@@ -287,6 +287,7 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - Adjust Color opens the Properties window on its Advanced tab.
 - Grayscale and Sepia are color settings, not new pictures. Adjust Color can change them or turn them off again.
 - Remove Scratches, Blur, Sharpen, Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize and Watercolor make a new picture file. The original file is left as it was.
+- Remove Background is an extra. It is off until you turn it on. It hides the background of the selected photo or embellishment, and the picture file is not changed. See Remove Background.
 - Advanced... opens the Image Effects window.
 - Pick one of the 31 effects in the Effect list. The up and down arrow keys also move through the list.
 - Set the effect, then click Apply to see it in the preview.
@@ -341,6 +342,23 @@ The Eraser hides parts of a photo or embellishment. The picture file itself is n
 - The window shows the picture without its Custom shape. The shape is applied on the page.
 - F1 or the Help button in the window opens this topic.
 - Drag the bottom right corner of the window to resize it.
+
+## Remove Background
+
+Remove Background is an extra. It is off until you turn it on. While it is off, it is not in the Effects menu, the right-click menu, the toolbars or the Customize window.
+
+- To turn it on, add the line extras = remove-background to the settings file, then restart openscrap. The settings file is ~/.config/openscrap/settings on Linux and Mac, and %APPDATA%\openscrap\settings on Windows.
+- Select the photo or embellishment. Then choose Effects > Remove Background. It is greyed for a text, a paper scrap, an empty photo frame and a locked object.
+- It works best with a distinct subject on a plain or blurred background.
+- It finds the main subject in the picture and hides the background round it. The picture file itself is never changed.
+- "Processing image..." shows while it works. Cancel, or Escape, stops the work and changes nothing.
+- If no clear subject is found, it says "No clear subject was found in this picture." Nothing was changed.
+- If the background is already removed, it says so. If everything but the background is already erased, it says that. In both cases nothing was changed.
+- If the picture already has an eraser, what was erased stays erased.
+- The subject is found in the whole picture, not in the part shown by a crop. If a crop leaves out the main subject, that part may be erased whole.
+- Ctrl+Z takes it back in one step.
+- Touch up the edge in the Eraser window. Reset there brings the background back.
+- While it is on, its command, its box and the object it worked on are outlined and marked Extra.
 
 ## Saving your scrapbook
 

@@ -228,7 +228,7 @@ _Avoid_: preview, icon
 A mask of a photo's subject: it shows the subject and hides the background round it
 _Said_: remove background, cut the subject out
 _On screen_: Remove Background
-_In code_: cutout::cut_out_subject, src/cutout.rs
+_In code_: cutout::cut_out_subject, src/cutout.rs, app::remove_background, src/app/remove_background.rs
 _Avoid_: segmentation, matte, select subject
 
 **Text look**:

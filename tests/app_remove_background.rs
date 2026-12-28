@@ -235,6 +235,15 @@ fn it_says_so_when_there_is_nothing_to_change() {
     // The disc was rubbed out: nothing would be left to see.
     let rubbed = folder.eraser(false, |x, _| x < 60);
     says_and_changes_nothing(&folder.disc(rubbed), &folder, NOTHING_LEFT);
+    let all = folder.eraser(false, |_, _| false);
+    says_and_changes_nothing(&folder.disc(all), &folder, NOTHING_LEFT);
+    // Faint traces of it are left.
+    let faint = folder.eraser(false, |x, _| x < 60);
+    let file = folder.pictures().join("before.png");
+    let mut mask = image::open(&file).unwrap().into_luma8();
+    mask.pixels_mut().for_each(|keep| keep[0] = keep[0].max(10));
+    mask.save(&file).unwrap();
+    says_and_changes_nothing(&folder.disc(faint), &folder, NOTHING_LEFT);
     // A second time.
     let app = folder.disc(PictureLook::default());
     remove_background(&mut harness(&app));

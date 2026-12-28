@@ -25,6 +25,9 @@ const NOTHING_LEFT: &str =
 const REMOVED_ALREADY: &str =
     "The background of this picture is removed already. Nothing was changed.";
 
+/// The least of a mask that leaves something to see: a soft brush can leave faint traces.
+const SEEN: u8 = 26;
+
 /// What came of the work.
 pub(super) enum Found {
     /// The new mask, written to its file.
@@ -128,11 +131,11 @@ fn start(app: &App, ctx: &egui::Context, item: ItemId) -> Result<Removing, Strin
             for (keep, before) in mask.iter_mut().zip(old.iter()) {
                 *keep = (*keep).min(*before);
             }
+            if mask.iter().all(|keep| *keep < SEEN) {
+                return Ok(Found::Nothing(NOTHING_LEFT));
+            }
             if mask == old {
                 return Ok(Found::Nothing(REMOVED_ALREADY));
-            }
-            if mask.iter().all(|keep| *keep == 0) {
-                return Ok(Found::Nothing(NOTHING_LEFT));
             }
         }
         file.write_mask(&mask).map_err(|why| not_kept(&why))?;

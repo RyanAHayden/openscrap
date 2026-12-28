@@ -296,3 +296,18 @@ Research note. Addresses are in the full 2.0.7.0 exe.
 - An eraser of another size is stretched when opened.
 - `EraserTransforms` get the picture's size and mirror, never its crop.
 - Masks of an unsaved scrapbook wait in the temp folder.
+
+## 11. Decided for openscrap: Remove Background (F64b)
+
+- It is an extra, named `remove-background`, off by default. Turn it on with `extras = remove-background` in the settings file, then restart. For tests: OPENSCRAP_FEATURES=remove-background.
+- While off, it is not in the Effects menu, the right-click menu, the toolbars, the Customize window or the Help window's Effects menu topic. A place the person gave it on a toolbar or menu is kept for when it is on again.
+- While on, its command, its box and the object whose background was removed are marked with the accent outline and the "Extra" badge.
+- Works on the selected photo or embellishment. Greyed otherwise, as the rest of Effects (text, paper scrap, empty frame, locked object).
+- The subject is found by `src/cutout.rs`, off the UI thread. A box says "Processing image..." with Cancel (Escape too). Cancel stops the work and changes nothing.
+- The result is an Eraser mask, written as the Eraser window does: a new file `eraser_` + 8 hex digits .png, 8-bit grey, the picture's size, `InvertEraser` 0. The picture file is never changed.
+- Combined with an eraser already there (inverted or not) by taking the darker of the two at each pixel. What was erased stays erased, and soft edges are not faded twice.
+- An old mask of another size is stretched. A missing or unreadable one counts as erasing nothing, as in the Eraser window.
+- One Undo step. Undo and Redo also take away and give back the Extra mark (undo steps now hold the page's extras marks). Eraser > Reset + OK takes the mark off too. The mark is not saved in the project file; the mask is.
+- Messages, each ending "Nothing was changed.": "No clear subject was found in this picture."; "The background of this picture is removed already." (the result equals the mask there); "Everything but the background is erased from this picture already." (nothing would be left to see: under 10 % at every pixel).
+- Decided: the cut-out looks at the whole picture file, not at the crop, Adjust Color or what was erased before. In a crop that leaves out the main subject, the part shown may be erased whole. Undo brings it back.
+- It works best with a distinct subject on a plain or blurred background.
