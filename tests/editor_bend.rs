@@ -329,6 +329,18 @@ fn a_turned_captions_dots_bend_it_where_the_pointer_goes() {
     assert_dots(&app, BendLine::Top, &bent);
 }
 
+#[test]
+fn a_connected_curve_that_ends_on_its_first_point_stays_joined() {
+    let mut text = TextItem::ribbon("Round");
+    text.curve = vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)];
+    text.style.closed = true;
+    let (app, _) = app(ItemKind::Text(text), BOX);
+    let mut h = harness(&app);
+    drag(&mut h, screen(&app, (3.0, 3.0)), vec2(-0.5, -0.5) * scale(&app));
+    let first = (2.5, 2.5);
+    assert_dots(&app, BendLine::Ribbon, &[first, (7.0, 3.0), (7.0, 5.0), (3.0, 5.0), first]);
+}
+
 /// Pictures to look at: `target/tmp/bend-shots`.
 #[test]
 fn the_dots_are_drawn_on_the_lines() {

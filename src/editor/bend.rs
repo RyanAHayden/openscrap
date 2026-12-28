@@ -263,9 +263,13 @@ impl Editor {
         let Some(start) = start else { return };
         let mut lines = bends(&start);
         for bend in &mut lines {
+            // A connected curve may have its first point again at its end: the two are one dot.
+            let last = bend.points.len().saturating_sub(1);
+            let joined = bend.closed && bend.points.first() == bend.points.last();
+            let one = |index: usize| if joined && index == last { 0 } else { index };
             for (index, point) in bend.points.iter_mut().enumerate() {
                 let moves = match grab {
-                    Grab::Dot(dot) => dot == ControlDot { line: bend.line, index },
+                    Grab::Dot(dot) => dot.line == bend.line && one(dot.index) == one(index),
                     Grab::Line(line) => line == bend.line,
                 };
                 if moves {

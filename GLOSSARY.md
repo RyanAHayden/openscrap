@@ -419,3 +419,10 @@ _Said_: the eraser
 _On screen_: Eraser
 _In code_: PictureLook::eraser, Mask, app::eraser
 _Avoid_: alpha, cut-out
+
+**Control dot**:
+A dot on ribbon text's curve or on a bendable caption's top or bottom line; dragging it bends the text
+_Said_: control dot
+_On screen_: round dots on a selected text's bending line
+_In code_: editor::ControlDot, Editor::control_dots
+_Avoid_: bend handle, node, anchor

@@ -33,7 +33,7 @@ Terms are in GLOSSARY.md: Text Properties, Text kind, Text look, Caption lines, 
 - The first colour is greyed for Image/Pattern. Fill Transparency is the first colour's alpha, cut down to whole 255ths. It also fades a picture.
 - In the preview (Settings tab, Image/Pattern): Ctrl+drag moves the picture, Alt+drag turns it about the middle, and Ctrl+wheel makes it 5 % larger or smaller a notch. The place is saved in the Preadjust Matrix. The original's help lists these three.
 - Shadow's Settings... can always be clicked, as in `research/picture-properties.md`.
-- Bendable is on both tabs, as one setting. Ticking it gives each line three points, as the original saves. Unticking and ticking again in the same window brings back the bends. Bending on the page is F48.
+- Bendable is on both tabs, as one setting. Ticking it gives each line three points, as the original saves. Unticking and ticking again in the same window brings back the bends. Bending on the page is built in F48; see research/bending.md.
 - Script (Character Set) is kept in the file as CharSet. It does not change what is drawn: letters are found by themselves. The list has Windows' 18 script numbers.
 - Outline Thickness is in page pixels. Range limits are as above. A larger saved value is kept, and its slider grows to show it.
 - Size is 1 to 1000 pt. The Spelling button is there but greyed: task F61.
