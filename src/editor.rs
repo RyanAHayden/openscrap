@@ -157,6 +157,7 @@ pub use picture_properties::PictureProperties;
 pub use pictures::{fitting_crop, new_picture_size};
 pub use preferences::EditorPreferences;
 use preferences::handle_edge;
+pub(crate) use render::PageDrawer;
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
