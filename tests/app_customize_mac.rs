@@ -68,9 +68,10 @@ fn control_alone_is_refused_and_command_is_taken() {
     pick(&mut h, Role::Button, "Assign");
     pick(&mut h, Role::Button, "Close");
 
-    // Command runs it, Control does not.
+    // Command runs it, Control does not: Caption opens a window, and OK there adds the caption.
     key(&mut h, CONTROL, Key::K);
-    assert_eq!(captions(&app), 0);
+    assert!(h.query_by_role_and_label(Role::Button, "OK").is_none());
     key(&mut h, COMMAND, Key::K);
+    pick(&mut h, Role::Button, "OK");
     assert_eq!(captions(&app), 1);
 }
