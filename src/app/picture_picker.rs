@@ -3,7 +3,8 @@
 //!
 //! Embellishments, paper scraps and backgrounds are chosen from the galleries: their sets at
 //! the left, the pictures of the one picked at the right. Photos, and pictures from anywhere else
-//! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. What the
+//! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. Embellishments
+//! can also be searched for on the internet, in a tab of their own ([`clipart_search`]). What the
 //! original does, and where this differs, is in `research/adding-pictures.md`.
 
 use std::path::{Path, PathBuf};
@@ -16,6 +17,7 @@ use egui::{
     RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::clipart_search::{self, Clipart};
 use super::open::Picture;
 use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
@@ -28,15 +30,17 @@ use crate::model::ItemId;
 use crate::project::PictureKind;
 
 /// A small picture's side.
-const SIDE: f32 = 96.0;
+pub(super) const SIDE: f32 = 96.0;
 /// How far apart the files are, and the gallery's sets.
-const FILE: f32 = 139.0;
+pub(super) const FILE: f32 = 139.0;
 const SET: f32 = 128.0;
 /// How wide the list of sets is, and the bar of shortcuts.
 const SETS_WIDE: f32 = 155.0;
 const SHORTCUTS_WIDE: f32 = 113.0;
 /// What is under the lists: the buttons, and the room over them.
 const FOOT: f32 = 37.0;
+/// The tabs, and the room under them.
+const TABS: f32 = 34.0;
 const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 
 /// Where pictures to add are looked for.
@@ -51,6 +55,8 @@ pub struct Pictures {
     /// The folder the last picture was taken from.
     last: Option<Place>,
     pub(super) loader: Loader,
+    /// The search for clipart on the internet.
+    pub clipart: Clipart,
 }
 
 impl Default for Pictures {
@@ -61,6 +67,7 @@ impl Default for Pictures {
             documents: save::user_documents(),
             last: None,
             loader: Loader::default(),
+            clipart: Clipart::default(),
         }
     }
 }
@@ -289,6 +296,8 @@ enum View {
     Gallery { sets: Arc<Vec<GallerySet>>, set: usize },
     /// A folder, and those shown before it.
     Folders { place: Place, before: Vec<Place> },
+    /// The search for clipart on the internet.
+    Clipart,
 }
 
 /// The window: what is shown and picked in it.
@@ -298,6 +307,8 @@ pub(super) struct Picker {
     /// The Page Settings window it was opened from.
     settings: Option<Box<Settings>>,
     view: View,
+    /// What the other tab shows, when there are tabs.
+    other: Option<View>,
     files: Arc<Vec<Entry>>,
     /// Why the folder cannot be shown.
     unread: Option<String>,
@@ -314,6 +325,7 @@ impl Picker {
             wanted,
             settings: None,
             view,
+            other: None,
             files: Arc::default(),
             unread: None,
             picked: None,
@@ -343,6 +355,7 @@ impl Picker {
                     .collect())
             }
             View::Folders { place, .. } => place.entries(),
+            View::Clipart => Ok(Vec::new()),
         };
         self.unread = files.as_ref().err().cloned();
         self.files = Arc::new(files.unwrap_or_default());
@@ -380,7 +393,8 @@ impl Picker {
 /// Ask for the picture of a new item of this kind.
 pub(super) fn add(app: &mut App, kind: PictureKind) {
     app.editor.end_drag();
-    let picker = from_gallery(app, Wanted::New(kind));
+    let mut picker = from_gallery(app, Wanted::New(kind));
+    picker.other = (kind == PictureKind::Embellishment).then_some(View::Clipart);
     app.save.show(Dialog::Pictures(picker));
 }
 
@@ -415,6 +429,9 @@ enum Answer {
     Cancel,
     Browse,
     Set(usize),
+    /// The other tab.
+    Tab,
+    MoreClipart,
     Go(Place),
     Back,
 }
@@ -426,10 +443,15 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
+    if let Some(file) = app.pictures.clipart.take_file() {
+        ctx.request_repaint();
+        return use_file(app, picker, &file);
+    }
     let loader = &app.pictures.loader;
     match answer {
         None => {}
         Some(Answer::Cancel) => {
+            app.pictures.clipart.leave();
             return match picker.settings {
                 Some(settings) => page_settings::back_to(app, settings),
                 None => app.save.leave(),
@@ -444,8 +466,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         },
         Some(Answer::Browse) => {
             let view = View::Folders { place: app.pictures.start(), before: Vec::new() };
-            let settings = picker.settings;
-            picker = Picker { settings, ..Picker::new(picker.wanted, view, loader) };
+            let (settings, other) = (picker.settings, picker.other);
+            picker = Picker { settings, other, ..Picker::new(picker.wanted, view, loader) };
         }
         Some(Answer::Set(picked)) => {
             if let View::Gallery { set, .. } = &mut picker.view
@@ -455,6 +477,17 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
                 picker.list_files(loader);
             }
         }
+        Some(Answer::Tab) => {
+            if let Some(other) = &mut picker.other {
+                std::mem::swap(&mut picker.view, other);
+                match picker.view {
+                    View::Clipart => app.pictures.clipart.open(),
+                    _ => app.pictures.clipart.leave(),
+                }
+                picker.list_files(loader);
+            }
+        }
+        Some(Answer::MoreClipart) => app.pictures.clipart.load_more(ctx),
         Some(Answer::Go(place)) => picker.go(place, loader),
         Some(Answer::Back) => picker.back(loader),
     }
@@ -496,16 +529,26 @@ fn window(
 ) -> Option<Answer> {
     // Read before the list sees them. An open Look in list has its keys to itself.
     let keys = live && !fresh && !egui::Popup::is_any_open(ctx);
-    let pressed = |key| keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
-    let escape = pressed(Key::Escape);
+    let consume = |key| ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
+    let escape = keys && consume(Key::Escape);
+    // The clipart search types its words with the other keys.
+    let keys = keys && picker.view != View::Clipart;
+    let pressed = |key| keys && consume(key);
     let steps = [Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown].map(pressed);
     let up = pressed(Key::Backspace);
     let enter = keys && ctx.input(|input| input.key_pressed(Key::Enter));
 
     let folders = matches!(picker.view, View::Folders { .. });
     let size = if folders { vec2(718.0, 519.0) } else { vec2(774.0, 508.0) };
+    let size = size + vec2(0.0, if picker.other.is_some() { TABS } else { 0.0 });
     let (picked, button) = plain_window(ctx, picker.wanted.title(), size, |ui| {
-        let all = ui.max_rect();
+        let mut all = ui.max_rect();
+        let mut button = None;
+        if let Some(other) = &picker.other {
+            let row = all.with_max_y(all.top() + TABS);
+            button = tabs(ui, row, &picker.view, other).then_some(Answer::Tab);
+            all.min.y = row.bottom();
+        }
         let (above, foot) = all.split_top_bottom_at_y(all.bottom() - FOOT);
         let foot = foot.with_min_y(foot.bottom() - 26.0);
         let picked =
@@ -516,16 +559,30 @@ fn window(
                 View::Folders { place, before } => {
                     folders_view(ui, pictures, picker, &place, !before.is_empty(), steps)
                 }
+                View::Clipart => {
+                    clipart_search::view(ui, &pictures.clipart);
+                    None
+                }
             });
-        let mut button = None;
-        if !folders {
-            let place = Rect::from_min_size(foot.min, vec2(84.0, 26.0));
+        let clipart = picker.view == View::Clipart;
+        let place = Rect::from_min_size(foot.min, vec2(84.0, 26.0));
+        if clipart {
+            let more = Button::new("Load More");
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                let more = more.min_size(place.size());
+                if ui.add_enabled(pictures.clipart.more(), more).clicked() {
+                    button = Some(Answer::MoreClipart);
+                }
+            });
+        } else if !folders {
             if ui.put(place, Button::new("Browse...")).clicked() {
                 button = Some(Answer::Browse);
             }
         }
-        match buttons(ui, foot, &["OK", "Cancel"]) {
-            Some(0) => button = Some(Answer::Ok),
+        // A click on clipart adds it: there is nothing to say OK to.
+        let names: &[&str] = if clipart { &["Cancel"] } else { &["OK", "Cancel"] };
+        match buttons(ui, foot, names) {
+            Some(0) if !clipart => button = Some(Answer::Ok),
             Some(_) => button = Some(Answer::Cancel),
             None => {}
         }
@@ -543,12 +600,44 @@ fn window(
     button.or(picked).or(escape.then_some(Answer::Cancel)).or(up).or(enter.then_some(Answer::Ok))
 }
 
+/// The two tabs: the pictures of this computer, and the clipart search. Whether the one that is
+/// not shown was clicked.
+fn tabs(ui: &mut Ui, row: Rect, shown: &View, other: &View) -> bool {
+    let own = match if *shown == View::Clipart { other } else { shown } {
+        View::Folders { .. } => "Folders",
+        _ => "Gallery",
+    };
+    let mut clicked = false;
+    let line = row.bottom() - 9.0;
+    ui.painter().hline(row.x_range(), line, Stroke::new(1.0, EDGE));
+    for (at, name) in [own, clipart_search::TAB].into_iter().enumerate() {
+        let here = (at == 1) == (*shown == View::Clipart);
+        let left = row.left() + 114.0 * at as f32;
+        let place = Rect::from_min_max(pos2(left, row.top()), pos2(left + 110.0, line));
+        let response = ui.interact(place, ui.scope_id().with(name), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Tab, true, here, name));
+        let grey = if here || response.hovered() { 255 } else { 232 };
+        let edge = Stroke::new(1.0, EDGE);
+        let face = Color32::from_gray(grey);
+        ui.painter().rect(place, CornerRadius::ZERO, face, edge, StrokeKind::Inside);
+        if here {
+            // Open to what is under it.
+            let foot = place.shrink2(vec2(1.0, 0.0)).x_range();
+            ui.painter().hline(foot, line - 0.5, Stroke::new(1.5, face));
+        }
+        label(ui, place.center(), Align2::CENTER_CENTER, name);
+        focus_line(ui, &response, place.shrink(2.0));
+        clicked |= response.clicked() && !here;
+    }
+    clicked
+}
+
 fn label(ui: &Ui, at: egui::Pos2, align: Align2, text: &str) {
     ui.painter().text(at, align, text, FontId::proportional(12.0), Color32::BLACK);
 }
 
 /// A white box with an edge; what is put in it is a little inside.
-fn white(ui: &Ui, at: Rect) -> Rect {
+pub(super) fn white(ui: &Ui, at: Rect) -> Rect {
     let edge = Stroke::new(1.0, EDGE);
     ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
     at.shrink(2.0)
@@ -781,14 +870,14 @@ impl Picker {
 }
 
 /// What a tile shows over its name.
-enum Face {
+pub(super) enum Face {
     Picture(Picture),
     Icon(icons::Icon),
 }
 
 /// Draw a small picture with its name under it, here. A click shows as picked at once. `quiet`:
 /// only the name shows that it is picked, as in the list of sets.
-fn tile(
+pub(super) fn tile(
     ui: &mut Ui,
     place: Rect,
     id: impl egui::AsIdSalt,

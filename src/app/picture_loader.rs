@@ -26,9 +26,18 @@ struct State {
     read: HashMap<Wanted, Picture>,
 }
 
+/// Makes the small picture of a file, or of something else that has a name like one.
+type Read = dyn Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync;
+
 /// Reads small pictures. Its copies share what they read.
-#[derive(Clone, Default)]
-pub(super) struct Loader(Arc<Mutex<State>>);
+#[derive(Clone)]
+pub(super) struct Loader(Arc<Mutex<State>>, Arc<Read>);
+
+impl Default for Loader {
+    fn default() -> Loader {
+        Loader::reading(small)
+    }
+}
 
 impl std::fmt::Debug for Loader {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -37,6 +46,13 @@ impl std::fmt::Debug for Loader {
 }
 
 impl Loader {
+    /// One that makes its small pictures with this.
+    pub(super) fn reading(
+        read: impl Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync + 'static,
+    ) -> Loader {
+        Loader(Arc::default(), Arc::new(read))
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -70,6 +86,11 @@ impl Loader {
         }
     }
 
+    /// Try again to read those that could not be read.
+    pub(super) fn forget_missing(&self) {
+        self.state().read.retain(|_, picture| *picture != Picture::Missing);
+    }
+
     /// Read what waits until nothing does.
     fn read_all(&self, ctx: &egui::Context) {
         loop {
@@ -83,7 +104,7 @@ impl Loader {
                 wanted
             };
             // A broken file must not end the reading of the others.
-            let small = catch_unwind(AssertUnwindSafe(|| small(&wanted.0, wanted.1)));
+            let small = catch_unwind(AssertUnwindSafe(|| (self.1)(&wanted.0, wanted.1)));
             let picture =
                 Picture::load(ctx, &wanted.0.to_string_lossy(), small.unwrap_or_default());
             let mut state = self.state();
