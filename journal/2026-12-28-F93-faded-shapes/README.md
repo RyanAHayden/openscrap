@@ -34,6 +34,7 @@ openscrap now ships a fifth photo-shape set, Faded: 24 grey masks that fade a ph
 ## Tried and changed
 
 - The first Misty and Brushed had a narrow, hard edge and looked like a blob. Their noise was spread out, and their fades were made longer.
+- The review found that Misty cut away too much of the photo, so its fade was made shorter.
 - The first contact sheet showed only the masks, as white. The ImageMagick command had replaced the photo with the mask. It was made again.
 
 ## Looked at
@@ -44,12 +45,12 @@ openscrap now ships a fifth photo-shape set, Faded: 24 grey masks that fade a ph
 - Fade All Wide, Fade All Wide Tall: only the middle is in full. The rest melts away.
 - Fade Left, Fade Right, Fade Top, Fade Bottom: that side melts to white by the middle. The other three sides are crisp.
 - Fade Sides, Fade Top And Bottom: both opposite sides melt, with a full band between them.
-- Fade Corner shapes: a quarter-circle fade in the named corner. The rest is untouched.
+- Fade Corner shapes: a quarter-oval fade from the named corner, reaching 80% of the way across and down, faint at its end. The other three corners are untouched.
 - Soft Circle, Soft Oval Tall: an even, round fade.
 - Soft Square: a soft rim with slightly rounded corners.
 - Soft Rounded Rectangle: the fade follows the round corners evenly.
 - Soft Heart: clearly a heart. The notch and the tip are soft.
-- Fade Misty: uneven, cloudy wisps all round. It keeps the least of the rough ones.
+- Fade Misty: uneven, cloudy wisps all round.
 - Fade Brushed: ragged horizontal bristle streaks at left and right, and some loose strokes above and below.
 - Fade Speckled: a spatter of small flecks, thinning outward.
 - No bands were seen in any of the smooth shapes.

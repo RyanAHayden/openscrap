@@ -86,7 +86,7 @@ fn all_sides(w: u32, h: u32, share: f64) -> GrayImage {
     mask(w, h, |x, y, w, h| from_sides(x, y, w, h, share * w.min(h)))
 }
 
-/// The top left corner fades, in a quarter circle.
+/// The top left corner fades, in a quarter oval that reaches most of the way across and down.
 fn corner(x: f64, y: f64) -> f64 {
     ramp(x.hypot(y) / 0.8)
 }
@@ -136,7 +136,7 @@ fn misty() -> GrayImage {
             // Fog lies in banks that are wider than high.
             lumps(seed, size * 1.3, size, x, y) * high
         });
-        let side = |at: f64, long: f64| (at.min(long - at) / (0.46 * h)).min(1.0);
+        let side = |at: f64, long: f64| (at.min(long - at) / (0.34 * h)).min(1.0);
         eaten(side(x, w) * side(y, h), spread(fog.sum()), 1.5)
     })
 }
