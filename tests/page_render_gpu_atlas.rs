@@ -49,7 +49,7 @@ fn the_built_in_themes_pages_keep_their_pictures_when_drawn_in_a_row() {
         images.add_root(assets.clone());
         let blank = BlankPage::default();
         let folder = scratch.join(&theme.name);
-        let project = new_scrapbook::make(Some(&theme.file), &folder, &blank).unwrap();
+        let project = new_scrapbook::make(Some(&theme.file), &folder, &blank, |_| Ok(())).unwrap();
         images.add_project(project.parent().unwrap());
         let document = Document::read(&project).unwrap();
         for (at, page) in ProjectPages::load(&document).pages.iter().enumerate() {

@@ -288,7 +288,7 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
         }
         Some(folder) => {
             let blank = &app.preferences.blank_page;
-            make(themes.themes[themes.picked].file.as_deref(), &folder, blank)
+            make(themes.themes[themes.picked].file.as_deref(), &folder, blank, app.open.trash)
         }
     };
     let extras = app.editor.extras.clone();
@@ -311,12 +311,18 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
 }
 
 /// Make a scrapbook in this folder from a template, or with one empty page. An empty page, the blank
-/// template's too, gets the size of `blank`. Gives back its project file.
-pub fn make(template: Option<&Path>, folder: &Path, blank: &BlankPage) -> Result<PathBuf, String> {
+/// template's too, gets the size of `blank`. What was in the folder goes to the trash. Gives back its
+/// project file.
+pub fn make(
+    template: Option<&Path>,
+    folder: &Path,
+    blank: &BlankPage,
+    trash: save::Trash,
+) -> Result<PathBuf, String> {
     let Some(file) = template else {
         let mut document = Document::new_blank("");
         document.pages.iter_mut().for_each(|page| blank.give(page));
-        return save::create(&document, folder, |_| Ok(()));
+        return save::create(&document, folder, trash, |_| Ok(()));
     };
     let why = |e: TemplateError| format!("{}: {e}", file.display());
     let mut template = Template::open(file).map_err(why)?;
@@ -327,7 +333,7 @@ pub fn make(template: Option<&Path>, folder: &Path, blank: &BlankPage) -> Result
     if file.file_stem().is_some_and(|name| name.eq_ignore_ascii_case(template::BLANK)) {
         document.pages.iter_mut().for_each(|page| blank.give(page));
     }
-    save::create(&document, folder, |new| {
+    save::create(&document, folder, trash, |new| {
         template.unpack(new).map_err(why)?;
         // Kept until a picture of the first page can be drawn.
         match template.thumbnail() {
