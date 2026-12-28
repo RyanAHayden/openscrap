@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
 
 use egui::accesskit::Toggled;
 use egui::{Color32, Key, Modifiers, PointerButton, Pos2, Role, Shape, vec2};
@@ -147,9 +148,21 @@ fn words(h: &Harness<'_>) -> String {
 fn new_text(h: &mut Harness<'_>, app: &RefCell<App>, kind: &openscrap::app::commands::Command) {
     assert!(kind.run(&mut app.borrow_mut()));
     h.run();
+    wait_for_dictionaries(h, app);
     key(h, Modifiers::COMMAND, Key::A);
     key(h, Modifiers::NONE, Key::Backspace);
     assert_eq!(words(h), "");
+}
+
+/// The main dictionaries are read beside the window: wait until it has them.
+fn wait_for_dictionaries(h: &mut Harness<'_>, app: &RefCell<App>) {
+    let from = Instant::now();
+    while app.borrow().spelling.is_reading() {
+        assert!(from.elapsed() < Duration::from_secs(60), "the dictionaries never came");
+        std::thread::sleep(Duration::from_millis(2));
+        h.step();
+    }
+    h.run();
 }
 
 /// Type as on a keyboard, a letter at a time.
@@ -322,6 +335,68 @@ fn wrong_words_are_marked_while_typing() {
     assert_eq!(waves(&h), 2);
     write(&mut h, "don\u{2019}t days-photos \"lakes\" ");
     assert_eq!(waves(&h), 2);
+}
+
+/// The first text window of a run does not wait for a large dictionary; its waves come after.
+#[test]
+fn a_large_dictionary_is_read_beside_the_window() {
+    let folder = Folder::new();
+    let parts = ["ba", "de", "fi", "go", "lu", "mar", "nes", "pol", "rit", "sun"];
+    let made = (0..60_000_usize).map(|at| {
+        let digits = [at / 10_000, at / 1000, at / 100, at / 10, at];
+        digits.map(|digit| parts[digit % 10]).concat() + "/S\n"
+    });
+    let words_there = format!("60001\nsummer/S\n{}", made.collect::<String>());
+    fs::write(folder.english(), &words_there).unwrap();
+    // A debug build is many times slower: there it must take less than the reading alone.
+    let from = Instant::now();
+    std::hint::black_box(spellbook::Dictionary::new(RULES, &words_there).unwrap());
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading } else { Duration::from_millis(16) };
+    // Other programs can hold one frame up, not the quickest of a few.
+    let took: Vec<Duration> = (0..5)
+        .map(|_| {
+            // Each app has read nothing yet.
+            let app = folder.start();
+            let mut h = harness(&app);
+            let from = Instant::now();
+            assert!(object::CAPTION.run(&mut app.borrow_mut()));
+            h.step();
+            let first = from.elapsed();
+            // The window is measured in its first frame, and shown in the next.
+            let from = Instant::now();
+            h.step();
+            let took = first.max(from.elapsed());
+            assert!(has(&h, Role::Button, "Cancel"), "no window yet");
+            h.run();
+            key(&mut h, Modifiers::COMMAND, Key::A);
+            // Typed at once, and marked in the end with nothing more typed.
+            h.event(egui::Event::Text("summer sumer badefigolu ".to_string()));
+            h.run();
+            wait_for_dictionaries(&mut h, &app);
+            assert_eq!((words(&h).as_str(), waves(&h)), ("summer sumer badefigolu ", 1));
+            took
+        })
+        .collect();
+    let quickest = took.iter().min().unwrap();
+    println!("opened in {quickest:?} at best of {took:?}, at most {most:?}; read in {reading:?}");
+    assert!(*quickest < most, "the window took {quickest:?}, more than {most:?}");
+}
+
+/// The Spelling button pressed before the dictionary is read waits for it.
+#[test]
+fn the_spelling_button_waits_for_the_dictionary() {
+    let folder = Folder::new();
+    let app = folder.start();
+    let mut h = harness(&app);
+    assert!(object::CAPTION.run(&mut app.borrow_mut()));
+    h.step();
+    key(&mut h, Modifiers::COMMAND, Key::A);
+    h.event(egui::Event::Text("summer sumer".to_string()));
+    h.step();
+    press(&mut h, "Spelling");
+    assert!(says(&h, "Not in dictionary:"));
+    assert_eq!(value(&h, "Change to:"), "summer");
 }
 
 #[test]
