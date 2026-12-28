@@ -204,6 +204,21 @@ fn double_click(h: &mut Harness<'_>, at: Pos2) -> Duration {
     frames[0].max(frames[1])
 }
 
+/// A graphics card to draw with; `None` on a machine without one.
+fn graphics() -> Option<egui_wgpu::RenderState> {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    if made.is_err() {
+        assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
+        eprintln!("skipped: no wgpu adapter on this machine");
+    }
+    made.ok()
+}
+
 fn is_quick(what: &str, took: &[Duration], most: Duration) {
     let quickest = took.iter().min().unwrap();
     println!("{what}: {quickest:?} at best of {took:?}, at most {most:?}");
@@ -225,17 +240,7 @@ fn a_large_photo_opens_at_once() {
     let most = if cfg!(debug_assertions) { from.elapsed() / 2 } else { FRAME };
     let (mut first, mut second) = (Vec::new(), Vec::new());
     for _ in 0..TRIES {
-        let made = std::panic::catch_unwind(|| {
-            egui_kittest::wgpu::create_render_state(
-                egui_kittest::wgpu::default_wgpu_setup(),
-                egui_wgpu::RendererOptions::PREDICTABLE,
-            )
-        });
-        let Ok(made) = made else {
-            assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
-            eprintln!("skipped: no wgpu adapter on this machine");
-            return;
-        };
+        let Some(made) = graphics() else { return };
         // Read anew each time, so that nothing is kept of it.
         let mut page = Page::new(Size::new(8.0, 8.0));
         let photo = ItemKind::Photo { source: file.to_str().unwrap().to_string() };
@@ -277,6 +282,7 @@ fn a_large_photo_opens_at_once() {
 #[test]
 fn a_text_and_an_empty_photo_frame_open_at_once() {
     let folder = Folder::new();
+    let made = graphics();
     let empty = ItemKind::Photo { source: String::new() };
     for (what, kind) in [("a text", ItemKind::Text(TextItem::caption("Summer"))), ("empty", empty)]
     {
@@ -285,6 +291,9 @@ fn a_text_and_an_empty_photo_frame_open_at_once() {
                 let mut page = Page::new(Size::new(8.0, 8.0));
                 page.add(kind.clone(), Placement::new(1.0, 1.0, 6.0, 4.0));
                 let app = folder.app_on(page);
+                if let Some(made) = &made {
+                    app.borrow_mut().editor.attach_gpu(made).unwrap();
+                }
                 let mut h = harness(&app);
                 let at = app.borrow().editor.to_screen((4.0, 3.0));
                 double_click(&mut h, at)

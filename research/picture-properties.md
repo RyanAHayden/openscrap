@@ -31,6 +31,9 @@ Terms are in GLOSSARY.md: Picture look, Global shadow, Empty photo frame, Pictur
 - Transparency percentages (the picture's, and the shadow colour's) are cut down to whole 255ths when saved.
 - An embellishment's saved shape is kept in the file, but not shown or changed in its window.
 - The preview is drawn by the Page renderer from a copy with a longest side of at most 900 px.
+- The copy is made beside the window the first time, and after a new picture, shape or eraser.
+  - Until it is ready, the last preview stays, or only the checkers show.
+  - The small copies of the last 16 pictures are kept while the program runs.
 - Without a graphics card, the preview shows only the crop, the flips and the transparency. It shows no shadow, shape, eraser or colour.
 - Ticking Shadow on a Global shadow gives it the page's shared settings, unless Shadow Settings was answered in this window.
 - OK in Shadow Settings only keeps its settings for the Properties window. Its Cancel changes nothing.
