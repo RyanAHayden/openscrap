@@ -1,23 +1,26 @@
 # openscrap
 
 A standalone, clean-room Rust take on Scrapbook MAX! 2 (the Windows digital scrapbooking app by Bluegrass
-Publishing). It keeps the original's features (except Movie and Slideshow publishing) and file formats, then makes
-them better.
+Publishing). It keeps the original's features and file formats, except Movie and Slideshow publishing, and makes
+some of them better.
 
 ## No Scrapbook MAX! 2 needed
 
-openscrap needs no Scrapbook MAX! 2 install, and it does not look for one. It comes with its own content, all
-copyright-free. Its own content is in `assets/`: embellishments and fonts under the SIL Open Font License (OFL). Still
-to come:
+openscrap needs no Scrapbook MAX! 2 install, and it does not look for one. It comes with its own content in
+`assets/`:
 
-- Shapes, paper scraps and backgrounds.
-- Starter templates.
-- Built-in stock photos.
+- Embellishments, shapes, paper scraps and backgrounds. Made for openscrap, public domain (CC0).
+- Fonts: 15 families. 11 are under the SIL Open Font License (OFL). 4 are under Apache 2.0: Chewy, Permanent
+  Marker, Satisfy and Special Elite. The list is in `assets/Fonts/README.md`.
+- Three starter themes: Botanical Journal, Everyday Bright and Warm Craft.
+- No photos are bundled. Stock Photo Search looks online (Wikimedia Commons). Clipart Search also looks online.
 
-You can add your own pictures, templates and fonts in the `openscrap` folder of your documents.
+The licence file for each kind of content is in `assets/`: `LICENSES.md`, `LICENSES-shapes.md`,
+`LICENSES-embellishments.md` and `LICENSES-templates.md`.
 
-It supports `.sbm` project files and `.sm2t` template files. From here on it is built clean-room, from the specs in
-`research/`. It has no Movie or Slideshow publishing.
+You can add your own pictures, templates and fonts in the openscrap folder of your Documents folder.
+
+It supports `.sbm` project files and `.sm2t` template files. It is built clean-room, from the specs in `research/`.
 
 ## Build and test
 
@@ -39,31 +42,61 @@ It writes `target/package/openscrap-VERSION-windows-x64.zip`. Needs and details:
 ## Open the app
 
 ```
-cargo run                          # the app window, on one empty 8 x 8 inch page
+cargo run                          # the app window, on the Welcome screen
 cargo run -- --editor FILE.sbm     # the same window, on a project file's first page
 cargo run -- --editor              # the same window, on the sample page
 cargo run -- --version             # print the version
 ```
 
-The window has the original's eight menus: File, Edit, Align, Page, Object, Effects, View and Help, and the Standard, Common and Align toolbars under them.
+The window has the original's eight menus: File, Edit, Align, Page, Object, Effects, View and Help. Under them are
+the Standard, Common and Align toolbars.
+
+## What it does
+
+- Welcome screen: Create a New Scrapbook (a starter theme or a blank page), or Open a Saved Scrapbook.
+- Pages: add, remove, rename, Page Settings and Organize Pages.
+- Objects: photos, embellishments, shapes, paper scraps, backgrounds, and three kinds of text (Caption, Ribbon
+  Text, Journal Text).
+- Picture effects: Image Effects, Eraser, Red Eye Removal, Adjust Color, Custom shape, Shadow and Transparency.
+- Save and open `.sbm` project files.
+- File > Publish To: images, PDF and HTML.
+- Printing: Print Setup, Print and Print Preview.
+- Templates and gallery packs: export a template, import one, add your own gallery pictures.
+- Spelling, with a spell checker that uses a system dictionary (see the gaps below).
+- Preferences and Customize: toolbars, menus and shortcuts.
+- Help: F1 opens `docs/help.md`.
+- Extras: features beyond the original, such as Remove Background. All are off until you turn them on in the
+  settings file (`extras = remove-background`) or with `OPENSCRAP_FEATURES=remove-background`.
+
+## Left out on purpose
+
+- Movie and Slideshow publishing.
+- CD burning and Screensaver.
+- Email. Publish to PDF or images and attach those.
+- Order Prints Online. It is the vendor's service.
+- Home Page and Online Community. These are vendor web pages.
+- The original's User's Guide.
+
+Four of these still show greyed in the menus: Email, Order Prints Online, Home Page and Online Community. Removing
+them is task C8.
 
 ## Status
 
-Early. So far:
+- The whole app was checked by hand from start to finish. One scrapbook was made with only what openscrap brings
+  and its online photo search. It was saved, reopened, and published to PDF and images. See
+  `journal/2026-12-28-T35-whole-app-check/README.md`.
+- Tested on Linux. The Windows download is built by `tools/package_windows.py`. Windows checks are recorded in
+  the journal folders.
+- Not run on macOS by us.
 
-- Scanning the content galleries.
-- Reading project files (`.sbm`) and template pages.
-- The app window opens with all eight menus and the toolbars.
-- Help and About work. The help text is `docs/help.md`.
-- Undo, Redo, Caption, Ribbon Text, Journal Text, Previous Page and Next Page work.
-- The Caption, Ribbon Text and Journal Text Properties windows work.
-- Other menu items are greyed until they are built.
-- The page editor can select, move, resize and turn items.
-- Saving is not there yet.
+## Known gaps
 
-Not built yet: most of the starter content. So far `assets/` has the
-embellishments and fonts.
+- B41: Wikimedia photos 1920 px wide or less cannot be added. The app asks for the original, which the server
+  refuses.
+- B42: Titles in Chinese, Japanese and other scripts show as empty boxes in Stock Photo results.
+- F89: The Edit menu says Undo and Redo, without the step's name.
+- F90: No English dictionary is bundled, so spelling marks no word on a machine with no system dictionary.
+- F91: A crash closes the window with no message.
+- C8: Four greyed commands still sit in the menus.
 
 The specs for the original's file formats and behaviour are in `research/`.
-Features beyond the original are called extras: all off by default, and turned on in the settings file
-(`extras = a, b`) or with `OPENSCRAP_FEATURES=a,b`.
