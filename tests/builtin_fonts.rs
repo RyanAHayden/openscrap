@@ -59,6 +59,8 @@ fn the_font_folder_gives_every_family() {
 
 #[test]
 fn every_file_loads_under_its_familys_name() {
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("builtin-fonts-{}", std::process::id()));
     let mut starts = BTreeSet::new();
     for file in font_files() {
         let name = file_name(&file);
@@ -68,7 +70,11 @@ fn every_file_loads_under_its_familys_name() {
             .find(|(_, s, _)| *s == start)
             .unwrap_or_else(|| panic!("{name} is of no family listed here"));
         starts.insert(start.to_string());
-        let names = TextLayouts::new().add_font_file(&file).unwrap();
+        // In a folder of its own, as a folder passes over a file it cannot read.
+        let alone = scratch.join(name);
+        fs::create_dir_all(&alone).unwrap();
+        fs::copy(&file, alone.join(name)).unwrap();
+        let names = TextLayouts::new().add_font_folder(&alone);
         assert_eq!(names, [family], "{name}");
         // The original names fonts by their Windows family name.
         let data = fs::read(&file).unwrap();
@@ -82,6 +88,7 @@ fn every_file_loads_under_its_familys_name() {
             .collect();
         assert!(missing.is_empty(), "{name} lacks {missing:?}");
     }
+    let _ = fs::remove_dir_all(&scratch);
     assert_eq!(starts.len(), FAMILIES.len(), "a family has no file: {starts:?}");
 }
 
