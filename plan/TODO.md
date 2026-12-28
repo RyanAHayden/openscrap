@@ -1,6 +1,6 @@
 # TODO — open tasks, in order
 
-Goal: openscrap: a standalone clean-room Rust digital scrapbooking app inspired by Scrapbook MAX! 2 that opens and saves .sbm/.sm2t projects and ships its own copyright-free starter content (shapes, paper scraps, backgrounds, embellishments, starter templates, OFL fonts) plus built-in clipart and stock photo search — requiring no original Scrapbook MAX! 2 install. Build clean-room from existing research/ specs (no Wine/original parity runs, no Movie or Slideshow publishing).
+Goal: openscrap: a standalone clean-room Rust digital scrapbooking app that opens and saves .sbm/.sm2t projects and ships its own copyright-free starter content (shapes, paper scraps, backgrounds, embellishments, starter templates, OFL fonts) plus built-in clipart and stock photo search, with no other program needed. Build clean-room from existing research/ specs (no Wine/original parity runs, no Movie or Slideshow publishing).
 
 ### Next
 
