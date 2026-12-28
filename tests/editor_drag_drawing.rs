@@ -111,10 +111,16 @@ impl<'a> Window<'a> {
         let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs.clone());
         let mut harness = egui_kittest::Harness::builder()
             .with_size(vec2(WINDOW.0, WINDOW.1))
+            .with_max_steps(200)
             .renderer(renderer)
             .with_render_cursor(false)
             .build_ui(|ui| editor.borrow_mut().ui(ui));
         harness.run();
+        // The pictures are read beside the window.
+        while editor.borrow().page_loads() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            harness.step();
+        }
         Window { harness, editor }
     }
 

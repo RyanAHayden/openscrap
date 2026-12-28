@@ -29,7 +29,8 @@
 //! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
-//! [`halves`] (smaller pictures for the screen),
+//! [`halves`] (smaller pictures for the screen), [`loading`] (a page's pictures read beside the
+//! window),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -40,7 +41,7 @@ use vello::Scene;
 use vello::kurbo::{Affine, Rect as KRect};
 use vello::peniko::{Color, Fill};
 
-use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba};
+use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba, TextFill};
 
 mod atlas;
 mod bend;
@@ -52,6 +53,7 @@ mod glyphs;
 mod gpu;
 mod halves;
 mod ink;
+mod loading;
 mod pictures;
 mod recolour;
 mod ribbon;
@@ -74,6 +76,7 @@ pub use shadow::shadow_offset;
 pub use steps::{Step, StepTimes, take_step_times};
 
 use frames::draw_prompt;
+use loading::draw_stand_in;
 use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
 use shadow::{draw_shadow, draw_text_shadow};
 use steps::during;
@@ -139,6 +142,10 @@ fn draw_page(
     let page_box = KRect::new(0.0, 0.0, pw, ph);
     match &page.background {
         Paper::Solid(c) => s.fill(Fill::NonZero, root, color(*c), None, &page_box),
+        Paper::Image(source) if !images.background_is_there(source) => {
+            // Until its picture is there, the page's colour is all.
+            s.fill(Fill::NonZero, root, color(page.colour()), None, &page_box);
+        }
         Paper::Image(source) => {
             // The page's colour is seen through what is see-through of the picture.
             s.fill(Fill::NonZero, root, color(page.colour()), None, &page_box);
@@ -158,6 +165,20 @@ fn draw_page(
         let p = &item.placement;
         let t = item_transform(p, pixels_per_inch);
         let (w, h) = (p.size.width, p.size.height);
+        if !images.start_item(item) {
+            match &item.kind {
+                // Its letters in their own colour, until the picture that fills them is there.
+                ItemKind::Text(text) => {
+                    let mut text = text.clone();
+                    text.style.fill = TextFill::Solid;
+                    let units = text_units(&text, w, h, text_layouts);
+                    draw_text(&mut s, t, p, &text, &units, images);
+                }
+                _ => draw_stand_in(&mut s, t, (w, h), item.look.opacity),
+            }
+            images.end_item();
+            continue;
+        }
         match &item.kind {
             ItemKind::Paper { paper: Paper::Solid(c) } => {
                 s.fill(Fill::NonZero, t, color(*c), None, &KRect::new(0.0, 0.0, w, h));
@@ -199,6 +220,7 @@ fn draw_page(
                 draw_text(&mut s, t, p, text, &units, images);
             }
         }
+        images.end_item();
     }
     s
 }

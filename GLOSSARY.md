@@ -480,3 +480,10 @@ _Said_: crash window, error window
 _On screen_: openscrap has crashed and had to close.
 _In code_: app::crash_message
 _Avoid_: crash reporter, error report
+
+**Stand-in**:
+What the page shows for a photo or other picture that is still being read, just after the page is opened.
+_Said_: the light grey box while a photo loads
+_On screen_: a light grey box where a photo will appear
+_In code_: loading, draw_stand_in, page_loads
+_Avoid_: placeholder (that is a picture that was not found), spinner

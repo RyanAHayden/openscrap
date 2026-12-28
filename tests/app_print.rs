@@ -168,8 +168,10 @@ fn gpu() -> Option<egui_wgpu::RenderState> {
 }
 
 fn harness(app: &RefCell<App>) -> Harness<'_> {
-    let mut h =
-        Harness::builder().with_size(vec2(1000.0, 720.0)).build_ui(|ui| app.borrow_mut().ui(ui));
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
+        .build_ui(|ui| app.borrow_mut().ui(ui));
     h.run();
     h
 }
@@ -770,6 +772,7 @@ fn pictures_of_the_windows() {
     let renderer = egui_kittest::wgpu::WgpuTestRenderer::from_render_state(gpu);
     let mut h = Harness::builder()
         .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
         .renderer(renderer)
         .build_ui(|ui| app.borrow_mut().ui(ui));
     h.run();

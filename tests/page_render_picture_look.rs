@@ -556,9 +556,14 @@ fn a_large_photo_keeps_its_old_colours_on_screen_until_the_new_are_worked_out() 
     let mut export = Gpu::new(rs.device.clone(), rs.queue.clone()).unwrap();
     let mut h = egui_kittest::Harness::builder()
         .with_size(egui::vec2(400.0, 400.0))
+        .with_max_steps(200)
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
         .build_ui(|ui| editor.borrow_mut().ui(ui));
     h.run();
+    while editor.borrow().page_loads() {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        h.step();
+    }
 
     let colours = |saturation: f64, hue: f64| AdjustColour {
         enabled: true,
@@ -630,18 +635,33 @@ fn a_page_of_many_recoloured_photos_comes_to_rest() {
     }
     let mut images = Images::new();
     let (tell, told) = channel();
-    let draw = |images: &mut Images| {
+    let draw = |images: &mut Images, page: &Page| {
         let tell = tell.clone();
-        openscrap::page_render::screen_scene(&page, images, 20.0, move || {
+        openscrap::page_render::screen_scene(page, images, 20.0, move || {
             let _ = tell.send(());
         });
     };
-    draw(&mut images);
+    // First the photos are read, with their own colours.
+    let mut plain = page.clone();
+    for id in page.ids() {
+        plain.set_look(id, PictureLook::default()).unwrap();
+    }
+    loop {
+        draw(&mut images, &plain);
+        images.start_loading();
+        if !images.page_loads() {
+            break;
+        }
+        told.recv_timeout(Duration::from_secs(60)).expect("the photos are read");
+        images.take_loaded();
+    }
+    while told.try_recv().is_ok() {}
+    draw(&mut images, &page);
     for done in 0..40 {
         let woken = told.recv_timeout(Duration::from_secs(60));
         assert!(woken.is_ok(), "only {done} photos were recoloured");
         images.take_recoloured();
-        draw(&mut images);
+        draw(&mut images, &page);
     }
     let settled = images.generation();
     assert!(told.recv_timeout(Duration::from_millis(500)).is_err(), "recoloured once more");

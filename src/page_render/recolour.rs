@@ -11,6 +11,7 @@ use vello::peniko::ImageData;
 
 use super::copies::Copy;
 use super::halves::all_halves;
+use super::loading::Wake;
 use super::pictures::{Images, Picture, adjust_picture};
 use crate::model::{AdjustColour, ItemId, Page};
 
@@ -19,9 +20,6 @@ use crate::model::{AdjustColour, ItemId, Page};
 const AT_ONCE: u64 = 256 * 256;
 /// How many pictures are recoloured at the same time. Each takes up to 64 MB.
 const SIDE_BY_SIDE: usize = 4;
-
-/// Tells the window to draw again.
-type Wake = Arc<dyn Fn() + Send + Sync>;
 
 /// A picture in the colours of one Adjust color.
 #[derive(Clone)]
@@ -124,18 +122,22 @@ impl Recolouring {
 }
 
 /// [`super::scene`] for the window, which must not stand still: a large picture whose colours are
-/// not worked out yet has its old ones in it. `wake` is called when that changes; then
-/// [`Images::take_recoloured`] and draw again.
+/// not worked out yet has its old ones in it, and on a page just opened a picture that is not read
+/// yet has a stand-in: call [`Images::start_loading`] once the scene is drawn. `wake` is called when that changes; then [`Images::take_recoloured`] and
+/// [`Images::take_loaded`], and draw again.
 pub fn screen_scene(
     page: &Page,
     images: &mut Images,
     pixels_per_inch: f64,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> Scene {
-    images.recolouring.wake = Some(Arc::new(wake));
+    let wake: Wake = Arc::new(wake);
+    images.loading.start_screen(page, wake.clone());
+    images.recolouring.wake = Some(wake);
     images.halves.start_screen();
     let scene = super::scene(page, images, pixels_per_inch);
     images.halves.end_screen();
+    images.end_loading_scene();
     images.recolouring.wake = None;
     let limit = images.copies.last_limit();
     images.recolouring.start(limit);
@@ -167,8 +169,10 @@ impl Images {
         self.recolouring.jobs = waiting;
     }
 
-    /// Another page is shown: its items have no old colours yet.
-    pub(crate) fn forget_shown_colours(&mut self) {
+    /// Another page is shown: its items have no old colours yet, and what it is drawn from is read
+    /// beside the window.
+    pub(crate) fn another_page(&mut self) {
+        self.loading.another_page();
         self.recolouring.shown.clear();
         for job in &mut self.recolouring.jobs {
             job.item = None;
@@ -235,7 +239,14 @@ mod tests {
         }
         // So large that no smaller half will do.
         let large = f64::from(MAX_SIDE);
-        screen_scene(&page, &mut images, large, || {});
+        while {
+            screen_scene(&page, &mut images, large, || {});
+            images.start_loading();
+            images.page_loads()
+        } {
+            std::thread::sleep(Duration::from_millis(5));
+            images.take_loaded();
+        }
         let adjust = AdjustColour { enabled: true, hue: 0.5, ..AdjustColour::default() };
         let look = PictureLook { adjust, ..PictureLook::default() };
         page.set_look(last.unwrap(), look).unwrap();

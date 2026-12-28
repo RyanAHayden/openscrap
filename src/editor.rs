@@ -623,7 +623,7 @@ impl Editor {
         if !on_gpu {
             painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
         }
-        let missing = self.images.missing(&self.page);
+        let missing = if on_gpu { self.images.known_missing(&self.page) } else { Vec::new() };
 
         for item in self.page.items() {
             let pts = self.screen_corners(&item.placement);

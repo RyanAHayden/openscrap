@@ -80,7 +80,10 @@ pub(super) fn fitting_scene(
         images.copies.tried.retain(|side| *side != limit);
         images.copies.tried.push(limit);
         images.copies.used.clear();
-        images.copies.make(&whole, limit);
+        // While the page is opened they are made beside the window.
+        if !images.loading.on() {
+            images.copies.make(&whole, limit);
+        }
         scene = draw(images);
         if atlas::fits(&atlas::pictures(&scene)) {
             break;
@@ -114,6 +117,25 @@ impl Copies {
     /// The longest side a picture may have on the page as it was last drawn.
     pub(super) fn last_limit(&self) -> Option<u32> {
         self.last_limit
+    }
+
+    /// The longest side a picture may have in the scene being made; `None`: any.
+    pub(super) fn limit(&self) -> Option<u32> {
+        self.limit
+    }
+
+    /// Whether this picture needs no copy in the scene being made.
+    pub(super) fn small_enough(&self, image: &ImageData) -> bool {
+        self.limit.is_none_or(|limit| image.width.max(image.height) <= limit)
+    }
+
+    /// Whether this picture needs no copy in the scene being made, or that is there.
+    pub(super) fn is_there(&mut self, image: &ImageData) -> bool {
+        let Some(limit) = self.limit.filter(|_| !self.small_enough(image)) else { return true };
+        let key = (image.data.id(), limit);
+        // Kept from the moment it comes.
+        self.used.insert(key);
+        self.made.contains_key(&key)
     }
 
     /// Have this copy ready for the next scene.
