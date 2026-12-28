@@ -27,7 +27,7 @@ use crate::gallery;
 use crate::model::{AdjustColour, ItemId};
 use crate::page_render::{Picture, adjust_picture, picture_from_rgba, read_picture};
 
-mod job;
+pub(super) mod job;
 mod kept;
 mod table;
 
@@ -48,19 +48,20 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// The longest side of what the preview shows, in pixels.
 const SIDE: u32 = 900;
 /// How many bytes the pictures kept for Undo may take together.
-const MOST_KEPT: usize = 512 * 1024 * 1024;
+pub(super) const MOST_KEPT: usize = 512 * 1024 * 1024;
 
 const REFUSED: &str = "This effect cannot be applied to images containing transparency.";
 const NO_SETTINGS: &str = "There are no settings for this effect.";
 const WORKING: &str = "Processing image...";
-const NOT_FOUND: &str = "The object's picture is not found.";
+pub(super) const NOT_FOUND: &str = "The object's picture is not found.";
 
 /// A picture the window can go back to.
 #[derive(Clone)]
-struct Shown {
-    picture: Arc<RgbaImage>,
+pub(super) struct Shown {
+    pub(super) picture: Arc<RgbaImage>,
     see_through: bool,
-    small: TextureHandle,
+    /// As the object shows its colours, and no larger than the preview needs.
+    pub(super) small: TextureHandle,
 }
 
 impl PartialEq for Shown {
@@ -77,21 +78,8 @@ impl std::fmt::Debug for Shown {
 
 impl Shown {
     /// `adjust`: the colours the object has, which stay over the effect.
-    fn new(ctx: &egui::Context, picture: RgbaImage, adjust: &AdjustColour) -> Shown {
-        let long = picture.width().max(picture.height());
-        let side = |own: u32| (u64::from(own) * u64::from(SIDE) / u64::from(long)).max(1) as u32;
-        let small = if long > SIDE {
-            let (width, height) = (side(picture.width()), side(picture.height()));
-            image::imageops::thumbnail(&picture, width, height)
-        } else {
-            picture.clone()
-        };
-        let mut small = picture_from_rgba(small);
-        if adjust.enabled {
-            small = adjust_picture(&small, adjust);
-        }
-        let size = [small.width as usize, small.height as usize];
-        let small = ColorImage::from_rgba_unmultiplied(size, small.data.data.data());
+    pub(super) fn new(ctx: &egui::Context, picture: RgbaImage, adjust: &AdjustColour) -> Shown {
+        let small = small_picture(&picture, adjust);
         Shown {
             see_through: see_through(&picture),
             small: ctx.load_texture("image effects preview", small, TextureOptions::LINEAR),
@@ -100,8 +88,26 @@ impl Shown {
     }
 }
 
+/// This picture no larger than a preview needs, with these colours, which the object has.
+pub(super) fn small_picture(picture: &RgbaImage, adjust: &AdjustColour) -> ColorImage {
+    let long = picture.width().max(picture.height());
+    let side = |own: u32| (u64::from(own) * u64::from(SIDE) / u64::from(long)).max(1) as u32;
+    let small = if long > SIDE {
+        let (width, height) = (side(picture.width()), side(picture.height()));
+        image::imageops::thumbnail(picture, width, height)
+    } else {
+        picture.clone()
+    };
+    let mut small = picture_from_rgba(small);
+    if adjust.enabled {
+        small = adjust_picture(&small, adjust);
+    }
+    let size = [small.width as usize, small.height as usize];
+    ColorImage::from_rgba_unmultiplied(size, small.data.data.data())
+}
+
 /// A new picture file, with its picture as the page draws it.
-type Made = (EffectFile, Picture);
+pub(super) type Made = (EffectFile, Picture);
 
 /// What the window waits for.
 #[derive(Debug, Clone, PartialEq)]
@@ -128,12 +134,12 @@ pub(super) struct Window {
     size: Vec2,
 }
 
-fn read(file: &Path) -> Result<RgbaImage, String> {
+pub(super) fn read(file: &Path) -> Result<RgbaImage, String> {
     let picture = gallery::open_picture(file).map_err(|why| why.to_string())?;
     Ok(picture.into_rgba8())
 }
 
-fn write(mut file: EffectFile, picture: &RgbaImage) -> Result<Made, String> {
+pub(super) fn write(mut file: EffectFile, picture: &RgbaImage) -> Result<Made, String> {
     file.write(picture)?;
     let drawn = read_picture(file.path())?;
     Ok((file, drawn))
@@ -246,7 +252,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut window: Box<Window>, 
     app.save.keep(Dialog::ImageEffects(window));
 }
 
-fn not_kept(why: &str) -> String {
+pub(super) fn not_kept(why: &str) -> String {
     format!("The new picture could not be saved.\n{why}")
 }
 
@@ -337,7 +343,7 @@ fn draw(ctx: &egui::Context, window: &mut Window, live: bool, fresh: bool) -> Op
 }
 
 /// A button at this place.
-fn button(ui: &mut Ui, at: Rect, name: &str, enabled: bool) -> bool {
+pub(super) fn button(ui: &mut Ui, at: Rect, name: &str, enabled: bool) -> bool {
     ui.add_enabled_ui(enabled, |ui| ui.put(at, Button::new(name)).clicked()).inner
 }
 
@@ -363,7 +369,7 @@ fn foot_buttons(ui: &mut Ui, foot: Rect, window: &Window) -> Option<Answer> {
 
 /// The corner that is dragged to change the window's size. The window stays in the middle, so it
 /// grows on both sides.
-fn grip(ui: &mut Ui, inside: Rect, size: &mut Vec2) {
+pub(super) fn grip(ui: &mut Ui, inside: Rect, size: &mut Vec2) {
     let corner = inside.max + vec2(11.0, 11.0);
     let at = Rect::from_min_max(corner - vec2(14.0, 14.0), corner);
     let response = ui.interact(at, ui.scope_id().with("grip"), Sense::drag());
@@ -525,11 +531,16 @@ fn preview(ui: &mut Ui, at: Rect, window: &Window) {
     let edge = Stroke::new(1.0, EDGE);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     if window.doing.is_some() {
-        let place = Rect::from_center_size(at.center(), vec2(170.0, 34.0));
-        let fill = Color32::from_gray(245);
-        ui.painter().rect(place, CornerRadius::ZERO, fill, edge, StrokeKind::Inside);
-        ui.put(place, egui::Label::new(words(WORKING)));
+        working(ui, at);
     }
+}
+
+/// Say in the middle of a preview that its picture is being worked on.
+pub(super) fn working(ui: &mut Ui, at: Rect) {
+    let place = Rect::from_center_size(at.center(), vec2(170.0, 34.0));
+    let (edge, fill) = (Stroke::new(1.0, EDGE), Color32::from_gray(245));
+    ui.painter().rect(place, CornerRadius::ZERO, fill, edge, StrokeKind::Inside);
+    ui.put(place, egui::Label::new(words(WORKING)));
 }
 
 /// An effect of the menu that is being worked out.

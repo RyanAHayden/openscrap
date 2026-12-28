@@ -27,6 +27,7 @@ pub mod device;
 pub mod drop;
 pub mod edit;
 pub mod effects;
+pub mod eraser;
 pub mod file;
 pub mod help;
 pub mod icons;
@@ -42,10 +43,12 @@ pub mod page_settings;
 mod picture_loader;
 pub mod picture_picker;
 mod picture_properties;
+mod picture_view;
 mod plain_window;
 pub mod preferences;
 pub mod publish_images;
 pub mod recent;
+mod red_eye;
 mod refusal;
 pub mod rulers;
 pub mod save;
@@ -107,6 +110,8 @@ pub struct App {
     pub autosave: autosave::AutoSave,
     /// What the picture effects keep from one use to the next.
     pub effects: image_effects::Effects,
+    /// What the Eraser window works with.
+    pub eraser: eraser::Eraser,
     /// What each of the system's file windows is made from.
     file_window: rfd::AsyncFileDialog,
 }
@@ -136,6 +141,7 @@ impl App {
             publishing: publish_images::Publishing::default(),
             autosave: autosave::AutoSave::default(),
             effects: image_effects::Effects::default(),
+            eraser: eraser::Eraser::default(),
             file_window: rfd::AsyncFileDialog::new(),
         }
     }

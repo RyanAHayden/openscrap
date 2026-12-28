@@ -398,3 +398,10 @@ _Said_: save pages as pictures, export
 _On screen_: Publish To, Save As Image, Save As PNG
 _In code_: publish, publish::images, app::publish_images
 _Avoid_: render, export pages
+
+**Eraser mask**:
+The grey picture kept beside a photo or embellishment that says which parts of it are erased: white keeps, black erases
+_Said_: the eraser
+_On screen_: Eraser
+_In code_: PictureLook::eraser, Mask, app::eraser
+_Avoid_: alpha, cut-out
