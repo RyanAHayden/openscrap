@@ -7,7 +7,9 @@ use std::collections::HashSet;
 use vello::Scene;
 use vello::kurbo::Affine;
 use vello::low_level::vello_encoding::{Patch, Resolver};
-use vello::peniko::ImageData;
+use vello::peniko::{Blob, ImageData};
+
+use super::copies::scaled_size;
 
 /// The pictures of a scene, in the order vello finds a place for them.
 pub(super) fn pictures(scene: &Scene) -> Vec<ImageData> {
@@ -17,6 +19,33 @@ pub(super) fn pictures(scene: &Scene) -> Vec<ImageData> {
         _ => None,
     };
     patches.iter().filter_map(picture).collect()
+}
+
+/// Whether a new atlas holds all these pictures.
+pub(super) fn fits(pictures: &[ImageData]) -> bool {
+    let ids: Vec<u64> = pictures.iter().map(|picture| picture.data.id()).collect();
+    Atlas::default().place(pictures, &ids)
+}
+
+/// The longest side, less than `below`, to scale bigger pictures down to so that a new atlas holds
+/// them all. `None` when there is none.
+pub(super) fn side_that_fits(pictures: &[ImageData], below: Option<u32>) -> Option<u32> {
+    let mut seen = HashSet::new();
+    let once: Vec<_> = pictures.iter().filter(|picture| seen.insert(picture.data.id())).collect();
+    let longest = once.iter().map(|picture| picture.width.max(picture.height)).max()?;
+    let mut side = below.unwrap_or(longest);
+    while side > 1 {
+        side = (side * 19 / 20).max(1);
+        // Only their sizes count here, so they have no pixels.
+        let scaled = |picture: &&ImageData| {
+            let (width, height) = scaled_size((picture.width, picture.height), side);
+            ImageData { data: Blob::from(Vec::new()), width, height, ..(*picture).clone() }
+        };
+        if fits(&once.iter().map(scaled).collect::<Vec<_>>()) {
+            return Some(side);
+        }
+    }
+    None
 }
 
 /// The atlas of one vello renderer. It must be told of each drawing of that renderer, in order.

@@ -81,11 +81,12 @@ pub(super) fn draw_shadow(
         }
     };
     let (dx, dy) = shadow_offset(&style);
-    let brush = ImageBrush::new(made.image).with_quality(ImageQuality::Medium).with_alpha(opacity);
+    let (image, back) = images.fitted(&made.image);
+    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
     let place = Affine::translate((centre.0 + dx * ppi, centre.1 + dy * ppi))
         * Affine::scale(1.0 / made.scale)
         * Affine::translate((-made.centre.0, -made.centre.1));
-    s.draw_image(&brush, place);
+    s.draw_image(&brush, place * back);
 }
 
 fn make_shadow(
@@ -275,6 +276,7 @@ pub(super) fn draw_text_shadow(
     shadow: &Shadow,
     text: &TextItem,
     units: &[Unit],
+    images: &mut Images,
 ) {
     let style = shadow.style;
     let opacity = f32::from(text.colour.a) / 255.0;
@@ -322,10 +324,11 @@ pub(super) fn draw_text_shadow(
     }
     stack_blur(&mut alpha, width, height, radius);
     let image = coloured(&alpha, width, height, style.colour);
+    let (image, copied) = images.fitted(&image);
     let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
     let back =
         Affine::scale(1.0 / scale) * Affine::translate((left + dx.floor(), top + dy.floor()));
-    s.draw_image(&brush, back);
+    s.draw_image(&brush, back * copied);
 }
 
 /// How much of each pixel a path covers, 0 to 1, over `width` x `height` pixels.
