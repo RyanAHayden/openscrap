@@ -1,4 +1,4 @@
-//! Template reader: a Scrapbook MAX! 2 template (`.sm2t`) is a plain ZIP.
+//! Template reader: one of the original's templates (`.sm2t`) is a plain ZIP.
 //!
 //! Inside are the pages (`_sbm_template.sbm`, the project XML), a page map
 //! (`_pagemap.xml`: page name and thumbnail per page), a file map

@@ -336,7 +336,7 @@ pub struct Document {
     pub product_version: String,
     /// `ProductID`, a GUID.
     pub product_id: String,
-    /// `IRProductName`, "Scrapbook MAX! 2.0".
+    /// `IRProductName`, the original's product name.
     pub product_name: String,
     /// `ProductType`, "Commercial".
     pub product_type: String,
