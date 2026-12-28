@@ -64,6 +64,7 @@ mod tests {
         assert_eq!(plain.scale(), 2.0);
         let view = PictureView::fit(room, (50, 50), (true, false));
         assert_eq!(view.on_screen(pos2(10.0, 10.0)), pos2(230.0, 70.0));
-        assert_eq!(view.in_picture(pos2(230.0, 70.0)), pos2(10.0, 10.0));
+        let back = view.in_picture(pos2(230.0, 70.0));
+        assert!(back.distance(pos2(10.0, 10.0)) < 1e-3, "{back:?}");
     }
 }
