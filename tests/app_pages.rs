@@ -509,6 +509,9 @@ fn organize_opens_the_help_over_its_window() {
     press(&mut h, "Help");
     assert!(shows(&h, "Page > Organize changes the order of the pages."));
     // It takes clicks: another topic is picked.
+    // The list is scrolled to the window's topic.
+    h.get_by_label("Getting started").scroll_to_me();
+    h.run();
     h.get_by_label("Getting started").click();
     h.run();
     assert_eq!(app.borrow().help.page, Some(0));
