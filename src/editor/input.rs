@@ -3,7 +3,7 @@
 
 use egui::{FocusDirection, Key, Modifiers, Pos2};
 
-use super::geometry::keeps_shift;
+use super::geometry::{keeps_shift, shape_when_shift_let_go};
 use super::snap::{SNAP_REACH, Snapping};
 use super::{
     Editor, Handle, handle_point, keeps_aspect, resized, resized_together, resizes_with_shift_only,
@@ -53,8 +53,16 @@ pub(super) enum Gesture {
         /// Whether the frame is the box round them all, not the dominant item.
         boxed: bool,
     },
-    /// Resizing or turning an item by a handle: where it was placed and grabbed at the start.
-    Handle { item: ItemId, handle: Handle, start: Placement, from: (f64, f64) },
+    /// Resizing or turning an item by a handle: where it was placed and grabbed at the start, or
+    /// when Shift was let go since ([`shape_when_shift_let_go`]).
+    Handle {
+        item: ItemId,
+        handle: Handle,
+        start: Placement,
+        from: (f64, f64),
+        /// Whether Shift was held last frame.
+        shifted: bool,
+    },
 }
 
 /// Keep Tab and Shift+Tab for Next Object Below and Above: egui would move the keyboard focus to a
@@ -82,6 +90,7 @@ impl Editor {
     fn drag_to(&mut self, at: Pos2, held: Modifiers) {
         let shift = held.shift;
         let point = self.to_page(at);
+        self.note_shift(shift);
         match self.gesture.clone() {
             // The pointer is where it was: nothing snaps before it moves.
             Some(Gesture::Move { last, .. }) if point == last => {}
@@ -126,10 +135,10 @@ impl Editor {
             Some(Gesture::Handle { item, start, from, .. }) if point == from => {
                 self.drag_place(item, start, true);
             }
-            Some(Gesture::Handle { item, handle: Handle::Rotate, start, from }) => {
+            Some(Gesture::Handle { item, handle: Handle::Rotate, start, from, .. }) => {
                 self.drag_place(item, rotated(&start, from, point), true);
             }
-            Some(Gesture::Handle { item, handle, start, from }) => {
+            Some(Gesture::Handle { item, handle, start, from, .. }) => {
                 // A group keeps its shape by any handle.
                 let kind = self.page.get(item).map(|item| &item.kind);
                 let keep = kind.is_none_or(|kind| {
@@ -142,6 +151,22 @@ impl Editor {
                 self.drag_place(item, resized(&start, handle, to, keep), true);
             }
             None => {}
+        }
+    }
+
+    /// Tell a resize whether Shift is held now. When it was just let go, the resize goes on from
+    /// the shape the item has at this moment, for the kinds [`shape_when_shift_let_go`] names.
+    fn note_shift(&mut self, shift: bool) {
+        let Some(Gesture::Handle { item, handle, start, from, shifted }) = &mut self.gesture else {
+            return;
+        };
+        let let_go = std::mem::replace(shifted, shift) && !shift;
+        let Some(now) = self.page.get(*item) else { return };
+        if let_go && *handle != Handle::Rotate && shape_when_shift_let_go(&now.kind) {
+            // The pointer stays as far from the handle's place as it was.
+            let (was, is) = (handle_point(start, *handle), handle_point(&now.placement, *handle));
+            *from = (from.0 + is.0 - was.0, from.1 + is.1 - was.1);
+            *start = now.placement;
         }
     }
 
@@ -176,7 +201,7 @@ impl Editor {
         if let Some((handle, item)) = self.handle_at(at).zip(self.selected) {
             if !self.several() {
                 let start = self.page.placement(item)?;
-                return Some(Gesture::Handle { item, handle, start, from });
+                return Some(Gesture::Handle { item, handle, start, from, shifted: held.shift });
             }
             let items = self.unpinned();
             let starts = items.iter().filter_map(|id| self.page.placement(*id)).collect();

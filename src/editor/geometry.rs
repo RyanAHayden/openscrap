@@ -266,6 +266,13 @@ pub(super) fn keeps_shift(kind: &ItemKind) -> bool {
     matches!(kind, ItemKind::Text(text) if text.kind == TextKind::Caption)
 }
 
+/// Whether a resize goes on from the shape the item has when Shift is let go, not from its shape at
+/// the start: a picture's, a paper's and journal text's do (`research/snapping.md`, "openscrap", says
+/// which of these were measured in the original).
+pub(super) fn shape_when_shift_let_go(kind: &ItemKind) -> bool {
+    !matches!(kind, ItemKind::Text(text) if text.kind != TextKind::Journal)
+}
+
 /// The placement after dragging `handle` of an item placed at `start` to the page point `to`
 /// (inches). The opposite corner or side stays where it was; the turn is kept. A side that keeps
 /// the aspect grows the other way from the item's top or left side, as in the original.
