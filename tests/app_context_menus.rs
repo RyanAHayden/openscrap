@@ -15,6 +15,7 @@ use openscrap::features::Extras;
 use openscrap::model::{
     Crop, ItemId, ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, Size, TextItem,
 };
+use openscrap::project::{Eraser, ObjectBody};
 
 const PAGE_MENU: [&str; 9] = [
     "Paste",
@@ -406,6 +407,36 @@ fn clear_image_leaves_an_empty_photo_frame() {
     assert!(!editor.can_clear_image());
     editor.undo();
     assert!(editor.page == before);
+}
+
+#[test]
+fn a_cleared_image_is_saved_as_an_empty_frame() {
+    let folder = Folder::new();
+    let ItemKind::Photo { source } = folder.photo() else { unreachable!() };
+    let charm = ItemKind::Embellishment { source };
+    let place = Placement::new(1.0, 1.0, 3.0, 2.0);
+    let (app, _) = app(vec![(charm, place)]);
+    // As a project file has it, cut by a shape and an eraser.
+    let mut document = app.borrow().editor.as_project().save_in(&folder.0).unwrap();
+    let ObjectBody::Picture(picture) = &mut document.pages[0].objects[0].body else { panic!() };
+    picture.image.apply_shape = true;
+    picture.image.shape_file = "heart.png".to_string();
+    picture.image.eraser = Some(Eraser { apply: true, invert: false, file: "e.png".to_string() });
+    let file = folder.0.join("book.sbm");
+    fs::write(&file, document.to_bytes()).unwrap();
+
+    let mut editor = Editor::open(&file, Extras::none()).unwrap();
+    let id = editor.page.ids()[0];
+    let look = &editor.page.get(id).unwrap().look;
+    assert!(look.shape.is_some() && look.eraser.is_some());
+    editor.select(vec![id]);
+    editor.clear_image();
+    let cleared = editor.page.get(id).unwrap().clone();
+    fs::write(&file, editor.as_project().save_in(&folder.0).unwrap().to_bytes()).unwrap();
+    let again = Editor::open(&file, Extras::none()).unwrap();
+    let back = &again.page.items()[0];
+    assert_eq!((&back.kind, &back.look), (&frame(), &cleared.look));
+    assert!(back.look.shape.is_none() && back.look.eraser.is_none());
 }
 
 /// Pictures to look at: `target/tmp/right-click-shots`.

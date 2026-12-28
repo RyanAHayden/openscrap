@@ -23,11 +23,13 @@ An object's right-click menu now has Effects and Clear image. Rules are in `rese
 
 - `write_look` in `src/project_model.rs` now writes a changed shape: ApplyShape, InvertShape, ShapeFile, and ShapeTransforms, sized from the shape picture.
 - A removed eraser is turned off in the file (ApplyEraser 0). The eraser stays in the file, turned off.
-- The shape part is exercised by F45's tests, on this same branch.
+- Clear image needs only the turning off. Writing a newly picked shape was done early, for F45, which lands on the same branch and tests it.
 
 ## Tests
 
-- 13 tests in `tests/app_context_menus.rs`, all pass.
+- 14 tests in `tests/app_context_menus.rs`, all pass. One saves a cleared embellishment and opens it again.
+- The spec review asked for that save test. It found nothing missing.
+- Some edits were made with scripts through the shell, not with the editing tool the brief asks for.
 
 ## Notes
 
