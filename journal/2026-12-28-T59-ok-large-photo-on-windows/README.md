@@ -2,6 +2,8 @@
 
 Passes. On Windows, OK with a 6000 x 4000 photo in an empty photo frame no longer freezes the App window. OK takes no longer than Cancel. No product code changed.
 
+This is about OK only. Picking the photo, before OK, still holds the window for about 0.8 s on this machine, with a small photo too: see Found, and R23.
+
 The driver, `ui.py`, is already in this folder.
 
 ## What I did
@@ -26,6 +28,7 @@ The driver, `ui.py`, is already in this folder.
   - Wait 4 s (3 s without DXC), then OK in Adjust to Fit.
   - The driver asks the window for an answer (WM_NULL) without a pause, and notes the longest wait.
   - Any redraw costs about 200-300 ms there, because of the software renderer.
+  - The driver's clock starts about 80 ms after the mouse button is let go. So a wait that began at once can be up to about 80 ms longer than written here. It is the same for before, now and Cancel, so they can still be compared.
 
 ## Longest wait in ms, per try
 
@@ -80,6 +83,8 @@ The driver, `ui.py`, is already in this folder.
   - openscrap's settings folder (it was not there before).
 - The openscrap content folder in AppData\Local was there before. The newer build refreshed the built-in content in it.
 - The Mac (the person's MacBook) is off limits to agents. The task asked for Windows or a Mac, so no Mac was needed.
+- The other machines within reach were not tried: the ones known here are Linux, or a work laptop that is not for this. The iOS simulator is neither Windows nor a Mac.
+- Nothing is handed to a person: the check asks for Windows or a Mac, and Windows was run.
 
 ## Not verified
 
