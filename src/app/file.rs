@@ -46,22 +46,10 @@ pub static EXIT: Command = Command::new("Exit", "Quit the application")
 
 pub static IMAGES: Command =
     Command::new("Images...", "Publish your scrapbook to images in a folder").icon(icons::images);
-pub static MOVIE: Command =
-    Command::new("Movie...", "Publish your scrapbook to a movie file").icon(icons::movie);
-pub static SLIDESHOW: Command =
-    Command::new("Slideshow...", "Publish your scrapbook to a slideshow").icon(icons::slideshow);
-pub static PHOTO_CD: Command =
-    Command::new("Photo CD...", "Publish your scrapbook to a photo image CD").icon(icons::photo_cd);
-pub static SLIDESHOW_CD: Command =
-    Command::new("Slideshow CD...", "Publish your scrapbook to a slideshow CD")
-        .icon(icons::slideshow_cd);
 pub static PDF: Command =
     Command::new("PDF...", "Publish your scrapbook to a PDF file").icon(icons::pdf);
 pub static HTML: Command =
     Command::new("HTML...", "Publish your scrapbook to HTML pages").icon(icons::html);
-pub static SCREENSAVER: Command =
-    Command::new("Screensaver...", "Publish your scrapbook to a slideshow screensaver")
-        .icon(icons::screensaver);
 
 /// File > Publish To, also the Publish button's list.
 pub static PUBLISH_TO: &[Entry] = &[
@@ -69,15 +57,9 @@ pub static PUBLISH_TO: &[Entry] = &[
     Entry::Command(&ORDER_PRINTS),
     Entry::Line,
     Entry::Command(&IMAGES),
-    Entry::Command(&MOVIE),
-    Entry::Command(&SLIDESHOW),
-    Entry::Line,
-    Entry::Command(&PHOTO_CD),
-    Entry::Command(&SLIDESHOW_CD),
     Entry::Line,
     Entry::Command(&PDF),
     Entry::Command(&HTML),
-    Entry::Command(&SCREENSAVER),
 ];
 
 /// The File menu, with the recent projects list above Exit once there is one.

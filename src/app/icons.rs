@@ -130,13 +130,6 @@ impl Pen<'_> {
         self.fill(&[(6.0, 12.0), (10.0, 12.0), (12.0, 14.5), (4.0, 14.5)], GREY);
     }
 
-    /// A CD in the corner of another icon.
-    fn cd(&self) {
-        self.disc(11.0, 11.0, 4.5, GREY);
-        self.disc(11.0, 11.0, 3.7, PALE);
-        self.disc(11.0, 11.0, 1.2, DARK);
-    }
-
     fn globe(&self) {
         self.disc(8.0, 8.0, 6.5, BLUE);
         self.fill(&[(4.0, 4.0), (8.0, 3.0), (8.5, 7.0), (5.0, 9.0)], GREEN);
@@ -219,29 +212,6 @@ pub fn images(p: &Pen) {
     p.picture(1.0, 3.0, 14.0, 10.0);
 }
 
-pub fn movie(p: &Pen) {
-    p.boxed(1.0, 6.0, 10.0, 8.0, BLUE, DARK);
-    p.fill(&[(11.0, 9.5), (15.0, 7.0), (15.0, 13.0), (11.0, 10.5)], DARK);
-    p.disc(3.8, 3.6, 2.3, GREY);
-    p.disc(8.6, 3.6, 2.3, GREY);
-}
-
-pub fn slideshow(p: &Pen) {
-    p.screen(SKY);
-    p.fill(&[(6.5, 4.5), (10.5, 7.0), (6.5, 9.5)], WHITE);
-}
-
-pub fn photo_cd(p: &Pen) {
-    p.picture(1.0, 1.0, 11.0, 9.0);
-    p.cd();
-}
-
-pub fn slideshow_cd(p: &Pen) {
-    p.boxed(1.0, 1.0, 11.0, 8.0, SKY, DARK);
-    p.fill(&[(4.5, 2.5), (8.0, 5.0), (4.5, 7.5)], WHITE);
-    p.cd();
-}
-
 pub fn pdf(p: &Pen) {
     p.sheet(2.0, 1.0, 11.0, 14.0);
     p.boxed(1.0, 7.0, 14.0, 6.0, RED, RED);
@@ -252,12 +222,6 @@ pub fn html(p: &Pen) {
     p.sheet(2.0, 1.0, 12.0, 14.0);
     p.line(&[(6.5, 5.5), (4.0, 8.5), (6.5, 11.5)], 1.4, BLUE);
     p.line(&[(9.5, 5.5), (12.0, 8.5), (9.5, 11.5)], 1.4, BLUE);
-}
-
-pub fn screensaver(p: &Pen) {
-    p.screen(DARK);
-    p.disc(8.0, 7.0, 3.0, YELLOW);
-    p.disc(9.4, 6.0, 2.6, DARK);
 }
 
 // The Edit menu.
@@ -540,12 +504,6 @@ pub fn next_page(p: &Pen) {
 pub fn help(p: &Pen) {
     p.disc(8.0, 8.0, 7.0, BLUE);
     p.words(8.0, 8.0, 12.0, "?", WHITE);
-}
-
-pub fn users_guide(p: &Pen) {
-    p.boxed(3.0, 1.5, 11.0, 13.0, BLUE, DARK);
-    p.line(&[(5.0, 2.0), (5.0, 14.0)], 1.0, SKY);
-    p.words(9.5, 7.5, 9.0, "?", WHITE);
 }
 
 pub fn home_page(p: &Pen) {

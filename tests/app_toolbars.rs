@@ -214,13 +214,8 @@ fn publish_opens_its_list_by_button_and_by_key() {
         "Print...",
         "Order Prints Online...",
         "Images...",
-        "Movie...",
-        "Slideshow...",
-        "Photo CD...",
-        "Slideshow CD...",
         "PDF...",
         "HTML...",
-        "Screensaver...",
     ];
     let open = |h: &Harness<'_>| rows(h).into_iter().map(|r| r.0).collect::<Vec<_>>();
     h.get_by_role_and_label(Role::Button, "Publish").click();
