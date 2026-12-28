@@ -95,12 +95,11 @@ impl App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
     }
 
-    /// Take the original's content from this install: papers, embellishments, fonts, themes, its
-    /// guide and the scrapbooks made with it.
+    /// Take the original's content from this install: papers, embellishments, fonts, themes and the
+    /// scrapbooks made with it.
     pub fn use_install(&mut self, install: &crate::install::Install) {
         let documents = save::user_documents();
         self.open.originals = open::original_folders(Some(&install.root), documents.as_deref());
-        self.help.find_users_guide(&install.root);
         self.editor.images.add_root(install.root.clone());
         self.new.use_install(install);
         self.pictures.use_install(install);
