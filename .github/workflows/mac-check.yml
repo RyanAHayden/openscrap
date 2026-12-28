@@ -1,0 +1,40 @@
+# Runs openscrap on a Mac of GitHub's and keeps pictures of it. Started by hand only.
+# How to start it and get the pictures: docs/SETUP.md, "Checks on a Mac".
+name: Mac check
+
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run (CHECKS in tools/mac_check.py)
+        type: choice
+        options:
+          - stock-photos
+        default: stock-photos
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mac:
+    name: ${{ inputs.check }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --locked
+      - name: run the check
+        env:
+          CHECK: ${{ inputs.check }}
+        run: python3 tools/mac_check.py "$CHECK"
+      - uses: actions/upload-artifact@v4
+        # A check that fails has pictures of what was on the screen.
+        if: always()
+        with:
+          name: mac-check
+          path: target/mac-check
+          if-no-files-found: warn

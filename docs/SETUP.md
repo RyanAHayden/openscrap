@@ -90,3 +90,49 @@ What the machine that runs the merge gate needs outside this repo.
     the settings must stay.
 - **Without it:** there are no Windows files, neither the zip nor the setup.exe. Without NSIS the script stops before
   the build. Without the two DLLs, a PC with no graphics card shows stand-ins instead of pages.
+
+## Checks on a Mac
+
+- **What:** the `Mac check` workflow, in `.github/workflows/mac-check.yml`. It builds openscrap on GitHub's
+  `macos-latest` runner and uses the real app. It keeps pictures as the artifact `mac-check`.
+  - It is started by hand only.
+  - Standard runners are free while the repo is public. If the repo goes private, they cost paid minutes, so do not
+    start it then.
+- **Start it:**
+
+  ```
+  gh workflow run mac-check.yml -f check=stock-photos
+  ```
+
+  - The workflow must be on `main` before it can be started.
+  - After that, add `--ref BRANCH` to run a pushed branch's version of it.
+- **Find and wait for the run:**
+
+  ```
+  gh run list --workflow mac-check.yml --limit 1
+  gh run watch RUN_ID --exit-status
+  ```
+
+- **Get the pictures:**
+
+  ```
+  gh run download RUN_ID --name mac-check --dir target/mac-check-RUN_ID
+  ```
+
+  `target/` is git-ignored.
+- **The checks:**
+  - `stock-photos`: Add a Photo, then the Stock Photos tab, then search for sunflower field.
+  - Pictures: `stock-photos-1.png` (top of the results) and `stock-photos-2.png` (scrolled down).
+  - It searches the real internet.
+- **Reading the result:**
+  - Green with those pictures: the real app ran.
+  - Green with a warning: macOS did not allow clicks. The pictures in `drawn-by-the-test/` come from a test
+    instead. `letters.png` in it has the Japanese title.
+  - Red: the check did not get through in the app. `last-seen.png` shows the screen at the end.
+    `drawn-by-the-test/` is there too if the test could run.
+  - A person or agent still has to look at the pictures. The check does not judge them.
+- **Add a check:**
+  - Write a function, and add a line to `CHECKS` in `tools/mac_check.py`.
+  - Add its name to `options` in the workflow.
+- **Never run it on a Mac someone is using:** `tools/mac_check.py` moves the pointer and types.
+- **Not run on a Mac yet:** as of 2026-12-28. T56 does the first run.
