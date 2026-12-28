@@ -263,6 +263,21 @@ impl Editor {
         std::mem::replace(there, page)
     }
 
+    /// The same for the extras marks of page `index`.
+    pub(super) fn swap_uses(
+        &mut self,
+        index: usize,
+        uses: Vec<(ItemId, Extra)>,
+    ) -> Vec<(ItemId, Extra)> {
+        let there = match self.project.as_mut() {
+            Some(open) if index != open.current && index < open.kept.len() => {
+                &mut open.kept[index].uses
+            }
+            _ => &mut self.uses,
+        };
+        std::mem::replace(there, uses)
+    }
+
     /// The project's page that is shown, with its edits in it; `None` on a lone page.
     fn shown_loaded_page(&mut self) -> Option<&mut LoadedPage> {
         let open = self.project.as_mut()?;

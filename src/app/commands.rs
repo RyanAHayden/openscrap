@@ -14,6 +14,7 @@ use super::customize::shortcuts;
 use super::icons::Icon;
 use super::{App, align, edit, effects, file, help, object, page, view};
 use crate::editor::Editor;
+use crate::features::Extra;
 
 /// One command of the app.
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +33,8 @@ pub struct Command {
     pub action: Action,
     /// Whether what it shows or hides is shown, when it is such a command: a tick in its menu.
     pub ticked: Option<fn(&App) -> bool>,
+    /// The extra that adds it, when the original lacks it: it is shown only while that is on.
+    pub extra: Option<Extra>,
 }
 
 /// What a command does.
@@ -66,6 +69,7 @@ impl Command {
             icon: None,
             action: Action::NotBuilt,
             ticked: None,
+            extra: None,
         }
     }
 
@@ -106,6 +110,12 @@ impl Command {
     /// With a tick in its menu while `ticked` says so.
     pub const fn ticked(mut self, ticked: fn(&App) -> bool) -> Command {
         self.ticked = Some(ticked);
+        self
+    }
+
+    /// Added by this extra: shown only while it is on, and marked then.
+    pub const fn extra(mut self, extra: Extra) -> Command {
+        self.extra = Some(extra);
         self
     }
 

@@ -118,7 +118,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
         help.raise -= 1;
         ctx.request_repaint();
     }
-    page::show(&mut help.page, ctx, over_box, raise);
+    page::show(&mut help.page, &app.editor.extras, ctx, over_box, raise);
     if help.about && boxed(ctx, "about", about) {
         help.about = false;
     }

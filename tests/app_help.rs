@@ -110,6 +110,10 @@ fn help_covers_every_window_and_every_command() {
         for entry in entries {
             match entry {
                 Entry::Line | Entry::Recent(_) | Entry::OwnToolbars(_) => {}
+                // Not shown while its extra is off (tests/app_remove_background.rs).
+                Entry::Command(command) if command.extra.is_some() => {
+                    assert!(!says(h, command.help), "{} is in the help", command.name);
+                }
                 Entry::Command(command) => {
                     assert!(says(h, command.name), "{} is not in the help", command.name);
                     assert!(says(h, command.help), "{} has no help line shown", command.name);

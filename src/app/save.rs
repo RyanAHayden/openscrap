@@ -18,6 +18,7 @@ use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
 use super::picture_properties::{self, Properties};
+use super::remove_background::{self, Removing};
 use super::{
     App, autosave, help, preferences, publish_images, red_eye, text_properties, thumbnails, welcome,
 };
@@ -87,6 +88,8 @@ pub(super) enum Dialog {
     Eraser(Box<eraser::Window>),
     /// An effect picked in the Effects menu is being worked out.
     Effect(MenuEffect),
+    /// Effects > Remove Background is at work, or says why it changed nothing.
+    RemoveBackground(Removing),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
     /// Edit > Preferences.
@@ -528,6 +531,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 image_effects::show_working(app, ctx, effect, fresh);
                 None
             }
+            Dialog::RemoveBackground(removing) => {
+                remove_background::show(app, ctx, removing, fresh);
+                None
+            }
             Dialog::Dropped(dropped) => {
                 drop::show(app, ctx, dropped, fresh);
                 None
@@ -600,7 +607,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
         (Dialog::Pictures(_) | Dialog::Properties(_) | Dialog::AdjustToFit(_), _) => {}
         (Dialog::Text(_) | Dialog::ImageEffects(_) | Dialog::Effect(_), _) => {}
-        (Dialog::RedEye(_) | Dialog::Eraser(_), _) => {}
+        (Dialog::RedEye(_) | Dialog::Eraser(_) | Dialog::RemoveBackground(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

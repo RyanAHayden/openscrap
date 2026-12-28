@@ -52,7 +52,7 @@ pub(super) const MOST_KEPT: usize = 512 * 1024 * 1024;
 
 const REFUSED: &str = "This effect cannot be applied to images containing transparency.";
 const NO_SETTINGS: &str = "There are no settings for this effect.";
-const WORKING: &str = "Processing image...";
+pub(super) const WORKING: &str = "Processing image...";
 pub(super) const NOT_FOUND: &str = "The object's picture is not found.";
 
 /// A picture the window can go back to.

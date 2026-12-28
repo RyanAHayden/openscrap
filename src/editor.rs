@@ -176,6 +176,8 @@ enum Step {
         page: Page,
         /// What was selected when it was made, the dominant item last.
         selection: Vec<ItemId>,
+        /// The page's extras marks on that side.
+        uses: Vec<(ItemId, Extra)>,
     },
     /// A change to the list of pages, as the change that takes it back.
     List(PageChange),
@@ -459,14 +461,15 @@ impl Editor {
     /// Put a step's page back and select what the change was made to. Gives back the step that
     /// reverses it.
     fn swap_step(&mut self, step: Step) -> Option<Step> {
-        let (index, page, selection) = match step {
-            Step::Page { index, page, selection } => (index, page, selection),
+        let (index, page, selection, uses) = match step {
+            Step::Page { index, page, selection, uses } => (index, page, selection, uses),
             Step::List(change) => return self.change_pages(change).map(Step::List),
         };
         let restored = page.clone();
         let now = self.swap_page(index, page);
+        let uses = self.swap_uses(index, uses);
         self.note_restored(index, &restored, &now, &selection);
-        Some(Step::Page { index, page: now, selection })
+        Some(Step::Page { index, page: now, selection, uses })
     }
 
     /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
@@ -479,7 +482,8 @@ impl Editor {
         if before == self.page {
             return;
         }
-        self.remember_step(Step::Page { index: self.page_index(), page: before, selection });
+        let (index, uses) = (self.page_index(), self.uses.clone());
+        self.remember_step(Step::Page { index, page: before, selection, uses });
     }
 
     /// Add a change to the history. Clears Redo.

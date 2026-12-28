@@ -173,7 +173,11 @@ pub(super) fn open(app: &mut App) {
 }
 
 /// The mask in this file, stretched to this size.
-fn read_mask(file: &Path, invert: bool, (width, height): (u32, u32)) -> Result<GrayImage, String> {
+pub(super) fn read_mask(
+    file: &Path,
+    invert: bool,
+    (width, height): (u32, u32),
+) -> Result<GrayImage, String> {
     let picture = gallery::open_picture(file).map_err(|why| why.to_string())?;
     let mut mask = if picture.color().has_alpha() {
         let grey = picture.to_luma_alpha8();
@@ -191,6 +195,13 @@ fn read_mask(file: &Path, invert: bool, (width, height): (u32, u32)) -> Result<G
         mask = image::imageops::resize(&mask, width, height, FilterType::Triangle);
     }
     Ok(mask)
+}
+
+/// The file of the mask an item has, and whether it is inverted.
+pub(super) fn mask_file(app: &App, item: ItemId) -> Option<(PathBuf, bool)> {
+    let mask = app.editor.page.get(item)?.look.eraser.as_ref()?;
+    // One that is not found erases nothing on the page, either.
+    Some((app.editor.images.resolve(&mask.source)?, mask.invert))
 }
 
 /// A mask that erases nothing.
@@ -325,10 +336,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut window: Box<Window>, 
 
 fn start_open(app: &App, ctx: &egui::Context, item: ItemId, file: PathBuf) -> Job<Opened> {
     let look = app.editor.page.get(item).map(|item| item.look.clone()).unwrap_or_default();
-    let eraser = look.eraser.and_then(|mask| {
-        // One that is not found erases nothing on the page, either.
-        Some((app.editor.images.resolve(&mask.source)?, mask.invert))
-    });
+    let eraser = mask_file(app, item);
     Job::start(ctx, move || {
         let picture = image_effects::read(&file)?;
         let size = picture.dimensions();

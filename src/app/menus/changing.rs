@@ -173,12 +173,16 @@ fn menu(
         Frame::menu(ui.style()).show(ui, |ui| {
             let Some(list) = app.customize.menus.list(name) else { return };
             let empty = "Drop commands here";
+            // What an extra that is off adds is not seen, but keeps its place.
+            let seen = |item: &Item| item.command().is_none_or(|command| app.shows(command));
+            let shown: Vec<_> = list.shown().filter(|(_, item)| seen(item)).collect();
             let mut texts: Vec<_> =
-                list.shown().map(|(_, item)| (text(item).to_string(), keys(ui, item))).collect();
+                shown.iter().map(|(_, item)| (text(item).to_string(), keys(ui, item))).collect();
             texts.push((empty.to_string(), String::new()));
-            ui.set_width(super::width_of(ui, &texts));
+            let commands = shown.iter().filter_map(|(_, item)| item.command());
+            ui.set_width(super::width_of(ui, &texts) + super::room_for_badge(app, commands));
             let mut line = false;
-            for (at, item) in list.shown() {
+            for (at, item) in shown {
                 if *item == Item::Entry(Entry::Line) {
                     line = !items.is_empty();
                     continue;
@@ -232,6 +236,9 @@ fn row(app: &App, ui: &mut Ui, item: &Item, open: Option<&String>) -> Response {
     let lit = open.is_some_and(|open| *item == Item::Menu(open.clone()))
         || (moves && still && (response.hovered() || response.has_focus()));
     super::paint_row(ui, rect, text(item), &keys(ui, item), icon, moves, opens, lit);
+    if let Some(command) = item.command() {
+        super::mark_extra(app, ui, &response, command, text(item));
+    }
     response
 }
 

@@ -3,7 +3,7 @@
 
 use std::sync::OnceLock;
 
-use crate::app::commands::{Entry, MENUS};
+use crate::app::commands::{Command, Entry, MENUS};
 use crate::app::customize::shortcuts::same;
 use crate::app::toolbars::{MENU_BUTTONS, PUBLISH, Tool};
 
@@ -92,6 +92,14 @@ pub(in crate::app) fn menu_of(tool: &Tool) -> &'static str {
 }
 
 impl Item {
+    /// The command, when it is one.
+    pub(in crate::app) fn command(&self) -> Option<&'static Command> {
+        match self {
+            Item::Entry(Entry::Command(command)) => Some(command),
+            _ => None,
+        }
+    }
+
     /// The toolbar button that does the same, if there is one.
     pub(in crate::app) fn tool(&self) -> Option<Tool> {
         match self {

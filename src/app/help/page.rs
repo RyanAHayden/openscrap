@@ -7,6 +7,8 @@ use egui::os::OperatingSystem;
 use egui::{Color32, FontId, RichText, ScrollArea, Ui, vec2};
 
 use crate::app::commands::{Action, Command, Entry, MENUS};
+use crate::app::extra_mark::{self, BADGE_ROOM};
+use crate::features::Extras;
 
 /// The help's text. Each `## ` heading starts a topic; under it are `### ` subheadings,
 /// paragraphs and `- ` bullets, each on one line, in plain words with no other markdown.
@@ -53,7 +55,13 @@ pub(super) fn topic_named(title: &str) -> Option<usize> {
 
 /// Show the Help window, on the topic at `picked`. It closes when `picked` becomes `None`.
 /// `raise`: it comes to the top, its topic's name in sight.
-pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bool, raise: bool) {
+pub(super) fn show(
+    picked: &mut Option<usize>,
+    extras: &Extras,
+    ctx: &egui::Context,
+    over_box: bool,
+    raise: bool,
+) {
     let Some(mut at) = *picked else { return };
     let mut open = true;
     let shown = egui::Window::new(super::HELP.name)
@@ -90,7 +98,7 @@ pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bo
                     .id_salt(("help topic", at))
                     .max_height(tall)
                     .auto_shrink(false)
-                    .show(ui, |ui| ui.vertical(|ui| topic(ui, &topics[at])));
+                    .show(ui, |ui| ui.vertical(|ui| topic(ui, &topics[at], extras)));
             });
         });
     if let Some(shown) = shown.filter(|_| raise) {
@@ -99,7 +107,7 @@ pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bo
     *picked = open.then_some(at);
 }
 
-fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
+fn topic(ui: &mut Ui, (title, topic): &(String, Topic), extras: &Extras) {
     ui.label(RichText::new(title).font(TITLE).color(INK));
     ui.add_space(6.0);
     match topic {
@@ -127,7 +135,7 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
                 ui.add_space(3.0);
             }
         }
-        Topic::Menu(entries) => commands(ui, entries),
+        Topic::Menu(entries) => commands(ui, entries, extras),
     }
 }
 
@@ -138,15 +146,18 @@ fn with_keys_of(line: &str, os: OperatingSystem) -> Cow<'_, str> {
 }
 
 /// The commands of a menu, each submenu's under its name.
-fn commands(ui: &mut Ui, entries: &[Entry]) {
+fn commands(ui: &mut Ui, entries: &[Entry], extras: &Extras) {
     for entry in entries {
         match entry {
             Entry::Line | Entry::Recent(_) | Entry::OwnToolbars(_) => {}
-            Entry::Command(command) => describe(ui, command),
+            Entry::Command(command) if extra_mark::is_shown(command, extras) => {
+                describe(ui, command, extras);
+            }
+            Entry::Command(_) => {}
             Entry::Menu(name, entries) => {
                 ui.add_space(4.0);
                 ui.label(RichText::new(*name).font(HEADING).color(INK));
-                ui.indent(*name, |ui| commands(ui, entries));
+                ui.indent(*name, |ui| commands(ui, entries, extras));
                 ui.add_space(4.0);
             }
         }
@@ -154,8 +165,8 @@ fn commands(ui: &mut Ui, entries: &[Entry]) {
 }
 
 /// A command's name and shortcut, and what it does under them.
-fn describe(ui: &mut Ui, command: &Command) {
-    ui.horizontal(|ui| {
+fn describe(ui: &mut Ui, command: &Command, extras: &Extras) {
+    let named = ui.horizontal(|ui| {
         ui.label(RichText::new(command.name).font(BODY).color(INK).strong());
         let shortcut = command.shortcut_text_in(ui.ctx());
         if !shortcut.is_empty() {
@@ -164,7 +175,14 @@ fn describe(ui: &mut Ui, command: &Command) {
         if matches!(command.action, Action::NotBuilt) {
             ui.label(RichText::new("(not built yet)").font(BODY).color(QUIET).italics());
         }
+        let room = command.extra.map_or(0.0, |_| BADGE_ROOM);
+        ui.add_space(room);
+        room
     });
+    if let Some(highlight) = command.extra.and_then(|extra| extras.highlight(extra)) {
+        let place = named.response.rect.expand2(vec2(3.0, 1.0));
+        extra_mark::mark(ui.painter(), place, place.right() - named.inner, highlight);
+    }
     ui.label(RichText::new(command.help).font(BODY).color(QUIET));
     ui.add_space(5.0);
 }

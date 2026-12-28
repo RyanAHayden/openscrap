@@ -12,6 +12,7 @@ use egui::{
 };
 
 use super::commands::{Command, MENUS, shortcut_text};
+use super::extra_mark::{self, BADGE_ROOM};
 use super::icons::{self, Icon};
 use super::menus::changing::{Carried, Changing};
 use super::menus::layout::Menus;
@@ -489,16 +490,23 @@ fn toolbars_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
 }
 
 /// The commands of a category: a menu's, or all of them by name.
-fn commands_of(category: usize) -> Vec<&'static Listed> {
+fn commands_of(app: &App, category: usize) -> Vec<&'static Listed> {
+    let listed = listed().iter().filter(|one| app.shows(one.command));
     match MENUS.get(category) {
-        Some(menu) => listed().iter().filter(|one| one.category == menu.name).collect(),
+        Some(menu) => listed.filter(|one| one.category == menu.name).collect(),
         None => {
             // As in the original, the Publish button is not among them.
-            let mut all: Vec<_> =
-                listed().iter().filter(|one| !same(one.command, &PUBLISH)).collect();
+            let mut all: Vec<_> = listed.filter(|one| !same(one.command, &PUBLISH)).collect();
             all.sort_by_key(|one| one.command.name.to_lowercase());
             all
         }
+    }
+}
+
+/// Mark this row of a list when an extra adds its command.
+fn mark_extra(app: &App, ui: &Ui, row: &Response, command: &Command) {
+    if let Some(highlight) = app.highlight_of(command) {
+        extra_mark::mark(ui.painter(), row.rect, row.rect.right() - BADGE_ROOM, highlight);
     }
 }
 
@@ -546,7 +554,7 @@ fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
     let tools: Vec<Tool> = if window.category > MENUS.len() {
         MENU_BUTTONS.to_vec()
     } else {
-        let commands = commands_of(window.category).into_iter();
+        let commands = commands_of(app, window.category).into_iter();
         commands.map(|one| Tool::for_command(one.command)).collect()
     };
     // Each category from its top.
@@ -554,6 +562,7 @@ fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
         for tool in tools {
             let Some(command) = tool.command() else { continue };
             let response = row(ui, plain_name(command), Some(command.icon), false, true);
+            mark_extra(app, ui, &response, command);
             if response.drag_started() {
                 app.customize.dragged = Some(Dragged { tool, from: None });
             }
@@ -586,10 +595,12 @@ fn keyboard_tab(app: &mut App, ui: &mut Ui, window: &mut Window, left: bool) {
         let at = ui.available_rect_before_wrap();
         let at = at.with_max_y(at.bottom() - 40.0);
         list(ui, at, &format!("keys of {}", window.keys_category), |ui| {
-            for one in commands_of(window.keys_category) {
+            for one in commands_of(app, window.keys_category) {
                 let picked = window.command.is_some_and(|command| same(command, one.command));
                 let icon = Some(one.command.icon);
-                if row(ui, plain_name(one.command), icon, picked, false).clicked() {
+                let response = row(ui, plain_name(one.command), icon, picked, false);
+                mark_extra(app, ui, &response, one.command);
+                if response.clicked() {
                     window.command = Some(one.command);
                     (window.assigned, window.pressed) = (None, None);
                 }

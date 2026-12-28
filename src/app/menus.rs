@@ -11,6 +11,7 @@ use egui::{
 
 use super::App;
 use super::commands::{Command, Entry};
+use super::extra_mark::{self, BADGE_ROOM};
 use super::icons::{self, Icon};
 use super::status_bar;
 
@@ -142,7 +143,8 @@ pub(super) fn list(name: &str, app: &App, ui: &mut Ui, picked: &mut Option<&'sta
         row(ui, empty, "", None, false, false);
         return;
     }
-    ui.set_width(width_of(ui, &texts));
+    let badge = room_for_badge(app, menu.shown().filter_map(|(_, item)| item.command()));
+    ui.set_width(width_of(ui, &texts) + badge);
     let (mut any, mut line_due) = (false, false);
     for (_, item) in menu.shown() {
         if let Item::Entry(Entry::Line) = item {
@@ -173,6 +175,7 @@ fn texts(item: &Item, app: &App, ui: &Ui) -> Vec<(String, String)> {
     let plain = |name: &str| (name.to_string(), String::new());
     match item {
         Item::Menu(name) => vec![plain(name)],
+        Item::Entry(Entry::Command(command)) if !app.shows(command) => Vec::new(),
         Item::Entry(Entry::Command(command)) => {
             vec![(command.name.to_string(), command.shortcut_text_in(ui.ctx()))]
         }
@@ -225,6 +228,7 @@ pub(super) fn fill(
                     status_bar::explain(&response, command);
                 }
             }
+            Entry::Command(command) if !app.shows(command) => {}
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
                 let shortcut = command.shortcut_text_in(ui.ctx());
@@ -232,6 +236,7 @@ pub(super) fn fill(
                 if let Some(ticked) = command.ticked {
                     tick(ui, &response, ticked(app), command.icon);
                 }
+                mark_extra(app, ui, &response, command, command.name);
                 if response.clicked() {
                     *picked = Some(command);
                     ui.close();
@@ -243,6 +248,22 @@ pub(super) fn fill(
                 SubMenu::new().show(ui, &response, |ui| rows(entries, app, ui, picked));
             }
         }
+    }
+}
+
+/// How much wider a menu with these commands is for the badge of those that extras add.
+pub(super) fn room_for_badge<'a>(
+    app: &App,
+    mut commands: impl Iterator<Item = &'a Command>,
+) -> f32 {
+    if commands.any(|command| app.highlight_of(command).is_some()) { BADGE_ROOM } else { 0.0 }
+}
+
+/// Mark this row, which says `name`, when an extra adds its command.
+pub(super) fn mark_extra(app: &App, ui: &Ui, row: &Response, command: &Command, name: &str) {
+    if let Some(highlight) = app.highlight_of(command) {
+        let wide = ui.painter().layout_no_wrap(name.to_string(), FONT, TEXT).size().x;
+        extra_mark::mark(ui.painter(), row.rect, row.rect.left() + NAME_AT + wide, highlight);
     }
 }
 
@@ -312,8 +333,10 @@ pub(super) fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
                     name = name.max(measure(recent));
                 }
             }
+            Entry::Command(command) if !app.shows(command) => {}
             Entry::Command(command) => {
-                name = name.max(measure(command.name.to_string()));
+                let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
+                name = name.max(measure(command.name.to_string()) + badge);
                 shortcut = shortcut.max(measure(command.shortcut_text_in(ui.ctx())));
             }
             Entry::OwnToolbars(_) => {

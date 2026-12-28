@@ -4,9 +4,10 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, eraser, icons, image_effects, picture_properties, red_eye};
+use super::{App, eraser, icons, image_effects, picture_properties, red_eye, remove_background};
 use crate::editor::Editor;
 use crate::effects::basic::Blur;
+use crate::features::Extra;
 
 pub static RED_EYE: Command =
     Command::new("Red Eye Removal...", "Remove red-eye from the selected image")
@@ -19,6 +20,11 @@ pub static ERASER: Command =
         .key(Modifiers::NONE, Key::E)
         .icon(icons::eraser)
         .on_app(eraser::open, can_use);
+/// An extra: the original has nothing like it.
+pub static REMOVE_BACKGROUND: Command =
+    Command::new("Remove Background", "Erase the background of the selected image")
+        .extra(Extra::RemoveBackground)
+        .on_app(remove_background::run, remove_background::can_use);
 pub static FLIP_HORIZONTAL: Command =
     Command::new("Flip Horizontal", "Flip the selected image horizontally")
         .on_editor(Editor::flip_horizontal, Editor::can_use_effects);
@@ -65,6 +71,7 @@ pub static MENU: &[Entry] = &[
     Entry::Command(&RED_EYE),
     Entry::Command(&REMOVE_SCRATCHES),
     Entry::Command(&ERASER),
+    Entry::Command(&REMOVE_BACKGROUND),
     Entry::Line,
     Entry::Command(&FLIP_HORIZONTAL),
     Entry::Command(&FLIP_VERTICAL),

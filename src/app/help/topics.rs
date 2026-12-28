@@ -20,6 +20,7 @@ pub(super) fn of(dialog: &Dialog) -> &'static str {
         Dialog::ImageEffects(_) | Dialog::Effect(_) => "Image Effects",
         Dialog::RedEye(_) => "Red Eye Removal",
         Dialog::Eraser(_) => "Eraser",
+        Dialog::RemoveBackground(_) => "Remove Background",
         Dialog::Dropped(_) => "Drag and Drop Assistant",
         Dialog::Preferences(_) => "Preferences",
         Dialog::Publish(publish) => of_publish(publish),

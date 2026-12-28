@@ -10,6 +10,7 @@ use image::{ExtendedColorType, GrayImage, ImageEncoder, RgbaImage, codecs::png::
 
 use super::Editor;
 use super::pictures::{PICTURES, safe_name};
+use crate::features::Extra;
 use crate::model::{AdjustColour, ItemId, ItemKind, Mask, PictureLook};
 use crate::page_render::Picture;
 
@@ -214,6 +215,7 @@ impl Editor {
     pub fn use_eraser(&mut self, id: ItemId, made: Option<EffectFile>) {
         self.end_drag();
         let Some(mut look) = self.page.get(id).map(|item| item.look.clone()) else { return };
+        let erases = made.is_some();
         look.eraser = made.map(|mut made| {
             made.written = false;
             let outside = made.outside.then(|| made.file.clone());
@@ -224,6 +226,10 @@ impl Editor {
         // It is there.
         let _ = self.page.set_look(id, look);
         self.remember(before);
+        if !erases {
+            // The background is back.
+            self.uses.retain(|used| *used != (id, Extra::RemoveBackground));
+        }
     }
 
     /// Show the picture in this written file, `picture`, in place of the item's own. How it is shown

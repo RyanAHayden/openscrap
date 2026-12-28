@@ -13,13 +13,14 @@ use egui::{
 
 use super::commands::{Command, Entry};
 use super::customize::{self, Dragged};
+use super::extra_mark::{self, BADGE_ROOM};
 use super::menus::layout::menu_of;
 use super::{App, align, edit, effects, file, help, icons, menus, object, page, status_bar, view};
 
 pub mod bars;
 
 pub use bars::Toolbars;
-use bars::{BUILT_IN, Bar, OWN_ROWS};
+use bars::{BUILT_IN, OWN_ROWS};
 
 /// One thing on a toolbar.
 #[derive(Debug, Clone, Copy)]
@@ -306,6 +307,9 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
             if let Some(on) = command.ticked {
                 stay_boxed(ui, &response, on(app));
             }
+            if let Some(highlight) = app.highlight_of(command) {
+                extra_mark::mark(ui.painter(), place, place.right() - BADGE_ROOM, highlight);
+            }
             area |= response;
         }
         let right = corner.x + drawn.width;
@@ -464,9 +468,7 @@ fn add_or_remove(
         for bar in beside {
             let row = menus::opening_row(ui, &app.toolbars.bars[*bar].name);
             let config = MenuConfig::new().style(look()).close_behavior(stays).submenu_gap(0.0);
-            SubMenu::new()
-                .config(config)
-                .show(ui, &row, |ui| button_list(ui, &app.toolbars.bars[*bar], *bar, changes));
+            SubMenu::new().config(config).show(ui, &row, |ui| button_list(app, ui, *bar, changes));
         }
         menus::fill(&last, app, ui, picked);
     });
@@ -475,12 +477,13 @@ fn add_or_remove(
 
 /// A toolbar's buttons, ticked when they are shown. A click on one shows or hides it, and the menu
 /// stays open for the next.
-fn button_list(ui: &mut Ui, bar: &Bar, index: usize, changes: &mut Vec<Change>) {
+fn button_list(app: &App, ui: &mut Ui, index: usize, changes: &mut Vec<Change>) {
+    let bar = &app.toolbars.bars[index];
     let rows: Vec<_> = bar
         .tools
         .iter()
         .filter_map(|placed| {
-            let command = placed.tool.command()?;
+            let command = placed.tool.command().filter(|command| app.shows(command))?;
             let name = customize::shortcuts::plain_name(command).to_string();
             Some((placed, command, (name, command.shortcut_text_in(ui.ctx()))))
         })
@@ -488,9 +491,11 @@ fn button_list(ui: &mut Ui, bar: &Bar, index: usize, changes: &mut Vec<Change>) 
     let reset = "Reset Toolbar";
     let mut texts: Vec<_> = rows.iter().map(|(.., texts)| texts.clone()).collect();
     texts.push((reset.to_string(), String::new()));
-    ui.set_width(menus::width_of(ui, &texts));
+    let badge = menus::room_for_badge(app, rows.iter().map(|(_, command, _)| *command));
+    ui.set_width(menus::width_of(ui, &texts) + badge);
     for (placed, command, (name, shortcut)) in rows {
         let row = menus::tick_row(ui, &name, &shortcut, command.icon, placed.shown);
+        menus::mark_extra(app, ui, &row, command, &name);
         if row.clicked() {
             changes.push(Change::Show(index, placed.tool, !placed.shown));
         }
@@ -534,7 +539,9 @@ fn tool_width(ui: &Ui, tool: &Tool, sizes: Sizes) -> f32 {
         Some(command) => {
             let name = customize::shortcuts::plain_name(command).to_string();
             let name = ui.painter().layout_no_wrap(name, menus::FONT, Color32::BLACK);
-            (name.size().x + 2.0 * NAME_GAP).ceil()
+            // It is only shown with its badge.
+            let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
+            (name.size().x + 2.0 * NAME_GAP + badge).ceil()
         }
     }
 }
@@ -542,11 +549,14 @@ fn tool_width(ui: &Ui, tool: &Tool, sizes: Sizes) -> f32 {
 impl Drawn {
     /// The toolbar's buttons that are shown, as many as there is room for. A line is drawn only
     /// between two of them.
-    fn new(ui: &Ui, bar: usize, tools: &Bar, sizes: Sizes, room: f32) -> Drawn {
+    fn new(app: &App, ui: &Ui, bar: usize, sizes: Sizes, room: f32) -> Drawn {
+        let tools = app.toolbars.bars[bar].tools.iter().filter(|placed| {
+            placed.shown && placed.tool.command().is_none_or(|command| app.shows(command))
+        });
         let mut drawn =
             Drawn { bar, tools: Vec::new(), left_out: Vec::new(), width: START, at: Pos2::ZERO };
         let mut line = false;
-        for tool in tools.tools.iter().filter(|placed| placed.shown).map(|placed| placed.tool) {
+        for tool in tools.map(|placed| placed.tool) {
             if tool == Tool::Line {
                 line = !drawn.tools.is_empty();
                 continue;
@@ -579,11 +589,11 @@ impl Drawn {
 fn arrange(app: &App, ui: &Ui, sizes: Sizes) -> Vec<Drawn> {
     let room = ui.available_width();
     let mut placed: Vec<Drawn> = Vec::new();
-    for (index, bar) in app.toolbars.bars.iter().enumerate() {
+    for index in 0..app.toolbars.bars.len() {
         if !app.toolbars.is_shown(index) {
             continue;
         }
-        let mut drawn = Drawn::new(ui, index, bar, sizes, room);
+        let mut drawn = Drawn::new(app, ui, index, sizes, room);
         if let Some(last) = placed.last() {
             let next = last.at.x + last.width;
             let beside = BUILT_IN.get(index).is_none_or(|(name, _)| *name != "Align");
@@ -645,7 +655,9 @@ fn button(
         let ink = if enabled { Color32::BLACK } else { Color32::from_gray(120) };
         let name = customize::shortcuts::plain_name(command);
         let middle = egui::Align2::CENTER_CENTER;
-        ui.painter().text(place.center(), middle, name, menus::FONT, ink);
+        let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
+        let at = place.center() - vec2(badge / 2.0, 0.0);
+        ui.painter().text(at, middle, name, menus::FONT, ink);
     }
     if !open && !customizing && app.toolbars.tips {
         let keys = command.shortcut_text_in(ui.ctx());
