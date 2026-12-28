@@ -1,5 +1,5 @@
-//! The system's printing: which printers there are, and handing them a file. It is CUPS, through
-//! its own programs `lpstat`, `lpoptions` and `lp`.
+//! The system's printing: which printers there are, and handing them the sheets. It is CUPS, through
+//! its own programs `lpstat`, `lpoptions` and `lp`; on Windows it is [`windows_system`].
 
 use std::fmt::Debug;
 use std::io::{ErrorKind, Read, Write};
@@ -7,8 +7,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use super::Paper;
+use super::{Paper, Sheets};
 use crate::publish::{Progress, PublishError};
+
+pub mod windows_system;
 
 /// Said when there is nothing to print with.
 const NO_SYSTEM: &str = "No printing system (CUPS) was found on this computer.";
@@ -81,12 +83,12 @@ pub struct Properties {
     pub quality: Quality,
 }
 
-/// What a printer is asked to do with a file.
+/// What a printer is asked to do with the sheets.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ticket {
     pub printer: String,
     pub title: String,
-    /// How often to print the whole file, one after the other.
+    /// How often to print all the sheets, one after the other.
     pub copies: u32,
     /// The printing system's name for the paper.
     pub media: String,
@@ -99,8 +101,13 @@ pub struct Ticket {
 pub trait PrintSystem: Debug + Send + Sync {
     /// The printers there are; why there are none when that is known.
     fn printers(&self) -> Result<Vec<Printer>, String>;
-    /// Print this PDF file.
-    fn send(&self, ticket: &Ticket, pdf: Vec<u8>, progress: &Progress) -> Result<(), PublishError>;
+    /// Print these sheets.
+    fn send(
+        &self,
+        ticket: &Ticket,
+        sheets: &Sheets,
+        progress: &Progress,
+    ) -> Result<(), PublishError>;
 }
 
 /// No printers at all.
@@ -112,7 +119,7 @@ impl PrintSystem for NoPrinting {
         Ok(Vec::new())
     }
 
-    fn send(&self, _: &Ticket, _: Vec<u8>, _: &Progress) -> Result<(), PublishError> {
+    fn send(&self, _: &Ticket, _: &Sheets, _: &Progress) -> Result<(), PublishError> {
         Err(PublishError::Failed(NO_SYSTEM.to_string()))
     }
 }
@@ -170,7 +177,13 @@ impl PrintSystem for Cups {
         }))
     }
 
-    fn send(&self, ticket: &Ticket, pdf: Vec<u8>, progress: &Progress) -> Result<(), PublishError> {
+    fn send(
+        &self,
+        ticket: &Ticket,
+        sheets: &Sheets,
+        progress: &Progress,
+    ) -> Result<(), PublishError> {
+        let pdf = sheets.pdf();
         let mut command = self.program("lp");
         command.args(lp_args(ticket));
         command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());

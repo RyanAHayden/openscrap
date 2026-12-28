@@ -39,10 +39,13 @@ sys-locale = "0.3"
 [target.'cfg(windows)'.dependencies]
 # Asks Windows where the Documents folder is: it can be moved, as OneDrive does.
 dirs = "7"
-# Files dropped on the window: winit does not tell where. The same version as trash's.
+# Files dropped on the window, as winit does not tell where, and printing. The same version as trash's.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Printing",
+    "Win32_Security",
+    "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_LibraryLoader",

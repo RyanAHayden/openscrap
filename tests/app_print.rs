@@ -28,7 +28,7 @@ use openscrap::project_model::{LoadedPage, ProjectPages};
 use openscrap::publish::print::system::{
     Colour, PrintSystem, Printer, Properties, Quality, Sides, Ticket, lp_args,
 };
-use openscrap::publish::print::{Layout, Paper as Sheet, Scaling};
+use openscrap::publish::print::{Layout, Paper as Sheet, Scaling, Sheets};
 use openscrap::publish::{Progress, PublishError};
 
 const CREAM: Rgba = Rgba { r: 250, g: 230, b: 180, a: 255 };
@@ -56,11 +56,11 @@ impl PrintSystem for Kept {
         Ok(self.printers.clone())
     }
 
-    fn send(&self, ticket: &Ticket, pdf: Vec<u8>, _: &Progress) -> Result<(), PublishError> {
+    fn send(&self, ticket: &Ticket, sheets: &Sheets, _: &Progress) -> Result<(), PublishError> {
         if ticket.printer == "Attic" {
             return Err(PublishError::Failed("It is out of ink.".to_string()));
         }
-        self.sent.lock().unwrap().push((ticket.clone(), pdf));
+        self.sent.lock().unwrap().push((ticket.clone(), sheets.pdf()));
         Ok(())
     }
 }
@@ -708,6 +708,7 @@ fn lp_is_told_what_was_picked() {
 #[cfg(unix)]
 #[test]
 fn cups_is_read_and_given_the_file() {
+    use openscrap::publish::pdf::{Picture, Sheet as PrintedPage};
     use openscrap::publish::print::system::Cups;
     let folder = Folder::new();
     let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/print");
@@ -736,13 +737,17 @@ fn cups_is_read_and_given_the_file() {
         source: None,
         properties: Properties::default(),
     };
-    let pdf = vec![b'x'; 300_000];
-    cups.send(&ticket, pdf.clone(), &Progress::default()).unwrap();
-    assert_eq!(fs::read(folder.0.join("printed.pdf")).unwrap(), pdf);
+    // More than a pipe holds.
+    let picture = Picture { jpeg: vec![b'x'; 300_000], size: (1, 1) };
+    let page = PrintedPage { size: Size::new(8.0, 11.0), place: [0.0, 0.0, 8.0, 11.0], picture };
+    let title = ticket.title.clone();
+    let sheets = Sheets { title, landscape: false, sheets: vec![page], order: vec![Some(0)] };
+    cups.send(&ticket, &sheets, &Progress::default()).unwrap();
+    assert_eq!(fs::read(folder.0.join("printed.pdf")).unwrap(), sheets.pdf());
     let told = fs::read_to_string(folder.0.join("told.txt")).unwrap();
     assert_eq!(told.lines().collect::<Vec<_>>(), lp_args(&ticket), "word for word");
     ticket.printer = "Broken".to_string();
-    let failed = cups.send(&ticket, pdf, &Progress::default());
+    let failed = cups.send(&ticket, &sheets, &Progress::default());
     let why = "lp: The printer or class does not exist.".to_string();
     assert_eq!(failed, Err(PublishError::Failed(why)));
 
