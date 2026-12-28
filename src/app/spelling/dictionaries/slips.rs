@@ -3,6 +3,8 @@
 //! them right in the text, as Hunspell takes them where it does. What was decided is in
 //! `research/spelling.md`.
 
+use std::collections::HashSet;
+
 /// Rules that are one flag.
 const ONE_FLAG: [&str; 16] = [
     "FORBIDDENWORD",
@@ -108,6 +110,16 @@ impl Flags {
         }
     }
 
+    /// An affix or a part of a word, with the flags after its slash put right.
+    fn after_slash(&self, text: &str) -> String {
+        let Some((part, own)) = text.split_once('/') else { return text.to_string() };
+        match (part, self.all(own).as_str()) {
+            ("", "") => "0".to_string(),
+            (part, "") => part.to_string(),
+            (part, own) => format!("{part}/{own}"),
+        }
+    }
+
     /// A compound rule, as `(ab)*(cd)?`, with only what is a flag in it.
     fn compound(&self, text: &str) -> String {
         if self.kind == Kind::Letter {
@@ -172,6 +184,8 @@ fn put_rules_right(rules: &str, flags: &Flags) -> String {
             table.rows.push(row);
         }
     };
+    // The affixes that have a table.
+    let mut affixes = HashSet::new();
     let is_number = |field: &str| field.starts_with(|c: char| c.is_ascii_digit());
     for line in rules.lines() {
         let fields: Vec<&str> = line.split_whitespace().collect();
@@ -183,19 +197,14 @@ fn put_rules_right(rules: &str, flags: &Flags) -> String {
                 let head = format!("{key} {flag}");
                 match rest {
                     [both @ ("Y" | "N"), count @ ..]
-                        if count.iter().take(1).all(|c| is_number(c)) =>
+                        if count.iter().take(1).all(|c| is_number(c))
+                            && !affixes.contains(&head) =>
                     {
+                        affixes.insert(head.clone());
                         lines.push(Err(Table { head: format!("{head} {both}"), rows: Vec::new() }));
                     }
                     [strip, affix, more @ ..] => {
-                        let affix = match affix.split_once('/') {
-                            Some((affix, own)) => match flags.all(own) {
-                                own if own.is_empty() && affix.is_empty() => "0".to_string(),
-                                own if own.is_empty() => affix.to_string(),
-                                own => format!("{affix}/{own}"),
-                            },
-                            None => affix.to_string(),
-                        };
+                        let affix = flags.after_slash(affix);
                         // What comes after it is about the affix, and is not used.
                         let when = more.first().map_or(String::new(), |when| condition(when));
                         let row = format!("{head} {strip} {affix} {when}");
@@ -225,6 +234,13 @@ fn put_rules_right(rules: &str, flags: &Flags) -> String {
                     "COMPOUNDRULE" => flags.compound(first),
                     "AF" => flags.all(first),
                     _ => first.to_string(),
+                };
+                let mut more = more.iter().map(|field| field.to_string()).collect::<Vec<_>>();
+                let first = if key == "CHECKCOMPOUNDPATTERN" {
+                    more.iter_mut().take(1).for_each(|field| *field = flags.after_slash(field));
+                    flags.after_slash(&first)
+                } else {
+                    first
                 };
                 let one = matches!(key, "MAP" | "BREAK" | "AF" | "COMPOUNDRULE");
                 if !first.is_empty() && (one || !more.is_empty()) {
@@ -383,6 +399,21 @@ mod tests {
         let rules = "FLAG num\nSFX 0 N 1\nSFX 0 0 s .\nSFX 65509 N 1\nSFX 65509 0 ed .\n";
         let read = read(rules, "3\nwalk/0\ntalk/65509,0\nrun/65509\n");
         check(&read, &["walk", "walks", "talks", "talked"], &["walked", "runs"]);
+    }
+
+    #[test]
+    fn a_flag_in_a_compound_pattern() {
+        let rules = "FLAG num\nCOMPOUNDMIN 1\nCOMPOUNDFLAG 1\nCHECKCOMPOUNDPATTERN 1\n\
+                     CHECKCOMPOUNDPATTERN e/0 t/17X\n";
+        let read = read(rules, "3\none/1,0\ntwo/1,17\nten/1\n");
+        check(&read, &["oneten", "twoone"], &["onetwo"]);
+    }
+
+    #[test]
+    fn a_row_that_looks_like_the_start_of_a_table() {
+        // It takes off a Y and puts on 2.
+        let rules = "SFX A Y 1\nSFX A Y 2 Y\nSFX A 0 s .\n";
+        check(&read(rules, "1\nWAY/A\n"), &["WAY", "WA2", "WAYs"], &[]);
     }
 
     #[test]

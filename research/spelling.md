@@ -100,7 +100,34 @@ These are not marked:
 - On the Spell Checker page, the list "Main Dictionaries" holds them in order. Suggestions come from the first to the last.
 - Openscrap ships no dictionary, and has no Dictionaries folder of its own. A dictionary elsewhere is added with Add > From a file... on the Spell Checker page.
 - The Windows and macOS LibreOffice folders were confirmed with LibreOffice 26.8.4: Windows in the app, macOS from its installer only.
-- spellbook 0.4.2 cannot read 8 of LibreOffice's 99 dictionaries (bn_BD, br_FR, da_DK, es_UY, mn_MN, ne_NP, ta_IN, tr_TR). Bug B37.
+- All 99 of LibreOffice's dictionaries are read. Eight have slips that spellbook 0.4.2 refuses, so openscrap puts them right in the text it reads. Fixed in B37. See "Dictionaries with slips (B37)" below.
+
+## Dictionaries with slips (B37)
+
+- 8 of LibreOffice's 99 have slips that spellbook 0.4.2 refuses: bn_BD, br_FR, da_DK, es_UY, mn_MN, ne_NP, ta_IN, tr_TR.
+- When spellbook refuses a dictionary, openscrap puts the slips right in the text it read (never in the file) and tries once more.
+- A dictionary without slips is read as it always was.
+- If the second try fails too, the first error is shown. It has the file's own line number.
+- Code: src/app/spelling/dictionaries/slips.rs.
+
+Rules, with the dictionary that has each:
+
+- A table's number of rows is counted, not believed. bn_BD writes `2$`, es_UY says one too many, ta_IN one too few.
+- Empty lines in a table are skipped. A row of no table is left out.
+- bn_BD also has conditions with a missing bracket: `^ab]c` is read as `[^ab]c`.
+- Two-letter flags: an odd last letter is dropped, so `m01` is `m0` (br_FR), as Hunspell does.
+- Number flags: the number at the start counts, so `17X` is 17 (ne_NP), as Hunspell does. A part with no number is dropped.
+- With number flags, a slash with no number at all after it is one of the word's own: `A/S` (da_DK). Our decision: Hunspell would cut the word there.
+- Flag 0 (tr_TR) gets a number that nothing else in the dictionary uses, as spellbook has no flag 0.
+- Compound rules: only flags in brackets with their `*` or `?` count. `(nn)*[a0,a1]` is `(nn)*` (mn_MN), as Hunspell does.
+
+Checks:
+
+- Compared with Hunspell's own program on 3,331 to 12,000 words per language (words from the dictionary, and words with random endings).
+- Hunspell, given the text before and after the repair, gives the same answers for six languages.
+- For es_UY and ta_IN it stops at the slip. It refuses 45 and 38 of the words tried that it takes after the repair.
+- Not followed up: in Danish, 21 of 5,831 words (mostly wrong compounds such as `centrumpartik`) are right for openscrap and wrong for Hunspell. Hunspell gives the same answer on the repaired text, so the difference is in spellbook, not the repair.
+- Reading time in a release build: 0.02 to 0.6 s. Turkish 1.4 to 1.6 s, the slowest.
 
 ## Custom dictionary
 
