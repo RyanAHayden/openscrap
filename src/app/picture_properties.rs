@@ -10,17 +10,17 @@ use egui::{Button, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, Ui
 use egui::{Color32, CornerRadius, WidgetInfo, vec2};
 
 use super::page_settings::{group, tab_button, words};
+use super::picture_picker::{self, Picker};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, slider, solid, transparency};
-use super::{App, help, icons, picture_picker, text_properties};
+use super::{App, help, icons, text_properties};
 use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
 use crate::gallery;
 use crate::model::{
     AdjustColour, Crop, ItemId, ItemKind, Mask, PATTERN_AS_IS, Paper, PictureLook, Shadow,
     ShadowStyle, Size,
 };
-use crate::page_render;
 use crate::project::PictureKind;
 
 pub(super) mod crop;
@@ -88,6 +88,8 @@ pub(super) struct Properties {
     keep_aspect: bool,
     drag: Option<crop::Drag>,
     preview: Preview,
+    /// The window a new picture was picked in, until that is read: it is back when that fails.
+    picked_in: Option<Box<Picker>>,
     /// The Shadow Settings window, when it is open over this one.
     shadow: Option<ShadowSettings>,
 }
@@ -151,24 +153,30 @@ impl Properties {
             keep_aspect: true,
             drag: None,
             preview,
+            picked_in: None,
             shadow: None,
         })
     }
 
-    /// The properties a new item of this kind starts with. An error when the file is no picture.
-    fn of_new(editor: &Editor, kind: PictureKind, file: &Path) -> Result<Properties, String> {
-        let picture = page_render::read_picture(file)?;
-        let preview = Preview::default();
-        preview.use_picture(&picture, Some(file.to_path_buf()));
+    /// The properties a new item of this kind starts with, its file picked in that window. An error
+    /// when the file is no picture.
+    fn of_new(
+        editor: &Editor,
+        ctx: &egui::Context,
+        kind: PictureKind,
+        file: &Path,
+        picked_in: Box<Picker>,
+    ) -> Result<Properties, String> {
+        let (preview, own) = Preview::of_file(ctx, file)?;
         let shadow = Shadow { style: editor.page.global_shadow, ..Shadow::default() };
         Ok(Properties {
             of: Of::New(file.to_path_buf()),
             kind,
             tab: Tab::Settings,
-            size: frame_of_new(editor, kind, picture.own_size),
+            size: frame_of_new(editor, kind, own),
             base: Crop::WHOLE,
             pinned: false,
-            pixels: Some(picture.own_size),
+            pixels: Some(own),
             empty: false,
             changed: None,
             look: PictureLook { shadow, ..PictureLook::default() },
@@ -181,16 +189,27 @@ impl Properties {
             keep_aspect: true,
             drag: None,
             preview,
+            picked_in: Some(picked_in),
             shadow: None,
         })
     }
 
-    /// Show this file's picture instead. Its middle part fills the frame; a paper scrap repeats it.
-    /// An error when it is no picture.
-    pub(super) fn change_picture(&mut self, editor: &Editor, file: &Path) -> Result<(), String> {
-        let picture = page_render::read_picture(file)?;
-        self.preview.use_picture(&picture, Some(file.to_path_buf()));
-        let own = picture.own_size;
+    /// Show this file's picture instead, picked in that window. Its middle part fills the frame; a
+    /// paper scrap repeats it. An error when it is no picture.
+    pub(super) fn change_picture(
+        &mut self,
+        editor: &Editor,
+        ctx: &egui::Context,
+        file: &Path,
+        picked_in: Box<Picker>,
+    ) -> Result<(), String> {
+        // A preview of its own: the properties that `picked_in` goes back to keep the old one.
+        let (preview, own) = Preview::of_file(ctx, file)?;
+        self.preview = preview;
+        self.picked_in = Some(picked_in);
+        if let Some(shape) = self.shape.as_ref().and_then(|shape| shape.file.as_ref()) {
+            self.preview.use_mask(SHAPE, shape);
+        }
         if let Of::New(new) = &mut self.of {
             *new = file.to_path_buf();
             self.size = frame_of_new(editor, self.kind, own);
@@ -320,9 +339,16 @@ pub(super) fn double_clicked(app: &mut App, id: ItemId) {
     }
 }
 
-/// The window of a new item that shows this file. An error when it is no picture.
-pub(super) fn of_new(app: &App, kind: PictureKind, file: &Path) -> Result<Box<Properties>, String> {
-    Properties::of_new(&app.editor, kind, file).map(Box::new)
+/// The window of a new item that shows this file, picked in that window. An error when it is no
+/// picture.
+pub(super) fn of_new(
+    app: &App,
+    ctx: &egui::Context,
+    kind: PictureKind,
+    file: &Path,
+    picked_in: Box<Picker>,
+) -> Result<Box<Properties>, String> {
+    Properties::of_new(&app.editor, ctx, kind, file, picked_in).map(Box::new)
 }
 
 /// What was done in the window.
@@ -343,6 +369,11 @@ pub(super) fn show(
     mut properties: Box<Properties>,
     fresh: bool,
 ) {
+    let one = &mut *properties;
+    if let Some((picker, why)) = picture_picker::unreadable(&one.preview, &mut one.picked_in) {
+        window(app, ctx, one, false, false);
+        return picture_picker::not_added(app, ctx, picker, &why);
+    }
     if properties.shadow.is_some() {
         return show_shadow(app, ctx, properties, fresh);
     }

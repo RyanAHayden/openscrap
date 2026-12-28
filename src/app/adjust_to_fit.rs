@@ -11,13 +11,13 @@ use egui::{
 
 use super::App;
 use super::page_settings::words;
+use super::picture_picker::{self, Picker};
 use super::picture_properties::crop;
 use super::picture_properties::preview::{Preview, Shown};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use crate::editor::fitting_crop;
 use crate::model::{Crop, ItemId, PictureLook, Size};
-use crate::page_render;
 use crate::project::PictureKind;
 
 const TITLE: &str = "Adjust to Fit";
@@ -37,23 +37,29 @@ pub(super) struct AdjustToFit {
     crop: Crop,
     drag: Option<crop::Drag>,
     preview: Preview,
+    /// The window the photo was picked in, until the photo is read: it is back when that fails.
+    picked_in: Option<Box<Picker>>,
 }
 
 impl AdjustToFit {
     /// The window for this photo in that empty photo frame, with the photo's middle picked. An error
-    /// when the file is no picture.
-    pub(super) fn new(app: &App, frame: ItemId, file: &Path) -> Result<AdjustToFit, String> {
+    /// when the file is no picture. The photo was picked in that window.
+    pub(super) fn new(
+        app: &App,
+        ctx: &egui::Context,
+        frame: ItemId,
+        file: &Path,
+        picked_in: Box<Picker>,
+    ) -> Result<AdjustToFit, String> {
         let Some(item) = app.editor.page.get(frame) else {
             return Err("the frame is no longer on the page".to_string());
         };
-        let picture = page_render::read_picture(file)?;
-        let preview = Preview::default();
-        preview.use_picture(&picture, Some(file.to_path_buf()));
-        let (width, height) = picture.own_size;
+        let (preview, pixels) = Preview::of_file(ctx, file)?;
+        let (width, height) = pixels;
         Ok(AdjustToFit {
             frame,
             file: file.to_path_buf(),
-            pixels: picture.own_size,
+            pixels,
             look: PictureLook {
                 adjust: item.look.adjust,
                 flip_x: item.look.flip_x,
@@ -63,6 +69,7 @@ impl AdjustToFit {
             crop: fitting_crop((f64::from(width), f64::from(height)), item.placement.size),
             drag: None,
             preview,
+            picked_in: Some(picked_in),
         })
     }
 }
@@ -75,6 +82,10 @@ enum Answer {
 
 /// Show the window and do what is answered.
 pub(super) fn show(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>, fresh: bool) {
+    if let Some((picker, why)) = picture_picker::unreadable(&fit.preview, &mut fit.picked_in) {
+        window(app, ctx, &mut fit, false, false);
+        return picture_picker::not_added(app, ctx, picker, &why);
+    }
     let answer = window(app, ctx, &mut fit, true, fresh);
     if answer.is_some() {
         // What it leads to is drawn next, without waiting for the pointer.

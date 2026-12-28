@@ -23,6 +23,7 @@ use super::clipart_search::{self, Clipart};
 use super::open::{Picture, double_clicked};
 use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
+use super::picture_properties::preview::Preview;
 use super::picture_properties::{self, Properties};
 use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
@@ -551,7 +552,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
     let downloaded = app.pictures.clipart.take_file();
     if let Some(file) = downloaded.or_else(|| app.pictures.photos.take_file()) {
         ctx.request_repaint();
-        return use_file(app, picker, &file);
+        return use_file(app, ctx, picker, &file);
     }
     let loader = &app.pictures.loader;
     match answer {
@@ -569,7 +570,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
                 return app.save.notice("Please select a file.", Some(Dialog::Pictures(picker)));
             }
             Some(Entry { path, folder: true, .. }) => picker.go(Place::Folder(path), loader),
-            Some(Entry { path, .. }) => return use_file(app, picker, &path),
+            Some(Entry { path, .. }) => return use_file(app, ctx, picker, &path),
         },
         Some(Answer::Browse) => {
             let view = View::Folders { place: app.pictures.start(), before: Vec::new() };
@@ -608,14 +609,17 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
 
 /// Put the picked file where it is wanted. A new item's properties are shown first, and which part of
 /// it an empty photo frame gets is asked.
-fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
+fn use_file(app: &mut App, ctx: &egui::Context, mut picker: Picker, file: &Path) {
+    // As it is now, to come back to when the file turns out to be broken.
+    let now = Box::new(picker.clone());
     let done = match (picker.wanted, &mut picker.back) {
-        (Wanted::New(kind), back) => picture_properties::of_new(app, kind, file)
+        (Wanted::New(kind), back) => picture_properties::of_new(app, ctx, kind, file, now)
             .map(|properties| *back = Some(Back::Properties(properties))),
-        (Wanted::Frame(frame), back) => {
-            AdjustToFit::new(app, frame, file).map(|fit| *back = Some(Back::Adjust(Box::new(fit))))
+        (Wanted::Frame(frame), back) => AdjustToFit::new(app, ctx, frame, file, now)
+            .map(|fit| *back = Some(Back::Adjust(Box::new(fit)))),
+        (Wanted::Change(_), Some(Back::Properties(one))) => {
+            one.change_picture(&app.editor, ctx, file, now)
         }
-        (Wanted::Change(_), Some(Back::Properties(one))) => one.change_picture(&app.editor, file),
         (Wanted::Shape, Some(Back::Properties(one))) => one.use_shape(file),
         (_, Some(Back::Settings(one))) => one.use_file(file),
         (_, Some(Back::Text(one))) => one.use_image(file),
@@ -623,8 +627,7 @@ fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
         (Wanted::Background | Wanted::Change(_) | Wanted::Shape | Wanted::Fill, _) => Ok(()),
     };
     if let Err(why) = done {
-        let text = format!("The picture could not be added.\n{why}");
-        return app.save.notice(&text, Some(Dialog::Pictures(picker)));
+        return not_added(app, ctx, picker, &why);
     }
     if let View::Folders { place, .. } = picker.view {
         app.pictures.last = Some(place);
@@ -633,6 +636,24 @@ fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
         Some(back) => back.show(app),
         None => app.save.close(),
     }
+}
+
+/// Say why the picked file is not used, over the window it was picked in.
+pub(super) fn not_added(app: &mut App, ctx: &egui::Context, picker: Picker, why: &str) {
+    let text = format!("The picture could not be added.\n{why}");
+    app.save.notice(&text, Some(Dialog::Pictures(picker)));
+    ctx.request_repaint();
+}
+
+/// The window this preview's picture was picked in, and why the picture could not be read, once that
+/// is known. Once it is read, that window is let go.
+pub(super) fn unreadable(
+    preview: &Preview,
+    picked_in: &mut Option<Box<Picker>>,
+) -> Option<(Picker, String)> {
+    let read = preview.read()?;
+    let picker = picked_in.take()?;
+    read.err().map(|why| (*picker, why))
 }
 
 /// The window as it stands, under a box that is open over it.

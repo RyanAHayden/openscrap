@@ -5,12 +5,13 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::{Key, Modifiers, PointerButton, Pos2, Rect, Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use openscrap::app::recent::Recent;
-use openscrap::app::{App, save};
+use openscrap::app::{App, object, save};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{Crop, Item, ItemKind, Page, PictureLook, Placement, Size};
@@ -294,5 +295,185 @@ fn the_window_and_the_filled_frame_are_drawn() {
     let page = shot(&mut h, "mirrored-page");
     for x in [1.2, 3.8] {
         near(&page, app.borrow().editor.to_screen((x, 3.0)), RED);
+    }
+}
+
+/// A graphics card to draw with; `None` on a machine without one.
+fn graphics() -> Option<egui_wgpu::RenderState> {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    if made.is_err() {
+        assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
+        eprintln!("skipped: no wgpu adapter on this machine");
+    }
+    made.ok()
+}
+
+/// The windows that show a photo that was just picked.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Shows {
+    AdjustToFit,
+    NewPhoto,
+    ChangePicture,
+}
+
+const WINDOWS: [Shows; 3] = [Shows::AdjustToFit, Shows::NewPhoto, Shows::ChangePicture];
+
+/// Select Photo, opened for this window, with this file picked in it.
+fn pick_for(h: &mut Harness<'_>, app: &RefCell<App>, window: Shows, name: &str) {
+    match window {
+        Shows::AdjustToFit => {
+            let at = app.borrow().editor.to_screen((2.0, 2.0));
+            for pressed in [true, false, true, false] {
+                button(h, at, pressed);
+            }
+        }
+        Shows::NewPhoto => assert!(object::PHOTO.run(&mut app.borrow_mut())),
+        Shows::ChangePicture => {
+            let photo = app.borrow().editor.page.ids()[0];
+            app.borrow_mut().editor.select(vec![photo]);
+            key(h, Modifiers::COMMAND, Key::Enter);
+            press(h, "Change Picture...");
+        }
+    }
+    h.run();
+    h.get_by_role_and_label(Role::ListBoxOption, name).click();
+    h.run();
+}
+
+fn window_is_open(h: &Harness<'_>, window: Shows) -> bool {
+    match window {
+        Shows::AdjustToFit => is_open(h),
+        _ => h.query_by_role_and_label(Role::Tab, "Advanced").is_some(),
+    }
+}
+
+/// Whether the middle of the window's preview is red, as the large photo is.
+fn shows_red(h: &mut Harness<'_>, window: Shows) -> bool {
+    let at = if window == Shows::AdjustToFit {
+        h.get_by_role_and_label(Role::Image, "The area to use").rect().center()
+    } else {
+        let above = h.get_by_label("Preview").rect().bottom();
+        let below = h.get_by_role_and_label(Role::Button, "Crop").rect().top();
+        Pos2::new(500.0, (above + below) / 2.0)
+    };
+    let [r, g, ..] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
+    r > 150 && g < 80
+}
+
+/// Other programs can hold a frame up, not in each of a few tries.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// The window is there in the frame after OK, no frame waits for the photo, and it shows in the end.
+#[test]
+fn a_large_photo_is_read_beside_the_window() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    // A debug build is many times slower: there no frame may take a quarter of what reading a
+    // smaller one takes.
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    image::RgbImage::from_pixel(width, height, image::Rgb(RED)).save(&large).unwrap();
+    let from = Instant::now();
+    openscrap::page_render::read_picture(&large).unwrap();
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let mut slow = Vec::new();
+    for window in WINDOWS {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let Some(made) = graphics() else { return };
+            let folder = Folder::new();
+            fs::copy(&large, folder.0.join("pictures/large.jpg")).unwrap();
+            let app = folder.app();
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = builder()
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            if window == Shows::ChangePicture {
+                pick_beach(&mut h, &app);
+                press(&mut h, "OK");
+            }
+            pick_for(&mut h, &app, window, "large.jpg");
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            let until = Instant::now() + Duration::from_secs(120);
+            let (mut most_of_all, mut frames) = (Duration::ZERO, 0);
+            loop {
+                let from = Instant::now();
+                h.step();
+                most_of_all = most_of_all.max(from.elapsed());
+                frames += 1;
+                // egui measures a new window for a frame before it shows it.
+                assert!(frames < 3 || window_is_open(&h, window), "{window:?} is not open yet");
+                if frames > 2 && shows_red(&mut h, window) {
+                    break;
+                }
+                assert!(Instant::now() < until, "{window:?} never shows the photo");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            // What was read is what the page gets.
+            press(&mut h, "OK");
+            assert!(!window_is_open(&h, window));
+            let page = app.borrow().editor.page.clone();
+            let ItemKind::Photo { source } = &page.items().last().unwrap().kind else { panic!() };
+            assert_eq!(source, "AutoPlay\\Images\\large.jpg");
+        }
+        let best = *longest.iter().min().unwrap();
+        println!("{window:?}: longest frame {best:?} at best of {longest:?}; reading {reading:?}");
+        if best >= most {
+            slow.push((window, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// A photo whose end is missing looks like one until it is read. It is told then, over the window it
+/// was picked in, and nothing is changed.
+#[test]
+fn a_large_broken_photo_is_told() {
+    for window in WINDOWS {
+        let folder = Folder::new();
+        let broken = folder.0.join("pictures/broken.png");
+        // Noise, so that the file is long.
+        let noise = |x: u32, y: u32| {
+            let mixed = (x ^ (y << 11)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+            image::Luma([(mixed.wrapping_mul(0x85eb_ca6b) >> 24) as u8])
+        };
+        image::GrayImage::from_fn(1200, 800, noise).save(&broken).unwrap();
+        let bytes = fs::read(&broken).unwrap();
+        fs::write(&broken, &bytes[..bytes.len() / 2]).unwrap();
+        let app = folder.app();
+        let mut h = harness(&app);
+        if window == Shows::ChangePicture {
+            pick_beach(&mut h, &app);
+            press(&mut h, "OK");
+        }
+        let before = app.borrow().editor.page.clone();
+        pick_for(&mut h, &app, window, "broken.png");
+        press(&mut h, "OK");
+        let told = |h: &Harness<'_>| {
+            h.query_by_label_contains("The picture could not be added.").is_some()
+        };
+        let until = Instant::now() + Duration::from_secs(60);
+        while !told(&h) {
+            assert!(Instant::now() < until, "{window:?} never tells");
+            std::thread::sleep(Duration::from_millis(5));
+            h.step();
+        }
+        press(&mut h, "OK");
+        assert!(!told(&h), "{window:?} tells it once");
+        let listed = h.query_by_role_and_label(Role::ListBoxOption, "broken.png").is_some();
+        assert!(listed && !window_is_open(&h, window), "{window:?}: Select Photo is back");
+        press(&mut h, "Cancel");
+        if window == Shows::ChangePicture {
+            assert!(window_is_open(&h, window), "the properties as they were");
+            press(&mut h, "OK");
+        }
+        assert_eq!(app.borrow().editor.page, before, "{window:?}");
     }
 }
