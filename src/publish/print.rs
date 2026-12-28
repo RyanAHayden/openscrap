@@ -1,6 +1,6 @@
-//! Pages laid out on sheets of paper, for printing: a PDF file with a sheet for each page.
+//! Pages laid out on sheets of paper, for printing: a sheet for each page, and a PDF file of them.
 //!
-//! The [`system`] part finds the printers and hands them that file. What is decided here is in
+//! The [`system`] part finds the printers and hands them those sheets. What is decided here is in
 //! `research/printing.md`.
 
 use super::images::{full_size, page_jpeg};
@@ -138,6 +138,25 @@ pub struct PrintJob {
     pub two_sided: bool,
 }
 
+/// The sheets of a job, drawn and laid out, ready for a printing system.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sheets {
+    pub title: String,
+    /// Whether the paper is turned. The sheets' sizes are as turned.
+    pub landscape: bool,
+    pub sheets: Vec<Sheet>,
+    /// The places of the sheets in the order they are printed in, each as often as it comes; `None`
+    /// is an empty side.
+    pub order: Vec<Option<usize>>,
+}
+
+impl Sheets {
+    /// The PDF file with these sheets as its pages.
+    pub fn pdf(&self) -> Vec<u8> {
+        pdf::bytes(&self.title, &self.sheets, &self.order)
+    }
+}
+
 /// The places of the pages in the order they are printed in; `None` is an empty side.
 fn order(count: usize, each: u32, two_sided: bool) -> Vec<Option<usize>> {
     let pages: Vec<usize> = (0..count).collect();
@@ -155,13 +174,13 @@ fn order(count: usize, each: u32, two_sided: bool) -> Vec<Option<usize>> {
 }
 
 impl PrintJob {
-    /// The PDF file to print, with the pictures from `images`.
-    pub fn pdf(
+    /// Draw the sheets to print, with the pictures from `images`.
+    pub fn sheets(
         &self,
         gpu: &mut Gpu,
         images: &Images,
         progress: &Progress,
-    ) -> Result<Vec<u8>, PublishError> {
+    ) -> Result<Sheets, PublishError> {
         let mut sheets = Vec::new();
         for (at, page) in self.pages.iter().enumerate() {
             let part = progress.part(at, self.pages.len());
@@ -175,7 +194,7 @@ impl PrintJob {
             });
         }
         let order = order(sheets.len(), self.each, self.two_sided);
-        Ok(pdf::bytes(&self.title, &sheets, &order))
+        Ok(Sheets { title: self.title.clone(), landscape: self.layout.landscape, sheets, order })
     }
 }
 

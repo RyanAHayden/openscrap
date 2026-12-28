@@ -462,9 +462,9 @@ _Avoid_: page (that is the scrapbook's), canvas
 
 **Printing system**:
 The part of the computer that knows the printers and prints what openscrap gives it
-_Said_: CUPS, the printer
+_Said_: CUPS, Windows' printing, the printer
 _On screen_: Printer (Name, Status, Type, Where, Comment)
-_In code_: publish::print::system, PrintSystem, Cups, NoPrinting
+_In code_: publish::print::system, PrintSystem, Cups, NoPrinting, windows_system, WindowsPrinting
 _Avoid_: print driver, spooler
 
 **Own menu**:

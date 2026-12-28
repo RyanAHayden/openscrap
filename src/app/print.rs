@@ -399,9 +399,9 @@ fn start(app: &mut App, form: Box<Form>, file: Option<PathBuf>) {
     let system = app.printing.system.clone();
     let place = file.clone().unwrap_or_default();
     let started = start_work(app, count, place, move |gpu, images, progress| {
-        let done = job.pdf(gpu, images, progress).and_then(|pdf| match &file {
-            Some(file) => Ok(write_file(file, &pdf)?),
-            None => system.send(&ticket, pdf, progress),
+        let done = job.sheets(gpu, images, progress).and_then(|sheets| match &file {
+            Some(file) => Ok(write_file(file, &sheets.pdf())?),
+            None => system.send(&ticket, &sheets, progress),
         });
         (if done.is_ok() { count } else { 0 }, done)
     });

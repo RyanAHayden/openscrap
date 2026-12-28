@@ -47,18 +47,21 @@ pub struct PdfJob {
 }
 
 /// A page's picture, ready for the PDF.
-pub(super) struct Picture {
-    pub(super) jpeg: Vec<u8>,
-    pub(super) size: (u32, u32),
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picture {
+    pub jpeg: Vec<u8>,
+    /// Its pixels, across and down.
+    pub size: (u32, u32),
 }
 
 /// A page of the PDF, with one picture on it.
-pub(super) struct Sheet {
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sheet {
     /// Its size in inches.
-    pub(super) size: Size,
+    pub size: Size,
     /// Where the picture lies on it, in inches: left, top, width, height.
-    pub(super) place: [f64; 4],
-    pub(super) picture: Picture,
+    pub place: [f64; 4],
+    pub picture: Picture,
 }
 
 impl PdfJob {
