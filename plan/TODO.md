@@ -3,7 +3,6 @@
 Goal: openscrap: a standalone clean-room Rust digital scrapbooking app inspired by Scrapbook MAX! 2 that opens and saves .sbm/.sm2t projects and ships its own copyright-free starter content (shapes, paper scraps, backgrounds, embellishments, starter templates, OFL fonts) plus built-in clipart and stock photo search — requiring no original Scrapbook MAX! 2 install. Build clean-room from existing research/ specs (no Wine/original parity runs, no Movie or Slideshow publishing).
 
 ### Next
-- [ ] **F86a** Publish To's finished box (Images, PDF, HTML) offers "Open output…: the rest of F86 | files: src/app/publish_images.rs, src/app/publish_pdf_html.rs, src/app/templates.rs, tests/app_publish_done.rs
 - [ ] **F53** Eraser window (E): Erase, Un-Erase, round and square brush, size, softness, transparency, Preview, Save, Load, Reset, stored as the original's eraser mask. Fields, order and defaults: research/ui-inventory.md section 5 Eraser. Check: tests/app_eraser.rs erases a stroke, un-erases part, undoes, saves and reloads the same mask. | files: src/app/eraser.rs, src/app/effects.rs, tests/app_eraser.rs | after: F52 | ui: yes — From F44: a changed eraser is not yet written to the project file. write_look in src/project_model.rs must set ApplyEraser, EraserFile and EraserTransforms (SourceWidth/Height = the picture's size, and the picture's own mirror matrix, tx = width when mirrored). The mask must be the picture's own pixel size: the original ignored one of another size. Facts: research/picture-look.md.
 
 ### Follow-ups
