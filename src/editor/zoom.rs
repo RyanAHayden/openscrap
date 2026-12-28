@@ -9,7 +9,6 @@ use egui::{Event, MouseWheelUnit, Pos2, Rect, Vec2};
 
 use super::geometry::{STAGE_MARGIN, StageLayout, fit_scale, lay_out_stage};
 use super::{Editor, scroll};
-use crate::project_model::DEFAULT_DPI;
 
 /// The zoom list's levels, in percent.
 pub const ZOOM_LEVELS: [f64; 10] =
@@ -46,9 +45,9 @@ pub(super) struct Look {
 }
 
 impl Editor {
-    /// The page's pixels per inch: the project's, or the original's default on a lone page.
+    /// The shown page's pixels per inch.
     pub fn page_dpi(&self) -> f64 {
-        self.shown_page_dpi().unwrap_or(DEFAULT_DPI)
+        self.page.dpi()
     }
 
     /// The zoom now, in percent.

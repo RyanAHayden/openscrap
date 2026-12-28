@@ -7,7 +7,7 @@ use super::{Editor, Step};
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
 use crate::project::Document;
-use crate::project_model::{CopiedItem, DEFAULT_DPI, LoadedPage, ProjectPages};
+use crate::project_model::{CopiedItem, LoadedPage, ProjectPages};
 
 mod list;
 pub use list::MAX_PAGES;
@@ -220,12 +220,6 @@ impl Editor {
         self.project.as_ref().map_or(1, |p| p.pages.pages.len())
     }
 
-    /// The shown page's pixels per inch, when it is a project's.
-    pub(super) fn shown_page_dpi(&self) -> Option<f64> {
-        let open = self.project.as_ref()?;
-        open.pages.pages.get(open.current).map(|page| page.dpi())
-    }
-
     /// The index of the page shown, from 0.
     pub fn page_index(&self) -> usize {
         self.project.as_ref().map_or(0, |p| p.current)
@@ -274,7 +268,8 @@ impl Editor {
     /// it was.
     pub(super) fn paste_item(&mut self, copied: &CopiedItem, shift: f64) -> ItemId {
         let Some(shown) = self.shown_loaded_page() else {
-            return copied.paste_on(&mut self.page, DEFAULT_DPI, shift);
+            let dpi = self.page.dpi();
+            return copied.paste_on(&mut self.page, dpi, shift);
         };
         let id = shown.paste_item(copied, shift);
         self.page = shown.page.clone();

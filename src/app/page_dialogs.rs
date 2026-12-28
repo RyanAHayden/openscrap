@@ -10,6 +10,7 @@ use egui::{
 };
 
 use super::new_scrapbook::{self, Answer, Themes};
+use super::page_settings::{self, Settings};
 use super::save::{self, Dialog, Sign};
 use super::{App, help, import_pages};
 use crate::editor::MAX_PAGES;
@@ -33,6 +34,10 @@ pub(super) enum PageDialog {
     Organize(Organize),
     /// The saved scrapbooks and their pages, to import some.
     Import(Box<import_pages::Import>),
+    /// The page's background and size.
+    Settings(Box<Settings>),
+    /// Whether what is on the page is to fit the new size it was given there.
+    Fit(Box<Settings>),
     /// What cannot be done. Then the box it came from is back.
     Tell(&'static str, Sign, String, Option<Box<PageDialog>>),
 }
@@ -163,6 +168,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PageDialog, fresh
         }
         PageDialog::Organize(list) => show_organize(app, ctx, list, fresh),
         PageDialog::Import(import) => import_pages::show(app, ctx, *import, fresh),
+        PageDialog::Settings(settings) => page_settings::show(app, ctx, settings, fresh),
+        PageDialog::Fit(settings) => page_settings::show_fit(app, ctx, settings, fresh),
         PageDialog::Tell(title, sign, text, back) => {
             if let Some(back) = &back {
                 behind(app, ctx, back);
@@ -190,6 +197,7 @@ pub(super) fn behind(app: &App, ctx: &egui::Context, dialog: &PageDialog) {
             new_scrapbook::window(&app.new, ctx, &mut themes.clone(), false, false);
         }
         PageDialog::Import(import) => import_pages::behind(app, ctx, import),
+        PageDialog::Settings(settings) => page_settings::behind(app, ctx, settings),
         _ => {}
     }
 }

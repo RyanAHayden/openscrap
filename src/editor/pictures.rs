@@ -10,7 +10,6 @@ use crate::gallery;
 use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
 use crate::page_render::{self, Picture};
 use crate::project::PictureKind;
-use crate::project_model::DEFAULT_DPI;
 
 /// The folder a project's pictures are in, as its project file writes it.
 const PICTURES: [&str; 2] = ["AutoPlay", "Images"];
@@ -45,13 +44,13 @@ pub fn fitting_crop(picture: (f64, f64), frame: Size) -> Crop {
 }
 
 /// A picture file that was read.
-struct Read {
-    picture: Picture,
+pub(super) struct Read {
+    pub picture: Picture,
     /// Its own width and height in pixels; `picture` may be smaller.
     size: (f64, f64),
 }
 
-fn read(file: &Path) -> Result<Read, String> {
+pub(super) fn read(file: &Path) -> Result<Read, String> {
     let (width, height) = gallery::picture_size(file).map_err(|e| e.to_string())?;
     let picture = page_render::read_picture(file)?;
     Ok(Read { picture, size: (f64::from(width), f64::from(height)) })
@@ -69,7 +68,7 @@ impl Editor {
     ) -> Result<ItemId, String> {
         let Read { picture, size } = read(file)?;
         let source = self.take_in(file, picture)?;
-        let dpi = self.shown_page_dpi().unwrap_or(DEFAULT_DPI);
+        let dpi = self.page.dpi();
         let page = (self.page.size.width * dpi, self.page.size.height * dpi);
         let size = if at.is_some() { dropped_size(size) } else { size };
         let (width, height) = new_picture_size(kind, size, page);
@@ -107,7 +106,8 @@ impl Editor {
     pub fn set_background_picture(&mut self, file: &Path, tiled: bool) -> Result<(), String> {
         let source = self.take_in(file, read(file)?.picture)?;
         let before = self.page.clone();
-        self.page.background = Paper::Image(source);
+        self.page.set_background(self.page.colour(), Some(source), true);
+        self.page.background_look.opacity = 1.0;
         self.page.background_tiled = tiled;
         self.remember(before);
         Ok(())
@@ -140,7 +140,7 @@ impl Editor {
     /// Copy a picture file into the project's `Resources` and give back the name its pages use for
     /// it. A file that is there already is used again; another one of the same name is left, and
     /// the new one gets a number. A project with no folder yet takes the file when it is saved.
-    fn take_in(&mut self, file: &Path, picture: Picture) -> Result<String, String> {
+    pub(super) fn take_in(&mut self, file: &Path, picture: Picture) -> Result<String, String> {
         let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
         let source = |name: &str| format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1]);
         let folder = self.folder().map(|folder| folder.join("Resources"));

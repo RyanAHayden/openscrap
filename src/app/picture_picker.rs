@@ -1,7 +1,7 @@
-//! Object > Photo, Embellishment and Paper Scrap: the window to choose the picture in, and the
+//! Object > Photo, Embellishment and Paper Scrap, and Page Settings' Select: the window to choose the picture in, and the
 //! picture put on the page.
 //!
-//! Embellishments and paper scraps are chosen from the gallery of the user's install: its sets at
+//! Embellishments, paper scraps and backgrounds are chosen from the gallery of the user's install: its sets at
 //! the left, the pictures of the one picked at the right. Photos, and pictures from anywhere else
 //! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. What the
 //! original does, and where this differs, is in `research/adding-pictures.md`.
@@ -17,6 +17,7 @@ use egui::{
 };
 
 use super::open::Picture;
+use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
 use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
@@ -76,8 +77,8 @@ impl Pictures {
         self.galleries = content.roots().map(ContentRoot::gallery).collect();
     }
 
-    /// The galleries' sets with pictures of this kind, those inside others too.
-    fn sets(&self, kind: PictureKind) -> Vec<GallerySet> {
+    /// The galleries' sets with pictures for this, those inside others too.
+    fn sets(&self, wanted: Wanted) -> Vec<GallerySet> {
         fn flat(sets: Vec<GallerySet>, into: &mut Vec<GallerySet>) {
             for mut set in sets {
                 let inner = std::mem::take(&mut set.sets);
@@ -87,9 +88,10 @@ impl Pictures {
                 flat(inner, into);
             }
         }
-        let content = match kind {
-            PictureKind::Embellishment => ContentKind::Embellishments,
-            PictureKind::PaperScrap => ContentKind::PaperScraps,
+        let content = match wanted {
+            Wanted::New(PictureKind::Embellishment) => ContentKind::Embellishments,
+            Wanted::New(PictureKind::PaperScrap) => ContentKind::PaperScraps,
+            Wanted::Background => ContentKind::Backgrounds,
             _ => return Vec::new(),
         };
         let mut sets = Vec::new();
@@ -222,6 +224,8 @@ enum Wanted {
     New(PictureKind),
     /// This empty photo frame.
     Frame(ItemId),
+    /// The page's background, for the Page Settings window.
+    Background,
 }
 
 impl Wanted {
@@ -229,6 +233,7 @@ impl Wanted {
         match self {
             Wanted::New(PictureKind::Embellishment) => "Select Embellishment",
             Wanted::New(PictureKind::PaperScrap) => "Select Paper Scrap",
+            Wanted::Background => "Select Background",
             _ => "Select Photo",
         }
     }
@@ -247,6 +252,8 @@ enum View {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Picker {
     wanted: Wanted,
+    /// The Page Settings window it was opened from.
+    settings: Option<Box<Settings>>,
     view: View,
     files: Arc<Vec<Entry>>,
     /// Why the folder cannot be shown.
@@ -262,6 +269,7 @@ impl Picker {
     fn new(wanted: Wanted, view: View, loader: &Loader) -> Picker {
         let mut picker = Picker {
             wanted,
+            settings: None,
             view,
             files: Arc::default(),
             unread: None,
@@ -329,14 +337,25 @@ impl Picker {
 /// Ask for the picture of a new item of this kind.
 pub(super) fn add(app: &mut App, kind: PictureKind) {
     app.editor.end_drag();
-    let sets = app.pictures.sets(kind);
+    let picker = from_gallery(app, Wanted::New(kind));
+    app.save.show(Dialog::Pictures(picker));
+}
+
+/// Ask for the background picture of these page settings, and then show them again.
+pub(super) fn background(app: &mut App, settings: Box<Settings>) {
+    let picker = from_gallery(app, Wanted::Background);
+    app.save.show(Dialog::Pictures(Picker { settings: Some(settings), ..picker }));
+}
+
+/// The window on the gallery's sets for this, or on a folder when there are none.
+fn from_gallery(app: &App, wanted: Wanted) -> Picker {
+    let sets = app.pictures.sets(wanted);
     let view = if sets.is_empty() {
         View::Folders { place: app.pictures.start(), before: Vec::new() }
     } else {
         View::Gallery { sets: Arc::new(sets), set: 0 }
     };
-    let picker = Picker::new(Wanted::New(kind), view, &app.pictures.loader);
-    app.save.show(Dialog::Pictures(picker));
+    Picker::new(wanted, view, &app.pictures.loader)
 }
 
 /// Ask for the photo of this empty photo frame.
@@ -367,7 +386,12 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
     let loader = &app.pictures.loader;
     match answer {
         None => {}
-        Some(Answer::Cancel) => return app.save.leave(),
+        Some(Answer::Cancel) => {
+            return match picker.settings {
+                Some(settings) => page_settings::back_to(app, settings),
+                None => app.save.leave(),
+            };
+        }
         Some(Answer::Ok) => match picker.picked.and_then(|at| picker.files.get(at)).cloned() {
             None => {
                 return app.save.notice("Please select a file.", Some(Dialog::Pictures(picker)));
@@ -377,7 +401,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         },
         Some(Answer::Browse) => {
             let view = View::Folders { place: app.pictures.start(), before: Vec::new() };
-            picker = Picker::new(picker.wanted, view, loader);
+            let settings = picker.settings;
+            picker = Picker { settings, ..Picker::new(picker.wanted, view, loader) };
         }
         Some(Answer::Set(picked)) => {
             if let View::Gallery { set, .. } = &mut picker.view
@@ -394,10 +419,11 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
 }
 
 /// Put the picked file where it is wanted.
-fn use_file(app: &mut App, picker: Picker, file: &Path) {
+fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
     let done = match picker.wanted {
         Wanted::New(kind) => app.editor.add_picture(kind, file, None).map(|_| ()),
         Wanted::Frame(frame) => app.editor.fill_frame(frame, file),
+        Wanted::Background => picker.settings.as_mut().map_or(Ok(()), |one| one.use_file(file)),
     };
     if let Err(why) = done {
         let text = format!("The picture could not be added.\n{why}");
@@ -406,7 +432,10 @@ fn use_file(app: &mut App, picker: Picker, file: &Path) {
     if let View::Folders { place, .. } = picker.view {
         app.pictures.last = Some(place);
     }
-    app.save.close();
+    match picker.settings {
+        Some(settings) => page_settings::back_to(app, settings),
+        None => app.save.close(),
+    }
 }
 
 /// The window as it stands, under a box that is open over it.

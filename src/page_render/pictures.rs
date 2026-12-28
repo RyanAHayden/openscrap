@@ -209,7 +209,7 @@ impl Images {
     }
 }
 
-/// The picture sources a page names: its background paper's image, then each item's, bottom
+/// The picture sources a page names: its background paper's image, turned off or not, then each item's, bottom
 /// first. An empty photo frame (a template's slot with no file chosen yet) names none.
 pub fn sources(page: &Page) -> Vec<String> {
     let mut out = named_sources(page);
@@ -222,6 +222,8 @@ fn named_sources(page: &Page) -> Vec<String> {
     if let Paper::Image(s) = &page.background {
         out.push(s.clone());
     }
+    // Still in the project, to be turned on again.
+    out.extend(page.background_look.turned_off.clone());
     for item in page.items() {
         match &item.kind {
             ItemKind::Photo { source } | ItemKind::Embellishment { source } => {
@@ -289,31 +291,40 @@ fn placeholder(opacity: f32) -> Color {
     Color::from_rgba8(r, g, b, a).multiply_alpha(opacity)
 }
 
-/// Draw a picture stretched over a w x h box (inches) placed by `t`, or the placeholder.
-pub(super) fn draw_picture(s: &mut Scene, t: Affine, w: f64, h: f64, picture: Option<&Picture>) {
+/// Draw a picture stretched over a w x h box (inches) placed by `t`, or the placeholder, this
+/// see-through.
+pub(super) fn draw_picture(
+    s: &mut Scene,
+    t: Affine,
+    (w, h): (f64, f64),
+    picture: Option<&Picture>,
+    opacity: f32,
+) {
     match picture {
         Some(pic) => {
             let fit = Affine::scale_non_uniform(w / pic.width as f64, h / pic.height as f64);
-            let brush = ImageBrush::new(pic.data.clone()).with_quality(ImageQuality::Medium);
+            let brush = ImageBrush::new(pic.data.clone())
+                .with_quality(ImageQuality::Medium)
+                .with_alpha(opacity);
             s.draw_image(&brush, t * fit);
         }
         None => {
-            s.fill(Fill::NonZero, t, placeholder(1.0), None, &KRect::new(0.0, 0.0, w, h));
+            s.fill(Fill::NonZero, t, placeholder(opacity), None, &KRect::new(0.0, 0.0, w, h));
         }
     }
 }
 
-/// The page resolution a paper scrap's picture is tiled at: one picture pixel is one page pixel,
-/// and the page model keeps inches, so the original's default 200 pixels per inch is used.
+/// The original's default page resolution, in pixels per inch: what the page model counts the
+/// pixels of a text's fill picture in. Paper scraps and tiled backgrounds go by the page's own.
 pub const PAPER_TILE_DPI: f64 = 200.0;
 
 /// What fills an item's frame. A picture that is not found is `None`: the placeholder.
 pub(super) enum Content<'a> {
     /// A picture whose crop fills the frame: a photo or an embellishment.
     Stretched(Option<&'a Picture>),
-    /// A picture repeated at its own pixel size ([`PAPER_TILE_DPI`]) from the frame's top-left
-    /// corner, turned with it: a paper scrap.
-    Tiled(Option<&'a Picture>),
+    /// A picture repeated at its own pixel size, at this many page pixels per inch, from the frame's
+    /// top-left corner, turned with it: a paper scrap or a tiled background.
+    Tiled(Option<&'a Picture>, f64),
     /// A plain colour: an empty photo frame.
     Plain(Color),
 }
@@ -321,23 +332,24 @@ pub(super) enum Content<'a> {
 impl Content<'_> {
     pub(super) fn picture(&self) -> Option<&Picture> {
         match self {
-            Content::Stretched(pic) | Content::Tiled(pic) => *pic,
+            Content::Stretched(pic) | Content::Tiled(pic, _) => *pic,
             Content::Plain(_) => None,
         }
     }
 
     pub(super) fn tiled(&self) -> bool {
-        matches!(self, Content::Tiled(_))
+        matches!(self, Content::Tiled(..))
     }
 
-    /// A name for which of the three this is, and whether its picture was found.
-    pub(super) fn kind(&self) -> (&'static str, bool) {
-        let name = match self {
-            Content::Stretched(_) => "stretched",
-            Content::Tiled(_) => "tiled",
-            Content::Plain(_) => "plain",
+    /// A name for which of the three this is, whether its picture was found, and the page's pixels
+    /// per inch when that counts.
+    pub(super) fn kind(&self) -> (&'static str, bool, f64) {
+        let (name, dpi) = match self {
+            Content::Stretched(_) => ("stretched", 0.0),
+            Content::Tiled(_, dpi) => ("tiled", *dpi),
+            Content::Plain(_) => ("plain", 0.0),
         };
-        (name, self.picture().is_some())
+        (name, self.picture().is_some(), dpi)
     }
 
     /// The transform from the pixels of `image` to the w x h frame (inches). `image` is this
@@ -349,11 +361,11 @@ impl Content<'_> {
             Affine::scale_non_uniform(1.0 / f64::from(image.width), 1.0 / f64::from(image.height));
         let flip = flip_transform(1.0, 1.0, look.flip_x, look.flip_y);
         let crop = &look.crop;
-        if self.tiled() {
+        if let Content::Tiled(_, dpi) = self {
             let tile = self.picture().unwrap_or(image);
             let size = (f64::from(tile.width), f64::from(tile.height));
             return Affine::translate((crop.x * w, crop.y * h))
-                * Affine::scale_non_uniform(size.0 / PAPER_TILE_DPI, size.1 / PAPER_TILE_DPI)
+                * Affine::scale_non_uniform(size.0 / dpi, size.1 / dpi)
                 * flip
                 * unit;
         }

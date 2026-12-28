@@ -5,7 +5,6 @@ use egui::{Event, Key, Modifiers};
 
 use super::Editor;
 use crate::model::ItemId;
-use crate::project_model::DEFAULT_DPI;
 
 /// How far an arrow key moves the selected items, in page pixels, and how far with Shift held.
 pub const ARROW_STEPS: (f64, f64) = (1.0, 10.0);
@@ -91,7 +90,7 @@ impl Editor {
                 false
             });
         });
-        let dpi = self.shown_page_dpi().unwrap_or(DEFAULT_DPI);
+        let dpi = self.page.dpi();
         for (dx, dy) in steps {
             self.end_drag();
             let before = self.page.clone();
