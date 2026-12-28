@@ -7,6 +7,8 @@ R8's screenshots are in git-ignored `context/screenshots/R8/`.
 Tick a box when openscrap has the same thing. Legend: **[seen]** confirmed on screen under Wine (R4, or R1 for print preview);
 **[seen R8]** confirmed on screen under Wine by R8; **[help]** from the original's help only; **[exe]** only a string/command name found in the exe (not seen on screen).
 No product key or login appears here.
+On 2026-12-28 T35 went through every box. A box with no tick is left out on purpose or is a gap: its `[openscrap T35: ...]` note gives
+the reason or the task. Older notes such as "greyed until built" say how it was at that task; a later note, or the tick, wins.
 
 The UI is built on the Codejock Xtreme Toolkit (menus with icons and a customizable toolbar/shortcut system,
 see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project has up to 250 pages.
@@ -15,14 +17,14 @@ see "Customize" in section 3). Page size default 8 x 8 in at 200 dpi; a project 
 
 - [x] Menu bar: File, Edit, Align, Page, Object, Effects, View, Help (eight top-level menus, in that order). [openscrap F28: the eight menus, in that order; most items are greyed until built]
 - [x] Standard toolbar, then Common toolbar (both on by default); Align toolbar (off by default). [openscrap F29: the three rows sit under the menu bar; Standard and Common on, Align off; their buttons are in section 3]
-- [ ] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon.
+- [x] Page tabs under the toolbars: one tab per page, named "Page 1", "Page 2"... (renamable), with a page icon. [openscrap T35: seen, with the page icon; a page was renamed]
 - [x] Design area: grey stage around one white page; scrollbars when the page is bigger than the view. [openscrap F30: the stage and page; scroll bars only when needed; see "Zoom, scrolling and rulers" below]
 - [x] Status bar (on by default) with a clickable zoom level that opens the zoom list. [seen R8] [openscrap F30: the bar and its zoom list; see below]
 - [x] Rulers (View > Ruler, off by default). [seen R8] [openscrap F30: built; see "Zoom, scrolling and rulers" below]
 - [x] Welcome screen at start: "Create a New Scrapbook" and "Open a Saved Scrapbook" (artwork screen, not a normal dialog). [openscrap F39: built, titled "Welcome to openscrap", with no advert line; rules in research/new-scrapbook.md]
 - [x] Create New Scrapbook screen: theme thumbnails (Blank Scrapbook, plus installed themes), name box (default "My Scrapbook"), OK, Cancel, "Get More Themes >" link. Right-click a theme: Delete, Rename. [seen/help] [openscrap F39: built, without the "Get More Themes >" link (it leads to the vendor's site); right-click Delete and Rename are not built, as they would change the user's install; rules in research/new-scrapbook.md]
 - [x] Overwrite prompt when a project of that name exists ("Do you want to overwrite the existing scrapbook?" Yes/No). [seen] [openscrap F39: built; rules in research/new-scrapbook.md]
-- [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1]
+- [ ] "Register Scrapbook MAX! online" box after the first new project (Register Now / Register Later / Don't ask me again). [per R1] [openscrap T35: left out: openscrap has nothing to register]
 
 ## 2. Menus (all [seen] unless marked; shortcut in brackets; the dialogs behind the items are in section 5)
 
@@ -33,24 +35,24 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F38: built; rules in research/opening.md]
 - [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
-- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
-- [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
+- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8] [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those; the greyed menu item goes with C8]
+- [x] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8] [openscrap T35: seen; it has Print, Images, PDF and HTML; what is left out has its reason below]
   - [x] Print... (no shortcut shown) [openscrap F57: built; see research/printing.md]
-  - [ ] Order Prints Online... (opens a web page; not opened)
+  - [ ] Order Prints Online... (opens a web page; not opened) [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
   - [x] Images... [openscrap F55: built; see research/publishing-images.md]
-  - [ ] Movie... [openscrap leaves this out (C6b)]
-  - [ ] Slideshow... [openscrap leaves this out (C6b)]
-  - [ ] Photo CD... [openscrap leaves this out (C6b)]
-  - [ ] Slideshow CD... [openscrap leaves this out (C6b)]
+  - [ ] Movie... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+  - [ ] Slideshow... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+  - [ ] Photo CD... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+  - [ ] Slideshow CD... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
   - [x] PDF... [openscrap F56: built; see research/publishing-pdf-html.md]
   - [x] HTML... [openscrap F56: built; see research/publishing-pdf-html.md]
-  - [ ] Screensaver... [openscrap leaves this out (C6b)]
+  - [ ] Screensaver... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
 - [x] Print Setup... (section 5) [seen R8] [openscrap F57: built; see research/printing.md]
 - [x] Print Preview (full-window preview, not a dialog) [seen R8] [openscrap F57: built; see research/printing.md]
 - [x] Print... [openscrap F57: built; see research/printing.md]
-- [ ] Order Prints Online...
-- [ ] Export Template... (section 5) [seen R8]
-- [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
+- [ ] Order Prints Online... [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
+- [x] Export Template... (section 5) [seen R8] [openscrap T35: a template was exported (F60); see research/templates.md]
+- [x] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8] [openscrap T35: a template was imported and seen in Add Page (F60); see research/templates.md]
 - [x] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; it holds 10) [openscrap F38: built; rules in research/opening.md]
 - [x] Exit (Ctrl+Q) [openscrap F37: built; rules in research/saving.md]
 
@@ -91,7 +93,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified). [openscrap F40: built, see research/page-tabs.md]
 - [x] Remove (Ctrl+Del) [openscrap F40: built, see research/page-tabs.md]
 - [x] Rename... (section 5) [seen R8] [openscrap F40: built, see research/page-tabs.md]
-- [ ] Import...: pages from another scrapbook (Ctrl-click for several). [help] Dialog in section 5. [seen R8]
+- [x] Import...: pages from another scrapbook (Ctrl-click for several). [help] Dialog in section 5. [seen R8] [openscrap T35: a page was imported (F41); see research/import-pages.md]
 - [x] Duplicate (Ctrl+Shift+D) [openscrap F40: built, see research/page-tabs.md]
 - [x] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8] [openscrap F40: built, see research/page-tabs.md]
 - [x] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8] [openscrap F55: built; see research/publishing-images.md]
@@ -130,11 +132,11 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 
 ### Help
 - [x] Scrapbook MAX! Help (CHM help file), F1 [seen R8] [openscrap F63: a Help window with topics on the left and text on the right; the topics are docs/help.md, then one per menu from the command table]
-- [ ] Scrapbook MAX! User's Guide (PDF) [openscrap leaves this out (C6b)]
-- [ ] Ordering Information (help topic) [openscrap F63: left out; openscrap is not sold and the vendor sells the original]
-- [ ] Buy Online [openscrap F63: left out, as Ordering Information]
-- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open]
-- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8] [openscrap F63: left out; it asks the vendor's server for a newer version of the original, not of openscrap]
+- [ ] Scrapbook MAX! User's Guide (PDF) [openscrap leaves this out (C6b)] [openscrap T35: left out: it is the original's own document; openscrap has its Help window]
+- [ ] Ordering Information (help topic) [openscrap F63: left out; openscrap is not sold and the vendor sells the original] [openscrap T35: stays left out, for the reason before this]
+- [ ] Buy Online [openscrap F63: left out, as Ordering Information] [openscrap T35: stays left out, for the reason before this]
+- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open] [openscrap T35: left out: they are the vendor's web pages; the greyed menu items go with C8]
+- [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8] [openscrap F63: left out; it asks the vendor's server for a newer version of the original, not of openscrap] [openscrap T35: stays left out, for the reason before this]
 - [x] About Scrapbook MAX! (version and copyright), F12 [seen R8] [openscrap F63: shows openscrap's name and version, and who owns the original's name and content; a click or Escape closes it]
 
 ## 3. Toolbars [seen R8: tooltips and shortcuts; icons seen by R4]
@@ -174,18 +176,18 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
   - [x] Toolbars tab: list with ticks: Menu Bar (ticked), Standard, Common, Align (unticked). Buttons New..., Rename..., Delete, Reset... Rename and Delete are greyed for the built-in bars. [openscrap F62: built; Menu Bar is always ticked and greyed, our decision; own toolbars are New..., Rename..., Delete (asks first); Reset... asks first and is for built-in ones; rules in research/customize.md]
   - [x] Commands tab: text "To add a command to a toolbar: select a category and drag the command out of this dialog box to a toolbar." Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus, New Menu. A commands list with icons. [openscrap F62: built; F83: category New Menu is built, and commands and menus can be dragged in and out of menus; rules in research/customize.md]
   - [x] Keyboard tab: Category drop-down, Commands list, "Key assignments:" box, buttons Assign / Remove / Reset All, "Press new shortcut key:" box, Description text (for New: "Create a new scrapbook"; other descriptions not seen). [openscrap F62: built; a command can have several shortcuts; refused keys and the Tab rule are in research/customize.md]
-  - [ ] Options tab: [openscrap F62: partly built; group "Other" is built, the rest is left out (the Personalized Menus and Toolbars group and the Menu animation list); see research/customize.md]
+  - [x] Options tab: [openscrap F62: partly built; group "Other" is built, the rest is left out (the Personalized Menus and Toolbars group and the Menu animation list); see research/customize.md] [openscrap T35: seen; the parts left out have no meaning here, as menus always show everything and have no animation]
     - group "Personalized Menus and Toolbars": "Always show full menus" (unticked); "Show full menus after a short delay" (ticked; a sub-option of the first); button "Reset menu and toolbar usage data".
     - group "Other": "Large icons" (unticked); "Show ScreenTips on toolbars" (ticked); "Show shortcut keys in ScreenTips" (unticked); "Menu" animation drop-down: (System default), Random, Unfold, Slide, Fade, None.
   - [x] All Commands list (alphabetical; read by scrolling; complete as far as seen): About Scrapbook MAX!, Add, Adjust Color, Advanced..., Arrange, Blur, Bottom, Buy Online, Caption, Center Horizontal, Center Vertical, Check for Update..., Copy, Crackle, Cut, Delete, Distribute Horizontal, Distribute Vertical, Duplicate, Email..., Embellishment, Emboss, Eraser, Exit, Export Template..., Flip Horizontal, Flip Vertical, Gauze, Grayscale, Group, Home Page, Import Template..., Import..., Journal Text, Left, Lock, Make Same Height, Make Same Size, Make Same Width, Mosaic, New, Next Page, Oil Painting, Online Community, Open..., Order Prints Online..., Ordering Information, Organize..., Paper Scrap, Paste, Photo, Pin, Preferences..., Previous Page, Print Preview, Print Setup..., Print..., Properties, Publish To, Recent File, Red Eye Removal..., Redo, Remove, Remove Scratches, Rename..., Reset Menu, Ribbon Text, Right, Ruler, Save, Save As Image..., Save As..., Scrapbook MAX! Help, Scrapbook MAX! User's Guide, Select, Sepia, Settings..., Sharpen, Solarize, Status Bar, To Page, Toolbars, Top, Undo, Ungroup, Unlock All, Unpin, Watercolor, Zoom In, Zoom Level, Zoom Out. [openscrap F62: built; single commands, including those inside submenus; the submenus are under Built-in Menus; see research/customize.md]
-  - [ ] None of the exe-only commands of section 7 is in this list, except Duplicate. "Popup" (the Publish button, F7) is on the Standard toolbar list but not in All Commands.
+  - [x] None of the exe-only commands of section 7 is in this list, except Duplicate. "Popup" (the Publish button, F7) is on the Standard toolbar list but not in All Commands. [openscrap T35: a fact about the original, nothing to build]
 
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md] [openscrap F47: Journal Text is no longer greyed; see research/text-properties.md]
 - [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on ribbon text (ticked, as it always bends) and on journal text (F48: built for bendable captions; see research/bending.md). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F47: a text's Properties is no longer greyed; see research/text-properties.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are all built (F52, and Eraser in F53); see research/right-click-menus.md]
 - [x] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help] [openscrap F52: built; Effects is in the Object right-click menu; see research/right-click-menus.md]
-- [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
+- [x] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md] [openscrap T35: all five are built: Shape came with F45, Image/Pattern with F47; all were opened]
 
 ## 5. Dialogs
 
@@ -201,26 +203,26 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Embellishment Properties [seen R8] [openscrap F45: built; see research/picture-properties.md]: as Photo Properties (with the Crop button), but Options has only Shadow + Settings... (no Custom shape or Invert shape).
 - [x] Paper Scrap Properties [seen R8] [openscrap F45: built; see research/picture-properties.md]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
 - [x] Shadow Settings [seen R8] [openscrap F45: built; see research/picture-properties.md] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
-- [ ] Select dialogs [seen R8]:
+- [x] Select dialogs [seen R8]: [openscrap T35: all four below are built]
   - [x] Paper Scrap: plain Windows style, not an artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help. [openscrap F42: built; see research/adding-pictures.md]
   - [x] Shape (Custom shape > Select...) [openscrap F45: built, as the picture picker; see research/picture-properties.md]: same layout; categories Fancy and Objects; files "photoshape-NNNN".
   - [x] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder. [openscrap F42: built; goes straight to the file picker; the Views and Help buttons are left out; see research/adding-pictures.md]
   - [x] Embellishment: seen by F42, plain Windows style, as Paper Scrap. [openscrap F42: built; see research/adding-pictures.md]
 - [x] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8] [openscrap F45: built; see research/picture-properties.md]
 - [x] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills). [help] [openscrap F47: text fills built, see research/text-properties.md; paper scraps built in F84, see research/picture-properties.md]
-- [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
+- [x] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8] [openscrap T35: a locked photo greyed Properties and every Effects item; a full-page one was not tried]
 
 ### File and project dialogs [seen R8]
 - [x] Open (Select A Scrapbook): artwork dialog "Select A Scrapbook:" with a thumbnail grid (name under each; scrolls); OK, Cancel. [openscrap F38: built; rules in research/opening.md]
 - [x] New with unsaved changes: "Save changes to <name>.sbm?" Yes / No / Cancel. Save is greyed while nothing has changed. [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: small dialog "New scrapbook name:" with "Copy of <name>" selected; OK, Cancel. [openscrap F37: built; rules in research/saving.md]
 - [x] Confirm Overwrite and Notice boxes [seen F37]: "Confirm Overwrite" asks 'A scrapbook called "Other" already exists ... Do you want to overwrite the existing scrapbook?' Yes / No. "Notice" boxes (warning sign, OK) say the name is empty, has bad characters, or is the scrapbook's own name. [openscrap F37: built; the own-name notice is reworded; rules in research/saving.md]
-- [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help.
-  - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help.
-  - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help.
-  - [ ] The send form was not reached (see Not verified). From the help only [help]: Send Email has From, To, CC, Subject, Attach and Body; there is also an SMTP Login box (username, password, remember).
-- [ ] Export Template...: "Template name:" (default the project name); checkboxes "Remove photos" (ticked), "Optimize embellishment sizes" (unticked), "Ungroup/unpin/unlock objects" (ticked); group "Optional Details": Designer, Tags (prefilled sample "Feminine, Anniversary, Home"), Website, Email, Copyright; OK, Cancel, Help.
-- [ ] Import Template...: Wine-style file Open dialog (back/forward/up, folder tree, file list, "File name:", "Files of type:" drop-down: "Template Files (*.sm2t, *.smt)" / "Gallery Packs (*.smb)" / "All files (*.*)"; Open, Cancel). The importer window ("Details" button lists where files went) [help].
+- [ ] Email: dialog "Select how you want to email your scrapbooks:" with radios "Microsoft Outlook / Outlook Express (or my default MAPI client)" (default), "Gmail", "Other" (enables "Configure SMTP Settings"); checkbox "Always use this method (don't ask me again)"; OK, Cancel, Help. [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those]
+  - [ ] Configure SMTP Settings: group "SMTP Settings": "SMTP server address:" (empty), "Server port number:" 25 + "Use Default", "This server requires a secure connection (SSL)", "This server requires authentication" (enables Username, Password, "Ask me for my password each time" (ticked), and "Authentication method:" with AUTH LOGIN as the default; the original's help also lists CRAM-MD5, AUTH PLAIN and NTLM, not read in R8); OK, Cancel, Help. [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those]
+  - [ ] Gmail login: Username, Password, "Remember my password"; OK, Cancel, Help. [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those]
+  - [ ] The send form was not reached (see Not verified). From the help only [help]: Send Email has From, To, CC, Subject, Attach and Body; there is also an SMTP Login box (username, password, remember). [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those]
+- [x] Export Template...: "Template name:" (default the project name); checkboxes "Remove photos" (ticked), "Optimize embellishment sizes" (unticked), "Ungroup/unpin/unlock objects" (ticked); group "Optional Details": Designer, Tags (prefilled sample "Feminine, Anniversary, Home"), Website, Email, Copyright; OK, Cancel, Help. [openscrap T35: seen with all these fields (F60); Tags holds the scrapbook's own tags]
+- [x] Import Template...: Wine-style file Open dialog (back/forward/up, folder tree, file list, "File name:", "Files of type:" drop-down: "Template Files (*.sm2t, *.smt)" / "Gallery Packs (*.smb)" / "All files (*.*)"; Open, Cancel). The importer window ("Details" button lists where files went) [help]. [openscrap T35: built with the system's own file window, and Details (F60)]
 
 ### Page and project
 - [x] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm). [openscrap F43: built, see research/page-settings.md]
@@ -235,17 +237,17 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Print Setup... [seen R8]: Printer group (Name, Properties; Status, Type, Where, Comment); group Paper (Size, Source "Automatically Select"); group Orientation (Portrait / Landscape); group "Page Scaling": radios "Shrink large pages" (default), "Fit to paper", "Scale to size:" (enables Height / Width and unit drop-downs, default Inches); OK, Cancel, Help. No Network button. [openscrap F57: built; see research/printing.md]
 - [x] Print Preview [seen R8]: a full-window preview, not a dialog. Top button row: Print..., Next Page, Prev Page, Two Page, Zoom In, Zoom Out, Close. Status line "Page 1"; grey area with a white sheet. [openscrap F57: built; see research/printing.md]
 - [x] Publish to Images [seen R8]: group "Image": "Output folder:" (default under `<Documents>\Scrapbook MAX! 2.0\Published Files\<project>\Images`) + Browse; "Preset:" (Full Size); group Advanced: Image type JPG, JPEG quality 90, Width x Height 0 x 0 (greyed for Full Size); OK, Cancel, Help. [openscrap F55: built; see research/publishing-images.md]
-- [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help.
-- [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable.
-- [ ] Publish to Slideshow [seen R8]: group "Slideshow": Filename (default `<project>.exe`, a self-running exe) + Browse; Page time 5 seconds; Background colour drop-down (black); "Auto-start slideshow" (ticked); "Loop slideshow" (ticked); Preset (Standard); Advanced: JPEG quality 80, Width x Height 1024 x 1024; Music...; OK, Cancel, Help.
-- [ ] Publish to Photo CD and Publish to Slideshow CD [seen R17]: without a burner both stop at "You cannot use this publishing option because Scrapbook MAX! could not find any CD or DVD burner drives on your system." (OK). The real dialogs were opened in R17 by patching a throwaway copy of the exe (see R17 below). The bare Xwayland desk drew no title bars, so window titles were not seen.
+- [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+- [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+- [ ] Publish to Slideshow [seen R8]: group "Slideshow": Filename (default `<project>.exe`, a self-running exe) + Browse; Page time 5 seconds; Background colour drop-down (black); "Auto-start slideshow" (ticked); "Loop slideshow" (ticked); Preset (Standard); Advanced: JPEG quality 80, Width x Height 1024 x 1024; Music...; OK, Cancel, Help. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+- [ ] Publish to Photo CD and Publish to Slideshow CD [seen R17]: without a burner both stop at "You cannot use this publishing option because Scrapbook MAX! could not find any CD or DVD burner drives on your system." (OK). The real dialogs were opened in R17 by patching a throwaway copy of the exe (see R17 below). The bare Xwayland desk drew no title bars, so window titles were not seen. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
   - Photo CD: one group "Photo CD" with the label "CD writer drive:" and a drop-down (the list of burners; empty here, so its first row shows as a blank highlighted bar); buttons OK, Cancel, Help. No image settings at all (the help's "image settings" is wrong).
   - Slideshow CD: one group "Slideshow CD": "CD writer drive:" drop-down; "Page time:" number box with up/down arrows (default 5) followed by "seconds"; "Background:" colour drop-down (default black); tick boxes "Auto-start slideshow" (ticked) and "Loop slideshow" (ticked); a "Music..." button (with a note icon, bottom left; opens the Music window above); OK, Cancel, Help. The same fields as Publish to Slideshow minus Filename, Preset and Advanced.
   - OK with no drive chosen does nothing (the dialog stays). The burn itself (progress, disc check, the files written) was not seen.
 - [x] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
 - [x] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
-- [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes.
-- [ ] Order Prints Online: opens a web page; not opened.
+- [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+- [ ] Order Prints Online: opens a web page; not opened. [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
 
 ### Effects dialogs
 - [x] Effects menu items [seen R8] [openscrap F52: built; see research/effects.md]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (R16 could not reproduce it: see "R16 findings" below).
@@ -290,9 +292,9 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 
 ### Other dialogs
 - [x] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help] [openscrap F42: built; no Properties window after the drop; see research/adding-pictures.md]
-- [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server).
+- [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server). [openscrap T35: stays left out, for the reason before this]
 - [x] About [seen R8] [openscrap F63: a box with openscrap's name and version; it dims the app behind and holds the keyboard until closed; no copyright line, as the repo has none to quote]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
-- [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe]
+- [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe] [openscrap T35: a gap: F91]
 
 ### Status bar and ruler [seen R8]
 - [x] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page. [openscrap F30: built; the numbers and marks are in "Zoom, scrolling and rulers" below]
@@ -332,15 +334,15 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 - [x] Environment [seen R8]: group "Selected Object Colors": Selected (light blue-grey), Grouped (green), Pinned (maroon) colour drop-downs. Group "Stage Colors": Background (light grey). Group "Drag and Drop": "Automatically create object (don't ask)" (unticked). The earlier help-based list also named "assistant" and "auto-create photo" options; only this one checkbox is on screen in 2.0.7.0. [openscrap F49: the three outline colours and Stage, each a colour box; handles get a lighter edge of the same colour; the checkbox means Photo when ticked first. Nothing left out. Rules in research/preferences.md]
 - [x] Content [seen R8]: group "Content From Previous Versions": Show project files, Show templates, Show gallery content (all ticked); sub-option "Exclude duplicate categories" (ticked). Group Fonts: "Show only template-safe fonts" (unticked). [openscrap F49: group titled "Content From Scrapbook MAX! 2" with one box, "Show project files" (ticked); hidden content is only left out of the lists. Show templates, Show gallery content and Exclude duplicate categories are left out, as openscrap no longer reads an install (task C6a). Left out for later: Fonts group, "Show only template-safe fonts" (task F47 builds the font list). Rules in research/preferences.md] [openscrap F47: the Fonts group is built, see research/text-properties.md]
 - [x] Spell Checker [seen R8] [openscrap F61: built; see research/spelling.md]: ticked: "Check spelling as you type", "Auto-correct text as you type", "Always suggest corrections", "Ignore words in UPPERCASE", "Ignore words with numbers", "Ignore Internet and file addresses", "Correct two initial capitals". Unticked: "Suggest from main dictionaries only", "Capitalize sentences". "Custom dictionary:" path box + Browse (default in the user's roaming app-data folder). "Main Dictionaries" list with toolbar icons (new, delete, move up, move down); the first entry is the install's SpellUS lexicon.
-- [ ] Performance [seen R8]: group "Memory Usage": Automatic (recommended) [default], Use lots of memory, Conserve memory. Group "Page Cache": "Page cache size:" 5. Group "Thumbnail Provider": "Windows shell" [default], "Scrapbook MAX! program". [openscrap F49: left out, the whole page: memory usage, page cache size and thumbnail provider have no meaning here]
-- [ ] Email [seen R8]: group "Email Program": "Let me choose each time I send a scrapbook" [default], "Microsoft Outlook / Outlook Express / MAPI client", "Gmail" (enables Username, Password, and "Ask me for my password each time", ticked), "Other" (enables "Configure SMTP Settings").
+- [ ] Performance [seen R8]: group "Memory Usage": Automatic (recommended) [default], Use lots of memory, Conserve memory. Group "Page Cache": "Page cache size:" 5. Group "Thumbnail Provider": "Windows shell" [default], "Scrapbook MAX! program". [openscrap F49: left out, the whole page: memory usage, page cache size and thumbnail provider have no meaning here] [openscrap T35: stays left out, for the reason before this]
+- [ ] Email [seen R8]: group "Email Program": "Let me choose each time I send a scrapbook" [default], "Microsoft Outlook / Outlook Express / MAPI client", "Gmail" (enables Username, Password, and "Ask me for my password each time", ticked), "Other" (enables "Configure SMTP Settings"). [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those]
 - [x] Blank Project Defaults [seen R8]: group "Page Size": "Presets:" drop-down (default "Regular Scrapbook - Square (8 x 8)"); Width 8; Height 8; "Size units:" Inches; "Resolution:" 200; "Resolution units:" Pixels/Inch. The preset list has 14 entries: Large Scrapbook - Square (12 x 12); Regular Scrapbook - Square (8 x 8); Brag Book - Square (6 x 6); Letter - Tall (8.5 x 11); Letter - Wide (11 x 8.5); Large Photo - Tall (8 x 10); Large Photo - Wide (10 x 8 inches); Medium Photo - Tall (5 x 7); Medium Photo - Wide (7 x 5); Small Photo - Tall (4 x 6); Small Photo - Wide (6 x 4); Photo Card - Tall (4 x 8); Photo Card - Wide (8 x 4); Custom. [openscrap F49: the Page Settings size tab, with its presets and limits; Blank Scrapbook in New uses it. Nothing left out. Rules in research/preferences.md]
 - [x] Display Quality [seen R8]: group "Display Quality": "When zoomed out:" (default "bilinear (default)"); "When zoomed in:" (default "lanczos (highest quality - default)"); "For temporary images:" (default "area average (default)"). The "When zoomed out" list: nearest neighbour (fastest), bilinear (default), bicubic, mitchell, lanczos (highest quality). [openscrap F49: only nearest neighbor, bilinear and bicubic, the Page renderer's three; mitchell, lanczos and area average are left out. Zoomed in defaults to bicubic. Only the screen changes. Rules in research/preferences.md]
 
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
 - [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
-- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is built for pictures (F45; see research/picture-properties.md); a text's Properties is built too (F47; see research/text-properties.md).]
+- [x] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is built for pictures (F45; see research/picture-properties.md); a text's Properties is built too (F47; see research/text-properties.md).] [openscrap T35: both parts were used: a photo, a caption and a journal text opened their Properties, an Empty photo frame its picker]
 - [x] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31 built Tab and Shift+Tab; F32 the arrow keys]
 - [x] Del deletes the selection. [openscrap F32: built; see "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
 - [x] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below] [openscrap F36: built; see snapping.md]
@@ -482,7 +484,7 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - Shift held before the button goes down on a single selected object: the object did not move at all (four tries).
 - openscrap F66: built; same rules, but not even the first step goes the other way, and Shift held before the button goes down moves one object too, in one direction.
 - Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
-- The Edit menu names the step ("Redo object move"). [not built in openscrap]
+- The Edit menu names the step ("Redo object move"). [not built in openscrap: F89]
 - Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
 - Skipping locked objects and the maroon outline of pinned ones are built in openscrap now (F33).
 
@@ -519,7 +521,7 @@ Measured on the original 2.0.7 under Wine, by saving after each step and reading
 - Pinned objects do not move.
 - The system clipboard gets text. It is an XML element IR_CB_SBMAX_OBJECTS, with SourcePageName, SourceProjectName and DominantObjectName. Then each <Object>, as in the project file. A picture adds a <MediaFiles ImageFile ShapeFile EraserFile/> element. Pasting into a text box gives that text.
 - User's Guide: Paste from the right-click menu puts the object where you right-clicked. [help]
-- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap]
+- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap: F89]
 - openscrap F32: built as above. Differences:
   - Cut and Copy put the objects on the system's clipboard as text, shaped as the notes above describe. Paste reads it (F67; see "The clipboard's text" below).
   - Pinned objects do not move now (F33; see "Groups, locks and pins" below).
@@ -554,7 +556,7 @@ Measured on the original 2.0.7 under Wine, at 34% zoom, on a page of eight empty
 
 Groups
 - Group is lit with two or more selected objects. Ungroup is lit when a group is selected.
-- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [not built in openscrap]
+- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [not built in openscrap: F89]
 - A new group goes to the layer of its lowest object, whichever object is dominant. Members keep their order. The group is selected.
 - Its box is upright and goes round the members' boxes. A turned group inside counts by its own box, not only by its pictures. When the group is turned, its box keeps the turn.
 - Name: GroupN, using the lowest N that no object outside a group has. With Group2 holding Group1, the next group is Group1 again.
@@ -594,15 +596,15 @@ Align
 These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.
 [seen R8] The Customize dialog does not expose them: Customize > All Commands has none of the names below. Some are the same thing as a visible item under another name (Restore aspect and Bendable are in the object right-click menu, section 4; Toggle Rulers is View > Ruler; Duplicate Object may be the same command as Page > Duplicate, not checked). The rest have no UI path that R8 found.
 
-- [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image (F81 built it in the right-click menu only, see research/right-click-menus.md); Keep Aspect and Restore aspect; Bendable toggle
-- [ ] Toggle Grid, Snap to Grid, Edit Grid; Toggle Rulers
-- [ ] Insert Page (at a position), Move Page Up / Move Page Down, Export Page, Page Preview
-- [ ] Center Horizontal / Center Vertical on the page (separate from Align > To Page)
-- [ ] Outline effect (in the effects list of the toolbar commands, not on the Effects menu)
-- [ ] Publish to VCD (video CD)
-- [ ] Import Gallery Content (`.smb` packs)
-- [ ] File Properties (author information and project statistics); Tip of the Day; How Do I...?; Contact Support
-- [ ] Generate Error (crash-handler test item)
+- [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image (F81 built it in the right-click menu only, see research/right-click-menus.md); Keep Aspect and Restore aspect; Bendable toggle [openscrap T35: built: Clear image, Restore aspect and Bendable (right-click menu). Left out: Duplicate Object (Copy and Paste do it), Restore Size and Keep Aspect (the original had no way to reach them; Shift changes whether resizing keeps the shape), Add Speech Bubble (the built-in embellishments have one)]
+- [ ] Toggle Grid, Snap to Grid, Edit Grid; Toggle Rulers [openscrap T35: built: the ruler (View > Ruler). Left out: the grid, which the original had no way to turn on]
+- [ ] Insert Page (at a position), Move Page Up / Move Page Down, Export Page, Page Preview [openscrap T35: left out: Page > Organize moves pages, Save As Image exports one, Print Preview shows them]
+- [ ] Center Horizontal / Center Vertical on the page (separate from Align > To Page) [openscrap T35: left out: Align > To Page with Center Horizontal or Center Vertical does it]
+- [ ] Outline effect (in the effects list of the toolbar commands, not on the Effects menu) [openscrap T35: left out: the original had no way to reach it; texts have an outline of their own]
+- [ ] Publish to VCD (video CD) [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
+- [x] Import Gallery Content (`.smb` packs) [openscrap T35: File > Import Template takes gallery packs (F60); checked by tests/app_templates.rs, not by hand]
+- [ ] File Properties (author information and project statistics); Tip of the Day; How Do I...?; Contact Support [openscrap T35: left out: the original had no way to reach them; the author's details are in Export Template, How Do I is the Help window, and Contact Support is the vendor's]
+- [ ] Generate Error (crash-handler test item) [openscrap T35: left out: it only tested the original's own error window]
 
 ## R16 findings: the two R8 Wine oddities (2026-12-25)
 
