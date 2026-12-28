@@ -7,10 +7,9 @@ use egui::epaint::{PathShape, TextShape};
 use egui::text::LayoutJob;
 use egui::{
     Align, Align2, Color32, CornerRadius, FontId, Frame, Id, Key, Modal, Modifiers, Pos2, Rect,
-    Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
 
-use super::new_scrapbook::{find_answered, not_found};
 use super::save::{self, Dialog, Next};
 use super::{App, artwork, open};
 
@@ -36,22 +35,17 @@ enum Answer {
     Create,
     Open,
     Close,
-    Find,
 }
 
 /// Show the screen and do what is answered.
 pub(super) fn show(app: &mut App, ctx: &egui::Context, fresh: bool) {
-    if find_answered(app, ctx, &Dialog::Welcome) {
-        return;
-    }
     let escape = !fresh && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
-    let Some(answer) = window(app, ctx, fresh).or(escape.then_some(Answer::Close)) else {
+    let Some(answer) = window(ctx, fresh).or(escape.then_some(Answer::Close)) else {
         return;
     };
     // What it leads to is drawn next, without waiting for the pointer.
     ctx.request_repaint();
     match answer {
-        Answer::Find => return app.new.find(),
         Answer::Create => {
             app.save.close();
             save::ask(app, Next::New);
@@ -59,15 +53,14 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, fresh: bool) {
         Answer::Open => open::open(app),
         Answer::Close => app.save.show(Dialog::Quit),
     }
-    app.new.stop_finding();
 }
 
 /// The screen as it stands, under a box that is open over it.
-pub(super) fn behind(app: &App, ctx: &egui::Context) {
-    window(app, ctx, false);
+pub(super) fn behind(ctx: &egui::Context) {
+    window(ctx, false);
 }
 
-fn window(app: &App, ctx: &egui::Context, fresh: bool) -> Option<Answer> {
+fn window(ctx: &egui::Context, fresh: bool) -> Option<Answer> {
     artwork::keep_centred(ctx);
     let size = SIZE.min(ctx.content_rect().size() - vec2(16.0, 16.0)).max(vec2(320.0, 300.0));
     let shown = Modal::new(Id::unique("welcome")).frame(Frame::NONE).show(ctx, |ui| {
@@ -98,11 +91,7 @@ fn window(app: &App, ctx: &egui::Context, fresh: bool) -> Option<Answer> {
         let words = "What would you like to do?";
         ui.painter().text(at, Align2::CENTER_CENTER, words, font, Color32::BLACK);
         let middle = sheet.top() + sheet.height() * 0.58;
-        let browsing = app.new.is_browsing();
         ui.scope(|ui| {
-            if browsing {
-                ui.disable();
-            }
             let at = pos2(sheet.left() + sheet.width() * 0.29, middle);
             let lines = "Create a\nNew\nScrapbook";
             let create = note(ui, at, scale, -0.1, ORANGE, "Create a New Scrapbook", lines);
@@ -116,15 +105,6 @@ fn window(app: &App, ctx: &egui::Context, fresh: bool) -> Option<Answer> {
             let lines = "Open a\nSaved\nScrapbook";
             if note(ui, at, scale, 0.1, YELLOW, "Open a Saved Scrapbook", lines).clicked() {
                 answer = Some(Answer::Open);
-            }
-            if !app.new.found {
-                let foot = Rect::from_min_max(
-                    pos2(sheet.left(), sheet.bottom() + 14.0),
-                    pos2(sheet.right(), lilac.bottom() - 14.0),
-                );
-                if ui.scope_builder(UiBuilder::new().max_rect(foot), not_found).inner {
-                    answer = Some(Answer::Find);
-                }
             }
         });
         answer

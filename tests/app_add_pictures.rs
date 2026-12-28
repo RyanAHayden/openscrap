@@ -15,9 +15,9 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::App;
 use openscrap::app::drop::AddAs;
 use openscrap::app::recent::Recent;
+use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::{Editor, fitting_crop, new_picture_size};
 use openscrap::features::Extras;
-use openscrap::install::{Found, Install};
 use openscrap::model::{Crop, Item, ItemKind, Page, Paper, Placement, Size};
 use openscrap::project::PictureKind;
 
@@ -25,14 +25,14 @@ use openscrap::project::PictureKind;
 struct Folder(PathBuf);
 
 impl Folder {
-    /// With an install that has a small gallery, and the user's Pictures and Documents.
+    /// With a small gallery of the user's own, and their Pictures and Documents.
     fn new() -> Folder {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("openscrap-pictures-{}-{made}", std::process::id());
         let path = std::env::temp_dir().join(name);
         let folder = Folder(path.canonicalize().unwrap_or(path));
-        let gallery = folder.install().join("Gallery/Images");
+        let gallery = folder.content().join("Gallery/Images");
         for (file, size, colour) in [
             ("Embellishments/Buttons/_sbmax.jpg", (96, 96), RED),
             ("Embellishments/Buttons/button-1.png", (60, 40), RED),
@@ -45,7 +45,6 @@ impl Folder {
         ] {
             picture(&gallery.join(file), size, colour);
         }
-        fs::create_dir_all(folder.install().join("Templates")).unwrap();
         for (file, size, colour) in [
             ("Beach.jpg", (300, 200), BLUE),
             ("big.jpg", (3000, 1500), RED),
@@ -63,8 +62,9 @@ impl Folder {
         folder
     }
 
-    fn install(&self) -> PathBuf {
-        self.0.join("prefix/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
+    fn content(&self) -> PathBuf {
+        // Not in the Documents folder, which the windows list.
+        self.0.join("content")
     }
 
     fn pictures(&self) -> PathBuf {
@@ -75,14 +75,15 @@ impl Folder {
         self.0.join("scrapbooks")
     }
 
-    /// The app on this editor, with the install found.
+    /// The app on this editor, with that gallery.
     fn app_on(&self, editor: Editor) -> RefCell<App> {
         let mut app = App::new(editor);
         app.save.folder = Some(self.scrapbooks());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.pictures.pictures = Some(self.pictures());
         app.pictures.documents = Some(self.0.join("home/Documents"));
-        app.use_install(&Install::open(&self.install(), Found::Configured).unwrap());
+        let user = Some(ContentRoot::new(self.content()));
+        app.use_content(Content { builtin: None, user });
         RefCell::new(app)
     }
 
@@ -306,7 +307,7 @@ fn one_of_each_is_added_saved_and_there_again() {
     drop(h);
     let file = app.borrow().editor.file().unwrap().to_path_buf();
     fs::remove_dir_all(folder.pictures()).unwrap();
-    fs::remove_dir_all(folder.0.join("prefix")).unwrap();
+    fs::remove_dir_all(folder.content()).unwrap();
     let mut again = Editor::open(&file, Extras::none()).unwrap();
     let back: Vec<_> = again.page.items().iter().map(seen).collect();
     assert_eq!(back, expected);
@@ -566,10 +567,10 @@ fn the_picker_goes_through_folders_and_remembers_the_last() {
 }
 
 #[test]
-fn without_an_install_pictures_come_from_folders() {
+fn without_a_gallery_pictures_come_from_folders() {
     let folder = Folder::new();
     let app = folder.app();
-    app.borrow_mut().pictures.gallery = None;
+    app.borrow_mut().use_content(Content::default());
     let mut h = harness(&app);
     ctrl(&mut h, Key::Num2);
     pick(&mut h, "Beach.jpg");
@@ -642,17 +643,12 @@ fn renderer() -> Option<egui_wgpu::RenderState> {
     }
 }
 
-/// Pictures to look at: `target/tmp/add-pictures-shots`. With `OPENSCRAP_INSTALL` set they show
-/// that install's gallery.
+/// Pictures to look at: `target/tmp/add-pictures-shots`.
 #[test]
 fn the_windows_and_the_added_pictures_are_drawn() {
     let Some(made) = renderer() else { return };
     let folder = Folder::new();
     let app = folder.app_with(frame_page());
-    if let Some(install) = std::env::var_os("OPENSCRAP_INSTALL") {
-        let install = Install::open(Path::new(&install), Found::Configured).unwrap();
-        app.borrow_mut().use_install(&install);
-    }
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("add-pictures-shots");
     fs::create_dir_all(&dir).unwrap();
@@ -672,29 +668,19 @@ fn the_windows_and_the_added_pictures_are_drawn() {
             let near = |p: &image::Rgba<u8>| (0..3).all(|i| p.0[i].abs_diff(colour[i]) < 12);
             found = picture.pixels().filter(|p| near(p)).count();
             picture.save(dir.join(format!("{name}.png"))).unwrap();
-            if found >= least || std::env::var_os("OPENSCRAP_INSTALL").is_some() {
+            if found >= least {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("{name}: {found} pixels of {colour:?}, not {least}");
     };
-    if std::env::var_os("OPENSCRAP_INSTALL").is_some() {
-        for (number, name) in [(Key::Num2, "real-embellishment"), (Key::Num3, "real-paper")] {
-            ctrl(&mut h, number);
-            std::thread::sleep(std::time::Duration::from_secs(2));
-            key(&mut h, Key::ArrowDown);
-            shot(&mut h, name, RED, 0);
-            key(&mut h, Key::Escape);
-        }
-    } else {
-        ctrl(&mut h, Key::Num2);
-        shot(&mut h, "embellishment", BLUE, 96 * 40);
-        press(&mut h, "OK");
-        shot(&mut h, "nothing-picked", RED, 0);
-        press(&mut h, "OK");
-        key(&mut h, Key::Escape);
-    }
+    ctrl(&mut h, Key::Num2);
+    shot(&mut h, "embellishment", BLUE, 96 * 40);
+    press(&mut h, "OK");
+    shot(&mut h, "nothing-picked", RED, 0);
+    press(&mut h, "OK");
+    key(&mut h, Key::Escape);
     ctrl(&mut h, Key::Num1);
     pick(&mut h, "Beach.jpg");
     shot(&mut h, "photo", RED, 96 * 40);

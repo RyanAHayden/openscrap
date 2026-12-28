@@ -154,16 +154,13 @@ fn not_a_zip_is_an_error() {
     assert!(matches!(Template::from_bytes(b"not a zip"), Err(TemplateError::Zip(_))));
 }
 
-/// Reads the templates of the original install when this machine has one
-/// (`OPENSCRAP_INSTALL`, or the shared `context/` dump); otherwise passes.
+/// Reads the original's templates when the shared `context/` dump has them; otherwise passes.
 #[test]
 fn reads_the_shipped_templates_when_present() {
-    let root = std::env::var_os("OPENSCRAP_INSTALL").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
-    });
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
     let Ok(dir) = std::fs::read_dir(root.join("Templates")) else {
-        eprintln!("no install here: skipped");
+        eprintln!("no original templates here: skipped");
         return;
     };
     for entry in dir.flatten() {

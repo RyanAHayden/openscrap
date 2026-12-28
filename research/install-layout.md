@@ -1,5 +1,7 @@
 # Scrapbook MAX! 2: install layout (from the user's 2012 installer, under Wine)
 
+History: openscrap no longer looks for an install (C6a). This file records the original's install.
+
 Status: installed and mapped. **Not activated**: the in-app unlock dialog was not found (see "Activation").
 No product key or activation code appears in this file.
 

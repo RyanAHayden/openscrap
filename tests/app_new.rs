@@ -1,32 +1,24 @@
-//! The welcome screen, the Create New Scrapbook window and the search for the user's install, driven
-//! in the app's window. What the original does is in research/new-scrapbook.md.
+//! The welcome screen and the Create New Scrapbook window, driven in the app's window. What the
+//! original does is in research/new-scrapbook.md.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::{Sender, channel};
 
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Role, ViewportCommand, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use openscrap::app::open::Browsing;
 use openscrap::app::recent::Recent;
 use openscrap::app::{App, new_scrapbook, welcome};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::install::{self, Found, Install};
 use openscrap::project::Document;
 use openscrap::template::{Template, TemplateError, themes, windows_path};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
-
-thread_local! {
-    /// The test's end of the system's folder window, once Find It opened it.
-    static BROWSER: Cell<Option<Sender<Option<PathBuf>>>> = const { Cell::new(None) };
-}
 
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
@@ -45,17 +37,17 @@ impl Folder {
         self.0.join("scrapbooks")
     }
 
-    fn settings(&self) -> PathBuf {
-        self.0.join("config/settings")
+    /// The user's own themes folder, beside their scrapbooks'.
+    fn templates(&self) -> PathBuf {
+        self.0.join("Templates")
     }
 
-    /// An install of the original in a Wine prefix, with Blank Scrapbook and the theme Garden.
-    fn install(&self) -> Install {
-        let root = self.0.join("prefix/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
-        fs::create_dir_all(root.join("Gallery")).unwrap();
-        fs::create_dir_all(root.join("Templates")).unwrap();
+    /// Put Blank Scrapbook and the theme Garden in the user's own themes.
+    fn add_themes(&self) {
+        let templates = self.templates();
+        fs::create_dir_all(&templates).unwrap();
         let theme = |name: &str, files: &[(&str, &[u8])]| {
-            fs::write(root.join("Templates").join(name), zipped(files)).unwrap();
+            fs::write(templates.join(name), zipped(files)).unwrap();
         };
         let blank = fixture("blank.sbm");
         theme("Blank Scrapbook.sm2t", &[("_sbm_template.sbm", &blank)]);
@@ -69,28 +61,19 @@ impl Folder {
                 ("_sbm_template.sbm", &fixture("template.sbm")),
             ],
         );
-        Install::open(&root, Found::Configured).unwrap()
     }
 
-    /// The app with no install found.
     fn app(&self) -> RefCell<App> {
         let mut app = App::blank(Extras::none());
         app.save.folder = Some(self.scrapbooks());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
-        app.new.settings = Some(self.settings());
-        app.new.browse = || {
-            let (tell, answer) = channel();
-            BROWSER.set(Some(tell));
-            Browsing::new(answer)
-        };
         RefCell::new(app)
     }
 
-    /// The app with the themes of [`Folder::install`].
+    /// The app with the themes of [`Folder::add_themes`].
     fn app_with_themes(&self) -> RefCell<App> {
-        let app = self.app();
-        app.borrow_mut().use_install(&self.install());
-        app
+        self.add_themes();
+        self.app()
     }
 }
 
@@ -148,16 +131,6 @@ fn key(h: &mut Harness<'_>, key: Key) {
 fn press(h: &mut Harness<'_>, button: &str) {
     h.get_by_role_and_label(Role::Button, button).click();
     h.run();
-}
-
-/// Press a button that opens the system's folder window. While the app waits for that it asks for a
-/// frame now and then, so it never settles: single steps.
-fn find(h: &mut Harness<'_>, answer: Option<&Path>) {
-    h.get_by_role_and_label(Role::Button, "Find It...").click();
-    h.run_steps(3);
-    let tell = BROWSER.take().expect("the folder window was asked for");
-    tell.send(answer.map(Path::to_path_buf)).unwrap();
-    h.run_steps(3);
 }
 
 fn pick(h: &mut Harness<'_>, theme: &str) {
@@ -242,7 +215,7 @@ fn a_theme_gives_its_pages_pictures_and_fonts() {
     assert!(made.publish_locations.is_some() && made.master_pipeline_settings.is_some());
     assert_eq!(
         made.project_info.template_name,
-        r"C:\Program Files (x86)\Scrapbook MAX! 2.0\Templates\Garden.sm2t"
+        windows_path(&folder.templates().join("Garden.sm2t"))
     );
     assert_eq!(made.project_info.tags, theirs.project_info.tags);
     assert_eq!(made.pages.len(), theirs.pages.len());
@@ -349,20 +322,19 @@ fn the_keyboard_picks_a_theme_once_one_has_the_focus() {
 #[test]
 fn a_theme_that_cannot_be_read_says_so_and_leaves_nothing() {
     let folder = Folder::new();
-    let install = folder.install();
-    let bad = install.root.join("Templates/Bad.sm2t");
+    folder.add_themes();
+    let bad = folder.templates().join("Bad.sm2t");
     fs::write(&bad, b"no zip").unwrap();
     let sly = zipped(&[
         ("_sbm_template.sbm", &fixture("template.sbm")),
         ("Resources/AutoPlay/../../../../out.png", b"x"),
     ]);
-    fs::write(install.root.join("Templates/Sly.sm2t"), &sly).unwrap();
+    fs::write(folder.templates().join("Sly.sm2t"), &sly).unwrap();
     let mut template = Template::from_bytes(&sly).unwrap();
     let unpacked = template.unpack(&folder.0.join("a/b"));
     assert!(matches!(unpacked, Err(TemplateError::BadName(_))));
 
     let app = folder.app();
-    app.borrow_mut().use_install(&install);
     let mut h = new_window(&app);
     for theme in ["Bad", "Sly"] {
         pick(&mut h, theme);
@@ -381,7 +353,6 @@ fn the_welcome_screen_leads_to_both_windows_and_comes_back() {
     let app = folder.app_with_themes();
     welcome::start(&mut app.borrow_mut());
     let mut h = harness(&app);
-    assert!(!shows(&h, "was not found"), "the install is there");
     press(&mut h, "Create a New Scrapbook");
     assert_eq!(listed(&h), ["Blank Scrapbook", "Garden"]);
     press(&mut h, "Cancel");
@@ -424,56 +395,12 @@ fn closing_the_welcome_screen_asks_to_close_the_app() {
 }
 
 #[test]
-fn without_an_install_the_app_says_so_and_keeps_the_folder_it_is_shown() {
-    let folder = Folder::new();
-    let root = folder.install().root;
-    let app = folder.app();
-    fs::create_dir_all(folder.settings().parent().unwrap()).unwrap();
-    fs::write(folder.settings(), "# mine\nextras = editor-readout # and more\n").unwrap();
-    welcome::start(&mut app.borrow_mut());
-    let mut h = harness(&app);
-    assert!(shows(&h, "Scrapbook MAX! 2 was not found on this computer."));
-    press(&mut h, "Create a New Scrapbook");
-    assert!(shows(&h, "Scrapbook MAX! 2 was not found on this computer."));
-    assert_eq!(listed(&h), ["Blank Scrapbook"], "an empty page can still be made");
-    name(&mut h, "Mine");
-
-    find(&mut h, None);
-    assert_eq!(listed(&h), ["Blank Scrapbook"], "Cancel there changes nothing");
-    find(&mut h, Some(&folder.0.join("config")));
-    assert!(shows(&h, "Scrapbook MAX! 2 is not in this folder:"));
-    key(&mut h, Key::Enter);
-    // A Wine prefix will do.
-    find(&mut h, Some(&folder.0.join("prefix")));
-    assert_eq!(listed(&h), ["Blank Scrapbook", "Garden"]);
-    assert!(!shows(&h, "was not found"));
-
-    let kept = fs::read_to_string(folder.settings()).unwrap();
-    assert!(kept.starts_with("# mine\nextras = editor-readout # and more\n"), "{kept}");
-    assert_eq!(install::kept_install(&folder.settings()), Some(root));
-    press(&mut h, "OK");
-    assert_eq!(opened(&app), Some(folder.scrapbooks().join("Mine/Mine.sbm")), "the name stayed");
-}
-
-#[test]
-fn a_blank_scrapbook_needs_no_install() {
+fn a_blank_scrapbook_needs_no_theme() {
     let folder = Folder::new();
     let file = new_scrapbook::make(None, &folder.0.join("Plain")).unwrap();
     let editor = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((editor.page_count(), editor.page.len()), (1, 0));
     assert_eq!(editor.page.size.width, 8.0);
-}
-
-#[test]
-fn the_settings_keep_one_install_whatever_its_name() {
-    let folder = Folder::new();
-    let settings = folder.settings();
-    assert_eq!(install::kept_install(&settings), None);
-    install::keep_install(&settings, Path::new("/old")).unwrap();
-    install::keep_install(&settings, Path::new("/my #1 = apps/Max")).unwrap();
-    assert_eq!(install::kept_install(&settings), Some(PathBuf::from("/my #1 = apps/Max")));
-    assert_eq!(fs::read_to_string(&settings).unwrap().lines().count(), 1);
-    assert!(install::keep_install(&settings, Path::new("/two\nlines")).is_err());
 }
 
 #[test]
@@ -487,14 +414,12 @@ fn themes_are_listed_blank_first() {
     assert_eq!(windows_path(Path::new("/x/drive_c/A b/c.sm2t")), r"C:\A b\c.sm2t");
 }
 
-/// The real themes, when this machine has the original (`OPENSCRAP_INSTALL`, or the shared
-/// `context/`); otherwise passes. Every picture the pages name must be in the new scrapbook.
+/// The real themes, when the shared `context/` has the original's; otherwise passes. Every picture
+/// the pages name must be in the new scrapbook.
 #[test]
 fn the_shipped_themes_make_whole_scrapbooks() {
-    let root = std::env::var_os("OPENSCRAP_INSTALL").map(PathBuf::from).unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
-    });
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
     let folder = Folder::new();
     for theme in themes(&root.join("Templates")) {
         let file = new_scrapbook::make(Some(&theme.file), &folder.0.join(&theme.name)).unwrap();
@@ -534,7 +459,6 @@ fn the_windows_are_drawn() {
         Err(_) => return eprintln!("skipped: no wgpu adapter on this machine"),
     };
     let folder = Folder::new();
-    let install = folder.install();
     let app = folder.app();
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
     welcome::start(&mut app.borrow_mut());
@@ -551,18 +475,17 @@ fn the_windows_are_drawn() {
         picture.save(dir.join(format!("{name}.png"))).unwrap();
         picture
     };
-    shot(&mut h, "welcome-no-install");
+    shot(&mut h, "welcome");
     press(&mut h, "Create a New Scrapbook");
-    shot(&mut h, "new-no-install");
+    shot(&mut h, "new-blank-only");
     h.set_size(vec2(560.0, 420.0));
     h.run();
     shot(&mut h, "new-small");
     press(&mut h, "Cancel");
     shot(&mut h, "welcome-small");
     h.set_size(vec2(1000.0, 720.0));
-    app.borrow_mut().use_install(&install);
+    folder.add_themes();
     h.run();
-    shot(&mut h, "welcome");
     press(&mut h, "Create a New Scrapbook");
     pick(&mut h, "Garden");
     pick(&mut h, "Blank Scrapbook");
