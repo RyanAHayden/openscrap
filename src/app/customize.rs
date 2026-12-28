@@ -599,7 +599,7 @@ fn keyboard_tab(app: &mut App, ui: &mut Ui, window: &mut Window, left: bool) {
         list(ui, at, "key assignments", |ui| {
             for key in &assigned {
                 let is_picked = window.assigned == Some(*key);
-                if row(ui, &shortcut_text(key), None, is_picked, false).clicked() {
+                if row(ui, &shortcut_text(key, ui.ctx().os()), None, is_picked, false).clicked() {
                     window.assigned = Some(*key);
                 }
             }
@@ -667,7 +667,7 @@ fn shortcut_box(ui: &mut Ui, window: &mut Window, enabled: bool, left: bool) {
     }
     window.listening = listening;
     let text = match window.pressed {
-        Some(Ok(key)) => shortcut_text(&key),
+        Some(Ok(key)) => shortcut_text(&key, ui.ctx().os()),
         _ => String::new(),
     };
     response.widget_info(|| {

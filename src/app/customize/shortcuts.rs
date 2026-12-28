@@ -168,7 +168,8 @@ fn checked(key: Key, held: Modifiers) -> Result<KeyboardShortcut, &'static str> 
     Ok(KeyboardShortcut::new(modifiers, key))
 }
 
-/// A shortcut as the settings file has it ("Ctrl+Shift+PageUp").
+/// A shortcut as the settings file has it ("Ctrl+Shift+PageUp"): the same on every system, with
+/// "Ctrl" on a Mac too.
 pub(super) fn to_text(shortcut: &KeyboardShortcut) -> String {
     let held = shortcut.modifiers;
     let names = [(held.command, "Ctrl+"), (held.alt, "Alt+"), (held.shift, "Shift+")];
