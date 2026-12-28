@@ -14,6 +14,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use openscrap::app::App;
 use openscrap::app::new_scrapbook;
+use openscrap::app::preferences::BlankPage;
 use openscrap::app::thumbnails::{self, SIDE};
 use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::Editor;
@@ -164,7 +165,8 @@ fn every_theme_makes_a_scrapbook_that_is_drawn_and_saved_and_read_again() {
     let folder = scratch("new");
     for theme in bundled() {
         let name = &theme.name;
-        let project = new_scrapbook::make(Some(&theme.file), &folder.join(name)).unwrap();
+        let blank = BlankPage::default();
+        let project = new_scrapbook::make(Some(&theme.file), &folder.join(name), &blank).unwrap();
         let made = Document::read(&project).unwrap();
         let first = pages(&made);
 

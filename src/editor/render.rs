@@ -33,6 +33,7 @@ struct PageScene {
     pixels_per_inch: f64,
     /// The pictures' generation ([`page_render::Images::generation`]).
     generation: u64,
+    sampling: page_render::Sampling,
 }
 
 impl std::fmt::Debug for PageView {
@@ -142,15 +143,20 @@ impl Editor {
             view.shown = None;
         }
         let generation = self.images.generation();
+        let sampling = self.sampling();
         let fresh = view.scene.as_ref().is_some_and(|s| {
             s.page == self.page
                 && s.pixels_per_inch == pixels_per_inch
                 && s.generation == generation
+                && s.sampling == sampling
         });
         if !fresh {
+            // Only on the screen: thumbnails and other pictures of a page are drawn as always.
+            self.images.sampling = sampling;
             let scene = page_render::scene(&self.page, &mut self.images, pixels_per_inch);
+            self.images.sampling = page_render::Sampling::default();
             let page = self.page.clone();
-            view.scene = Some(PageScene { scene, page, pixels_per_inch, generation });
+            view.scene = Some(PageScene { scene, page, pixels_per_inch, generation, sampling });
             view.shown = None;
         }
         if view.shown != Some((x, y)) {

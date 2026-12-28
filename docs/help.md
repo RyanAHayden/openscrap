@@ -73,7 +73,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Properties (Ctrl+Enter) for a picture is not built yet.
 - Double-click an empty photo frame to pick a photo for it. The photo fills the frame. It is cropped from its middle to the frame's shape. Undo takes it back.
 - Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
-- Tick "Don't ask me this anymore" to skip the question until openscrap closes.
+- Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
 - The new item's top left goes where you let go.
 - When you drop several files, the question comes for each one. Cancel skips only that one.
 - The picture is copied into the scrapbook. Once the scrapbook is saved, the original file can be moved or deleted.
@@ -148,6 +148,25 @@ A template is a scrapbook kept as a file. Make a new scrapbook from it, or add i
 - Your templates: openscrap, Templates, in your Documents folder.
 - Pictures from a gallery pack: openscrap, Gallery, in your Documents folder. Pick a picture from that folder to use it.
 - New and Page > Add list these, and the built-in themes.
+
+## Preferences
+
+Edit > Preferences opens a window with five pages. Pick a page on the left. OK keeps your choices for the next start. Cancel drops them.
+
+- Document: auto-saves, and how many changes Undo can take back.
+- Environment: the colors of selected, grouped and pinned objects, the stage color, and whether a dropped picture is made at once.
+- Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with Scrapbook MAX! 2.
+- Blank Project Defaults: the size of the page a Blank Scrapbook starts with.
+- Display Quality: how pictures are smoothed when zoomed out, when zoomed in, and while you drag.
+
+### Auto-saves
+
+- While you work, openscrap copies a changed scrapbook every 30 minutes. Change the interval on the Document page.
+- The copies are in Documents, openscrap, Auto-Save. Each copy is a folder named after the scrapbook, then " - auto-save" and a number.
+- Your scrapbook's own file is not changed.
+- The oldest copies are deleted when there are more than the purge level, which is 5 by default. Copies of all your scrapbooks count together. Deleted copies do not go to the trash.
+- To get a copy back, press File > Open... (Ctrl+O), then Browse, and pick the project file inside the copy's folder.
+- When you save a scrapbook opened from a copy, openscrap asks for a name, and offers the scrapbook's own name.
 
 ## Help window
 

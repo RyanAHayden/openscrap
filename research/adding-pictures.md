@@ -106,7 +106,8 @@ Measured (kind, picture, page, result):
 - The Gallery shortcut (F71) shows two folders, Built-in Gallery and My Gallery (the user's own), and then the
   folders and pictures in the Photos folder of each. With only one gallery there it opens that one's Photos folder, else the
   gallery itself.
-- "Don't ask me this anymore" lasts until the app closes. F49 keeps it in the settings.
+- "Don't ask me this anymore" is kept in the settings file, so it lasts across starts. Edit > Preferences,
+  Environment, has it as "Automatically create object (don't ask)" to untick.
 - A new project that is not saved yet copies its pictures when it is saved.
 - Characters that a project file or Windows cannot have in a name become _.
 - Non-picture files dropped together with pictures are passed over silently. Dropped alone, they give a notice.

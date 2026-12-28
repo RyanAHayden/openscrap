@@ -26,7 +26,13 @@ pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
 /// with the pictures and other files of the project open now. A folder of that name is replaced.
 /// Gives back the new project file.
 pub fn save_copy(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
-    make(folder, |new, file| write_copy(editor, new, file))
+    make(folder, |new, file| write_copy(editor, new, file, copy_all))
+}
+
+/// The same, sharing with the open project the files it has already where the disk can do that, so
+/// that a copy made every few minutes takes no room for the pictures.
+pub fn save_backup(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
+    make(folder, |new, file| write_copy(editor, new, file, link_all))
 }
 
 /// Make a scrapbook of this project file and what `fill` puts beside it, in the folder `folder`,
@@ -75,7 +81,12 @@ fn clear(new: &Path) -> Result<(), String> {
     if new.exists() { fs::remove_dir_all(new).map_err(|e| at(new, e)) } else { Ok(()) }
 }
 
-fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
+fn write_copy(
+    editor: &Editor,
+    new: &Path,
+    file: &str,
+    copy: fn(&Path, &Path) -> io::Result<()>,
+) -> Result<(), String> {
     clear(new)?;
     fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
     // Pages whose folder is gone can still be saved.
@@ -86,7 +97,7 @@ fn write_copy(editor: &Editor, new: &Path, file: &str) -> Result<(), String> {
             // Only what is the project's: its folder may hold anything else, too.
             let kept = KEPT.iter().find(|kept| name.eq_ignore_ascii_case(kept));
             if let Some(kept) = kept {
-                copy_all(&entry.path(), &new.join(kept)).map_err(|e| at(&entry.path(), e))?;
+                copy(&entry.path(), &new.join(kept)).map_err(|e| at(&entry.path(), e))?;
             }
         }
     }
@@ -161,6 +172,19 @@ fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
         copy_all(&entry.path(), &to.join(entry.file_name()))?;
     }
     sync_folder(to);
+    Ok(())
+}
+
+/// Give a file, or all that is in a folder, a second name. One that cannot have two is copied.
+fn link_all(from: &Path, to: &Path) -> io::Result<()> {
+    if !from.is_dir() {
+        return fs::hard_link(from, to).or_else(|_| copy_all(from, to));
+    }
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        link_all(&entry.path(), &to.join(entry.file_name()))?;
+    }
     Ok(())
 }
 

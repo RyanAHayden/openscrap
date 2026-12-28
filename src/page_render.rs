@@ -119,7 +119,7 @@ pub fn scene_with(
                 draw_with_look(&mut s, root, pw, ph, &look, images, &tiles);
             } else {
                 let opacity = opacity.clamp(0.0, 1.0) as f32;
-                draw_picture(&mut s, root, (pw, ph), pic.as_ref(), opacity);
+                draw_picture(&mut s, root, (pw, ph), pic.as_ref(), opacity, images.sampling);
             }
         }
     }

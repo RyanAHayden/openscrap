@@ -11,6 +11,7 @@ use egui::{
 
 use super::artwork::{self, Lean};
 use super::open::{self, Picture};
+use super::preferences::BlankPage;
 use super::save::{self, Dialog};
 use super::{App, menus, templates, thumbnails};
 use crate::editor::Editor;
@@ -283,7 +284,10 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
         Some(folder) if folder.exists() && !overwrite => {
             return app.save.show(Dialog::Replace(themes));
         }
-        Some(folder) => make(themes.themes[themes.picked].file.as_deref(), &folder),
+        Some(folder) => {
+            let blank = &app.preferences.blank_page;
+            make(themes.themes[themes.picked].file.as_deref(), &folder, blank)
+        }
     };
     let extras = app.editor.extras.clone();
     match made.and_then(|file| Ok((Editor::open(&file, extras)?, file))) {
@@ -304,17 +308,22 @@ pub(super) fn create(app: &mut App, themes: Themes, overwrite: bool) {
     }
 }
 
-/// Make a scrapbook in this folder from a template, or with one empty page. Gives back its project
-/// file.
-pub fn make(template: Option<&Path>, folder: &Path) -> Result<PathBuf, String> {
+/// Make a scrapbook in this folder from a template, or with one empty page. An empty page, the blank
+/// template's too, gets the size of `blank`. Gives back its project file.
+pub fn make(template: Option<&Path>, folder: &Path, blank: &BlankPage) -> Result<PathBuf, String> {
     let Some(file) = template else {
-        return save::create(&Document::new_blank(""), folder, |_| Ok(()));
+        let mut document = Document::new_blank("");
+        document.pages.iter_mut().for_each(|page| blank.give(page));
+        return save::create(&document, folder, |_| Ok(()));
     };
     let why = |e: TemplateError| format!("{}: {e}", file.display());
     let mut template = Template::open(file).map_err(why)?;
-    let document = template.new_project(&template::windows_path(file)).map_err(why)?;
+    let mut document = template.new_project(&template::windows_path(file)).map_err(why)?;
     if document.pages.is_empty() {
         return Err(format!("{}: the template has no pages", file.display()));
+    }
+    if file.file_stem().is_some_and(|name| name.eq_ignore_ascii_case(template::BLANK)) {
+        document.pages.iter_mut().for_each(|page| blank.give(page));
     }
     save::create(&document, folder, |new| {
         template.unpack(new).map_err(why)?;

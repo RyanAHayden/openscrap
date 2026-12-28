@@ -14,6 +14,7 @@ use egui::{
 use super::open::Picture;
 use super::page_dialogs::{self, PageDialog};
 use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::preferences::BlankPage;
 use super::save::{self, Dialog, Sign};
 use super::{App, colour_button, drop, help, picture_picker};
 use crate::editor::{BackgroundPicture, PageSettings};
@@ -85,9 +86,9 @@ pub(super) struct Settings {
     had_size: SizeFields,
 }
 
-/// The Size tab's fields, as typed.
+/// The Size tab's fields, as typed. Preferences has the same for new scrapbooks.
 #[derive(Debug, Clone, PartialEq)]
-struct SizeFields {
+pub(super) struct SizeFields {
     width: String,
     height: String,
     unit: SizeUnit,
@@ -102,6 +103,27 @@ fn number(text: &str) -> Option<f64> {
 }
 
 impl SizeFields {
+    /// The fields with this size in them.
+    pub(super) fn of_blank(page: &BlankPage) -> SizeFields {
+        SizeFields {
+            width: page.width.to_string(),
+            height: page.height.to_string(),
+            unit: page.unit,
+            resolution: page.resolution.pixels.to_string(),
+            per_cm: page.resolution.per_cm,
+        }
+    }
+
+    /// The size typed; what is wrong with it when it is none.
+    pub(super) fn blank(&self) -> Result<BlankPage, String> {
+        if let Some(wrong) = self.wrong() {
+            return Err(wrong);
+        }
+        let sides = number(&self.width).zip(number(&self.height)).zip(self.resolution());
+        let ((width, height), resolution) = sides.ok_or("Enter a width and a height.")?;
+        Ok(BlankPage { width, height, unit: self.unit, resolution })
+    }
+
     fn resolution(&self) -> Option<Resolution> {
         let resolution = Resolution { pixels: number(&self.resolution)?, per_cm: self.per_cm };
         (resolution.dpi() > 0.0).then_some(resolution)
@@ -376,7 +398,7 @@ fn window(
     answer.or(key).filter(|_| live)
 }
 
-fn words(text: &str) -> RichText {
+pub(super) fn words(text: &str) -> RichText {
     RichText::new(text).size(12.0).color(Color32::BLACK)
 }
 
@@ -388,7 +410,7 @@ fn tab_button(ui: &mut Ui, name: &str, shown: bool) -> Response {
 }
 
 /// Some settings with a line round them and a title over them.
-fn group<T>(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
+pub(super) fn group<T>(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
     ui.label(words(title));
     let frame = Frame::new().stroke(Stroke::new(1.0, EDGE)).inner_margin(Margin::same(9));
     let shown = frame.show(ui, |ui| {
@@ -492,11 +514,11 @@ fn tiles(texture: egui::TextureId, page: Rect, tile: egui::Vec2, tint: Color32) 
 }
 
 /// The ids of the fields to type in: width, height and resolution.
-fn field_ids() -> [Id; 3] {
+pub(super) fn field_ids() -> [Id; 3] {
     ["width", "height", "resolution"].map(|name| Id::unique(("page settings", name)))
 }
 
-fn size_tab(ui: &mut Ui, size: &mut SizeFields) {
+pub(super) fn size_tab(ui: &mut Ui, size: &mut SizeFields) {
     let [width_id, height_id, resolution_id] = field_ids();
     group(ui, "Page Size", |ui| {
         Grid::new("page size").num_columns(2).spacing(vec2(10.0, 9.0)).show(ui, |ui| {
@@ -537,7 +559,7 @@ fn field(ui: &mut Ui, name: &str, id: Id, text: &mut String) {
 }
 
 /// A row with a list to pick one of these from. Returns the one picked.
-fn choice<T: Copy + PartialEq>(
+pub(super) fn choice<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
     now: T,

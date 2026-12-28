@@ -13,6 +13,7 @@ use egui::{
 use super::App;
 use super::open::Picture;
 use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::preferences;
 use super::save::Dialog;
 use crate::gallery;
 use crate::project::PictureKind;
@@ -55,8 +56,8 @@ struct Drop {
 pub struct Drops {
     /// Files whose place is not known yet, and until when to wait for it.
     waiting: Option<(Vec<PathBuf>, f64)>,
-    /// What every dropped picture becomes, once the person asked not to be asked again. Kept until
-    /// the app closes.
+    /// What every dropped picture becomes, once the person asked not to be asked again. It is one of
+    /// the preferences, kept in the settings file.
     pub always: Option<AddAs>,
     /// Drops the window system told us of itself.
     told: Arc<Mutex<VecDeque<Drop>>>,
@@ -180,10 +181,18 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut dropped: Dropped, fre
                 });
                 return app.save.notice(&why, back);
             }
-            if dropped.always {
-                app.drops.always = Some(choice);
-            }
+            let kept = if dropped.always { preferences::always_add(app, choice) } else { Ok(()) };
             next(app, dropped.rest, dropped.at);
+            // The files are added all the same.
+            if let Err(why) = kept {
+                let text = preferences::not_kept(&why);
+                if app.save.is_open() {
+                    // Why a picture could not be added is said first.
+                    eprintln!("{text}");
+                } else {
+                    app.save.notice(&text, None);
+                }
+            }
         }
     }
 }
