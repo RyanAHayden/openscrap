@@ -10,13 +10,13 @@ openscrap opens on the welcome screen. It asks what you want to do: make a new s
 
 To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
 
-Right-click a theme to rename or delete it. Both change its file in your copy of Scrapbook MAX! 2; Delete puts the file in the trash, and Blank Scrapbook cannot be renamed or deleted.
+Right-click one of your own themes to rename or delete it. Both change its file in openscrap, Templates, in your Documents folder; Delete puts the file in the trash. Built-in themes, and Blank Scrapbook, cannot be renamed or deleted.
 
 Add text to a page from the Object menu or the toolbar, then drag it where you want it.
 
 openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
-The papers, embellishments and templates come from your own copy of Scrapbook MAX! 2. openscrap looks for it when it starts. If it cannot find it, the welcome screen and the theme window say so, and only Blank Scrapbook is listed. Press Find It... and pick the folder Scrapbook MAX! 2 is installed in. openscrap keeps that folder for the next start.
+openscrap comes with its own embellishments and fonts; its own papers and themes are still to come. You can add your own in the openscrap folder of your Documents folder: pictures in Gallery, templates in Templates and fonts in Fonts.
 
 ## The app window
 
@@ -67,7 +67,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - A window opens with the categories on the left and the files on the right. Pick a category, then a file, then press OK. OK with no file picked asks you to pick one.
 - Browse... opens the file picker, so you can pick a picture from your own folders.
 - Photo opens the file picker straight away.
-- The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of your copy of Scrapbook MAX! 2), My Documents and My Computer.
+- The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of the galleries), My Documents and My Computer.
 - The file picker shows picture files: png, jpg, gif, bmp and tif.
 - The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
 - Properties (Ctrl+Enter) for a picture is not built yet.
@@ -90,7 +90,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 ## Opening a scrapbook
 
 - File > Open... (Ctrl+O) shows the Select A Scrapbook window.
-- It lists your scrapbooks, and those from Scrapbook MAX! 2.
+- It lists your scrapbooks, and the old ones you saved in Scrapbook MAX! 2 (Documents, Scrapbook MAX! 2.0, Projects).
 - Pick a picture and press OK, or double-click it.
 - To open a scrapbook kept somewhere else, press Browse and pick its project file.
 - To delete a scrapbook, right-click its picture and choose Delete. It goes to the trash.
@@ -147,7 +147,7 @@ A template is a scrapbook kept as a file. Make a new scrapbook from it, or add i
 
 - Your templates: openscrap, Templates, in your Documents folder.
 - Pictures from a gallery pack: openscrap, Gallery, in your Documents folder. Pick a picture from that folder to use it.
-- New and Page > Add list these and the themes in your copy of Scrapbook MAX! 2.
+- New and Page > Add list these, and the built-in themes.
 
 ## Help window
 

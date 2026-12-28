@@ -1,5 +1,5 @@
-//! The gallery: the pictures the original ships (backgrounds, embellishments,
-//! paper scraps, shapes, photos), read from the user's own install.
+//! The gallery: the pictures to put on a page (backgrounds, embellishments,
+//! paper scraps, shapes, photos).
 //!
 //! The original keeps no catalog file: the gallery is the folder tree under
 //! `Gallery/Images` (see `research/content-formats.md`). Each category folder
@@ -18,7 +18,32 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::install::{ContentKind, Install};
+/// The kinds of content, as the original names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ContentKind {
+    Backgrounds,
+    Embellishments,
+    PaperScraps,
+    Shapes,
+    Photos,
+    Music,
+    Templates,
+}
+
+impl ContentKind {
+    /// The name the gallery shows for this kind.
+    pub fn label(self) -> &'static str {
+        match self {
+            ContentKind::Backgrounds => "Backgrounds",
+            ContentKind::Embellishments => "Embellishments",
+            ContentKind::PaperScraps => "Paper Scraps",
+            ContentKind::Shapes => "Shapes",
+            ContentKind::Photos => "Photos",
+            ContentKind::Music => "Music",
+            ContentKind::Templates => "Templates",
+        }
+    }
+}
 
 /// A folder's icon file name (matched ignoring case).
 pub const FOLDER_ICON: &str = "_sbmax.jpg";
@@ -143,11 +168,6 @@ pub struct Gallery {
 }
 
 impl Gallery {
-    /// Scans the gallery of an install.
-    pub fn from_install(install: &Install) -> Result<Gallery, GalleryError> {
-        scan_gallery(&install.root.join("Gallery").join("Images"))
-    }
-
     /// The category of one kind, if the gallery has it.
     pub fn category(&self, kind: ContentKind) -> Option<&GalleryCategory> {
         self.categories.iter().find(|c| c.kind == kind)
@@ -204,7 +224,8 @@ pub fn scan_gallery(images_root: &Path) -> Result<Gallery, GalleryError> {
     let top = read_folder(images_root)?;
     let mut categories = Vec::new();
     for kind in CATEGORIES {
-        let want = kind.folder().last().copied().unwrap_or_default();
+        // A category's folder has the name the gallery shows.
+        let want = kind.label();
         let Some(path) = top.dirs.iter().find(|d| file_name(d).eq_ignore_ascii_case(want)) else {
             continue;
         };
