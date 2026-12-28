@@ -177,7 +177,28 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - Oil Painting and Watercolor cannot be used on a picture with see-through parts. The window says so.
 - "Processing image..." shows while an effect works. Cancel stops waiting for it.
 - Drag the bottom right corner of the window to resize it.
-- Red Eye Removal and Eraser are not built yet.
+- Eraser is not built yet.
+
+## Red Eye Removal
+
+Red Eye Removal takes away the red that a camera's flash gives eyes, in a photo or embellishment.
+
+- Select the photo or embellishment, then choose Effects > Red Eye Removal....
+- The dotted selection in the Preview marks the part that is changed.
+- Drag the selection over the eye. Or click elsewhere on the picture to bring it there.
+- Drag a corner of the selection to change its size. The Selection box shows the part inside it, zoomed.
+- Saturation threshold (0-100 %, default 50) sets how strong a red must be. Lower takes paler reds too.
+- Color range (0-60 degrees, default 15) sets how near pure red a color can be. Higher takes reds nearer to orange or pink too.
+- Apply takes the red away inside the selection only. Do it again for the other eye.
+- Undo takes back the last Apply.
+- Default puts both settings back to their defaults.
+- If no red is in the selection, the window says so.
+- OK gives the object a new picture file. The original file is left as it was. One Edit > Undo (Ctrl+Z) takes that back.
+- Cancel changes nothing.
+- F1 or the Help button in the window opens this topic.
+- Drag the bottom right corner of the window to resize it.
+
+## Saving your scrapbook
 
 ## Saving your scrapbook
 

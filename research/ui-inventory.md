@@ -109,7 +109,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 Photo and Paper Scrap first open the Select dialog, then that object's Properties dialog (section 5). [seen R8] Embellishment did the same in the help; the Select Embellishment dialog itself was not opened by R8.
 
 ### Effects (greyed out unless a photo or embellishment is selected; effects work only on those two)
-- [ ] Red Eye Removal... (section 5) [seen R8]
+- [x] Red Eye Removal... (section 5) [seen R8] [openscrap F54: built; see research/effects.md section 9]
 - [x] Remove Scratches [openscrap F52: built; makes a new picture file; see research/effects.md]
 - [ ] Eraser (E): opens the Eraser dialog (section 5) [seen R8]. Also the toolbar button.
 - [x] Flip Horizontal, Flip Vertical [openscrap F52: built; see research/effects.md]
@@ -183,7 +183,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are built (F52) except Red Eye Removal and Eraser; see research/right-click-menus.md]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are built (F52) except Eraser; see research/right-click-menus.md]
 - [x] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help] [openscrap F52: built; Effects is in the Object right-click menu; see research/right-click-menus.md]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
@@ -284,7 +284,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - This corrects the earlier list (R4, from help). R4 had separate "Negative" and "Noise" entries; the real list has "Negative Noise" and no plain Negative or Noise. The other R4 names (Offset, Perlin, Random, Scribble, Stipple, Wow) are all present.
   - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
   - Settings stay from the last use, even after a restart, except Spin's X Center offset; Default brings back the defaults. Oil Painting and Watercolor refuse see-through pictures. See `research/effects.md`.
-- [ ] Red Eye Removal [seen R8]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
+- [x] Red Eye Removal [seen R8] [openscrap F54: built; see research/effects.md section 9]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
 - [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
 - [x] Adjust Color [seen R8] [openscrap F52: built; see research/effects.md]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 

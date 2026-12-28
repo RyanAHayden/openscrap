@@ -262,3 +262,18 @@ Research note. Addresses are in the full 2.0.7.0 exe.
 - Menu effects show a small "Processing image..." box with Cancel.
 - F1 opens one topic for the whole window, not one per effect. The original opens help for the focused effect.
 - The window layout (list and settings on the left, preview on the right) is ours.
+
+## 9. Decided for openscrap: Red Eye Removal (F54)
+
+- The original's look is in [ui-inventory.md](ui-inventory.md), section 5. Its ranges, defaults and rule are not known, so these are ours.
+- A pixel is red when red is its strongest color. Its saturation, (max - min) / max, must be at or above the Saturation threshold. Its hue must be within Color range of pure red, on either side.
+- Soft edges: the change fades to nothing at 10 points below the threshold, and at 5 degrees beyond the range.
+- A red pixel becomes the grey (green + blue) / 2, as the flash is in the red alone.
+- See-through parts and all pixels outside the box stay as they were.
+- The defaults, 50 % and 15 degrees, were picked so that light, dark and flash-lit skin, and brown eyes, stay. A unit test checks this.
+- The box starts in the middle, a fifth of the picture's shorter side, at least 4 px. Moving it, clicking beside it to bring it there, and stretching it by its corners are ours.
+- Settings go back to the defaults each time the window opens.
+- The Preview shows the whole picture, with the object's flips and Adjust color, as Image Effects does.
+- An Apply that changes nothing says so. It is not an Undo step.
+- The new picture file is written on OK only, with the same naming as Image Effects.
+- PhotoCraft's redeye.rs (github.com/storytold/photocraft at 3f0f2be1e4a9a596791a318ee94b9f6b81182415) was read and not copied. It finds a pupil near a click and has Pupil size and Darken amount. The original has a box, Saturation threshold and Color range, so little of it would be left.

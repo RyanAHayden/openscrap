@@ -4,12 +4,13 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, image_effects, picture_properties};
+use super::{App, icons, image_effects, picture_properties, red_eye};
 use crate::editor::Editor;
 use crate::effects::basic::Blur;
 
 pub static RED_EYE: Command =
-    Command::new("Red Eye Removal...", "Remove red-eye from the selected image");
+    Command::new("Red Eye Removal...", "Remove red-eye from the selected image")
+        .on_app(red_eye::open, can_use);
 pub static REMOVE_SCRATCHES: Command =
     Command::new("Remove Scratches", "Remove scratches from the selected image")
         .on_app(|app| run(app, &REMOVE_SCRATCHES), can_use);
