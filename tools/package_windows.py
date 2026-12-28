@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Makes the Windows download: target/package/openscrap-VERSION-windows-x64.zip.
+"""Makes the Windows downloads in target/package/, both with the same files:
+
+    openscrap-VERSION-windows-x64-setup.exe   the installer, made by tools/windows_installer.nsi
+    openscrap-VERSION-windows-x64.zip         to unpack by hand
 
     python3 tools/package_windows.py
+    python3 tools/package_windows.py --list   only prints the names of the packaged files
 
 It builds openscrap.exe, and puts Microsoft's DirectX Shader Compiler (dxcompiler.dll and dxil.dll) and its licences
 beside it. With those two files pages are also drawn on a PC with no graphics card. They are downloaded from Microsoft's
@@ -13,7 +17,11 @@ What it needs, and how to move to a newer DXC: docs/SETUP.md, "The Windows downl
 import hashlib
 import io
 import os
+import re
+import shutil
 import subprocess
+import sys
+import tempfile
 import tomllib
 import urllib.request
 import zipfile
@@ -38,6 +46,14 @@ DXC_NOTICES = (
 DXC_DLLS = ["dxcompiler.dll", "dxil.dll"]
 DXC_LICENCES = ["LICENSE-LLVM.txt", "LICENCE-MIT.txt", "LICENSE-MS.txt"]
 LICENCE_FOLDER = "licenses/DirectX Shader Compiler"
+MS_TERMS = f"{LICENCE_FOLDER}/LICENSE-MS.txt"
+
+# Every file in the package. A new one also goes in tools/windows_installer.nsi, in both its lists.
+PACKAGED = [
+    "openscrap.exe",
+    *DXC_DLLS,
+    *(f"{LICENCE_FOLDER}/{name}" for name in [*DXC_LICENCES, "ThirdPartyNotices.txt", "README.txt"]),
+]
 
 ABOUT_DXC = f"""dxcompiler.dll and dxil.dll are Microsoft's DirectX Shader Compiler, {DXC_VERSION}, unchanged.
 They come from https://github.com/{DXC_REPO}/releases/tag/{DXC_VERSION}
@@ -72,7 +88,46 @@ def build():
     return (folder / TARGET / "release/openscrap.exe").read_bytes()
 
 
+def find_makensis():
+    """The NSIS compiler. Looked for before the long build."""
+    makensis = os.environ.get("MAKENSIS") or shutil.which("makensis")
+    if not makensis:
+        raise SystemExit('makensis (NSIS) is not installed: see docs/SETUP.md, "The Windows download"')
+    return makensis
+
+
+def write_installer(makensis, version, files, installer):
+    """Makes the installer from these files with tools/windows_installer.nsi."""
+    numbers = re.match(r"\d+\.\d+\.\d+", version).group() + ".0"
+    with tempfile.TemporaryDirectory(dir=OUT) as made:
+        folder = Path(made) / "files"
+        for path, data in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_bytes(data)
+        given = {
+            "VERSION": version,
+            "NUMBERS": numbers,
+            "FILES": folder,
+            "SIZE_KB": sum(map(len, files.values())) // 1024,
+            "OUT": installer,
+        }
+        if any(name in files for name in DXC_DLLS):
+            # NSIS reads a text as UTF-8 only when it starts with a byte order mark.
+            terms = Path(made) / "terms.txt"
+            terms.write_bytes(files[MS_TERMS].decode("utf-8-sig").encode("utf-8-sig"))
+            given["TERMS"] = terms
+        defines = [f"-D{name}={value}" for name, value in given.items()]
+        script = ROOT / "tools/windows_installer.nsi"
+        subprocess.run([makensis, "-V2", "-WX", "-INPUTCHARSET", "UTF8", *defines, str(script)], check=True)
+
+
 def main():
+    if sys.argv[1:] == ["--list"]:
+        print("\n".join(PACKAGED))
+        return
+    if sys.argv[1:]:
+        raise SystemExit(__doc__)
+    makensis = find_makensis()
     OUT.mkdir(parents=True, exist_ok=True)
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
     files = {}
@@ -86,6 +141,8 @@ def main():
     files[f"{LICENCE_FOLDER}/ThirdPartyNotices.txt"] = download(DXC_NOTICES)
     files[f"{LICENCE_FOLDER}/README.txt"] = ABOUT_DXC.encode()
     files["openscrap.exe"] = build()
+    if sorted(files) != sorted(PACKAGED):
+        raise SystemExit(f"PACKAGED does not name the packaged files: {sorted(set(files) ^ set(PACKAGED))}")
 
     name = f"openscrap-{version}-windows-x64"
     package = OUT / f"{name}.zip"
@@ -93,7 +150,10 @@ def main():
         for path in sorted(files):
             out.writestr(f"{name}/{path}", files[path])
             print(f"{len(files[path]):>12,}  {path}")
-    print(f"{package.stat().st_size:>12,}  {package.relative_to(ROOT)}")
+    installer = OUT / f"{name}-setup.exe"
+    write_installer(makensis, version, files, installer)
+    for made in [package, installer]:
+        print(f"{made.stat().st_size:>12,}  {made.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
