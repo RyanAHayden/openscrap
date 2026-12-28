@@ -10,6 +10,7 @@ use egui::{
 };
 
 use super::App;
+use super::colours;
 use super::commands::{Command, Entry};
 use super::extra_mark::{self, BADGE_ROOM};
 use super::icons::{self, Icon};
@@ -20,17 +21,6 @@ pub mod layout;
 
 use layout::Item;
 
-/// A menu's face.
-const FACE: Color32 = Color32::from_gray(245);
-/// A menu's edge, the lines in it and the line under the menu bar.
-const EDGE: Color32 = Color32::from_gray(174);
-/// The row under the pointer.
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
-/// The box round the open menu's title.
-const OPEN_TITLE: Color32 = Color32::from_rgb(41, 121, 255);
-/// The text of a command that can be done, and of one that cannot.
-const TEXT: Color32 = Color32::BLACK;
-const GREYED: Color32 = Color32::from_gray(120);
 /// A row's height, and a line's.
 const ROW: f32 = 20.0;
 const LINE: f32 = 8.0;
@@ -54,13 +44,14 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) -> Option<&'static Command> {
         return None;
     }
     let app = &*app;
+    let colours = colours::of(ui.ctx());
     let mut picked = None;
     let titles: Vec<_> = app.customize.menus.in_bar().collect();
     bar_rows(ui, &titles, |ui, (_, name)| {
-        let title = egui::RichText::new(name).font(FONT).color(TEXT);
+        let title = egui::RichText::new(name).font(FONT).color(colours.words);
         let (title, open) = MenuButton::new(title).ui(ui, |ui| list(name, app, ui, &mut picked));
         if open.is_some() {
-            let edge = Stroke::new(1.0, OPEN_TITLE);
+            let edge = Stroke::new(1.0, colours.bars.open_title);
             ui.painter().rect_stroke(title.rect, CornerRadius::ZERO, edge, StrokeKind::Inside);
         }
     });
@@ -77,7 +68,7 @@ fn bar_rows(
     let mut rows = vec![Vec::new()];
     let mut x = BAR_START;
     for one in titles {
-        let text = ui.painter().layout_no_wrap(one.1.to_string(), FONT, TEXT);
+        let text = ui.painter().layout_no_wrap(one.1.to_string(), FONT, Color32::PLACEHOLDER);
         let wide = text.size().x + 2.0 * TITLE_GAP;
         if x + wide > ui.available_width() && x > BAR_START {
             rows.push(Vec::new());
@@ -101,19 +92,21 @@ fn bar_rows(
         });
         all = all.union(bar.response.rect);
     }
-    ui.painter().hline(all.x_range(), all.bottom() - 0.5, Stroke::new(1.0, EDGE));
+    let edge = Stroke::new(1.0, colours::of(ui.ctx()).bars.line);
+    ui.painter().hline(all.x_range(), all.bottom() - 0.5, edge);
     all
 }
 
-/// The menu bar's titles: plain text, light grey under the pointer.
+/// The menu bar's titles: plain text, a little grey under the pointer.
 fn bar_look(style: &mut Style) {
     style.spacing.button_padding = vec2(TITLE_GAP, 3.0);
     style.spacing.item_spacing.x = 0.0;
+    let face = colours::of_look(&style.visuals).bars.face;
     let widgets = &mut style.visuals.widgets;
     for look in
         [&mut widgets.inactive, &mut widgets.hovered, &mut widgets.active, &mut widgets.open]
     {
-        look.weak_bg_fill = FACE;
+        look.weak_bg_fill = face;
         look.bg_stroke = Stroke::NONE;
         look.corner_radius = CornerRadius::ZERO;
         look.expansion = 0.0;
@@ -127,8 +120,9 @@ pub(super) fn menu_look(style: &mut Style) {
     style.spacing.item_spacing = vec2(0.0, 0.0);
     style.visuals.menu_corner_radius = CornerRadius::ZERO;
     style.visuals.popup_shadow = Shadow::NONE;
-    style.visuals.window_fill = FACE;
-    style.visuals.window_stroke = Stroke::new(1.0, EDGE);
+    let bars = &colours::of_look(&style.visuals).bars;
+    style.visuals.window_fill = bars.face;
+    style.visuals.window_stroke = Stroke::new(1.0, bars.line);
 }
 
 /// What is in the menu with this name, as it is now, with the menus in it opening beside their
@@ -263,7 +257,8 @@ pub(super) fn room_for_badge<'a>(
 /// Mark this row, which says `name`, when an extra adds its command.
 pub(super) fn mark_extra(app: &App, ui: &Ui, row: &Response, command: &Command, name: &str) {
     if let Some(highlight) = app.highlight_of(command) {
-        let wide = ui.painter().layout_no_wrap(name.to_string(), FONT, TEXT).size().x;
+        let name = ui.painter().layout_no_wrap(name.to_string(), FONT, Color32::PLACEHOLDER);
+        let wide = name.size().x;
         extra_mark::mark(ui.painter(), row.rect, row.rect.left() + NAME_AT + wide, highlight);
     }
 }
@@ -272,7 +267,8 @@ pub(super) fn mark_extra(app: &App, ui: &Ui, row: &Response, command: &Command, 
 pub(super) fn line(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
     let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
-    ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
+    let line = Stroke::new(1.0, colours::of(ui.ctx()).bars.line);
+    ui.painter().hline(across, rect.center().y.floor() + 0.5, line);
 }
 
 /// A row that is no command of the table, for a right-click menu of its own.
@@ -303,22 +299,23 @@ pub(super) fn tick_row(
     response
 }
 
-/// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box, or its icon in
+/// Say whether a row is ticked, and draw its tick: a check mark in a blue box, or its icon in
 /// that box when it has one.
 fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
     ui.ctx().accesskit_node_builder(row.id, |node| node.set_toggled(ticked.into()));
     if !ticked {
         return;
     }
+    let colours = colours::of(ui.ctx());
     let at = egui::Rect::from_min_size(row.rect.min, vec2(TICK, row.rect.height()));
-    ui.painter().rect_filled(at, CornerRadius::ZERO, PICKED);
+    ui.painter().rect_filled(at, CornerRadius::ZERO, colours.bars.picked);
     if let Some(icon) = icon {
         icons::draw(ui.painter(), icon_place(row.rect), icon, true);
         return;
     }
     let middle = at.center();
     let mark = vec![middle + vec2(-3.5, 0.0), middle + vec2(-1.0, 3.0), middle + vec2(4.0, -3.5)];
-    ui.painter().add(egui::Shape::line(mark, Stroke::new(1.5, TEXT)));
+    ui.painter().add(egui::Shape::line(mark, Stroke::new(1.5, colours.words)));
 }
 
 /// How wide a menu is: its longest name beside its longest shortcut.
@@ -406,10 +403,11 @@ fn paint_row(
     lit: bool,
 ) {
     let painter = ui.painter();
+    let colours = colours::of(ui.ctx());
     if lit {
-        painter.rect_filled(rect, CornerRadius::ZERO, PICKED);
+        painter.rect_filled(rect, CornerRadius::ZERO, colours.bars.picked);
     }
-    let text = if enabled { TEXT } else { GREYED };
+    let text = if enabled { colours.words } else { colours.bars.greyed };
     let middle = rect.center().y;
     if let Some(icon) = icon {
         icons::draw(painter, icon_place(rect), icon, enabled);

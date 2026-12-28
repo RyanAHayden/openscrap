@@ -11,6 +11,7 @@ use egui::{
     WidgetInfo, pos2, vec2,
 };
 
+use super::colours;
 use super::commands::{Command, Entry};
 use super::customize::{self, Dragged};
 use super::extra_mark::{self, BADGE_ROOM};
@@ -178,12 +179,6 @@ const START: f32 = 10.0;
 const END: f32 = 13.0;
 /// The room left and right of a button's name, when it has no icon.
 const NAME_GAP: f32 = 7.0;
-const LINE: Color32 = Color32::from_gray(174);
-const EDGE: Color32 = Color32::from_gray(189);
-const ARROW: Color32 = Color32::from_gray(90);
-/// The box round the button under the pointer, and its face while it is held down.
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
-const PRESSED: Color32 = Color32::from_rgb(222, 238, 254);
 
 /// The tooltip of the arrow at a toolbar's end.
 const ADD_OR_REMOVE: &str = "Add or Remove Buttons";
@@ -256,19 +251,22 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
         }
         return;
     };
+    let look = &colours::of(ui.ctx()).bars;
+    let line = Stroke::new(1.0, look.line);
+    let edge = Stroke::new(1.0, look.toolbar_edge);
     let rows = last.at.y / sizes.row + 1.0;
     let size = vec2(ui.available_width(), rows * sizes.row);
     let (all, mut area) = ui.allocate_exact_size(size, Sense::click());
     for row in 1..=rows as usize {
         let y = all.top() + row as f32 * sizes.row - 0.5;
-        ui.painter().hline(all.x_range(), y, Stroke::new(1.0, EDGE));
+        ui.painter().hline(all.x_range(), y, edge);
     }
 
     for (index, drawn) in bars.iter().enumerate() {
         let corner = all.min + drawn.at.to_vec2();
         let bar = &app.toolbars.bars[drawn.bar];
         let inside = (corner.y + 2.0)..=(corner.y + sizes.row - 2.0);
-        ui.painter().vline(corner.x + START_LINE, inside, Stroke::new(1.0, LINE));
+        ui.painter().vline(corner.x + START_LINE, inside, line);
         for (tool, x) in &drawn.tools {
             let wide = tool_width(ui, tool, sizes);
             let from = pos2(corner.x + x, corner.y + 1.5);
@@ -278,7 +276,7 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
             let (command, tip, opens) = match *tool {
                 Tool::Line => {
                     let long = (place.top() + 2.0)..=(place.bottom() - 2.0);
-                    ui.painter().vline(place.left() + LINE_AT, long, Stroke::new(1.0, LINE));
+                    ui.painter().vline(place.left() + LINE_AT, long, line);
                     continue;
                 }
                 Tool::Button(command, tip) => (command, tip, false),
@@ -325,8 +323,7 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
             .map(|other| other.bar)
             .collect();
         area |= add_or_remove(app, ui, end, &bars[index], &beside, picked, changes);
-        let edge = right - 0.5;
-        ui.painter().vline(edge, corner.y..=corner.y + sizes.row, Stroke::new(1.0, EDGE));
+        ui.painter().vline(right - 0.5, corner.y..=corner.y + sizes.row, edge);
     }
 
     if let Some(dragged) = app.customize.dragged {
@@ -349,6 +346,7 @@ fn carry(
     changes: &mut Vec<Change>,
 ) {
     let sizes = Sizes::of(app);
+    let ink = colours::of(ui.ctx()).words;
     let released = ui.input(|input| input.pointer.any_released());
     let Some(pointer) = ui.input(|input| input.pointer.latest_pos()) else {
         if released {
@@ -375,7 +373,7 @@ fn carry(
         let x = all.left() + drawn.at.x + next.map_or(end, |(_, x)| *x);
         let top = all.top() + drawn.at.y;
         let long = (top + 2.0)..=(top + sizes.row - 3.0);
-        ui.painter().vline(x, long, Stroke::new(2.0, Color32::BLACK));
+        ui.painter().vline(x, long, Stroke::new(2.0, ink));
     }
     let layer = LayerId::new(Order::Tooltip, Id::unique("dragged toolbar button"));
     let painter = ui.ctx().layer_painter(layer);
@@ -384,7 +382,7 @@ fn carry(
         Some(Command { icon: Some(icon), .. }) => icons::draw(&painter, at, *icon, true),
         Some(command) => {
             let (font, name) = (menus::FONT, customize::shortcuts::plain_name(command));
-            painter.text(at.min, egui::Align2::LEFT_TOP, name, font, Color32::BLACK);
+            painter.text(at.min, egui::Align2::LEFT_TOP, name, font, ink);
         }
         None => {}
     }
@@ -412,21 +410,23 @@ fn add_or_remove(
     let name = &app.toolbars.bars[drawn.bar].name;
     let response = ui.interact(place, Id::unique(("toolbar end", name)), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, ADD_OR_REMOVE));
+    let look = &colours::of(ui.ctx()).bars;
     let menu = response.id.with("menu");
     let open = Popup::is_id_open(ui.ctx(), menu);
     if open || response.hovered() || response.has_focus() {
-        let edge = Stroke::new(1.0, PICKED);
-        ui.painter().rect(place, CornerRadius::same(2), PRESSED, edge, StrokeKind::Inside);
+        let edge = Stroke::new(1.0, look.ring);
+        ui.painter().rect(place, CornerRadius::same(2), look.pressed, edge, StrokeKind::Inside);
     }
     let middle = pos2(place.center().x, place.bottom() - 7.0);
     let arrow = vec![middle + vec2(-3.0, -2.0), middle + vec2(3.0, -2.0), middle + vec2(0.0, 2.0)];
-    ui.painter().add(egui::Shape::convex_polygon(arrow, ARROW, Stroke::NONE));
+    ui.painter().add(egui::Shape::convex_polygon(arrow, look.toolbar_arrow, Stroke::NONE));
     if !drawn.left_out.is_empty() {
         // Two small arrows more: there are buttons in the menu.
         for x in [-3.0, 1.0] {
             let tip = pos2(place.center().x + x + 2.5, place.top() + 8.0);
             let mark = vec![tip + vec2(-2.5, -2.5), tip, tip + vec2(-2.5, 2.5)];
-            ui.painter().add(egui::Shape::line(mark, Stroke::new(1.0, ARROW)));
+            let ink = Stroke::new(1.0, look.toolbar_arrow);
+            ui.painter().add(egui::Shape::line(mark, ink));
         }
     }
     if !open && app.toolbars.tips {
@@ -538,7 +538,7 @@ fn tool_width(ui: &Ui, tool: &Tool, sizes: Sizes) -> f32 {
         Some(Command { icon: Some(_), .. }) => sizes.button,
         Some(command) => {
             let name = customize::shortcuts::plain_name(command).to_string();
-            let name = ui.painter().layout_no_wrap(name, menus::FONT, Color32::BLACK);
+            let name = ui.painter().layout_no_wrap(name, menus::FONT, Color32::PLACEHOLDER);
             // It is only shown with its badge.
             let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
             (name.size().x + 2.0 * NAME_GAP + badge).ceil()
@@ -640,10 +640,11 @@ fn button(
     let response = ui.interact(place, id, sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, tip));
     status_bar::explain(&response, command);
+    let colours = colours::of(ui.ctx());
     if enabled && (open || response.hovered() || response.has_focus()) {
-        let face =
-            if open || response.is_pointer_button_down_on() { PRESSED } else { Color32::WHITE };
-        let edge = Stroke::new(1.0, PICKED);
+        let held = open || response.is_pointer_button_down_on();
+        let face = if held { colours.bars.pressed } else { colours.window };
+        let edge = Stroke::new(1.0, colours.bars.ring);
         ui.painter().rect(place, CornerRadius::same(2), face, edge, StrokeKind::Inside);
     }
     if let Some(icon) = command.icon {
@@ -652,7 +653,7 @@ fn button(
         let corner = (place.center() - side / 2.0).round();
         icons::draw(ui.painter(), Rect::from_min_size(corner, side), icon, enabled);
     } else {
-        let ink = if enabled { Color32::BLACK } else { Color32::from_gray(120) };
+        let ink = if enabled { colours.words } else { colours.bars.greyed };
         let name = customize::shortcuts::plain_name(command);
         let middle = egui::Align2::CENTER_CENTER;
         let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
@@ -681,17 +682,18 @@ fn tooltip(at: &Response, text: &str) {
 fn stay_boxed(ui: &Ui, button: &Response, on: bool) {
     ui.ctx().accesskit_node_builder(button.id, |node| node.set_toggled(on.into()));
     if on {
-        let edge = Stroke::new(1.0, PICKED);
+        let edge = Stroke::new(1.0, colours::of(ui.ctx()).bars.ring);
         ui.painter().rect_stroke(button.rect, CornerRadius::same(2), edge, StrokeKind::Inside);
     }
 }
 
-/// A tooltip's look: a small white box with a thin grey edge.
+/// A tooltip's look: a small box with a thin grey edge, as light as the toolbars.
 fn tip_look(style: &mut Style) {
     style.spacing.menu_margin = egui::Margin::symmetric(3, 2);
     style.visuals.menu_corner_radius = CornerRadius::ZERO;
     style.visuals.popup_shadow = Shadow::NONE;
-    style.visuals.window_fill = Color32::WHITE;
-    style.visuals.window_stroke = Stroke::new(1.0, LINE);
-    style.visuals.override_text_color = Some(Color32::BLACK);
+    let colours = colours::of_look(&style.visuals);
+    style.visuals.window_fill = colours.window;
+    style.visuals.window_stroke = Stroke::new(1.0, colours.bars.line);
+    style.visuals.override_text_color = Some(colours.words);
 }

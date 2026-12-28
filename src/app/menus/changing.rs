@@ -2,13 +2,14 @@
 //! and commands are dragged in, out and along, and nothing in them runs.
 
 use egui::{
-    Area, Button, Color32, CornerRadius, CursorIcon, Frame, Id, LayerId, Order, Popup, Pos2, Rect,
-    Response, Role, Sense, Stroke, StrokeKind, Style, Ui, WidgetInfo, pos2, vec2,
+    Area, Button, CornerRadius, CursorIcon, Frame, Id, LayerId, Order, Popup, Pos2, Rect, Response,
+    Role, Sense, Stroke, StrokeKind, Style, Ui, WidgetInfo, pos2, vec2,
 };
 
 use super::layout::{BAR, Item};
-use super::{EDGE, FONT, LINE, OPEN_TITLE, ROW, TEXT};
+use super::{FONT, LINE, ROW};
 use crate::app::App;
+use crate::app::colours;
 use crate::app::commands::Entry;
 use crate::app::customize::{Dragged, MenuAsk, ask_about_menus};
 
@@ -109,14 +110,15 @@ pub(super) fn bar(app: &mut App, ui: &mut Ui) {
 /// The titles in the menu bar.
 fn titles(app: &App, ui: &mut Ui, changes: &mut Vec<Change>) -> Drawn {
     let layer = ui.layer_id();
+    let colours = colours::of(ui.ctx());
     let mut items = Vec::new();
     let open = app.customize.changing.open.first();
     let titles: Vec<_> = app.customize.menus.in_bar().collect();
     let rect = super::bar_rows(ui, &titles, |ui, (at, name)| {
-        let title = egui::RichText::new(name).font(FONT).color(TEXT);
+        let title = egui::RichText::new(name).font(FONT).color(colours.words);
         let title = ui.add(Button::new(title).sense(Sense::click_and_drag()));
         if open.is_some_and(|open| open == name) {
-            let edge = Stroke::new(1.0, OPEN_TITLE);
+            let edge = Stroke::new(1.0, colours.bars.open_title);
             ui.painter().rect_stroke(title.rect, CornerRadius::ZERO, edge, StrokeKind::Inside);
         }
         touched(app, &title, BAR, 0, &Item::Menu(name.to_string()), changes);
@@ -253,6 +255,7 @@ fn carry(app: &mut App, ui: &Ui, lists: &[Drawn]) {
         Some(carried) => carried.item.clone(),
         None => tool.map(Item::from),
     };
+    let colours = colours::of(ui.ctx());
     let released = ui.input(|input| input.pointer.any_released());
     let pointer = ui.input(|input| input.pointer.latest_pos());
     let to = pointer.map_or(To::Refused, |at| {
@@ -266,15 +269,16 @@ fn carry(app: &mut App, ui: &Ui, lists: &[Drawn]) {
         let name = item.as_ref().map_or("New Menu", text);
         let at = pointer + vec2(8.0, 8.0);
         let painter = ui.ctx().layer_painter(layer);
-        let name = painter.layout_no_wrap(name.to_string(), FONT, TEXT);
+        let name = painter.layout_no_wrap(name.to_string(), FONT, colours.words);
         let back = Rect::from_min_size(at, name.size()).expand(3.0);
-        let edge = Stroke::new(1.0, EDGE);
-        painter.rect(back, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Outside);
-        painter.galley(at, name, TEXT);
+        let edge = Stroke::new(1.0, colours.bars.line);
+        painter.rect(back, CornerRadius::ZERO, colours.window, edge, StrokeKind::Outside);
+        painter.galley(at, name, colours.words);
     }
     if let To::Place(_, _, mark) = &to {
         let layer = LayerId::new(Order::Tooltip, Id::unique("mark in the menus"));
-        ui.ctx().layer_painter(layer).line_segment(*mark, Stroke::new(2.0, Color32::BLACK));
+        let ink = Stroke::new(2.0, colours.words);
+        ui.ctx().layer_painter(layer).line_segment(*mark, ink);
     }
     if !released {
         return;

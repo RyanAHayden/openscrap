@@ -1,5 +1,5 @@
-//! The frame of the original's plain windows (Select Photo, Drag and Drop Assistant...): a light
-//! grey box with a title bar, over the app.
+//! The frame of the original's plain windows (Select Photo, Drag and Drop Assistant...): a grey
+//! box with a title bar, over the app.
 
 use egui::{
     Align2, Button, Color32, CornerRadius, FontId, Frame, Id, Modal, Rect, Sense, Stroke, Ui,
@@ -7,10 +7,10 @@ use egui::{
 };
 
 use super::artwork::keep_centred;
+use super::colours::{self, bars};
 
-/// The edge of fields, lists and buttons.
-pub(super) const EDGE: Color32 = Color32::from_gray(160);
-const FACE: Color32 = Color32::from_gray(245);
+/// The edge of fields, lists and buttons in the windows whose contents have only the light look.
+pub(super) const EDGE: Color32 = bars::LIGHT.field_edge;
 const BAR: f32 = 26.0;
 
 /// Show a window with this title over the app, this big when there is room. `contents` fills it
@@ -23,17 +23,18 @@ pub(super) fn window<T>(
 ) -> T {
     keep_centred(ctx);
     let size = size.min(ctx.content_rect().size() - vec2(16.0, 16.0)).max(vec2(280.0, 240.0));
-    let edge = Stroke::new(1.0, Color32::from_gray(120));
-    let frame = Frame::new().fill(FACE).stroke(edge).corner_radius(CornerRadius::ZERO);
+    let colours = colours::of(ctx);
+    let edge = Stroke::new(1.0, colours.bars.window_edge);
+    let frame = Frame::new().fill(colours.bars.face).stroke(edge).corner_radius(CornerRadius::ZERO);
     let shown = Modal::new(Id::unique(title)).frame(frame).show(ctx, |ui| {
         let (all, _) = ui.allocate_exact_size(size, Sense::hover());
         let (bar, inside) = all.split_top_bottom_at_y(all.top() + BAR);
-        ui.painter().rect_filled(bar, CornerRadius::ZERO, Color32::from_gray(225));
+        ui.painter().rect_filled(bar, CornerRadius::ZERO, colours.bars.title_bar);
         let at = bar.left_center() + vec2(8.0, 0.0);
         let font = FontId::proportional(13.0);
-        ui.painter().text(at, Align2::LEFT_CENTER, title, font, Color32::BLACK);
+        ui.painter().text(at, Align2::LEFT_CENTER, title, font, colours.words);
         ui.scope_builder(UiBuilder::new().max_rect(inside.shrink(11.0)), |ui| {
-            ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, EDGE);
+            ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, colours.bars.field_edge);
             contents(ui)
         })
         .inner

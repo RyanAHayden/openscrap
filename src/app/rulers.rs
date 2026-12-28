@@ -3,8 +3,9 @@
 //! (`research/ui-inventory.md`, section 5).
 
 use egui::epaint::TextShape;
-use egui::{Color32, CornerRadius, FontId, Rangef, Rect, Stroke, Ui, pos2, vec2};
+use egui::{CornerRadius, FontId, Rangef, Rect, Stroke, Ui, pos2, vec2};
 
+use super::colours::{self, Colours};
 use crate::editor::{Editor, bounds};
 
 /// How wide the rulers are.
@@ -13,11 +14,8 @@ pub const WIDTH: f32 = 17.0;
 const APART: f64 = 45.0;
 /// How long a mark without a number is.
 const SHORT: f32 = 3.0;
-/// How deep the selected object's band is, and its colour.
+/// How deep the selected object's band is.
 const BAND: f32 = 6.0;
-const SELECTED: Color32 = Color32::from_rgb(239, 213, 226);
-const INK: Color32 = Color32::BLACK;
-const FACE: Color32 = Color32::WHITE;
 const FONT: FontId = FontId::proportional(8.5);
 
 /// One mark on a ruler.
@@ -47,6 +45,7 @@ pub fn marks(from: f64, to: f64, points_per_inch: f64) -> Vec<Mark> {
 
 /// Draw both rulers in the room the page editor left above and left of its stage.
 pub(super) fn draw(editor: &Editor, ui: &Ui) {
+    let colours = colours::of(ui.ctx());
     let stage = editor.stage();
     let corner = stage.min - vec2(WIDTH, WIDTH);
     let pointer = ui.ctx().pointer_latest_pos().filter(|at| stage.contains(*at));
@@ -64,7 +63,7 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
         } else {
             Rect::from_min_max(pos2(stage.left(), corner.y), stage.right_top())
         };
-        let ruler = Ruler { ui, strip, down };
+        let ruler = Ruler { ui, colours, strip, down };
         ruler.face();
         for object in &selected {
             ruler.band(if down { object.y_range() } else { object.x_range() });
@@ -80,8 +79,8 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
         }
     }
     let box_ = Rect::from_min_size(corner, vec2(WIDTH, WIDTH));
-    ui.painter().rect_filled(box_, CornerRadius::ZERO, FACE);
-    let ink = Stroke::new(1.0, INK);
+    ui.painter().rect_filled(box_, CornerRadius::ZERO, colours.window);
+    let ink = Stroke::new(1.0, colours.words);
     let all = Rect::from_min_max(corner, stage.max);
     ui.painter().hline(all.x_range(), corner.y + 0.5, ink);
     ui.painter().vline(corner.x + 0.5, all.y_range(), ink);
@@ -92,6 +91,7 @@ pub(super) fn draw(editor: &Editor, ui: &Ui) {
 /// One of the two rulers.
 struct Ruler<'a> {
     ui: &'a Ui,
+    colours: &'static Colours,
     strip: Rect,
     /// Down the left side, or along the top.
     down: bool,
@@ -99,7 +99,7 @@ struct Ruler<'a> {
 
 impl Ruler<'_> {
     fn face(&self) {
-        self.ui.painter().rect_filled(self.strip, CornerRadius::ZERO, FACE);
+        self.ui.painter().rect_filled(self.strip, CornerRadius::ZERO, self.colours.window);
     }
 
     /// The selected object's reach, along the page's side of the ruler.
@@ -110,14 +110,15 @@ impl Ruler<'_> {
         } else {
             Rect::from_x_y_ranges(along, (strip.bottom() - 1.0 - BAND)..=strip.bottom())
         };
-        self.ui.painter_at(strip).rect_filled(rect, CornerRadius::ZERO, SELECTED);
+        let reach = self.colours.bars.reach;
+        self.ui.painter_at(strip).rect_filled(rect, CornerRadius::ZERO, reach);
     }
 
     /// A line across the ruler from the page's side, this long.
     fn line(&self, at: f32, long: f32) {
         let painter = self.ui.painter_at(self.strip);
         let at = painter.round_to_pixel_center(at);
-        let ink = Stroke::new(1.0, INK);
+        let ink = Stroke::new(1.0, self.colours.words);
         if self.down {
             painter.hline((self.strip.right() - long)..=self.strip.right(), at, ink);
         } else {
@@ -131,7 +132,8 @@ impl Ruler<'_> {
         let Some(number) = number else { return self.line(at, SHORT + 1.0) };
         self.line(at, WIDTH);
         let painter = self.ui.painter_at(self.strip);
-        let galley = painter.layout_no_wrap(number.to_string(), FONT, INK);
+        let ink = self.colours.words;
+        let galley = painter.layout_no_wrap(number.to_string(), FONT, ink);
         let (long, high) = (galley.size().x, galley.size().y);
         let (corner, size, angle) = if self.down {
             let corner = pos2(self.strip.left() + 2.0, at - 2.0);
@@ -141,7 +143,7 @@ impl Ruler<'_> {
         };
         // Over the band, so the number stays readable.
         let behind = Rect::from_two_pos(corner, corner + size).shrink(1.0);
-        painter.rect_filled(behind, CornerRadius::ZERO, FACE);
-        painter.add(TextShape::new(corner, galley, INK).with_angle(angle));
+        painter.rect_filled(behind, CornerRadius::ZERO, self.colours.window);
+        painter.add(TextShape::new(corner, galley, ink).with_angle(angle));
     }
 }
