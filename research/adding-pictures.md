@@ -124,6 +124,13 @@ Measured (kind, picture, page, result):
   - openscrap needs a GPU renderer there.
 - Live test on X11: Xwayland as a window inside that sway, the same drag source with GDK_BACKEND=x11, and xdotool.
 
+## Drops on macOS [read T47, not run]
+
+- winit 0.30.13 gives the dropped file's path on macOS, but no position.
+- No pointer moves come with the drag itself, so the app cannot learn the place from the drop.
+- So the app must ask macOS where the pointer is when the files arrive. B24 does this.
+- Not run on a Mac. The check is in journal/2026-12-27-T47-drop-on-a-mac/README.md.
+
 ## Drops on Windows [seen T42]
 
 Measured on Windows Server 2025 (build 26100), with a real Explorer window beside openscrap and a simulated mouse.
