@@ -250,6 +250,9 @@ fn photos_appear_when_they_are_read_and_an_export_has_them_all_at_once() {
     assert_eq!(window.photos_shown(), [false; PHOTOS.0 * PHOTOS.1], "the frame waited for photos");
     assert!(window.editor.page_loads());
     assert_has_all(&export(&window.editor, &card));
+    // A thumbnail is drawn with the editor's own pictures, those on their way too.
+    let thumbnail = window.editor.page_picture(1, 440).unwrap().unwrap();
+    assert_has_all(&thumbnail);
     // Nobody touches the window: it is drawn again because photos are there.
     window.until_loaded();
     assert_eq!(window.photos_shown(), [true; PHOTOS.0 * PHOTOS.1]);

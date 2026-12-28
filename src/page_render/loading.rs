@@ -5,6 +5,7 @@
 //! export, a print, a thumbnail) waits for each picture.
 
 use std::collections::HashSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvError, TryRecvError, channel};
 
@@ -172,11 +173,12 @@ impl Loading {
         let Some(wake) = self.wake.clone().filter(|_| !busy) else { return };
         let (done, made) = channel();
         let work = move || {
-            // Closed before the window is told, also when the work fails.
-            let sent = done.send(work());
-            drop(done);
+            // The window is told when the work fails, too: it finds the channel closed.
+            let made = catch_unwind(AssertUnwindSafe(work));
             // Nobody waits for it when the file changed or the scrapbook was closed.
-            if sent.is_ok() {
+            let waited_for = made.map_or(true, |made| done.send(made).is_ok());
+            drop(done);
+            if waited_for {
                 wake();
             }
         };
@@ -448,4 +450,28 @@ fn item_source(item: &Item) -> Option<&str> {
 pub(super) fn draw_stand_in(s: &mut Scene, t: Affine, (w, h): (f64, f64), opacity: f64) {
     let colour = STAND_IN.multiply_alpha(opacity.clamp(0.0, 1.0) as f32);
     s.fill(Fill::NonZero, t, colour, None, &Rect::new(0.0, 0.0, w, h));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::model::Size;
+
+    /// The window is told, and draws the page without waiting for it.
+    #[test]
+    fn work_that_fails_does_not_keep_the_page_waiting() {
+        let (tell, told) = channel();
+        let mut images = Images::new();
+        let wake = move || tell.send(()).unwrap();
+        images.loading.start_screen(&Page::new(Size::new(1.0, 1.0)), Arc::new(wake));
+        images.loading.want(What::Halves(1), || panic!("on purpose"));
+        images.end_loading_scene();
+        assert!(images.page_loads());
+        images.start_loading();
+        told.recv_timeout(Duration::from_secs(60)).expect("the window is told");
+        images.take_loaded();
+        assert!(!images.page_loads());
+    }
 }

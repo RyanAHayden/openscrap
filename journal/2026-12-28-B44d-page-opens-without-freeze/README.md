@@ -77,6 +77,13 @@ Fix in src/page_render/loading.rs.
   - At 300 % it was seen in the long frame, 19 of 49 ms. The rest is thought to be the pictures sent again; not measured.
   - Filed as B44d1, after B51.
 
+## Spec review
+
+- Fixed: when reading a photo failed badly (its thread crashed), the window was not told, so the stand-in could stay. A unit test covers it.
+- Added: a check that a thumbnail made while photos load has them all.
+- After these two, the tests they touch and clippy were run again. The timings were not.
+- Left: a photo added while the page still loads is read when drawn, as before, so that frame can be long.
+
 ## Not verified
 
 - Windows and macOS. No such machine here.
