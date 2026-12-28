@@ -248,7 +248,10 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
 fn goes_to(services: &Services) -> String {
     let names: Vec<&str> = services.in_turn().into_iter().map(|one| one.name()).collect();
     let (first, rest) = names.split_first().expect("two need no key");
-    format!("The words are sent to {first}, or to {} when that is busy.", rest.join(" or "))
+    format!(
+        "The words are sent to {first}, or to {} when that is busy or finds none.",
+        rest.join(" or ")
+    )
 }
 
 /// The box for the words, the orientations and the Search button. Gives back what to search for.

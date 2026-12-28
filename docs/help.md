@@ -86,6 +86,14 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Each picture has a badge: CC0 or PD. Both mean free to use. Hover over a picture to see its title, maker and source.
 - Load More shows the next part of the results. Click a picture to add it to the page.
 - You need the internet to search and to add what you found. After that the picture is kept in the scrapbook. The words go to Wikimedia Commons, or to Openverse when Commons is busy.
+- To find free photos on the internet, choose Object > Photo (Ctrl+1) or double-click an empty photo frame, then click the Stock Photos tab.
+- Type a word and press Enter. For one shape only, pick Landscape, Portrait or Square.
+- Each photo has a badge: CC0, PD, Pexels or Unsplash. Hover over a photo to see its title, photographer, license and source.
+- Load More shows the next part of the results.
+- Click a photo to add it to the page, or to fill the empty photo frame.
+- You need the internet to search and to add a photo. After that the photo is kept in the scrapbook.
+- The words go to Wikimedia Commons, or to Openverse when Commons is busy or finds none.
+- To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first.
 
 ## Saving your scrapbook
 

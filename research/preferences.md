@@ -31,6 +31,7 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 - A wrong blank page size puts the whole Blank Project Defaults back to the default size.
 - When OK writes the file, every named line is written again from the values now in force. A bad line goes then.
 - The file is written only when its text would change.
+- Two keys for the Stock Photo Search: `pexels key = ...` and `unsplash key = ...`. They are only in this file, not in the window.
 
 ## Decisions (research was silent)
 

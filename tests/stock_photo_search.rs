@@ -42,6 +42,8 @@ struct Served {
     refuses: Vec<(&'static str, u16)>,
     /// Whether nothing works.
     down: bool,
+    /// Whether Commons has more photos than anyone looks through.
+    endless: bool,
     /// How long a photo for the page takes to come.
     slow: Duration,
 }
@@ -109,19 +111,24 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
         }
     }
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
-    let (refused, down, slow) = {
+    let (refused, down, slow, last) = {
         let mut state = state.lock().unwrap();
         state.asked.push((path.clone(), key));
         let refuses = state.refuses.iter();
         let refused = refuses.clone().find(|(service, _)| path[1..].starts_with(service));
-        (refused.map(|(_, status)| *status), state.down, state.slow)
+        (
+            refused.map(|(_, status)| *status),
+            state.down,
+            state.slow,
+            if state.endless { 9999 } else { 130 },
+        )
     };
     if down {
         return;
     }
     let body = match path[1..].split(['?', '/']).next().unwrap_or_default() {
         _ if refused.is_some() => Vec::new(),
-        "commons" => commons(&path, address).into_bytes(),
+        "commons" => commons(&path, address, last).into_bytes(),
         "openverse" => openverse(&path, address).into_bytes(),
         "pexels" => pexels(&path, address).into_bytes(),
         "unsplash" => unsplash(address).into_bytes(),
@@ -153,14 +160,15 @@ fn number(path: &str, name: &str) -> u64 {
     pairs.into_iter().find(|(one, _)| *one == name).map_or(0, |(_, value)| value.parse().unwrap())
 }
 
-/// 130 beaches. Every third may not be used freely; of the rest every tenth is tall, every tenth
-/// after it square. Nothing for other words.
-fn commons(path: &str, address: &str) -> String {
-    if !path.contains("gsrsearch=beach") {
+/// Beaches, `last` of them. Every third may not be used freely; of the rest every tenth is tall, every tenth
+/// after it square. The same of cliffs, but none is square. Nothing for other words.
+fn commons(path: &str, address: &str, last: u64) -> String {
+    let cliffs = path.contains("gsrsearch=cliff");
+    if !cliffs && !path.contains("gsrsearch=beach") {
         return r#"{"batchcomplete":true}"#.to_string();
     }
     let (from, count) = (number(path, "gsroffset"), number(path, "gsrlimit"));
-    let to = (from + count).min(130);
+    let to = (from + count).min(last);
     // The answer's pages are in no order.
     let pages: Vec<String> = (from + 1..=to)
         .rev()
@@ -172,7 +180,7 @@ fn commons(path: &str, address: &str) -> String {
             };
             let (width, height) = match n % 10 {
                 4 => (2000, 3000),
-                5 => (2100, 2000),
+                5 if !cliffs => (2100, 2000),
                 _ => (3000, 2000),
             };
             // The first is too small for Commons to make a large picture of.
@@ -189,7 +197,7 @@ fn commons(path: &str, address: &str) -> String {
         })
         .collect();
     let more =
-        if to < 130 { format!(r#""continue":{{"gsroffset":{to}}},"#) } else { String::new() };
+        if to < last { format!(r#""continue":{{"gsroffset":{to}}},"#) } else { String::new() };
     format!(r#"{{{more}"query":{{"pages":[{}]}}}}"#, pages.join(","))
 }
 
@@ -410,6 +418,30 @@ fn only_photos_of_the_orientation_wanted_are_found() {
         let (path, _) = internet.asked("/openverse").pop().unwrap();
         assert_eq!(path.split("aspect_ratio=").nth(1), word, "{path}");
     }
+}
+
+#[test]
+fn a_shape_commons_has_none_of_is_looked_for_in_openverse() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let cliff = asks("cliff", Orientation::Square);
+    // All 130 are looked through: that is the end, and Openverse is left alone.
+    let part = search(&http, &services, &cliff, None).unwrap();
+    assert_eq!((part.photos.len(), part.more), (0, None));
+    assert!(internet.asked("/openverse").is_empty());
+
+    // With more after those looked through, Openverse is asked.
+    internet.set(|served| served.endless = true);
+    let part = search(&http, &services, &cliff, None).unwrap();
+    assert_eq!(titles(&part), ["Dune 1", "Photo"]);
+    assert_eq!(part.more, Some(More { service: Service::Openverse, from: 2 }));
+    assert!(internet.asked("/openverse")[0].0.contains("aspect_ratio=square"));
+
+    // When that cannot help, Load More goes on where Commons was.
+    internet.set(|served| served.refuses = vec![("openverse", 429)]);
+    let part = search(&http, &services, &cliff, None).unwrap();
+    let more = Some(More { service: Service::Commons, from: 200 });
+    assert_eq!((part.photos.len(), part.more), (0, more));
 }
 
 #[test]

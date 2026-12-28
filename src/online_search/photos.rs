@@ -1,6 +1,6 @@
 //! Photos that are free to use: those in Wikimedia Commons, or those Openverse knows when Commons
-//! is too busy. Neither needs an account or a key. With a key of the user's own, Pexels or Unsplash
-//! is asked first.
+//! is too busy or has none of the shape wanted. Neither needs an account or a key. With a key of the
+//! user's own, Pexels or Unsplash is asked first.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -186,9 +186,25 @@ pub fn search(
         return ask(http, services, question, service, from);
     }
     let mut first = None;
+    // What Commons gave when it had none of the shape wanted yet.
+    let mut none_yet = None;
     for service in services.in_turn() {
         let start = if service == Service::Commons { 0 } else { 1 };
-        let why = match ask(http, services, question, service, start) {
+        let answer = ask(http, services, question, service, start);
+        if let Some(part) = none_yet.take() {
+            // Openverse can look for shapes. Without its help, Load More goes on in Commons.
+            return Ok(answer.ok().filter(|other| !other.photos.is_empty()).unwrap_or(part));
+        }
+        let why = match answer {
+            Ok(part)
+                if service == Service::Commons
+                    && question.orientation != Orientation::All
+                    && part.photos.is_empty()
+                    && part.more.is_some() =>
+            {
+                none_yet = Some(part);
+                continue;
+            }
             // Another service cannot be reached either, and one that refuses the key says so.
             Err(why @ SearchError::Broken(_))
                 if matches!(service, Service::Pexels | Service::Unsplash) =>
