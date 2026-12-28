@@ -22,6 +22,7 @@ pub mod commands;
 mod contents;
 pub mod context_menus;
 pub mod customize;
+pub mod device;
 pub mod drop;
 pub mod edit;
 pub mod effects;
