@@ -104,6 +104,13 @@ Code: `src/publish/images.rs` (drawing and files), `src/publish.rs` (progress an
   - Why: a page cannot be drawn without a graphics device.
 - While the work runs, a box shows "Saving page N of M", or "Saving the picture", with a bar and Cancel.
 
+## The system's file window on Linux (seen in T51)
+
+- GTK, through the desktop portal.
+- GTK adds no ending. openscrap does.
+- GTK asks before it overwrites the exact name typed. It does not ask when the ending was missing. openscrap does.
+- The kind picked in GTK's list is not told to openscrap (rfd 0.18). Follow-up: B35.
+
 ## Not verified
 
 - Whether Standard and Web/Email have these numbers in the original's Save As Image window. The presets are listed
