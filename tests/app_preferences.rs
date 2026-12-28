@@ -409,6 +409,20 @@ fn the_originals_scrapbooks_are_left_out() {
     assert!(!lists_theirs(&mut h, &app));
 }
 
+#[test]
+fn no_other_program_is_named() {
+    let folder = Folder::new();
+    let app = folder.start();
+    let mut h = harness(&app);
+    show(&mut h, &app, "Document");
+    for page in listed(&h) {
+        show(&mut h, &app, &page);
+        assert!(h.query_all_by_label_contains("Scrapbook MAX").next().is_none(), "{page}");
+    }
+    show(&mut h, &app, "Content");
+    assert!(h.query_all_by_label_contains("Older Scrapbooks").next().is_some());
+}
+
 /// The Presets list and the Resolution field.
 fn preset_and_resolution(h: &Harness<'_>) -> [String; 2] {
     let mut lists = h.query_all_by_role(Role::ComboBox);

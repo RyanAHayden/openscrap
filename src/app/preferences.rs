@@ -465,7 +465,7 @@ fn environment(ui: &mut Ui, set: &mut Preferences, drop_choice: AddAs) {
 }
 
 fn content(ui: &mut Ui, set: &mut Preferences) {
-    group(ui, "Content From Scrapbook MAX! 2", |ui| {
+    group(ui, "Older Scrapbooks", |ui| {
         tick(ui, &mut set.content.projects, "Show project files");
     });
     ui.add_space(8.0);

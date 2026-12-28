@@ -52,7 +52,7 @@ impl fmt::Display for ProjectError {
             ProjectError::NotAProject { root } => {
                 write!(
                     f,
-                    "not a Scrapbook MAX! project: the root element is <{root}>, not <DocumentData>"
+                    "not a scrapbook project (.sbm): the root element is <{root}>, not <DocumentData>"
                 )
             }
             ProjectError::Missing { parent, element } => {

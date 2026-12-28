@@ -274,6 +274,7 @@ fn journal_text_lines_end_with_crlf() {
 fn errors_name_what_is_wrong() {
     let e = Document::parse(b"<Something/>").unwrap_err();
     assert!(matches!(e, ProjectError::NotAProject { .. }), "{e}");
+    assert!(e.to_string().starts_with("not a scrapbook project (.sbm)"), "{e}");
     assert!(Document::parse(b"<DocumentData>").is_err());
     let e = Document::parse(b"<DocumentData><Page/></DocumentData>").unwrap_err();
     assert!(e.to_string().contains("ProjectInfo"), "{e}");
