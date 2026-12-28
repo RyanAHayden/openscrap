@@ -6,8 +6,8 @@ mod code {
     pub const IN_USE: [u32; 4] = [0x8027_0027, 0x8027_0028, 0x8007_0020, 0x8007_0021];
     pub const NOT_ALLOWED: [u32; 5] =
         [0x8027_0002, 0x8027_0021, 0x8027_0022, 0x8027_003F, 0x8007_0005];
-    pub const AWAY: [u32; 6] =
-        [0x8027_0023, 0x8027_0025, 0x8027_0035, 0x8007_0002, 0x8007_0003, 0x8007_0035];
+    // Not 0x8027_0035: it also stands for an error the Recycle Bin does not know.
+    pub const AWAY: [u32; 5] = [0x8027_0023, 0x8027_0025, 0x8007_0002, 0x8007_0003, 0x8007_0035];
     pub const NO_BIN: [u32; 2] = [0x8027_0036, 0x8027_003A];
     pub const TOO_BIG: [u32; 1] = [0x8027_0037];
     pub const TOO_LONG: [u32; 3] = [0x8027_001D, 0x8027_001E, 0x8027_0038];
@@ -77,6 +77,7 @@ mod tests {
             (0x8027_0022, "because you are not allowed to delete it."),
             (0x8027_0036, "because there is none for the place it is in."),
             (0x8027_0037, "because it is too big."),
+            (0x8027_0035, "because the system refused it (error 0x80270035)."),
             (0x8027_0099, "because the system refused it (error 0x80270099)."),
         ] {
             assert_eq!(windows(code), words);
