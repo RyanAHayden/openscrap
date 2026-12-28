@@ -88,12 +88,12 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] To Page (Ctrl+Alt+9): makes the alignment items use the page instead of the dominant object. [openscrap F35: a switch, off at each start]
 
 ### Page
-- [ ] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified).
-- [ ] Remove (Ctrl+Del)
-- [ ] Rename... (section 5) [seen R8]
+- [x] Add (Ins): Add Page dialog (section 5) [seen R8, opened from the menu]. The Ins key itself did not reach the page under XTEST (see Not verified). [openscrap F40: built, see research/page-tabs.md]
+- [x] Remove (Ctrl+Del) [openscrap F40: built, see research/page-tabs.md]
+- [x] Rename... (section 5) [seen R8] [openscrap F40: built, see research/page-tabs.md]
 - [ ] Import...: pages from another scrapbook (Ctrl-click for several). [help] Dialog in section 5. [seen R8]
-- [ ] Duplicate (Ctrl+Shift+D)
-- [ ] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8]
+- [x] Duplicate (Ctrl+Shift+D) [openscrap F40: built, see research/page-tabs.md]
+- [x] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8] [openscrap F40: built, see research/page-tabs.md]
 - [ ] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8]
 - [x] Settings...: Page Settings window (section 5). [openscrap F43: built, see research/page-settings.md]
 
@@ -224,10 +224,10 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 
 ### Page and project
 - [x] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm). [openscrap F43: built, see research/page-settings.md]
-- [ ] Add Page [seen R8]: artwork dialog "Select a Theme:" with a scrolling thumbnail grid, 4 per row: Blank Page, Crafty Charm Page 1..5, Hints of Autumn Page 1..5 (11 entries); "Give Your Page A Name:" box, default "Page N" (the next number); OK, Cancel.
-- [ ] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel.
+- [x] Add Page [seen R8]: artwork dialog "Select a Theme:" with a scrolling thumbnail grid, 4 per row: Blank Page, Crafty Charm Page 1..5, Hints of Autumn Page 1..5 (11 entries); "Give Your Page A Name:" box, default "Page N" (the lowest number no page has); OK, Cancel. [openscrap F40: built, see research/page-tabs.md]
+- [x] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel. [openscrap F40: built, see research/page-tabs.md]
 - [x] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel. [openscrap F41: built; rules in research/import-pages.md]
-- [ ] Organize Pages [seen R8]: list of page names, Move Up (greyed on the first page), Move Down; OK, Cancel, Help.
+- [x] Organize Pages [seen R8]: list of page names, Move Up (greyed on the first page), Move Down; OK, Cancel, Help. [openscrap F40: built, see research/page-tabs.md]
 - [ ] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help. T32: reached from the page's right-click menu (not the File menu); Full Size PNG of a 12 in page is 2400 x 2400 RGB, one pixel per page pixel.
 
 ### Print and publish
