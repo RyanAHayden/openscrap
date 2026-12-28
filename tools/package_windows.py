@@ -51,6 +51,7 @@ MS_TERMS = f"{LICENCE_FOLDER}/LICENSE-MS.txt"
 # Every file in the package. A new one also goes in tools/windows_installer.nsi, in both its lists.
 PACKAGED = [
     "openscrap.exe",
+    "LICENSE.txt",
     *DXC_DLLS,
     *(f"{LICENCE_FOLDER}/{name}" for name in [*DXC_LICENCES, "ThirdPartyNotices.txt", "README.txt"]),
 ]
@@ -86,6 +87,14 @@ def build():
     folder = ROOT / "target"
     subprocess.run([*command, "--target-dir", str(folder)], cwd=ROOT, check=True)
     return (folder / TARGET / "release/openscrap.exe").read_bytes()
+
+
+def check_no_console(program):
+    """Stops when this program is one for a console: Windows would open a console window beside openscrap's own."""
+    header = int.from_bytes(program[0x3C:0x40], "little")
+    kind = int.from_bytes(program[header + 24 + 68 : header + 24 + 70], "little")
+    if kind != 2:
+        raise SystemExit("openscrap.exe is a console program: see windows_subsystem in src/main.rs")
 
 
 def find_makensis():
@@ -140,7 +149,10 @@ def main():
             files[f"{LICENCE_FOLDER}/{name}"] = dxc.read(inside[name])
     files[f"{LICENCE_FOLDER}/ThirdPartyNotices.txt"] = download(DXC_NOTICES)
     files[f"{LICENCE_FOLDER}/README.txt"] = ABOUT_DXC.encode()
+    # openscrap's own licence, with Windows' line ends.
+    files["LICENSE.txt"] = (ROOT / "LICENSE").read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8-sig")
     files["openscrap.exe"] = build()
+    check_no_console(files["openscrap.exe"])
     if sorted(files) != sorted(PACKAGED):
         raise SystemExit(f"PACKAGED does not name the packaged files: {sorted(set(files) ^ set(PACKAGED))}")
 

@@ -177,7 +177,7 @@ fn texts(item: &Item, app: &App, ui: &Ui) -> Vec<(String, String)> {
         Item::Menu(name) => vec![plain(name)],
         Item::Entry(Entry::Command(command)) if !app.shows(command) => Vec::new(),
         Item::Entry(Entry::Command(command)) => {
-            vec![(command.name.to_string(), command.shortcut_text_in(ui.ctx()))]
+            vec![(command.row_name(&app.editor), command.shortcut_text_in(ui.ctx()))]
         }
         Item::Entry(Entry::Recent(_)) => app.recent.names().iter().map(|n| plain(n)).collect(),
         Item::Entry(Entry::OwnToolbars(_)) => app.toolbars.own_names().map(plain).collect(),
@@ -232,11 +232,12 @@ pub(super) fn fill(
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
                 let shortcut = command.shortcut_text_in(ui.ctx());
-                let response = row(ui, command.name, &shortcut, command.icon, enabled, false);
+                let name = command.row_name(&app.editor);
+                let response = row(ui, &name, &shortcut, command.icon, enabled, false);
                 if let Some(ticked) = command.ticked {
                     tick(ui, &response, ticked(app), command.icon);
                 }
-                mark_extra(app, ui, &response, command, command.name);
+                mark_extra(app, ui, &response, command, &name);
                 if response.clicked() {
                     *picked = Some(command);
                     ui.close();
@@ -336,7 +337,7 @@ pub(super) fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
             Entry::Command(command) if !app.shows(command) => {}
             Entry::Command(command) => {
                 let badge = command.extra.map_or(0.0, |_| BADGE_ROOM);
-                name = name.max(measure(command.name.to_string()) + badge);
+                name = name.max(measure(command.row_name(&app.editor)) + badge);
                 shortcut = shortcut.max(measure(command.shortcut_text_in(ui.ctx())));
             }
             Entry::OwnToolbars(_) => {

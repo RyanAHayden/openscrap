@@ -294,7 +294,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Drag and Drop Assistant: asks which object to create when a file is dropped on the page. [help] [openscrap F42: built; no Properties window after the drop; see research/adding-pictures.md]
 - [ ] Update wizard (Check for Update) [seen R8, first page only] [openscrap F63: left out, see Help above]: a separate window with the artwork at left. Page "Check for Update": "Welcome to the Scrapbook MAX! 2.0 update. This program will connect to an Internet server to find out if a new version of Scrapbook MAX! 2.0 is available. Please make sure that you are connected to the Internet and then click Next to continue." Buttons Next >, Cancel. Cancel asks "The update is not finished! Do you really want to abort?" Yes / No. Next was not pressed (it needs the vendor's server). [openscrap T35: stays left out, for the reason before this]
 - [x] About [seen R8] [openscrap F63: a box with openscrap's name and version; it dims the app behind and holds the keyboard until closed; no copyright line, as the repo has none to quote]: artwork image only (click to close): "Scrapbook MAX!" logo, "v2.0.7.0" small at top right, "Version 2.0" badge, "www.scrapbookmax.com", "Copyright (c) 2011 Indigo Rose Corporation. All Rights Reserved."
-- [ ] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe] [openscrap T35: a gap: F91]
+- [x] Error / crash dialog ("err_dlg" artwork shipped in Data/). [exe] [openscrap F91: built; see research/crash-message.md]
 
 ### Status bar and ruler [seen R8]
 - [x] Ruler (View > Ruler): rulers in inches along the top and left; the page's top-left is 0; numbers go negative left of the page. [openscrap F30: built; the numbers and marks are in "Zoom, scrolling and rulers" below]
@@ -484,7 +484,7 @@ Measured on the original 2.0.7 under Wine, at 35% zoom. The test page had eight 
 - Shift held before the button goes down on a single selected object: the object did not move at all (four tries).
 - openscrap F66: built; same rules, but not even the first step goes the other way, and Shift held before the button goes down moves one object too, in one direction.
 - Undo of a move of three puts all three back and selects them again with the same dominant one, even after the selection was dropped. Redo does the same. [Undo keeps the selection: built in openscrap F31]
-- The Edit menu names the step ("Redo object move"). [not built in openscrap: F89]
+- The Edit menu names the step ("Redo object move"). [built in openscrap F89; see research/undo-names.md]
 - Status bar shows the dominant object's position and size. Rulers show a band for every selected object.
 - Skipping locked objects and the maroon outline of pinned ones are built in openscrap now (F33).
 
@@ -521,7 +521,7 @@ Measured on the original 2.0.7 under Wine, by saving after each step and reading
 - Pinned objects do not move.
 - The system clipboard gets text. It is an XML element IR_CB_SBMAX_OBJECTS, with SourcePageName, SourceProjectName and DominantObjectName. Then each <Object>, as in the project file. A picture adds a <MediaFiles ImageFile ShapeFile EraserFile/> element. Pasting into a text box gives that text.
 - User's Guide: Paste from the right-click menu puts the object where you right-clicked. [help]
-- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [not built in openscrap: F89]
+- The Edit menu names the steps "Undo paste object(s)" and "Undo delete object(s)". [built in openscrap F89]
 - openscrap F32: built as above. Differences:
   - Cut and Copy put the objects on the system's clipboard as text, shaped as the notes above describe. Paste reads it (F67; see "The clipboard's text" below).
   - Pinned objects do not move now (F33; see "Groups, locks and pins" below).
@@ -556,7 +556,7 @@ Measured on the original 2.0.7 under Wine, at 34% zoom, on a page of eight empty
 
 Groups
 - Group is lit with two or more selected objects. Ungroup is lit when a group is selected.
-- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [not built in openscrap: F89]
+- The Edit menu names the steps "Undo group objects", "pin object(s)", "lock object(s)" and "unlock object(s)". [built in openscrap F89]
 - A new group goes to the layer of its lowest object, whichever object is dominant. Members keep their order. The group is selected.
 - Its box is upright and goes round the members' boxes. A turned group inside counts by its own box, not only by its pictures. When the group is turned, its box keeps the turn.
 - Name: GroupN, using the lowest N that no object outside a group has. With Group2 holding Group1, the next group is Group1 again.

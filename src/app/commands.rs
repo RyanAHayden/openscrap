@@ -33,6 +33,8 @@ pub struct Command {
     pub action: Action,
     /// Whether what it shows or hides is shown, when it is such a command: a tick in its menu.
     pub ticked: Option<fn(&App) -> bool>,
+    /// The change it would take back or do again, which its menu says after its name.
+    pub step: Option<fn(&Editor) -> Option<&'static str>>,
     /// The extra that adds it, when the original lacks it: it is shown only while that is on.
     pub extra: Option<Extra>,
 }
@@ -69,6 +71,7 @@ impl Command {
             icon: None,
             action: Action::NotBuilt,
             ticked: None,
+            step: None,
             extra: None,
         }
     }
@@ -111,6 +114,21 @@ impl Command {
     pub const fn ticked(mut self, ticked: fn(&App) -> bool) -> Command {
         self.ticked = Some(ticked);
         self
+    }
+
+    /// With the change that `step` names after its name in its menu.
+    pub const fn step(mut self, step: fn(&Editor) -> Option<&'static str>) -> Command {
+        self.step = Some(step);
+        self
+    }
+
+    /// What its menu row says now: its name, and the change it is about when there is one ("Undo
+    /// object move").
+    pub fn row_name(&self, editor: &Editor) -> String {
+        match self.step.and_then(|step| step(editor)) {
+            Some(step) => format!("{} {step}", self.name),
+            None => self.name.to_string(),
+        }
     }
 
     /// Added by this extra: shown only while it is on, and marked then.

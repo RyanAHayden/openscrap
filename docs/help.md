@@ -116,6 +116,7 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Then pick a command from the Align menu.
 - Align > To Page lines the items up with the page instead. Then one item is enough.
 - Edit > Undo (Ctrl+Z) takes back the last change, and Edit > Redo (Ctrl+Y) puts it back.
+- The Edit menu names the step, such as Undo object move. With nothing to undo, it says just Undo.
 - Cut (Ctrl+X) takes the selected items off the page and keeps them for Paste.
 - Copy (Ctrl+C) keeps a copy of the selected items for Paste.
 - Paste (Ctrl+V) puts the copied items on the page, on top. It also works on another page.
@@ -538,6 +539,8 @@ Edit > Preferences opens a window with six pages. Pick a page on the left. OK ke
 - The oldest copies are deleted when there are more than the purge level, which is 5 by default. Copies of all your scrapbooks count together. Deleted copies do not go to the trash.
 - To get a copy back, press File > Open... (Ctrl+O), then Browse, and pick the project file inside the copy's folder.
 - When you save a scrapbook opened from a copy, openscrap asks for a name, and offers the scrapbook's own name.
+- If openscrap crashes, a message window says where the newest auto-saved copy is. Check that it is the scrapbook you were working on.
+- The same message names the file the error was written to, crash.txt, beside the settings file. It is not sent anywhere.
 
 ### Spell checker
 

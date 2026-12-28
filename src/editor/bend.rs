@@ -312,7 +312,7 @@ impl Editor {
         }
         let before = self.page.clone();
         self.give_bends(&item, &lines);
-        self.remember(before);
+        self.remember_as("add control dot", before);
         true
     }
 
@@ -354,7 +354,7 @@ impl Editor {
                 text.lines = CaptionLines::default();
             }
         }
-        self.remember(before);
+        self.remember_as("change bendable", before);
     }
 
     /// Draw the lines and control dots shown, in this colour. Returns false when there are none.

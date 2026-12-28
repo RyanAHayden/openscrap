@@ -202,6 +202,19 @@ impl Editor {
         matches!(self.gesture, Some(Gesture::Together { boxed: true, .. }))
     }
 
+    /// What the drag in progress does, as the Edit menu names it.
+    pub(super) fn drag_name(&self) -> &'static str {
+        match self.gesture {
+            Some(
+                Gesture::Handle { handle: Handle::Rotate, .. }
+                | Gesture::Together { handle: Handle::Rotate, .. },
+            ) => "object rotate",
+            Some(Gesture::Handle { .. } | Gesture::Together { .. }) => "object resize",
+            Some(Gesture::Bend { .. }) => "bend text",
+            Some(Gesture::Move { .. } | Gesture::Rectangle { .. }) | None => "object move",
+        }
+    }
+
     /// Start the drag of a button pressed at this screen point with these keys held.
     fn press(&mut self, at: Pos2, held: Modifiers) -> Option<Gesture> {
         let from = self.to_page(at);
@@ -269,11 +282,12 @@ impl Editor {
                 self.drag_to(at, held);
             }
         } else if response.drag_stopped() {
+            let name = self.drag_name();
             if let Some(Gesture::Rectangle { from, to }) = self.gesture.take() {
                 self.select_touching(from, to);
             }
             if let Some(before) = self.before_gesture.take() {
-                self.remember(before);
+                self.remember_as(name, before);
             }
         } else if response.clicked()
             && let Some(at) = response.interact_pointer_pos()

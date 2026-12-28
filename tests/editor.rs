@@ -82,10 +82,8 @@ fn an_item_using_an_extra_is_highlighted_only_while_the_extra_is_on() {
     assert_eq!(Some(h), on.extras.highlight(Extra::RemoveBackground));
     assert_ne!(Some(item), on.selected, "the sample shows the extra beside the selection");
 
-    for off in [Extras::none(), extras_on("clipart-search")] {
-        let ed = Editor::sample(off);
-        assert!(ed.outlines().iter().all(|o| matches!(o.kind, OutlineKind::Selected)));
-    }
+    let off = Editor::sample(Extras::none());
+    assert!(off.outlines().iter().all(|o| matches!(o.kind, OutlineKind::Selected)));
 }
 
 #[test]

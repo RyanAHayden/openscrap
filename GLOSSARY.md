@@ -473,3 +473,10 @@ _Said_: menus I made, new menu
 _On screen_: New Menu
 _In code_: menus::layout::Menus, Item, changing
 _Avoid_: custom menu, user menu
+
+**Crash message**:
+The small window that opens after openscrap crashes: where the newest auto-saved copy is, and which file the error is in
+_Said_: crash window, error window
+_On screen_: openscrap has crashed and had to close.
+_In code_: app::crash_message
+_Avoid_: crash reporter, error report

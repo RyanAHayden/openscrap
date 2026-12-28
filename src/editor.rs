@@ -171,6 +171,8 @@ pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
 enum Step {
     /// A change on a page.
     Page {
+        /// What the change was, as the Edit menu names it.
+        name: &'static str,
         /// The index of the project page it was made on.
         index: usize,
         /// That page on the other side of the change.
@@ -180,8 +182,16 @@ enum Step {
         /// The page's extras marks on that side.
         uses: Vec<(ItemId, Extra)>,
     },
-    /// A change to the list of pages, as the change that takes it back.
-    List(PageChange),
+    /// A change to the list of pages: its name, and the change that takes it back.
+    List(&'static str, PageChange),
+}
+
+impl Step {
+    fn name(&self) -> &'static str {
+        match self {
+            Step::Page { name, .. } | Step::List(name, _) => name,
+        }
+    }
 }
 
 /// The editor's state: the page, the selection and the extras turned on.
@@ -438,6 +448,16 @@ impl Editor {
         !self.redo.is_empty()
     }
 
+    /// What Undo would take back, such as "object move" (`research/undo-names.md`).
+    pub fn undo_name(&self) -> Option<&'static str> {
+        self.undo.last().map(Step::name)
+    }
+
+    /// What Redo would do again.
+    pub fn redo_name(&self) -> Option<&'static str> {
+        self.redo.last().map(Step::name)
+    }
+
     /// Take back the last change, on whichever page of the project it was made. The page shown stays
     /// shown, unless the change was to the list of pages. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
@@ -462,29 +482,39 @@ impl Editor {
     /// Put a step's page back and select what the change was made to. Gives back the step that
     /// reverses it.
     fn swap_step(&mut self, step: Step) -> Option<Step> {
-        let (index, page, selection, uses) = match step {
-            Step::Page { index, page, selection, uses } => (index, page, selection, uses),
-            Step::List(change) => return self.change_pages(change).map(Step::List),
+        let (name, index, page, selection, uses) = match step {
+            Step::Page { name, index, page, selection, uses } => {
+                (name, index, page, selection, uses)
+            }
+            Step::List(name, change) => {
+                return self.change_pages(change).map(|back| Step::List(name, back));
+            }
         };
         let restored = page.clone();
         let now = Box::new(self.swap_page(index, *page));
         let uses = self.swap_uses(index, uses);
         self.note_restored(index, &restored, &now, &selection);
-        Some(Step::Page { index, page: now, selection, uses })
+        Some(Step::Page { name, index, page: now, selection, uses })
     }
 
-    /// Record the page as it was before a change, so Undo can go back to it. Clears Redo.
+    /// Record the page as it was before a change with no name of its own, so Undo can go back to
+    /// it. Clears Redo.
     pub fn remember(&mut self, before: Page) {
-        self.remember_change_to(before, self.selection());
+        self.remember_as("page change", before);
+    }
+
+    /// The same for a change the Edit menu names so.
+    fn remember_as(&mut self, name: &'static str, before: Page) {
+        self.remember_change_to(name, before, self.selection());
     }
 
     /// The same for a change to these items: Undo selects them again.
-    fn remember_change_to(&mut self, before: Page, selection: Vec<ItemId>) {
+    fn remember_change_to(&mut self, name: &'static str, before: Page, selection: Vec<ItemId>) {
         if before == self.page {
             return;
         }
         let (index, uses) = (self.page_index(), self.uses.clone());
-        self.remember_step(Step::Page { index, page: Box::new(before), selection, uses });
+        self.remember_step(Step::Page { name, index, page: Box::new(before), selection, uses });
     }
 
     /// Add a change to the history. Clears Redo.

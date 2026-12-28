@@ -110,8 +110,23 @@ them is task C8.
 - B41: Wikimedia photos 1920 px wide or less cannot be added. The app asks for the original, which the server
   refuses.
 - B42: Titles in Chinese, Japanese and other scripts show as empty boxes in Stock Photo results.
-- F89: The Edit menu says Undo and Redo, without the step's name.
 - F91: A crash closes the window with no message.
 - C8: Four greyed commands still sit in the menus.
 
 The specs for the original's file formats and behaviour are in `research/`.
+
+## Licence
+
+openscrap's own code is free software under the GNU General Public License, version 3 only: see [`LICENSE`](LICENSE).
+It comes with no warranty.
+
+These parts have their own licences:
+
+- The fonts: a licence file for each, in [`assets/Fonts/`](assets/Fonts/README.md).
+- The artwork: [`LICENSES.md`](assets/LICENSES.md), [`LICENSES-shapes.md`](assets/LICENSES-shapes.md),
+  [`LICENSES-embellishments.md`](assets/LICENSES-embellishments.md) and
+  [`LICENSES-templates.md`](assets/LICENSES-templates.md), in `assets/`.
+- Remove Background's code in `src/cutout`, adapted from PhotoCraft, under the MIT License:
+  [`LICENSE-photocraft`](src/cutout/LICENSE-photocraft).
+- `dxcompiler.dll` and `dxil.dll` in the Windows download are Microsoft's, not part of openscrap. Their terms are in
+  the download's `licenses` folder.

@@ -61,12 +61,16 @@ impl Editor {
 
     /// Add this page after the last one and show it. Returns false when the scrapbook is full.
     pub fn add_page(&mut self, page: LoadedPage) -> bool {
+        self.add_page_as("add page", page)
+    }
+
+    fn add_page_as(&mut self, name: &'static str, page: LoadedPage) -> bool {
         if self.is_full() {
             return false;
         }
         let (at, page) = (self.page_count(), Box::new(page));
         let state = PageState::default();
-        self.change_and_remember(PageChange::Put { at, page, state, returns: true });
+        self.change_and_remember(name, PageChange::Put { at, page, state, returns: true });
         true
     }
 
@@ -89,7 +93,7 @@ impl Editor {
         copy.set_name(&name);
         copy.forget_thumbnail();
         let uses = self.uses.clone();
-        if !self.add_page(copy) {
+        if !self.add_page_as("duplicate page", copy) {
             return false;
         }
         self.uses = uses;
@@ -102,7 +106,8 @@ impl Editor {
         if self.page_count() < 2 {
             return false;
         }
-        self.change_and_remember(PageChange::Take { at: self.page_index(), show: None });
+        let change = PageChange::Take { at: self.page_index(), show: None };
+        self.change_and_remember("remove page", change);
         true
     }
 
@@ -110,7 +115,8 @@ impl Editor {
     pub fn rename_page(&mut self, name: &str) {
         let at = self.page_index();
         if self.page_name(at).as_deref() != Some(name) {
-            self.change_and_remember(PageChange::Name { at, name: name.to_string() });
+            let change = PageChange::Name { at, name: name.to_string() };
+            self.change_and_remember("rename page", change);
         }
     }
 
@@ -124,11 +130,11 @@ impl Editor {
             return false;
         }
         let show = order.iter().position(|page| *page == self.page_index()).unwrap_or(0);
-        self.change_and_remember(PageChange::Order { order, show });
+        self.change_and_remember("organize pages", PageChange::Order { order, show });
         true
     }
 
-    fn change_and_remember(&mut self, change: PageChange) {
+    fn change_and_remember(&mut self, name: &'static str, change: PageChange) {
         self.end_drag();
         if self.project.is_none() {
             let kept = vec![PageState::default()];
@@ -136,7 +142,7 @@ impl Editor {
             self.project = Some(OpenProject { pages, folder: None, file: None, current: 0, kept });
         }
         if let Some(back) = self.change_pages(change) {
-            self.remember_step(Step::List(back));
+            self.remember_step(Step::List(name, back));
         }
     }
 

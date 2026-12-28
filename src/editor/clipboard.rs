@@ -154,7 +154,7 @@ impl Editor {
     /// Copy the selected items and take them off the page, as one change to undo.
     pub fn cut(&mut self) {
         self.copy();
-        self.delete();
+        self.take_off("cut object(s)");
     }
 
     /// Whether there is something to paste.
@@ -225,7 +225,7 @@ impl Editor {
         let dominant = pasted.remove(clipboard.dominant);
         pasted.push(dominant);
         self.select(pasted);
-        self.remember(before);
+        self.remember_as("paste object(s)", before);
     }
 
     /// Copy the pictures of objects from another scrapbook into this one, and give them the names
@@ -332,13 +332,18 @@ impl Editor {
 
     /// Take the selected items off the page. Nothing is selected then.
     pub fn delete(&mut self) {
+        self.take_off("delete object(s)");
+    }
+
+    /// Delete the selected items, as a change with this name.
+    fn take_off(&mut self, name: &'static str) {
         self.end_drag();
         let (before, selection) = (self.page.clone(), self.selection());
         for id in &selection {
             self.page.remove_object(*id);
         }
         self.deselect();
-        self.remember_change_to(before, selection);
+        self.remember_change_to(name, before, selection);
     }
 
     /// After a Cut or Copy, put the objects on the system's clipboard, as the original's text.
@@ -352,9 +357,10 @@ impl Editor {
 
     /// End a drag in progress, with what it changed so far as a change to undo.
     pub(crate) fn end_drag(&mut self) {
+        let name = self.drag_name();
         self.gesture = None;
         if let Some(before) = self.before_gesture.take() {
-            self.remember(before);
+            self.remember_as(name, before);
         }
     }
 
