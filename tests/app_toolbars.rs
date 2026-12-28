@@ -256,7 +256,7 @@ fn align_is_off_until_turned_on_by_a_right_click() {
                 row("Standard", Some(true), true),
                 row("Common", Some(true), true),
                 row("Align", Some(false), true),
-                row("Customize...", None, false),
+                row("Customize...", None, true),
             ]
         );
         h.key_press(Key::Escape);

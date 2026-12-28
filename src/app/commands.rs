@@ -9,6 +9,7 @@
 
 use egui::{Event, Key, KeyboardShortcut, Modifiers};
 
+use super::customize::shortcuts;
 use super::icons::Icon;
 use super::{App, align, edit, effects, file, help, object, page, view};
 use crate::editor::Editor;
@@ -143,14 +144,20 @@ impl Command {
         }
     }
 
-    /// Its shortcut as the menus write it ("Ctrl+Shift+Up Arrow"); empty when it has none.
+    /// Its shortcut as the menus write it ("Ctrl+Shift+Up Arrow") until it is changed; empty when
+    /// it has none.
     pub fn shortcut_text(&self) -> String {
         self.shortcut.map(|s| shortcut_text(&s)).unwrap_or_default()
     }
 
+    /// The same for the shortcut it has now.
+    pub(super) fn shortcut_text_in(&self, ctx: &egui::Context) -> String {
+        shortcuts::of(ctx, self).first().map(shortcut_text).unwrap_or_default()
+    }
+
     /// Whether one of its shortcuts was pressed this frame; the key press is used up.
     pub(super) fn pressed(&self, ctx: &egui::Context) -> bool {
-        let keys = [self.shortcut, self.also];
+        let keys = shortcuts::of(ctx, self);
         ctx.input_mut(|input| {
             let before = input.events.len();
             input.events.retain(|event| {
@@ -163,7 +170,7 @@ impl Command {
                     _ => return true,
                 };
                 // Exactly these modifiers: Ctrl+Alt+4 is not Ctrl+4, nor Ctrl+Shift+P Ctrl+P.
-                !keys.iter().flatten().any(|shortcut| {
+                !keys.iter().any(|shortcut| {
                     shortcut.logical_key == *key && modifiers.matches_exact(shortcut.modifiers)
                 })
             });
@@ -173,7 +180,7 @@ impl Command {
 }
 
 /// A shortcut as the original's menus write it.
-fn shortcut_text(shortcut: &KeyboardShortcut) -> String {
+pub(super) fn shortcut_text(shortcut: &KeyboardShortcut) -> String {
     let held = shortcut.modifiers;
     let mut text = String::new();
     for (on, name) in [(held.command, "Ctrl+"), (held.alt, "Alt+"), (held.shift, "Shift+")] {
@@ -204,6 +211,8 @@ pub enum Entry {
     Menu(&'static str, &'static [Entry]),
     /// The recent projects, a command for each, and a line under them; nothing when there are none.
     Recent(&'static [Command]),
+    /// The person's own toolbars, a ticked or unticked command for each.
+    OwnToolbars(&'static [Command]),
 }
 
 /// One menu of the menu bar.
@@ -233,7 +242,7 @@ pub fn all() -> Vec<&'static Command> {
         for entry in entries {
             match entry {
                 Entry::Command(command) => found.push(command),
-                Entry::Line | Entry::Recent(_) => {}
+                Entry::Line | Entry::Recent(_) | Entry::OwnToolbars(_) => {}
                 Entry::Menu(_, entries) => walk(entries, found),
             }
         }

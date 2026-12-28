@@ -116,7 +116,7 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
 fn commands(ui: &mut Ui, entries: &[Entry]) {
     for entry in entries {
         match entry {
-            Entry::Line | Entry::Recent(_) => {}
+            Entry::Line | Entry::Recent(_) | Entry::OwnToolbars(_) => {}
             Entry::Command(command) => describe(ui, command),
             Entry::Menu(name, entries) => {
                 ui.add_space(4.0);
@@ -132,7 +132,7 @@ fn commands(ui: &mut Ui, entries: &[Entry]) {
 fn describe(ui: &mut Ui, command: &Command) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(command.name).font(BODY).color(INK).strong());
-        let shortcut = command.shortcut_text();
+        let shortcut = command.shortcut_text_in(ui.ctx());
         if !shortcut.is_empty() {
             ui.label(RichText::new(shortcut).font(BODY).color(QUIET));
         }
