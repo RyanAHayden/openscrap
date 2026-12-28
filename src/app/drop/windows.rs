@@ -17,6 +17,7 @@ use windows::Win32::System::Ole::{
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
 use windows::core::{Ref, Result, implement};
 
 use super::Drop as Files;
@@ -111,6 +112,10 @@ impl IDropTarget_Impl for Target_Impl {
             && let Ok(mut told) = self.told.lock()
         {
             told.push_back(Files { files, at: self.place(at) });
+            // The keyboard is the other program's until then, and Enter would not answer the question
+            // about the files. Windows may refuse; the mouse still answers.
+            // SAFETY: as in `place`.
+            let _ = unsafe { SetForegroundWindow(self.window) };
         }
         self.ctx.request_repaint();
         Ok(())

@@ -118,7 +118,7 @@ Measured (kind, picture, page, result):
 ## How drops reach openscrap
 
 - On X11 winit tells of the files, but not where (read from its code): src/app/drop.rs takes the pointer's next move, or its last known place.
-- On Windows src/app/drop/windows.rs is a drop target of our own, in place of winit's. It takes the exact drop point from Windows (B24).
+- On Windows src/app/drop/windows.rs is a drop target of our own, in place of winit's. It takes the exact drop point from Windows (B24). It also asks Windows for the front (B25).
 - On macOS winit tells of the files. src/app/drop/macos.rs asks macOS where the pointer is at that moment (type-checked only, not run on a Mac).
 - On Wayland winit reports nothing. src/app/drop/wayland.rs listens itself on the window's connection.
 - Live test on Wayland: headless sway with its own runtime folder, a GTK window as the drag source, and a virtual
@@ -145,7 +145,7 @@ so it drew on Mesa's software Vulkan driver (lavapipe). Results:
 - Mouse moving on right after letting go: 40 px and 92 screen px off (landed 1034,957 for 1131,902; and 965,405 for 1131,212). Filed as B24, and B24 fixed it: three such drops then landed exactly.
 - png, jpg and txt together: asked for the png, then the jpg. The txt was passed over silently. Embellishment and Background (tile) were chosen, and both came out right.
 - txt alone: Notice "notes.txt" is not a picture that can be put on the page.
-- After a drop the keyboard stays with Explorer: Enter opened notes.txt in Notepad. Mouse answers work. Filed as B25.
+- After a drop the keyboard stays with Explorer: Enter opened notes.txt in Notepad. Mouse answers work. Filed as B25. B25 fixed it: openscrap asks for the front when files are dropped, and Enter, Escape and the arrows then answered.
 - Save wrote all six items and the tiled background. One copy each of a-red.png and b-blue.jpg went to Resources\AutoPlay\Images.
 
 Setup for later Windows checks:
