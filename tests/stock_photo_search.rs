@@ -684,8 +684,8 @@ fn a_japanese_title_is_drawn_in_a_font_that_has_it_or_as_a_readable_name() {
         assert!(system_fonts || !has, "the app's own font has none of these");
         h.get_by_role_and_label(Role::Button, &format!("{JAPANESE}, CC0")).hover();
         let title = if has { JAPANESE } else { "Photo" };
-        let by = if has { "花子" } else { "someone unknown" };
-        until(&mut h, "its title", |h| says(h, &format!("{title}\nPhoto by {by}\n")));
+        let by = if has { "Photo by 花子\n" } else { "" };
+        until(&mut h, "its title", |h| says(h, &format!("{title}\n{by}CC0")));
     }
 }
 

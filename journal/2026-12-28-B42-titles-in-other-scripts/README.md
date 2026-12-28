@@ -20,7 +20,7 @@ Before, a title in another script in Stock Photos results was drawn as empty box
 - Turned `system_fonts` on. The whole app window gets it, file names too. Nothing is bundled.
 - When no font on the computer has a letter, it is left out.
 - If that leaves no word, the picture is called "Photo" or "Clipart". Code: `src/app/readable.rs`.
-- This is used for titles and makers in both tabs.
+- This is used for titles and makers in both tabs. A maker whose name cannot be drawn is left out.
 - A screen reader still gets the real title. The saved file keeps its real name.
 - The new crate brings a second version of fontique that opens fontconfig at run time.
 - It and parley's fontique share the fontconfig binding. Parley had to be switched to the same way (`fontconfig-dlopen`), or it does not compile.
@@ -34,6 +34,7 @@ Before, a title in another script in Stock Photos results was drawn as empty box
 
 ## Not verified
 
+- No test notices when `system_fonts` is taken out of `Cargo.toml`: the tests add the same font finder by hand, as they have no eframe window.
 - Windows and macOS. No such machine was used. There the same crate asks DirectWrite and CoreText.
 - The real app with a real internet search showing such a title. Only the stand-in server was used.
 - Whether page text rendering is unchanged with fontconfig opened at run time, beyond the test suite passing.

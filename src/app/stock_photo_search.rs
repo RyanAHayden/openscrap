@@ -337,13 +337,11 @@ fn tiles(
                 if response.clicked() {
                     clicked = Some(photo.clone());
                 }
-                let unknown = "someone unknown";
-                let by = readable(ui, one.creator.as_deref().unwrap_or(unknown), unknown);
-                let license = one.license.name();
-                response.on_hover_text(format!(
-                    "{title}\nPhoto by {by}\n{license}\nFrom {}",
-                    one.source
-                ));
+                // One whose name cannot be drawn is not unknown: nothing is said then.
+                let by = readable(ui, one.creator.as_deref().unwrap_or("someone unknown"), "");
+                let by = if by.is_empty() { by } else { format!("Photo by {by}\n") };
+                let about = format!("{title}\n{by}{}\nFrom {}", one.license.name(), one.source);
+                response.on_hover_text(about);
             }
         }
     });
