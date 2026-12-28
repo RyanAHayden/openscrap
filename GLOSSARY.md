@@ -92,10 +92,10 @@ _In code_: Handle::Rotate, Pointer::Rotate, ROTATE_REACH
 _Avoid_: rotate knob
 
 **Toolbar**:
-The rows of icon buttons under the menu bar that run commands: Standard, Common and Align. Each button shows a tooltip and runs one command from the command table.
+The rows of icon buttons under the menu bar that run commands: Standard, Common, Align and the person's own. Each button shows a tooltip and runs one command from the command table.
 _Said_: toolbar
 _On screen_: Standard, Common and Align rows, e.g. the Caption and Ribbon Text buttons
-_In code_: app::toolbars, App::toolbars, Tool
+_In code_: app::toolbars, App::toolbars, Tool, bars::Bar
 _Avoid_: button bar, ribbon
 
 **Picture look**:
@@ -363,3 +363,24 @@ _Said_: online stock photo search, free photos
 _On screen_: Stock Photos
 _In code_: app::stock_photo_search::StockPhotos, online_search::photos
 _Avoid_: image search, web search
+
+**Customize window**:
+The window, opened from Add or Remove Buttons or a toolbar's right-click menu, where the person changes toolbars, drags commands onto them, sets shortcuts and the toolbar options. Changes are in force at once.
+_Said_: customize, customise window
+_On screen_: Customize
+_In code_: app::customize
+_Avoid_: options window, customise dialog
+
+**Add or Remove Buttons**:
+The small arrow at the end of each toolbar. Its menu lists the buttons with no room, each toolbar's buttons with ticks, Reset Toolbar, and Customize...
+_Said_: overflow, chevron, add or remove buttons
+_On screen_: Add or Remove Buttons
+_In code_: toolbars::add_or_remove
+_Avoid_: chevron menu, overflow arrow, more buttons
+
+**Shortcut**:
+A key press that runs a command. A command can have several; the first is shown in menus and help.
+_Said_: shortcut, shortcut key
+_On screen_: Key assignments, Press new shortcut key:
+_In code_: customize::shortcuts::Shortcuts
+_Avoid_: hotkey, accelerator

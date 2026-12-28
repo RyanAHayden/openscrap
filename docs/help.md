@@ -35,6 +35,36 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - To show or hide a toolbar, use View > Toolbars, or right-click a toolbar.
 - The Publish button (F7) opens the same list as File > Publish To.
 - The Help button opens this window.
+- Each toolbar has a small arrow at its end. Its tooltip is Add or Remove Buttons.
+- Add or Remove Buttons first lists the buttons that do not fit in a narrow window.
+- Then it lists each toolbar's buttons, with a tick, an icon and the shortcut. Click a button to show it or hide it.
+- The list stays open after a click.
+- Reset Toolbar at the end of a toolbar's list puts a built-in toolbar back as it was. It asks no question.
+- Customize... at the end of the list, or in a toolbar's right-click menu, opens the Customize window.
+- The Customize window has the tabs Toolbars, Commands, Keyboard and Options, and a Close button.
+- Changes take effect at once. There is no Cancel. Escape closes the window.
+- While the Customize window is open, the toolbar buttons do not run their commands. The page still takes the mouse.
+- On the Toolbars tab, New... makes your own toolbar. You can have up to 10.
+- A toolbar's name can be up to 40 characters. Two toolbars cannot have the same name, whatever the capitals.
+- A name cannot hold =, # or a comma.
+- Rename... and Delete work on your own toolbars. Delete asks first.
+- Reset... on the Toolbars tab puts a built-in toolbar back as it was. It asks first.
+- Menu Bar is always ticked, and it cannot be hidden.
+- Your own toolbars are listed in View > Toolbars and in a toolbar's right-click menu.
+- On the Commands tab, pick a category and drag a command onto any toolbar. A black mark shows where it goes.
+- A command is on a toolbar once. Dropping it there again moves it.
+- Drag a button along its toolbar, or to another toolbar, to move it.
+- Drag a button off its toolbar to remove it. On a built-in toolbar it is only hidden, and Add or Remove Buttons brings it back.
+- On the Keyboard tab, pick a command, press the new keys, then press Assign. Remove takes a shortcut away.
+- A command can have several shortcuts. The first one is shown in menus and help.
+- Reset All on the Keyboard tab puts all the shortcuts back. It asks first.
+- Plain or Shift arrow keys, Escape, Enter and Space cannot be a shortcut. Tab can.
+- Escape leaves the shortcut box without changing anything.
+- On the Options tab, Large icons shows bigger toolbar icons: 32 points instead of 24. It is off at first.
+- Show ScreenTips on toolbars shows the tip when you rest the pointer on a button. It is on at first.
+- Show shortcut keys in ScreenTips adds a button's shortcut to its tip. It is off at first.
+- Everything you change in the Customize window is kept for the next start.
+- If the settings file cannot be written, a message says so, and the changes last for this run only.
 
 ## The page editor
 

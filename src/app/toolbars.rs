@@ -312,8 +312,13 @@ fn draw(app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>, changes: 
             pos2(right - END + 1.0, corner.y + 1.5),
             pos2(right - 1.0, corner.y + 1.5 + sizes.button),
         );
-        let beside: Vec<usize> =
-            bars.iter().filter(|other| other.at.y == drawn.at.y).map(|other| other.bar).collect();
+        // Standard and Common are in each other's menu in a narrow window too.
+        let pair = |bar: usize| bar < 2;
+        let beside: Vec<usize> = bars
+            .iter()
+            .filter(|other| other.at.y == drawn.at.y || (pair(other.bar) && pair(drawn.bar)))
+            .map(|other| other.bar)
+            .collect();
         area |= add_or_remove(app, ui, end, &bars[index], &beside, picked, changes);
         let edge = right - 0.5;
         ui.painter().vline(edge, corner.y..=corner.y + sizes.row, Stroke::new(1.0, EDGE));

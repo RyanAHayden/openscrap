@@ -342,6 +342,9 @@ fn buttons_with_no_room_are_in_the_menu_at_the_end() {
     assert!(ends.iter().all(|end| end.rect().right() <= 380.0));
     ends[1].click();
     h.run();
+    for toolbar in ["Standard", "Common"] {
+        assert!(h.query_by_role_and_label(Role::MenuItem, toolbar).is_some(), "{toolbar}");
+    }
     pick(&mut h, Role::MenuItem, "openscrap Help");
     assert!(app.borrow().help.page.is_some());
 }

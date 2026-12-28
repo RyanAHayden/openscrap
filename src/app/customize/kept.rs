@@ -188,7 +188,12 @@ pub fn from_text(text: &str) -> (Toolbars, Shortcuts, Vec<String>) {
 /// This text with these toolbars and shortcuts in it in place of those it had.
 pub fn with(text: &str, toolbars: &Toolbars, keys: &Shortcuts) -> String {
     let new = lines(toolbars, keys);
-    let ours = |line: &&str| parts(line).is_some_and(|(name, _)| is_ours(name));
+    // A command this version does not have may be a later one's: its line stays.
+    let known = |name: &str| {
+        after(name, SHORTCUT)
+            .is_none_or(|path| listed().iter().any(|one| one.path.eq_ignore_ascii_case(path)))
+    };
+    let ours = |line: &&str| parts(line).is_some_and(|(name, _)| is_ours(name) && known(name));
     if text.lines().filter(ours).eq(new.iter().map(String::as_str)) {
         return text.to_string();
     }
@@ -258,5 +263,7 @@ mod tests {
         assert!(toolbars.align && !toolbars.standard && toolbars.tips);
         let undo = KeyboardShortcut::new(Modifiers::COMMAND, Key::U);
         assert_eq!(keys.of(&edit::UNDO), [undo]);
+        let kept = with(text, &Toolbars::default(), &Shortcuts::default());
+        assert_eq!(kept, "shortcut Edit > Nothing = Ctrl+J\n", "a later version's may be");
     }
 }

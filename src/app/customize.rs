@@ -17,7 +17,7 @@ use super::page_settings::{group, words};
 use super::plain_window::EDGE;
 use super::save::{self, Sign};
 use super::toolbars::bars::{BUILT_IN, Toolbars};
-use super::toolbars::{MENU_BUTTONS, Tool};
+use super::toolbars::{MENU_BUTTONS, PUBLISH, Tool};
 use super::{App, preferences};
 
 pub mod kept;
@@ -450,7 +450,9 @@ fn commands_of(category: usize) -> Vec<&'static Listed> {
     match MENUS.get(category) {
         Some(menu) => listed().iter().filter(|one| one.category == menu.name).collect(),
         None => {
-            let mut all: Vec<_> = listed().iter().collect();
+            // As in the original, the Publish button is not among them.
+            let mut all: Vec<_> =
+                listed().iter().filter(|one| !same(one.command, &PUBLISH)).collect();
             all.sort_by_key(|one| one.command.name.to_lowercase());
             all
         }
