@@ -83,20 +83,6 @@ pub fn add_fonts_for_root(root: &Path) {
     }
 }
 
-/// Find the system's fonts and those that go with these folders ([`add_fonts_for_root`]), and read
-/// the default one, on a thread of their own: together they take long enough to be seen as a stop.
-/// Whoever measures text before that is done waits for it.
-pub fn prepare_beside(roots: Vec<PathBuf>) {
-    let prepare = move || {
-        for root in roots {
-            add_fonts_for_root(&root);
-        }
-        measure(HEIGHT_SAMPLE, "", 700.0);
-    };
-    // Without a thread they are found when text is first measured.
-    let _ = std::thread::Builder::new().name("fonts".to_string()).spawn(prepare);
-}
-
 /// Whether this machine has a font to take a glyph from that the text's own font lacks: one of
 /// the system's or an added folder's, or the Tahoma of the Wine on the `PATH`. Without one, such
 /// a glyph measures as the font's missing-glyph box, unlike the original.
@@ -134,10 +120,9 @@ impl Fonts {
             if !["ttf", "otf", "ttc"].iter().any(|f| ext.eq_ignore_ascii_case(f)) {
                 continue;
             }
-            let Ok(data) = std::fs::read(&file) else { continue };
-            let windows_names = crate::page_render::windows_family_names(&data);
-            let collection = data.starts_with(b"ttcf");
-            let blob = Blob::from(data);
+            let Ok(blob) = crate::system_fonts::read(&file) else { continue };
+            let windows_names = crate::page_render::windows_family_names(blob.data());
+            let collection = blob.data().starts_with(b"ttcf");
             let families = self.collection.register_fonts(blob.clone(), None);
             // The original names a font by its Windows family name: register it under that too
             // (not for a collection, where a name given would name every font in it).

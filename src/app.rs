@@ -194,7 +194,7 @@ impl App {
             self.editor.images.add_root(root.path.clone());
         }
         // The first text window needs them at once.
-        crate::text_metrics::prepare_beside(self.editor.images.roots().to_vec());
+        crate::system_fonts::prepare_beside(self.editor.images.roots().to_vec());
         self.pictures.use_content(&content);
         self.spelling.builtin = content.builtin.as_ref().map(ContentRoot::dictionaries);
         self.content = content;

@@ -80,6 +80,13 @@ Found from the exe (Ghidra headless, project in the git-ignored `context/dumps/f
   - With none of these, a missing glyph measures as the font's missing-glyph box. Numbers then differ from the original's.
 - Wine's thickening: a regular face asked for a weight over 550 gets its top raised by 267 / 64 px. Each advance also gets 1 px.
 - If a font is not found, the default font's measured values are used.
+- The system's fonts are listed once per process and shared with the page renderer (src/system_fonts.rs) (B52).
+- The system's fonts are listed, the default font is read, and the built-in font files are read ahead on a thread as the app starts. So the first text window does not wait for them (B52).
+  - The built-in fonts are only added to measuring when text is first added or changed, as before.
+- A caption in one of openscrap's built-in fonts gets its `Baseheight` and `yFontAdjustment` from its own font only if a text window was opened earlier in the run.
+  - Otherwise the default font's numbers are written.
+  - This includes the shipped templates in assets/Templates.
+  - Found in B52, not changed. Filed as a follow-up.
 
 ## Not verified
 
