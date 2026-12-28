@@ -37,6 +37,8 @@ pub(super) struct AdjustToFit {
     crop: Crop,
     drag: Option<crop::Drag>,
     preview: Preview,
+    /// OK was pressed, and the photo is still being read.
+    waiting: bool,
     /// The window the photo was picked in, until the photo is read: it is back when that fails.
     picked_in: Option<Box<Picker>>,
 }
@@ -69,6 +71,7 @@ impl AdjustToFit {
             crop: fitting_crop((f64::from(width), f64::from(height)), item.placement.size),
             drag: None,
             preview,
+            waiting: false,
             picked_in: Some(picked_in),
         })
     }
@@ -86,22 +89,44 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>
         window(app, ctx, &mut fit, false, false);
         return picture_picker::not_added(app, ctx, picker, &why);
     }
-    let answer = window(app, ctx, &mut fit, true, fresh);
-    if answer.is_some() {
+    let answer = if fit.waiting {
+        // As it was at OK. It can still be cancelled.
+        ctx.set_cursor_icon(egui::CursorIcon::Progress);
+        let answer = window(app, ctx, &mut fit.clone(), true, fresh);
+        Some(answer.filter(|answer| *answer == Answer::Cancel).unwrap_or(Answer::Ok))
+    } else {
+        window(app, ctx, &mut fit, true, fresh)
+    };
+    if answer.is_some_and(|answer| answer == Answer::Cancel || !fit.waiting) {
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
     match answer {
         None => app.save.keep(Dialog::AdjustToFit(fit)),
         Some(Answer::Cancel) => app.save.close(),
-        Some(Answer::Ok) => match app.editor.fill_frame(fit.frame, &fit.file, fit.crop) {
-            Ok(()) => app.save.close(),
-            Err(why) => {
-                let text = format!("The picture could not be added.\n{why}");
-                app.save.notice(&text, Some(Dialog::AdjustToFit(fit)));
-            }
-        },
+        Some(Answer::Ok) => apply(app, ctx, fit),
     }
+}
+
+/// Put the photo in the frame, once it is read.
+fn apply(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>) {
+    // While `picked_in` is there, the next frame is the one to tell how the reading went.
+    let first = fit.picked_in.is_some();
+    let read = if first { None } else { fit.preview.whole(ctx, &fit.file, fit.waiting) };
+    let Some(read) = read else {
+        fit.waiting = true;
+        return app.save.keep(Dialog::AdjustToFit(fit));
+    };
+    fit.waiting = false;
+    let (frame, crop) = (fit.frame, fit.crop);
+    match read.and_then(|photo| app.editor.fill_frame_with(frame, &fit.file, photo, crop)) {
+        Ok(()) => app.save.close(),
+        Err(why) => {
+            let text = format!("The picture could not be added.\n{why}");
+            app.save.notice(&text, Some(Dialog::AdjustToFit(fit)));
+        }
+    }
+    ctx.request_repaint();
 }
 
 /// The window as it stands, under a box that is open over it.

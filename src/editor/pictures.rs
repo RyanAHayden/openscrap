@@ -51,6 +51,13 @@ pub(super) struct Read {
     size: (f64, f64),
 }
 
+impl From<Picture> for Read {
+    fn from(picture: Picture) -> Read {
+        let (width, height) = picture.own_size;
+        Read { picture, size: (f64::from(width), f64::from(height)) }
+    }
+}
+
 pub(super) fn read(file: &Path) -> Result<Read, String> {
     let (width, height) = gallery::picture_size(file).map_err(|e| e.to_string())?;
     let picture = page_render::read_picture(file)?;
@@ -67,7 +74,17 @@ impl Editor {
         file: &Path,
         at: Option<(f64, f64)>,
     ) -> Result<ItemId, String> {
-        let Read { picture, size } = read(file)?;
+        self.add_read_picture(kind, file, read(file)?, at)
+    }
+
+    /// [`Editor::add_picture`] with what was read from the file.
+    pub(super) fn add_read_picture(
+        &mut self,
+        kind: PictureKind,
+        file: &Path,
+        Read { picture, size }: Read,
+        at: Option<(f64, f64)>,
+    ) -> Result<ItemId, String> {
         let source = self.take_in(file, picture)?;
         let dpi = self.page.dpi();
         let page = (self.page.size.width * dpi, self.page.size.height * dpi);
@@ -85,11 +102,21 @@ impl Editor {
     /// Put this picture file in a photo frame. The frame stays as it is, and shows this part of the
     /// picture ([`fitting_crop`] gives the middle one of its shape).
     pub fn fill_frame(&mut self, frame: ItemId, file: &Path, crop: Crop) -> Result<(), String> {
+        self.fill_frame_with(frame, file, page_render::read_picture(file)?, crop)
+    }
+
+    /// [`Editor::fill_frame`] with the picture that was read from the file.
+    pub fn fill_frame_with(
+        &mut self,
+        frame: ItemId,
+        file: &Path,
+        picture: Picture,
+        crop: Crop,
+    ) -> Result<(), String> {
         let Some(item) = self.page.get(frame) else {
             return Err("the frame is no longer on the page".to_string());
         };
         let mut look = item.look.clone();
-        let Read { picture, .. } = read(file)?;
         let source = self.take_in(file, picture)?;
         let before = self.page.clone();
         look.crop = crop;

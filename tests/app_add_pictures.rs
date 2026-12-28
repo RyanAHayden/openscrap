@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, PointerButton, Pos2, Role, vec2};
@@ -292,6 +293,14 @@ fn one_of_each_is_added_saved_and_there_again() {
     pick(&mut h, "bunny.jpg");
     press(&mut h, "OK");
     press(&mut h, "OK");
+    // It is large enough to be read beside the window, which waits for it.
+    let until = Instant::now() + Duration::from_secs(60);
+    while items(&app).len() < 3 {
+        assert!(Instant::now() < until, "the photo is never on the page");
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+    h.run();
 
     let added: Vec<_> = items(&app).iter().map(seen).collect();
     let expected = [

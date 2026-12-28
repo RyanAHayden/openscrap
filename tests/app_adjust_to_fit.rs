@@ -436,7 +436,8 @@ fn a_large_photo_is_read_beside_the_window() {
 /// was picked in, and nothing is changed.
 #[test]
 fn a_large_broken_photo_is_told() {
-    for window in WINDOWS {
+    // OK in the window while the photo is still being read makes no difference.
+    for (window, at_once) in WINDOWS.into_iter().flat_map(|w| [(w, false), (w, true)]) {
         let folder = Folder::new();
         let broken = folder.0.join("pictures/broken.png");
         // Noise, so that the file is long.
@@ -455,10 +456,21 @@ fn a_large_broken_photo_is_told() {
         }
         let before = app.borrow().editor.page.clone();
         pick_for(&mut h, &app, window, "broken.png");
-        press(&mut h, "OK");
         let told = |h: &Harness<'_>| {
             h.query_by_label_contains("The picture could not be added.").is_some()
         };
+        if at_once {
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            for _ in 0..3 {
+                h.step();
+            }
+            if !told(&h) {
+                h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+                h.step();
+            }
+        } else {
+            press(&mut h, "OK");
+        }
         let until = Instant::now() + Duration::from_secs(60);
         while !told(&h) {
             assert!(Instant::now() < until, "{window:?} never tells");
@@ -475,5 +487,174 @@ fn a_large_broken_photo_is_told() {
             press(&mut h, "OK");
         }
         assert_eq!(app.borrow().editor.page, before, "{window:?}");
+    }
+}
+
+/// When OK is pressed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pressed {
+    /// Once the window shows the photo.
+    Shown,
+    /// In the first frames, while the photo is still being read.
+    AtOnce,
+}
+
+/// From OK until the photo is on the page, no frame waits for it: it is not read a second time.
+#[test]
+fn ok_with_a_large_photo_does_not_hold_the_window_up() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    // A little noise, so that the file is as long as a photo's.
+    let grain = |x: u32, y: u32| {
+        let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        image::Rgb([180 + (mixed.wrapping_mul(0x85eb_ca6b) >> 27) as u8, 30, 30])
+    };
+    image::RgbImage::from_fn(width, height, grain).save(&large).unwrap();
+    let from = Instant::now();
+    openscrap::page_render::read_picture(&large).unwrap();
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let mut slow = Vec::new();
+    for (window, pressed) in
+        WINDOWS.into_iter().flat_map(|w| [(w, Pressed::Shown), (w, Pressed::AtOnce)])
+    {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let Some(made) = graphics() else { return };
+            let folder = Folder::new();
+            fs::copy(&large, folder.0.join("pictures/large.jpg")).unwrap();
+            let app = folder.app();
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = builder()
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            if window == Shows::ChangePicture {
+                pick_beach(&mut h, &app);
+                press(&mut h, "OK");
+            }
+            pick_for(&mut h, &app, window, "large.jpg");
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            for _ in 0..3 {
+                h.step();
+            }
+            let until = Instant::now() + Duration::from_secs(120);
+            while pressed == Pressed::Shown && !shows_red(&mut h, window) {
+                assert!(Instant::now() < until, "{window:?} never shows the photo");
+                std::thread::sleep(Duration::from_millis(5));
+                h.step();
+            }
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            // Right of the frame's middle, where the beach was blue.
+            let at = app.borrow().editor.to_screen((3.5, 2.0));
+            let mut most_of_all = Duration::ZERO;
+            loop {
+                let from = Instant::now();
+                h.step();
+                most_of_all = most_of_all.max(from.elapsed());
+                if !window_is_open(&h, window) {
+                    let [r, g, ..] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
+                    if r > 150 && g < 80 {
+                        break;
+                    }
+                }
+                assert!(Instant::now() < until, "{window:?}: the photo is never on the page");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            let page = app.borrow().editor.page.clone();
+            let ItemKind::Photo { source } = &page.items().last().unwrap().kind else { panic!() };
+            assert_eq!(source, "AutoPlay\\Images\\large.jpg");
+        }
+        let best = *longest.iter().min().unwrap();
+        println!(
+            "{window:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
+        );
+        if best >= most {
+            slow.push((window, pressed, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// Another file took the photo's place before OK, and reading it takes long: the window waits as it
+/// was and can be cancelled. When that file is broken it is told, and the window stays.
+#[cfg(unix)]
+#[test]
+fn a_photo_that_changed_is_read_again_at_ok() {
+    for window in WINDOWS {
+        let folder = Folder::new();
+        let photo = folder.0.join("pictures/other.png");
+        let app = folder.app();
+        let mut h = harness(&app);
+        if window == Shows::ChangePicture {
+            pick_beach(&mut h, &app);
+            press(&mut h, "OK");
+        }
+        fs::copy(folder.beach(), &photo).unwrap();
+        let before = app.borrow().editor.page.clone();
+        // A pipe: reading it waits until something is written.
+        let to_pipe = || {
+            fs::remove_file(&photo).unwrap();
+            assert!(std::process::Command::new("mkfifo").arg(&photo).status().unwrap().success());
+        };
+        // The reader can be gone before it is written: it has seen then that this is no picture.
+        let write_to_pipe = || drop(fs::write(&photo, "no picture"));
+        let to_photo = || {
+            fs::remove_file(&photo).unwrap();
+            fs::copy(folder.beach(), &photo).unwrap();
+        };
+        let ok = |h: &mut Harness<'_>| {
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            for _ in 0..5 {
+                h.step();
+            }
+        };
+        let step_until = |h: &mut Harness<'_>, done: &dyn Fn(&Harness<'_>) -> bool| {
+            let until = Instant::now() + Duration::from_secs(60);
+            while !done(h) {
+                assert!(Instant::now() < until, "{window:?} waits for ever");
+                std::thread::sleep(Duration::from_millis(5));
+                h.step();
+            }
+        };
+
+        pick_for(&mut h, &app, window, "other.png");
+        press(&mut h, "OK");
+        to_pipe();
+        ok(&mut h);
+        assert!(window_is_open(&h, window), "{window:?} waits");
+        h.key_press(Key::Enter);
+        h.step();
+        assert!(window_is_open(&h, window), "{window:?} still waits");
+        h.key_press(Key::Escape);
+        h.step();
+        h.step();
+        assert!(!window_is_open(&h, window), "{window:?} is cancelled");
+        write_to_pipe();
+        h.run();
+        assert_eq!(app.borrow().editor.page, before, "{window:?}: nothing after Cancel");
+
+        to_photo();
+        pick_for(&mut h, &app, window, "other.png");
+        press(&mut h, "OK");
+        to_pipe();
+        ok(&mut h);
+        write_to_pipe();
+        step_until(&mut h, &|h| h.query_by_label_contains("could not be").is_some());
+        assert_eq!(app.borrow().editor.page, before, "{window:?}");
+        press(&mut h, "OK");
+        assert!(window_is_open(&h, window), "{window:?} stays");
+
+        to_photo();
+        ok(&mut h);
+        step_until(&mut h, &|h| !window_is_open(h, window));
+        let ItemKind::Photo { source } =
+            app.borrow().editor.page.items().last().unwrap().kind.clone()
+        else {
+            panic!()
+        };
+        assert_eq!(source, "AutoPlay\\Images\\other.png");
     }
 }
