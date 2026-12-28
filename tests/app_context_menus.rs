@@ -161,12 +161,14 @@ fn the_page_has_its_menu() {
     assert!(names(&h).is_empty());
     right_click(&mut h, &app, BARE);
     assert_eq!(names(&h), PAGE_MENU);
-    // Nothing was copied, and Journal Text is not built.
-    let greyed = ["Paste", "Journal Text"];
-    assert_eq!(lit(&h), PAGE_MENU.into_iter().filter(|n| !greyed.contains(n)).collect::<Vec<_>>());
+    // Nothing was copied.
+    assert_eq!(lit(&h), PAGE_MENU.into_iter().filter(|n| *n != "Paste").collect::<Vec<_>>());
     assert_eq!(app.borrow().editor.selected, None);
     pick(&mut h, "Caption...");
     assert!(names(&h).is_empty(), "a pick closes the menu");
+    // The new caption's window.
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    h.run();
     assert_eq!(app.borrow().editor.page.len(), 3);
 }
 
@@ -345,6 +347,7 @@ fn only_a_text_has_bendable() {
     for name in ["Bendable", "Restore aspect"] {
         assert!(!lit(&h).contains(&name.to_string()), "{name} is greyed");
     }
+    assert!(lit(&h).contains(&"Properties".to_string()));
     // Its two menus beside it open.
     h.get_by_role_and_label(Role::MenuItem, "Arrange").hover();
     h.run();

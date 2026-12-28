@@ -307,6 +307,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
     built.extend(["Save As Image...", "Settings..."]);
     built.extend(["Photo", "Embellishment", "Paper Scrap", "Caption", "Ribbon Text"]);
+    built.push("Journal Text");
     built.extend(["Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);
     built.extend(["Standard", "Common", "Align"]);
@@ -328,6 +329,12 @@ fn a_greyed_item_does_nothing_and_leaves_the_menu_open() {
     assert_eq!(rows(&h).len(), 15, "still open");
 }
 
+/// OK in the window that a new text opens.
+fn ok(h: &mut Harness<'_>) {
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    h.run();
+}
+
 #[test]
 fn undo_and_redo_by_menu_and_by_key() {
     let app = blank();
@@ -335,8 +342,9 @@ fn undo_and_redo_by_menu_and_by_key() {
     let items = || app.borrow().editor.page.items().len();
 
     pick(&mut h, "Object", "Caption");
-    assert_eq!(items(), 1);
     assert!(rows(&h).is_empty(), "picking an item closes the menu");
+    ok(&mut h);
+    assert_eq!(items(), 1);
     pick(&mut h, "Edit", "Undo");
     assert_eq!(items(), 0);
     pick(&mut h, "Edit", "Redo");
@@ -356,15 +364,18 @@ fn undo_and_redo_by_menu_and_by_key() {
 }
 
 #[test]
-fn caption_and_ribbon_text_by_menu_and_by_key() {
+fn each_kind_of_text_by_menu_and_by_key() {
     let app = blank();
     let mut h = harness(&app);
-    pick(&mut h, "Object", "Caption");
-    pick(&mut h, "Object", "Ribbon Text");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num4);
-    h.run();
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num5);
-    h.run();
+    for name in ["Caption", "Ribbon Text", "Journal Text"] {
+        pick(&mut h, "Object", name);
+        ok(&mut h);
+    }
+    for key in [Key::Num4, Key::Num5, Key::Num6] {
+        h.key_press_modifiers(Modifiers::COMMAND, key);
+        h.run();
+        ok(&mut h);
+    }
     // Ctrl+Alt+4 is Align > Top, not Caption.
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::ALT, Key::Num4);
     h.run();
@@ -379,8 +390,8 @@ fn caption_and_ribbon_text_by_menu_and_by_key() {
             other => panic!("{other:?}"),
         })
         .collect();
-    use TextKind::{Caption, Ribbon};
-    assert_eq!(kinds, [Caption, Ribbon, Caption, Ribbon]);
+    use TextKind::{Caption, Journal, Ribbon};
+    assert_eq!(kinds, [Caption, Ribbon, Journal, Caption, Ribbon, Journal]);
 }
 
 #[test]

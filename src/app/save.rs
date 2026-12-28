@@ -15,7 +15,7 @@ use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
 use super::picture_properties::{self, Properties};
-use super::{App, autosave, preferences, publish_images, thumbnails, welcome};
+use super::{App, autosave, preferences, publish_images, text_properties, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
@@ -70,6 +70,8 @@ pub(super) enum Dialog {
     Pictures(Picker),
     /// The properties of a picture on the page, or of a new one.
     Properties(Box<Properties>),
+    /// The properties of a text on the page, or of a new one.
+    Text(Box<text_properties::Properties>),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
     /// Edit > Preferences.
@@ -486,6 +488,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 picture_properties::show(app, ctx, properties, fresh);
                 None
             }
+            Dialog::Text(properties) => {
+                text_properties::show(app, ctx, properties, fresh);
+                None
+            }
             Dialog::Dropped(dropped) => {
                 drop::show(app, ctx, dropped, fresh);
                 None
@@ -507,6 +513,9 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::Pictures(picker)) => picture_picker::behind(app, ctx, picker),
                     Some(Dialog::Properties(properties)) => {
                         picture_properties::behind(app, ctx, properties);
+                    }
+                    Some(Dialog::Text(properties)) => {
+                        text_properties::behind(app, ctx, properties);
                     }
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
@@ -549,7 +558,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
-        (Dialog::Pictures(_) | Dialog::Properties(_), _) => {}
+        (Dialog::Pictures(_) | Dialog::Properties(_) | Dialog::Text(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

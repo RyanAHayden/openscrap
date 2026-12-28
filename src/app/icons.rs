@@ -313,6 +313,25 @@ pub fn pin(p: &Pen) {
 
 // The Align menu.
 
+/// Lines of text, each from one place across to another.
+fn text_lines(p: &Pen, lines: [(f32, f32); 4]) {
+    for ((from, to), y) in lines.into_iter().zip([3.5, 6.5, 9.5, 12.5]) {
+        p.line(&[(from, y), (to, y)], 1.4, DARK);
+    }
+}
+
+pub fn text_left(p: &Pen) {
+    text_lines(p, [(2.5, 13.5), (2.5, 9.0), (2.5, 12.0), (2.5, 7.5)]);
+}
+
+pub fn text_center(p: &Pen) {
+    text_lines(p, [(2.5, 13.5), (4.75, 11.25), (3.25, 12.75), (5.5, 10.5)]);
+}
+
+pub fn text_right(p: &Pen) {
+    text_lines(p, [(2.5, 13.5), (7.0, 13.5), (4.0, 13.5), (8.5, 13.5)]);
+}
+
 pub fn align_left(p: &Pen) {
     p.frame();
     p.line(&[(3.5, 2.0), (3.5, 14.0)], 1.0, RED);

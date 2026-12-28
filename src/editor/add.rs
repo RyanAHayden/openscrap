@@ -1,10 +1,10 @@
-//! Adding items to the page: the original's Caption (Ctrl+4) and Ribbon Text (Ctrl+5) commands,
-//! which the command table runs from the menu, the toolbar and the keyboard.
+//! Adding items to the page: what a new caption, ribbon text and journal text start with, and the
+//! box each gets.
 //!
-//! The original opens the item's Properties dialog first; OK on its defaults puts the item on
-//! the page. openscrap has no such dialog yet, so the commands put the item there straight away
-//! with those defaults (words, font, size, colour), selected, in the box the original gives it
-//! with its default font (see `research/project-writer.md`, "New captions and ribbon text").
+//! The Object menu's commands open the item's Properties window first, and its OK adds the text
+//! ([`super::text_properties`]). [`Editor::add_caption`] and [`Editor::add_ribbon_text`] add one
+//! straight away, as OK on the window's defaults does (see `research/project-writer.md`, "New
+//! captions and ribbon text").
 
 use super::Editor;
 use crate::model::{ItemId, ItemKind, Placement, TextItem};
@@ -15,6 +15,9 @@ pub const CAPTION_WORDS: &str = "This is Caption Text";
 
 /// The words new ribbon text gets in the original ("This is ribbon text").
 pub const RIBBON_WORDS: &str = "This is ribbon text";
+
+/// The words new journal text gets.
+pub const JOURNAL_WORDS: &str = "This is journal text";
 
 /// Pixels per inch of the page the original's default boxes were measured on.
 const MEASURED_DPI: f64 = 200.0;
@@ -37,15 +40,15 @@ pub fn new_ribbon_box() -> Placement {
 /// page's left edge, and as far down as the words with the original's `|y` are high. Where the
 /// font is not on this machine, the default font's box (measured in the original under Wine).
 pub fn new_ribbon_box_in(font: &str) -> Placement {
-    let scale =
-        TextItem::ribbon("").point_size * MEASURED_DPI / 72.0 / text_metrics::MEASURE_HEIGHT;
-    let high = format!("{RIBBON_WORDS}{}", text_metrics::HEIGHT_SAMPLE);
-    let measured = text_metrics::measure(RIBBON_WORDS, font, 400.0)
-        .zip(text_metrics::measure(&high, font, 400.0));
-    let (left, top, right, bottom) = match measured {
-        Some((words, high)) => {
-            let length = words.advance * scale;
-            let (left, top) = (length / 30.0, high.height() * scale);
+    ribbon_box(&TextItem { font: font.to_string(), ..TextItem::ribbon(RIBBON_WORDS) })
+}
+
+/// The box of a new ribbon text, by the same rule for any words, font, size and spacing.
+pub(super) fn ribbon_box(text: &TextItem) -> Placement {
+    let (left, top, right, bottom) = match measured(text) {
+        Some((length, height)) => {
+            let (length, height) = (length * MEASURED_DPI, height * MEASURED_DPI);
+            let (left, top) = (length / 30.0, height);
             (left, top, left + length, top + length / 10.0)
         }
         None => (17.57777777777778, 63.33333333333334, 544.9111111111112, 116.0666666666667),
@@ -56,6 +59,19 @@ pub fn new_ribbon_box_in(font: &str) -> Placement {
         (right - left) / MEASURED_DPI,
         (bottom - top) / MEASURED_DPI,
     )
+}
+
+/// How long a text's words are on one line, and how high with the original's `|y`, in inches, as the
+/// original measures them. `None` where the font is not on this machine.
+pub(super) fn measured(text: &TextItem) -> Option<(f64, f64)> {
+    let weight = if text.style.bold { 700.0 } else { 400.0 };
+    let measure = |words: &str| text_metrics::measure(words, &text.font, weight);
+    let words = measure(&text.text)?;
+    let high = measure(&format!("{}{}", text.text, text_metrics::HEIGHT_SAMPLE))?;
+    let gaps = text.text.chars().count().saturating_sub(1) as f64;
+    let gap = (text.style.character_spacing - 1.0) * measure(" ")?.advance;
+    let scale = text.point_size * MEASURED_DPI / 72.0 / text_metrics::MEASURE_HEIGHT / MEASURED_DPI;
+    Some(((words.advance + gaps * gap).max(0.0) * scale, high.height() * scale))
 }
 
 impl Editor {
@@ -77,7 +93,7 @@ impl Editor {
 
     /// Use the fonts of the folders pictures are found in (the user's install) for measuring
     /// text from now on.
-    fn use_install_fonts(&self) {
+    pub(super) fn use_install_fonts(&self) {
         for root in self.images.roots() {
             text_metrics::add_fonts_for_root(root);
         }

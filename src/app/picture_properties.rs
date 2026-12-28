@@ -13,7 +13,7 @@ use super::page_settings::{group, tab_button, words};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, slider, solid, transparency};
-use super::{App, help, icons, picture_picker};
+use super::{App, help, icons, picture_picker, text_properties};
 use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
 use crate::gallery;
 use crate::model::{
@@ -23,7 +23,7 @@ use crate::page_render;
 use crate::project::PictureKind;
 
 mod crop;
-mod preview;
+pub(super) mod preview;
 
 use preview::{ERASER, Preview, SHAPE, Shown};
 
@@ -289,14 +289,16 @@ pub(super) fn open(app: &mut App) {
     }
 }
 
-/// An object was double-clicked: an empty photo frame asks for its photo, another picture shows its
-/// properties.
+/// An object was double-clicked: an empty photo frame asks for its photo, another picture and a text
+/// show their properties.
 pub(super) fn double_clicked(app: &mut App, id: ItemId) {
     let kind = app.editor.page.get(id).map(|item| &item.kind);
     if matches!(kind, Some(ItemKind::Photo { source }) if source.is_empty()) {
         picture_picker::fill(app, id);
     } else if app.editor.picture_selected() == Some(id) {
         open(app);
+    } else if app.editor.text_selected() == Some(id) {
+        text_properties::open(app);
     }
 }
 

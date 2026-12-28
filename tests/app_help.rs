@@ -157,6 +157,9 @@ fn about_shows_the_version_and_closes_by_a_click_or_escape() {
     assert!(!open(&h), "Escape");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Num4);
     h.run();
+    // The new caption's window.
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    h.run();
     assert_eq!(app.borrow().editor.page.items().len(), 1);
 }
 

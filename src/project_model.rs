@@ -713,6 +713,7 @@ fn text_style(object: &Object, dpi: f64) -> TextStyle {
         italic: font.italic,
         underline: font.underline,
         strikethrough: font.strikeout,
+        script: font.charset.unwrap_or(default.script),
         ..default
     };
     match &object.body {
@@ -747,7 +748,13 @@ fn text_style(object: &Object, dpi: f64) -> TextStyle {
 }
 
 /// Write what changed in the look of a text object's letters into it, once its font has its size.
-fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: f64) {
+fn write_text_style(
+    object: &mut Object,
+    was: &TextStyle,
+    now: &TextStyle,
+    dpi: f64,
+    files: FindFile<'_>,
+) {
     let caption = matches!(object.body, ObjectBody::Caption(_));
     let Some((fill, outline, font)) = text_parts(&mut object.body) else { return };
     if now.fill != was.fill {
@@ -762,6 +769,9 @@ fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: 
     }
     if now.fill_image != was.fill_image {
         fill.pattern_image = now.fill_image.clone();
+        let (width, height) = source_size(files, &now.fill_image);
+        fill.transforms.source_width = Some(width);
+        fill.transforms.source_height = Some(height);
     }
     if now.fill_place != was.fill_place {
         let [sx, shy, shx, sy, tx, ty] = now.fill_place.map(|v| as_written(v * dpi / DEFAULT_DPI));
@@ -784,6 +794,9 @@ fn write_text_style(object: &mut Object, was: &TextStyle, now: &TextStyle, dpi: 
     font.italic = now.italic;
     font.underline = now.underline;
     font.strikeout = now.strikethrough;
+    if now.script != was.script {
+        font.charset = Some(now.script);
+    }
     match &mut object.body {
         ObjectBody::Caption(c) => {
             c.spacing = now.character_spacing;
@@ -1035,7 +1048,7 @@ impl Saver<'_> {
                 r.curve.points = ribbon_pixels(&item.placement, &now.curve, self.dpi);
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind) {
-                write_text_style(&mut object, &was.style, &now.style, self.dpi);
+                write_text_style(&mut object, &was.style, &now.style, self.dpi, self.files);
             }
             if let (ItemKind::Text(was), ItemKind::Text(now)) = (&src.kind, &item.kind)
                 && (was.bendable, &was.lines) != (now.bendable, &now.lines)
@@ -1483,7 +1496,7 @@ fn new_object(item: &Item, dpi: f64, files: FindFile<'_>, names: &mut Names) -> 
     write_look(&mut object, &written, &item.look, dpi, files);
     if let ItemKind::Text(t) = &item.kind {
         let written = text_style(&object, dpi);
-        write_text_style(&mut object, &written, &t.style, dpi);
+        write_text_style(&mut object, &written, &t.style, dpi, files);
         if t.bendable
             && let ObjectBody::Caption(c) = &mut object.body
         {

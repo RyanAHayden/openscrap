@@ -43,6 +43,7 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba};
 mod atlas;
 mod bend;
 mod copies;
+mod fit;
 mod fonts;
 mod frames;
 mod glyphs;
@@ -53,6 +54,7 @@ mod ribbon;
 mod shadow;
 mod text;
 
+pub use fit::{font_families, font_sample, journal_height, text_fits, text_picture};
 pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;
