@@ -130,12 +130,6 @@ impl Pen<'_> {
         self.fill(&[(6.0, 12.0), (10.0, 12.0), (12.0, 14.5), (4.0, 14.5)], GREY);
     }
 
-    fn globe(&self) {
-        self.disc(8.0, 8.0, 6.5, BLUE);
-        self.fill(&[(4.0, 4.0), (8.0, 3.0), (8.5, 7.0), (5.0, 9.0)], GREEN);
-        self.fill(&[(9.0, 9.0), (13.0, 8.0), (11.0, 13.0)], GREEN);
-    }
-
     /// A page the Align icons show their boxes on.
     fn frame(&self) {
         self.boxed(1.0, 1.0, 14.0, 14.0, PALE, DARK);
@@ -187,11 +181,6 @@ pub fn save(p: &Pen) {
     p.boxed(1.5, 1.5, 13.0, 13.0, BLUE, DARK);
     p.boxed(4.0, 2.0, 8.0, 5.0, WHITE, GREY);
     p.boxed(5.0, 10.0, 6.0, 4.5, PALE, DARK);
-}
-
-pub fn email(p: &Pen) {
-    p.boxed(1.0, 3.5, 14.0, 9.5, WHITE, BLUE);
-    p.line(&[(1.5, 4.0), (8.0, 9.5), (14.5, 4.0)], 1.0, BLUE);
 }
 
 pub fn print(p: &Pen) {
@@ -549,17 +538,6 @@ pub fn next_page(p: &Pen) {
 pub fn help(p: &Pen) {
     p.disc(8.0, 8.0, 7.0, BLUE);
     p.words(8.0, 8.0, 12.0, "?", WHITE);
-}
-
-pub fn home_page(p: &Pen) {
-    p.globe();
-}
-
-pub fn community(p: &Pen) {
-    for (x, ink) in [(4.8, ORANGE), (11.2, BLUE)] {
-        p.disc(x, 5.0, 2.7, SKIN);
-        p.fill(&[(x - 1.8, 8.5), (x + 1.8, 8.5), (x + 3.4, 14.0), (x - 3.4, 14.0)], ink);
-    }
 }
 
 pub fn about(p: &Pen) {

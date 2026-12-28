@@ -35,10 +35,10 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Open... (Ctrl+O): Select A Scrapbook dialog (section 5) [seen R8]. Right-click a thumbnail: Delete. [help] [openscrap F38: built; rules in research/opening.md]
 - [x] Save (Ctrl+S): greyed while nothing has changed. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
-- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8] [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those; the greyed menu item goes with C8]
+- [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8] [openscrap T35: left out: openscrap sends no email; publish to PDF or images and attach those; C8 took the greyed menu item out of the menus]
 - [x] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8] [openscrap T35: seen; it has Print, Images, PDF and HTML; what is left out has its reason below]
   - [x] Print... (no shortcut shown) [openscrap F57: built; see research/printing.md]
-  - [ ] Order Prints Online... (opens a web page; not opened) [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
+  - [ ] Order Prints Online... (opens a web page; not opened) [openscrap T35: left out: it is the vendor's paid service; C8 took the greyed menu item out of the menus]
   - [x] Images... [openscrap F55: built; see research/publishing-images.md]
   - [ ] Movie... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
   - [ ] Slideshow... [openscrap leaves this out (C6b)] [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
@@ -50,7 +50,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Print Setup... (section 5) [seen R8] [openscrap F57: built; see research/printing.md]
 - [x] Print Preview (full-window preview, not a dialog) [seen R8] [openscrap F57: built; see research/printing.md]
 - [x] Print... [openscrap F57: built; see research/printing.md]
-- [ ] Order Prints Online... [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
+- [ ] Order Prints Online... [openscrap T35: left out: it is the vendor's paid service; C8 took the greyed menu item out of the menus]
 - [x] Export Template... (section 5) [seen R8] [openscrap T35: a template was exported (F60); see research/templates.md]
 - [x] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8] [openscrap T35: a template was imported and seen in Add Page (F60); see research/templates.md]
 - [x] Recent projects list (one item seen: `1 C:\users\...\My Scrapbook.sbm`; it holds 10) [openscrap F38: built; rules in research/opening.md]
@@ -135,7 +135,7 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 - [ ] Scrapbook MAX! User's Guide (PDF) [openscrap leaves this out (C6b)] [openscrap T35: left out: it is the original's own document; openscrap has its Help window]
 - [ ] Ordering Information (help topic) [openscrap F63: left out; openscrap is not sold and the vendor sells the original] [openscrap T35: stays left out, for the reason before this]
 - [ ] Buy Online [openscrap F63: left out, as Ordering Information] [openscrap T35: stays left out, for the reason before this]
-- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open] [openscrap T35: left out: they are the vendor's web pages; the greyed menu items go with C8]
+- [ ] Home Page, Online Community (open a web browser) [openscrap F63: greyed; where they should lead is open] [openscrap T35: left out: they are the vendor's web pages; C8 took the greyed menu items out of the menus]
 - [ ] Check for Update... (separate updater program, needs the vendor's server) (first page seen, section 5) [seen R8] [openscrap F63: left out; it asks the vendor's server for a newer version of the original, not of openscrap] [openscrap T35: stays left out, for the reason before this]
 - [x] About Scrapbook MAX! (version and copyright), F12 [seen R8] [openscrap F63: shows openscrap's name and version, and who owns the original's name and content; a click or Escape closes it]
 
@@ -247,7 +247,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
 - [x] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
 - [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes. [openscrap T35: left out: openscrap has no movie, slideshow, screensaver or CD publishing]
-- [ ] Order Prints Online: opens a web page; not opened. [openscrap T35: left out: it is the vendor's paid service; the greyed menu item goes with C8]
+- [ ] Order Prints Online: opens a web page; not opened. [openscrap T35: left out: it is the vendor's paid service; C8 took the greyed menu item out of the menus]
 
 ### Effects dialogs
 - [x] Effects menu items [seen R8] [openscrap F52: built; see research/effects.md]: they stay greyed for text and the locked background. For a photo with a real picture they work. With some embellishments selected, Advanced... and Red Eye Removal... showed no dialog under Wine (R16 could not reproduce it: see "R16 findings" below).

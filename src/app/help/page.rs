@@ -7,7 +7,7 @@ use egui::os::OperatingSystem;
 use egui::{FontId, RichText, ScrollArea, Ui, vec2};
 
 use crate::app::colours;
-use crate::app::commands::{Action, Command, Entry, MENUS};
+use crate::app::commands::{Command, Entry, MENUS};
 use crate::app::extra_mark::{self, BADGE_ROOM};
 use crate::features::Extras;
 
@@ -175,9 +175,6 @@ fn describe(ui: &mut Ui, command: &Command, extras: &Extras) {
         let shortcut = command.shortcut_text_in(ui.ctx());
         if !shortcut.is_empty() {
             ui.label(RichText::new(shortcut).font(BODY).color(colours.quiet));
-        }
-        if matches!(command.action, Action::NotBuilt) {
-            ui.label(RichText::new("(not built yet)").font(BODY).color(colours.quiet).italics());
         }
         let room = command.extra.map_or(0.0, |_| BADGE_ROOM);
         ui.add_space(room);
