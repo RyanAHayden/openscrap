@@ -63,6 +63,8 @@ App window.
   - plain or Shift arrow keys, because they move objects;
   - plain or Shift Escape, Enter and Space;
   - Control without Command on a Mac.
+    Checked in T50 with a Mac's keys on Linux (tests/app_customize_mac.rs), not on macOS itself.
+    Shortcuts are still written "Ctrl+" on a Mac: follow-up B34.
 - Tab can be assigned.
 - Escape leaves the box.
 - Publish (F7) is listed under File, not under All Commands. The original's All Commands has it neither.
