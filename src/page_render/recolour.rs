@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use vello::Scene;
 
+use super::copies::Copy;
 use super::pictures::{Images, Picture, adjust_picture};
 use crate::model::{AdjustColour, ItemId, Page};
 
@@ -28,13 +29,16 @@ struct Coloured {
     picture: Picture,
 }
 
+/// Recolours a picture for a page that draws none with a longer side than this.
+type Work = Box<dyn FnOnce(Option<u32>) + Send>;
+
 /// A picture that is being recoloured.
 struct Job {
     source: String,
     adjust: AdjustColour,
     /// The item it was first asked for; `None` once another page is shown.
     item: Option<ItemId>,
-    made: Receiver<Picture>,
+    made: Receiver<(Picture, Option<Copy>)>,
 }
 
 /// What [`Images`] keeps of the pictures recoloured beside the window.
@@ -45,6 +49,8 @@ pub(super) struct Recolouring {
     /// The changed colours each item on the screen has now.
     shown: HashMap<ItemId, Coloured>,
     jobs: Vec<Job>,
+    /// The work of the newest jobs, until the scene that asked for them is made.
+    to_start: Vec<Work>,
 }
 
 /// A copy of [`Images`] draws elsewhere: it starts with nothing on the screen.
@@ -67,37 +73,41 @@ impl Recolouring {
         self.jobs.retain(|job| job.source != source);
     }
 
-    /// Recolour this picture on a thread of its own, unless it is being done or enough others are.
-    /// False when no thread can be started.
-    fn start(
-        &mut self,
-        item: ItemId,
-        source: &str,
-        adjust: &AdjustColour,
-        plain: &Picture,
-    ) -> bool {
+    /// Have this picture recoloured on a thread of its own once the scene is made, unless it is
+    /// being done or enough others are.
+    fn want(&mut self, item: ItemId, source: &str, adjust: &AdjustColour, plain: &Picture) {
         // One at a time for each item: a slider dragged along asks for new colours every frame.
         let busy =
             |job: &Job| job.item == Some(item) || (job.source == source && job.adjust == *adjust);
         if self.jobs.len() >= SIDE_BY_SIDE || self.jobs.iter().any(busy) {
             // Asked for again when one is done, as the page is drawn again then.
-            return true;
+            return;
         }
-        let Some(wake) = self.wake.clone() else { return false };
+        let Some(wake) = self.wake.clone() else { return };
         let (done, made) = channel();
         let (plain, colours) = (plain.clone(), *adjust);
-        let work = move || {
+        self.to_start.push(Box::new(move |limit| {
+            let picture = adjust_picture(&plain, &colours);
+            // On a page with too much picture it is drawn from a copy, which takes long too.
+            let copy = Copy::of(&picture.data, limit);
             // Nobody waits for it when the file changed or the scrapbook was closed.
-            if done.send(adjust_picture(&plain, &colours)).is_ok() {
+            if done.send((picture, copy)).is_ok() {
                 wake();
             }
-        };
-        let started = std::thread::Builder::new().name("adjust color".into()).spawn(work).is_ok();
-        if started {
-            let (source, adjust) = (source.to_string(), *adjust);
-            self.jobs.push(Job { source, adjust, item: Some(item), made });
+        }));
+        let (source, adjust) = (source.to_string(), *adjust);
+        self.jobs.push(Job { source, adjust, item: Some(item), made });
+    }
+
+    /// Start what the scene asked for. `limit`: the longest side it draws a picture with.
+    fn start(&mut self, limit: Option<u32>) {
+        for work in self.to_start.drain(..) {
+            let thread = std::thread::Builder::new().name("adjust color".into());
+            // Without a thread the old colours stay until the page is changed again.
+            if let Err(e) = thread.spawn(move || work(limit)) {
+                eprintln!("adjust color: {e}");
+            }
         }
-        started
     }
 }
 
@@ -113,6 +123,8 @@ pub fn screen_scene(
     images.recolouring.wake = Some(Arc::new(wake));
     let scene = super::scene(page, images, pixels_per_inch);
     images.recolouring.wake = None;
+    let limit = images.copies.last_limit();
+    images.recolouring.start(limit);
     images.recolouring.shown.retain(|id, _| page.get(*id).is_some());
     scene
 }
@@ -124,7 +136,10 @@ impl Images {
         let mut waiting = Vec::new();
         for job in std::mem::take(&mut self.recolouring.jobs) {
             match job.made.try_recv() {
-                Ok(picture) => {
+                Ok((picture, copy)) => {
+                    if let Some(copy) = copy {
+                        self.copies.add(copy);
+                    }
                     self.keep_adjusted(&job.source, &job.adjust, &picture);
                     if let Some(item) = job.item {
                         let shown = Coloured { source: job.source, adjust: job.adjust, picture };
@@ -171,12 +186,50 @@ impl Images {
         let old = old.map_or_else(|| plain.clone(), |shown| shown.picture.clone());
         let small = u64::from(plain.width) * u64::from(plain.height) <= AT_ONCE;
         let ready = small || self.kept_adjusted(source, adjust).is_some();
-        if !ready && self.recolouring.start(item, source, adjust, &plain) {
+        if !ready {
+            self.recolouring.want(item, source, adjust, &plain);
             return Some(old);
         }
         let picture = self.adjusted(source, adjust)?;
         let shown = Coloured { source: source.into(), adjust: *adjust, picture: picture.clone() };
         self.recolouring.shown.insert(item, shown);
         Some(picture)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::model::{ItemKind, PictureLook, Placement, Size};
+    use crate::page_render::{MAX_SIDE, picture_from_rgba};
+
+    /// On a page with too much picture, the copy a recoloured photo is drawn from is there before
+    /// the page is drawn with it.
+    #[test]
+    fn the_scaled_down_copy_is_made_beside_the_window_too() {
+        let mut images = Images::new();
+        let mut page = Page::new(Size::new(3.0, 2.0));
+        let mut last = None;
+        for at in 0..6u8 {
+            let photo =
+                image::RgbaImage::from_pixel(MAX_SIDE, MAX_SIDE, image::Rgba([at, 90, 40, 255]));
+            images.picture_added(&at.to_string(), None, picture_from_rgba(photo));
+            let kind = ItemKind::Photo { source: at.to_string() };
+            last = Some(page.add(kind, Placement::new(f64::from(at % 3), 0.0, 1.0, 1.0)));
+        }
+        screen_scene(&page, &mut images, 20.0, || {});
+        let adjust = AdjustColour { enabled: true, hue: 0.5, ..AdjustColour::default() };
+        let look = PictureLook { adjust, ..PictureLook::default() };
+        page.set_look(last.unwrap(), look).unwrap();
+        let (tell, told) = channel();
+        screen_scene(&page, &mut images, 20.0, move || tell.send(()).unwrap());
+        told.recv_timeout(Duration::from_secs(120)).unwrap();
+        images.take_recoloured();
+        let made = images.kept_adjusted("5", &adjust).unwrap().data.clone();
+        assert!(images.copies.last_limit().is_some_and(|limit| limit < MAX_SIDE));
+        assert!(images.copies.has(&made));
     }
 }

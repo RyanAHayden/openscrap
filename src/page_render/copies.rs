@@ -13,6 +13,8 @@ use super::pictures::Images;
 
 /// How many copies are made at the same time: each takes some 250 MB while it is made.
 const MADE_AT_ONCE: usize = 4;
+/// How many copies that the page no longer has are kept, for an Undo or a switch back.
+const KEPT_UNUSED: usize = 8;
 
 /// The scaled-down copies [`Images`] keeps, so a page drawn again uses the same ones.
 #[derive(Debug, Clone, Default)]
@@ -23,6 +25,23 @@ pub(super) struct Copies {
     made: HashMap<(u64, u32), ImageData>,
     /// The copies in the scene being made.
     used: HashSet<(u64, u32)>,
+    /// The longest side in the last scene made; `None` when its pictures all fitted.
+    last_limit: Option<u32>,
+}
+
+/// A picture's scaled-down copy, made apart from the scene that will use it.
+pub(super) struct Copy {
+    key: (u64, u32),
+    image: ImageData,
+}
+
+impl Copy {
+    /// The copy the page will have of this picture when its longest side may be `limit`; `None`
+    /// when it is drawn from the picture itself. Can take half a second.
+    pub(super) fn of(image: &ImageData, limit: Option<u32>) -> Option<Copy> {
+        let limit = limit.filter(|limit| image.width.max(image.height) > *limit)?;
+        Some(Copy { key: (image.data.id(), limit), image: scaled_down(image, limit) })
+    }
 }
 
 /// The scene `draw` makes, made again with the biggest pictures scaled down when a new atlas
@@ -35,6 +54,7 @@ pub(super) fn fitting_scene(
     let mut scene = draw(images);
     let whole = atlas::pictures(&scene);
     if atlas::fits(&whole) {
+        images.copies.last_limit = None;
         return scene;
     }
     // The copies may be placed a little otherwise than foreseen: then the next smaller size.
@@ -47,13 +67,39 @@ pub(super) fn fitting_scene(
             break;
         }
     }
-    let Copies { limit, made, used } = &mut images.copies;
-    *limit = None;
-    made.retain(|key, _| used.contains(key));
+    let Copies { limit, made, used, last_limit } = &mut images.copies;
+    *last_limit = limit.take();
+    let mut spare = KEPT_UNUSED;
+    made.retain(|key, _| {
+        used.contains(key) || {
+            let keep = Some(key.1) == *last_limit && spare > 0;
+            spare -= usize::from(keep);
+            keep
+        }
+    });
     scene
 }
 
 impl Copies {
+    /// The longest side a picture may have on the page as it was last drawn.
+    pub(super) fn last_limit(&self) -> Option<u32> {
+        self.last_limit
+    }
+
+    /// Have this copy ready for the next scene.
+    pub(super) fn add(&mut self, copy: Copy) {
+        self.made.insert(copy.key, copy.image);
+    }
+
+    /// Whether the copy of this picture is there, or none is needed.
+    #[cfg(test)]
+    pub(super) fn has(&self, image: &ImageData) -> bool {
+        self.last_limit.is_none_or(|limit| {
+            image.width.max(image.height) <= limit
+                || self.made.contains_key(&(image.data.id(), limit))
+        })
+    }
+
     /// Make the copies these pictures need, a few at a time side by side: one alone takes about
     /// half a second.
     fn make(&mut self, pictures: &[ImageData], limit: u32) {

@@ -14,6 +14,8 @@ Project file.
 - Lightness: always relative, with the same rule as saturation.
 - The result is cut down, not rounded.
 - Check: 16 settings on a 360 x 360 colour chart. At most 1 of 255 off.
+- Our own decision (B32): a large picture is recoloured beside the App window, on a thread of its own. Old colours show until the new ones are ready, and the window redraws by itself.
+- Our own decision (B32): Publish and Thumbnails wait for the right colours, so exports never show old colours.
 
 ## Shadow
 

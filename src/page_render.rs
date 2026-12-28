@@ -26,8 +26,9 @@
 //!
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
 //! masks), [`recolour`] (changed colours worked out beside the window), [`shadow`] (a picture's or
-//! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's letters and their sizes), [`text`] (setting and drawing a text
-//! item), [`ribbon`] (the curve and letters along it),
+//! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
+//! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
+//! letters along it),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.

@@ -13,6 +13,8 @@ use openscrap::model::{
 use openscrap::page_render::{Gpu, Images, render_page};
 use openscrap::project::{Document, ObjectBody};
 use openscrap::project_model::ProjectPages;
+use openscrap::publish::Progress;
+use openscrap::publish::images::page_image;
 
 /// A GPU for vello, or `None` when this machine has none. Set `OPENSCRAP_REQUIRE_GPU=1` to make
 /// that a failure instead of a skip.
@@ -551,6 +553,7 @@ fn a_large_photo_keeps_its_old_colours_on_screen_until_the_new_are_worked_out() 
     let editor = openscrap::editor::Editor::new(page, openscrap::features::Extras::none());
     let editor = RefCell::new(editor);
     editor.borrow_mut().attach_gpu(&rs).unwrap();
+    let mut export = Gpu::new(rs.device.clone(), rs.queue.clone()).unwrap();
     let mut h = egui_kittest::Harness::builder()
         .with_size(egui::vec2(400.0, 400.0))
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
@@ -583,6 +586,12 @@ fn a_large_photo_keeps_its_old_colours_on_screen_until_the_new_are_worked_out() 
         let first = shown(&mut h);
         assert!(near(first, old), "the frame waited for the new colours: {first:?}, not {old:?}");
         if old != RED {
+            // As Publish To > Images does it: with a copy of the editor's pictures.
+            let (page, mut images) = (editor.borrow().page.clone(), editor.borrow().images.clone());
+            let progress = Progress::default();
+            let part = progress.part(0, 1);
+            let made = page_image(&mut export, &page, &mut images, (400, 400), false, part);
+            assert_near(&made.unwrap().into_rgba8(), 200, 200, new, "a page export");
             let made = editor.borrow_mut().page_picture(0, 400).unwrap().unwrap();
             assert_near(&made, 200, 200, new, "a picture of the page");
         }
@@ -621,7 +630,7 @@ fn a_page_of_many_recoloured_photos_comes_to_rest() {
     }
     let mut images = Images::new();
     let (tell, told) = channel();
-    let mut draw = |images: &mut Images| {
+    let draw = |images: &mut Images| {
         let tell = tell.clone();
         openscrap::page_render::screen_scene(&page, images, 20.0, move || {
             let _ = tell.send(());
