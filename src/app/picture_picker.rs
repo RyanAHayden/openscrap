@@ -42,8 +42,9 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// Where pictures to add are looked for.
 #[derive(Debug, Clone)]
 pub struct Pictures {
-    /// The `Gallery/Images` folders of the built-in content and of the user's own.
-    galleries: Vec<PathBuf>,
+    /// The `Gallery/Images` folders of the built-in content and of the user's own, with the name
+    /// each is shown by.
+    galleries: Vec<(&'static str, PathBuf)>,
     /// The user's own pictures and documents folders.
     pub pictures: Option<PathBuf>,
     pub documents: Option<PathBuf>,
@@ -66,7 +67,10 @@ impl Default for Pictures {
 
 impl Pictures {
     pub(super) fn use_content(&mut self, content: &Content) {
-        self.galleries = content.roots().map(ContentRoot::gallery).collect();
+        let named = |name, root: &Option<ContentRoot>| Some((name, root.as_ref()?.gallery()));
+        let both =
+            [named("Built-in Gallery", &content.builtin), named("My Gallery", &content.user)];
+        self.galleries = both.into_iter().flatten().collect();
     }
 
     /// The galleries' sets with pictures for this, those inside others too.
@@ -87,9 +91,8 @@ impl Pictures {
             _ => return Vec::new(),
         };
         let mut sets = Vec::new();
-        for category in
-            gallery::scan_galleries(&self.galleries).into_iter().filter(|one| one.kind == content)
-        {
+        let galleries = gallery::scan_galleries(self.galleries.iter().map(|(_, path)| path));
+        for category in galleries.into_iter().filter(|one| one.kind == content) {
             flat(category.sets, &mut sets);
         }
         sets
@@ -99,11 +102,16 @@ impl Pictures {
     fn shortcuts(&self) -> [(&'static str, icons::Icon, Option<Place>); 4] {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
         let documents = || folder(self.documents.clone());
-        let gallery = || self.galleries.iter().find_map(|one| folder(Some(one.clone())));
-        let photos = self.galleries.iter().find_map(|one| folder(Some(one.join("Photos"))));
+        let mut there = self.galleries.clone();
+        there.retain(|(_, path)| path.is_dir());
+        let gallery = match there.as_slice() {
+            [] => None,
+            [(_, one)] => folder(Some(one.join("Photos"))).or(folder(Some(one.clone()))),
+            _ => Some(Place::Galleries(there)),
+        };
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
-            ("Gallery", icons::gallery, photos.or_else(gallery)),
+            ("Gallery", icons::gallery, gallery),
             ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]
@@ -113,7 +121,7 @@ impl Pictures {
     fn start(&self) -> Place {
         let last = self.last.clone().filter(|last| match last {
             Place::Folder(path) => path.is_dir(),
-            Place::Computer => true,
+            Place::Galleries(_) | Place::Computer => true,
         });
         let first = || self.shortcuts().into_iter().find_map(|(_, _, place)| place);
         last.or_else(first).unwrap_or(Place::Computer)
@@ -124,6 +132,8 @@ impl Pictures {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Place {
     Folder(PathBuf),
+    /// Several galleries: a folder for each, and the photos of all.
+    Galleries(Vec<(&'static str, PathBuf)>),
     /// The drives.
     Computer,
 }
@@ -134,6 +144,7 @@ impl Place {
             Place::Folder(path) => {
                 path.file_name().map_or(path.display().to_string(), |n| n.display().to_string())
             }
+            Place::Galleries(_) => "Gallery".to_string(),
             Place::Computer => "My Computer".to_string(),
         }
     }
@@ -143,13 +154,17 @@ impl Place {
             Place::Folder(path) => {
                 Some(path.parent().map_or(Place::Computer, |up| Place::Folder(up.to_path_buf())))
             }
-            Place::Computer => None,
+            Place::Galleries(_) | Place::Computer => None,
         }
     }
 
     /// The folders in it and then its picture files, each by name. Hidden ones are left out.
     fn entries(&self) -> Result<Vec<Entry>, String> {
-        let Place::Folder(path) = self else { return Ok(drives()) };
+        let path = match self {
+            Place::Folder(path) => path,
+            Place::Galleries(all) => return Ok(in_galleries(all)),
+            Place::Computer => return Ok(drives()),
+        };
         let read = std::fs::read_dir(path).map_err(|why| format!("{}: {why}", path.display()))?;
         let mut entries: Vec<Entry> = read
             .flatten()
@@ -164,6 +179,22 @@ impl Place {
         entries.sort_by_cached_key(|one| (!one.folder, one.name.to_lowercase()));
         Ok(entries)
     }
+}
+
+/// A folder for each of these galleries, and then what is in their Photos folders, folders first.
+fn in_galleries(all: &[(&'static str, PathBuf)]) -> Vec<Entry> {
+    let folder = |(name, path): &(&str, PathBuf)| Entry {
+        name: name.to_string(),
+        path: path.clone(),
+        folder: true,
+    };
+    let photos = all.iter().flat_map(|(_, path)| {
+        // A gallery without photos has no such folder.
+        Place::Folder(path.join("Photos")).entries().unwrap_or_default()
+    });
+    let mut entries: Vec<Entry> = all.iter().map(folder).chain(photos).collect();
+    entries.sort_by_key(|one| !one.folder);
+    entries
 }
 
 /// The drives of this computer. Off Windows: the user's home, the whole disk, and what is plugged
