@@ -13,6 +13,8 @@ use openscrap::model::{
 use openscrap::page_render::{Gpu, Images, render_page};
 use openscrap::project::{Document, ObjectBody};
 use openscrap::project_model::ProjectPages;
+use openscrap::publish::Progress;
+use openscrap::publish::images::page_image;
 
 /// A GPU for vello, or `None` when this machine has none. Set `OPENSCRAP_REQUIRE_GPU=1` to make
 /// that a failure instead of a skip.
@@ -514,4 +516,135 @@ fn a_project_we_saved_looks_the_same_in_the_original() {
     eprintln!("without the text: mean {mean:.3} of 255, {:.3}% far off", far * 100.0);
     // The photo is a twentieth of the page, so the page's mean must be small to say anything.
     assert!(mean < 0.1 && far < 0.0005, "mean {mean:.3}, far {far:.5}");
+}
+
+// ------------------------------------------------------------------ in the page editor
+
+/// egui's wgpu device, for the editor and egui_kittest's renderer to share, or `None` (as `gpu`).
+fn render_state() -> Option<egui_wgpu::RenderState> {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    match made {
+        Ok(rs) => Some(rs),
+        Err(_) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none() => {
+            eprintln!("skipped: no wgpu adapter (set OPENSCRAP_REQUIRE_GPU=1 to fail)");
+            None
+        }
+        Err(e) => std::panic::resume_unwind(e),
+    }
+}
+
+/// The window never waits for a large photo's new colours: the frame after the change still shows
+/// the old ones, and the new ones come by themselves. A picture of the page made meanwhile has
+/// the new ones at once.
+#[test]
+fn a_large_photo_keeps_its_old_colours_on_screen_until_the_new_are_worked_out() {
+    use std::cell::RefCell;
+    use std::time::{Duration, Instant};
+
+    let Some(rs) = render_state() else { return };
+    let source = picture(&folder("beside"), "large.png", 2400, 2400, |_, _| [220, 40, 40, 255]);
+    let mut page = Page::new(Size::new(4.0, 4.0));
+    let id = page.add(ItemKind::Photo { source }, Placement::new(1.0, 1.0, 2.0, 2.0));
+    let editor = openscrap::editor::Editor::new(page, openscrap::features::Extras::none());
+    let editor = RefCell::new(editor);
+    editor.borrow_mut().attach_gpu(&rs).unwrap();
+    let mut export = Gpu::new(rs.device.clone(), rs.queue.clone()).unwrap();
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(400.0, 400.0))
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
+        .build_ui(|ui| editor.borrow_mut().ui(ui));
+    h.run();
+
+    let colours = |saturation: f64, hue: f64| AdjustColour {
+        enabled: true,
+        hue,
+        hue_relative: false,
+        saturation,
+        saturation_relative: false,
+        lightness: 0.0,
+    };
+    let near = |got: [u8; 3], want: [u8; 3]| (0..3).all(|i| got[i].abs_diff(want[i]) <= 3);
+    let mut old = RED;
+    // Grey, then blue: the second time the old colours are changed ones too.
+    for (adjust, new) in [(colours(0.0, 0.0), [130; 3]), (colours(1.0, 2.0 / 3.0), [5, 5, 255])] {
+        editor
+            .borrow_mut()
+            .page
+            .set_look(id, PictureLook { adjust, ..Default::default() })
+            .unwrap();
+        h.step();
+        let shown = |h: &mut egui_kittest::Harness<'_>| {
+            let at = editor.borrow().to_screen((2.0, 2.0));
+            let [r, g, b, _] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
+            [r, g, b]
+        };
+        let first = shown(&mut h);
+        assert!(near(first, old), "the frame waited for the new colours: {first:?}, not {old:?}");
+        if old != RED {
+            // As Publish To > Images does it: with a copy of the editor's pictures.
+            let (page, mut images) = (editor.borrow().page.clone(), editor.borrow().images.clone());
+            let progress = Progress::default();
+            let part = progress.part(0, 1);
+            let made = page_image(&mut export, &page, &mut images, (400, 400), false, part);
+            assert_near(&made.unwrap().into_rgba8(), 200, 200, new, "a page export");
+            let made = editor.borrow_mut().page_picture(0, 400).unwrap().unwrap();
+            assert_near(&made, 200, 200, new, "a picture of the page");
+        }
+        let until = Instant::now() + Duration::from_secs(120);
+        loop {
+            // Nobody touches the window: it is drawn again because the colours are there.
+            if h.ctx.has_requested_repaint() {
+                h.step();
+            }
+            let now = shown(&mut h);
+            if near(now, new) {
+                break;
+            }
+            assert!(near(now, old), "neither the old colours nor the new: {now:?}");
+            assert!(Instant::now() < until, "the new colours never came");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        old = new;
+    }
+}
+
+/// More recoloured photos than are worked on side by side, and more than are kept for later: all
+/// get their colours, and then the page is left alone.
+#[test]
+fn a_page_of_many_recoloured_photos_comes_to_rest() {
+    use std::sync::mpsc::channel;
+    use std::time::Duration;
+
+    let dir = folder("many");
+    let mut page = Page::new(Size::new(4.0, 4.0));
+    let adjust = AdjustColour { enabled: true, hue: 0.5, ..AdjustColour::default() };
+    for i in 0..40 {
+        let source = picture(&dir, &format!("{i}.png"), 300, 300, |_, _| [220, i, 40, 255]);
+        let id = page.add(ItemKind::Photo { source }, Placement::new(1.0, 1.0, 2.0, 2.0));
+        page.set_look(id, PictureLook { adjust, ..PictureLook::default() }).unwrap();
+    }
+    let mut images = Images::new();
+    let (tell, told) = channel();
+    let draw = |images: &mut Images| {
+        let tell = tell.clone();
+        openscrap::page_render::screen_scene(&page, images, 20.0, move || {
+            let _ = tell.send(());
+        });
+    };
+    draw(&mut images);
+    for done in 0..40 {
+        let woken = told.recv_timeout(Duration::from_secs(60));
+        assert!(woken.is_ok(), "only {done} photos were recoloured");
+        images.take_recoloured();
+        draw(&mut images);
+    }
+    let settled = images.generation();
+    assert!(told.recv_timeout(Duration::from_millis(500)).is_err(), "recoloured once more");
+    images.take_recoloured();
+    assert_eq!(images.generation(), settled);
 }

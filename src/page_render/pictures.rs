@@ -12,6 +12,7 @@ use vello::peniko::{
 };
 
 use super::copies::Copies;
+use super::recolour::Recolouring;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
 use crate::gallery;
 use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook, TextFill};
@@ -73,10 +74,12 @@ pub struct Images {
     shadows: HashMap<String, ShadowPicture>,
     /// Scaled-down copies, for pages with too much picture.
     pub(super) copies: Copies,
+    /// The pictures recoloured beside the window.
+    pub(super) recolouring: Recolouring,
     /// Pictures of a project that has no folder yet: each source, and the file it is still in.
     outside: HashMap<String, PathBuf>,
-    /// Counts the changes to where pictures are looked for, so a page drawn before one can be
-    /// drawn again.
+    /// Counts the changes to where pictures are looked for and the pictures recoloured beside the
+    /// window, so a page drawn before one can be drawn again.
     generation: u64,
     /// How the pictures are drawn.
     pub sampling: Sampling,
@@ -128,8 +131,8 @@ impl Images {
         self.generation += 1;
     }
 
-    /// A number that changes whenever a folder is added, so pictures found may differ: a page
-    /// drawn at another generation should be drawn again.
+    /// A number that changes whenever a folder is added, so pictures found may differ, or a
+    /// picture was recoloured: a page drawn at another generation should be drawn again.
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -172,17 +175,30 @@ impl Images {
         if !adjust.enabled {
             return Some(plain);
         }
-        let kept = self.adjusted.iter().find(|(s, a, _)| s == source && a == adjust);
-        if let Some((_, _, made)) = kept {
+        if let Some(made) = self.kept_adjusted(source, adjust) {
             return Some(made.clone());
         }
         let made = adjust_picture(&plain, adjust);
+        self.keep_adjusted(source, adjust, &made);
+        Some(made)
+    }
+
+    pub(super) fn kept_adjusted(&self, source: &str, adjust: &AdjustColour) -> Option<&Picture> {
+        let mut kept = self.adjusted.iter();
+        kept.find(|(s, a, _)| s == source && a == adjust).map(|(_, _, made)| made)
+    }
+
+    pub(super) fn keep_adjusted(&mut self, source: &str, adjust: &AdjustColour, made: &Picture) {
         // A slider dragged along makes many; the oldest go first.
         if self.adjusted.len() >= KEPT_ADJUSTED {
             self.adjusted.remove(0);
         }
         self.adjusted.push((source.to_string(), *adjust, made.clone()));
-        Some(made)
+    }
+
+    /// A page drawn before now should be drawn again.
+    pub(super) fn redraw(&mut self) {
+        self.generation += 1;
     }
 
     /// The file `source` names is there now, in the project's `Resources` or, with `file`, at that
@@ -200,6 +216,7 @@ impl Images {
         self.cache.remove(source);
         self.masks.retain(|(name, _), _| name != source);
         self.adjusted.retain(|(name, _, _)| name != source);
+        self.recolouring.file_changed(source);
         self.shadows.clear();
         self.generation += 1;
     }

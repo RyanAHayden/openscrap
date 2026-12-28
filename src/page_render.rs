@@ -25,9 +25,10 @@
 //! drawn in the font it names.
 //!
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
-//! masks), [`shadow`] (a picture's or a text's shadow), [`fonts`] (finding fonts, and the prompt's
-//! layout), [`glyphs`] (a text's letters and their sizes), [`text`] (setting and drawing a text
-//! item), [`ribbon`] (the curve and letters along it),
+//! masks), [`recolour`] (changed colours worked out beside the window), [`shadow`] (a picture's or
+//! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
+//! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
+//! letters along it),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -49,6 +50,7 @@ mod glyphs;
 mod gpu;
 mod ink;
 mod pictures;
+mod recolour;
 mod ribbon;
 mod shadow;
 mod text;
@@ -58,6 +60,7 @@ pub use frames::*;
 pub use gpu::*;
 pub use ink::text_ink;
 pub use pictures::*;
+pub use recolour::screen_scene;
 pub use ribbon::{ribbon_path, smooth_ribbon_path};
 pub use shadow::shadow_offset;
 
@@ -153,19 +156,19 @@ fn draw_page(
                 draw_prompt(&mut s, centre, scale, p.rotation, pixels_per_inch, text_layouts);
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
-                let pic = images.adjusted(source, &item.look.adjust);
+                let pic = images.item_picture(item.id, source, &item.look.adjust);
                 let content = Content::Tiled(pic.as_ref(), page.dpi());
                 draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
                 draw_with_look(&mut s, t, w, h, &item.look, images, &content);
             }
             ItemKind::Photo { source } => {
-                let pic = images.adjusted(source, &item.look.adjust);
+                let pic = images.item_picture(item.id, source, &item.look.adjust);
                 let content = Content::Stretched(pic.as_ref());
                 draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
                 draw_with_look(&mut s, t, w, h, &item.look, images, &content);
             }
             ItemKind::Embellishment { source } => {
-                let pic = images.adjusted(source, &item.look.adjust);
+                let pic = images.item_picture(item.id, source, &item.look.adjust);
                 let content = Content::Stretched(pic.as_ref());
                 draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
                 let look = embellishment_look(&item.look);

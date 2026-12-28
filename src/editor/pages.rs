@@ -338,6 +338,7 @@ impl Editor {
     fn take_out_page(&mut self, index: usize) {
         let Some(open) = self.project.as_mut() else { return };
         self.page = open.pages.pages[index].page.clone();
+        self.images.forget_shown_colours();
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;
