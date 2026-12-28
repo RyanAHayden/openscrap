@@ -236,7 +236,7 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - Spelling opens the Spelling window at the first wrong word. See "Spelling window".
 - Wrong words get a red wave as you type. Press the Spelling button to go through them and fix them. Dictionaries are set up in Preferences, Spell Checker: see "Spell checker" under Preferences.
 - Right-click a wrong word in the text box to fix just that word. The menu shows up to five suggestions, Ignore All, Add to Dictionary and Check Spelling.... Pick a suggestion to put it in place of the word. Ctrl+Z takes it back.
-- The menu opens only on a wrong word, and only with "Check spelling as you type" on and a dictionary installed. Escape closes the menu.
+- The menu opens only on a wrong word, and only with "Check spelling as you type" on and a dictionary for your language. Escape closes the menu.
 - The Help button in the window opens this topic.
 
 ### Settings tab
@@ -277,7 +277,7 @@ The Spelling window opens from the Spelling button in Text Properties. It goes t
 - Suggest lists possible spellings for the word.
 - Enter changes the word when Change to is filled in.
 - Close, or Escape, ends the check. A note says when the check is complete.
-- If no dictionary is installed, a note says so instead. See "Spell checker" under Preferences.
+- If there is no dictionary for your language, a note says so instead. See "Spell checker" under Preferences.
 
 ## Image Effects
 

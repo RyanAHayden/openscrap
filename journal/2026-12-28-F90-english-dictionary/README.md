@@ -51,8 +51,16 @@ Reported: with no system dictionary, spelling marked no word. A machine with no 
 - Of the 60 slips that Auto-correct knows, 59 work with this dictionary. The other is favourtie, as favourite is British.
 - scrapbook, grandma, selfie and email are right. scrapbooking is marked: the word list lacks it. Filed as a follow-up.
 
+On Windows Server 2025 (the windows-vm container, en-US, no LibreOffice), over ssh:
+
+- A temporary test (not kept) in a release build started the app as for a user (`App::load_user`), with its data folders
+  in a folder of the test. The dictionary was unpacked to `openscrap\content\Dictionaries`.
+- The Spell Checker page listed en_US. "the" had no wave, "teh" had one.
+- 12 of the 15 tests of tests/app_spelling.rs passed there, B48's two among them. The other three read `assets/` from
+  the repo, which is not on that machine.
+- The test's folders were removed, and the VM was stopped, as found.
+
 ## Not verified
 
-- Windows and macOS, by running the app: there is none here. The tests use folders of their own, so they do not depend on the system.
-- The real window by hand. The tests drive the app's window without a screen.
-</content>
+- macOS, by running the app: the only Mac is off limits to agents. The folder is found by the same code as the fonts and pictures there.
+- The real window by hand, on any system. The tests drive the app's window without a screen, on Windows too.

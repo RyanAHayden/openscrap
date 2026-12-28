@@ -62,4 +62,4 @@ Release build, no graphics card used, busy Linux machine.
 ## Not verified
 
 - The real window, by hand.
-- Windows and macOS.
+- macOS. On Windows the two tests passed later, during F90.
