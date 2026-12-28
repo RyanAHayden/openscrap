@@ -107,7 +107,7 @@ impl Pictures {
         let gallery = match there.as_slice() {
             [] => None,
             [(_, one)] => folder(Some(one.join("Photos"))).or(folder(Some(one.clone()))),
-            _ => Some(Place::Galleries(there)),
+            _ => self.all_galleries(),
         };
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
@@ -115,6 +115,30 @@ impl Pictures {
             ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]
+    }
+
+    /// The galleries there are, when there is more than one: what the Gallery shortcut shows then.
+    fn all_galleries(&self) -> Option<Place> {
+        let mut there = self.galleries.clone();
+        there.retain(|(_, path)| path.is_dir());
+        (there.len() > 1).then_some(Place::Galleries(there))
+    }
+
+    /// The name of the gallery whose own folder this is.
+    fn gallery_name(&self, place: &Place) -> Option<&'static str> {
+        let Place::Folder(folder) = place else { return None };
+        self.galleries.iter().find(|(_, path)| path == folder).map(|(name, _)| *name)
+    }
+
+    /// What this place is called: a gallery has its own name, not its folder's.
+    fn name(&self, place: &Place) -> String {
+        self.gallery_name(place).map_or_else(|| place.name(), str::to_string)
+    }
+
+    /// One level up: from a gallery to all of them, when there are several.
+    fn up(&self, place: &Place) -> Option<Place> {
+        let galleries = self.gallery_name(place).and_then(|_| self.all_galleries());
+        galleries.or_else(|| place.up())
     }
 
     /// The folder to start in: the last one used, else the user's pictures.
@@ -511,7 +535,7 @@ fn window(
         return None;
     }
     let up = match &picker.view {
-        View::Folders { place, .. } if up => place.up().map(Answer::Go),
+        View::Folders { place, .. } if up => pictures.up(place).map(Answer::Go),
         _ => None,
     };
     // Enter on a focused button or place is that one's, and opens a focused Look in list.
@@ -586,16 +610,16 @@ fn folders_view(
     label(ui, row.left_center() - vec2(6.0, 0.0), Align2::RIGHT_CENTER, "Look in:");
     let list = row.with_max_x(row.right() - 76.0);
     ui.scope_builder(UiBuilder::new().max_rect(list), |ui| {
-        let above = std::iter::successors(Some(place.clone()), Place::up);
+        let above = std::iter::successors(Some(place.clone()), |one| pictures.up(one));
         let mut above: Vec<Place> = above.collect();
         above.reverse();
         let shown = ComboBox::from_id_salt("look in")
-            .selected_text(place.name())
+            .selected_text(pictures.name(place))
             .width(list.width() - 8.0)
             .truncate()
             .show_ui(ui, |ui| {
                 for (depth, one) in above.iter().enumerate() {
-                    let name = format!("{}{}", "    ".repeat(depth), one.name());
+                    let name = format!("{}{}", "    ".repeat(depth), pictures.name(one));
                     if ui.selectable_label(one == place, name).clicked() {
                         answer = Some(Answer::Go(one.clone()));
                     }
@@ -609,7 +633,7 @@ fn folders_view(
                     }
                 }
             });
-        let name = place.name();
+        let name = pictures.name(place);
         let info = || WidgetInfo::labeled(Role::ComboBox, true, format!("Look in: {name}"));
         shown.response.widget_info(info);
     });
@@ -619,7 +643,7 @@ fn folders_view(
     if arrow(ui, small(66.0), icons::back, "Back", can_go_back).clicked() {
         answer = Some(Answer::Back);
     }
-    let up = place.up();
+    let up = pictures.up(place);
     if arrow(ui, small(30.0), icons::folder_up, "Up One Level", up.is_some()).clicked() {
         answer = up.map(Answer::Go);
     }
