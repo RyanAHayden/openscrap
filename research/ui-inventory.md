@@ -183,7 +183,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text and Save As Image (F55); Paste with nothing copied]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties (dialog not built), Bendable on a text (F48), Save As PNG (F55)]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties (dialog not built), Bendable on a text (F48), Save As PNG (F55)] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
@@ -594,7 +594,7 @@ Align
 These have a status-bar help string, so the app defines them. Decide per item whether openscrap needs it.
 [seen R8] The Customize dialog does not expose them: Customize > All Commands has none of the names below. Some are the same thing as a visible item under another name (Restore aspect and Bendable are in the object right-click menu, section 4; Toggle Rulers is View > Ruler; Duplicate Object may be the same command as Page > Duplicate, not checked). The rest have no UI path that R8 found.
 
-- [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image; Keep Aspect and Restore aspect; Bendable toggle
+- [ ] Add Speech Bubble; Duplicate Object; Restore Size; Clear image (F81 built it in the right-click menu only, see research/right-click-menus.md); Keep Aspect and Restore aspect; Bendable toggle
 - [ ] Toggle Grid, Snap to Grid, Edit Grid; Toggle Rulers
 - [ ] Insert Page (at a position), Move Page Up / Move Page Down, Export Page, Page Preview
 - [ ] Center Horizontal / Center Vertical on the page (separate from Align > To Page)

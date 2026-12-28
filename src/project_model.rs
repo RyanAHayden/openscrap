@@ -1043,7 +1043,7 @@ impl Saver<'_> {
             {
                 write_caption_lines(c, now, &item.placement, self.dpi);
             }
-            write_look(&mut object, &src.look, &item.look, self.dpi);
+            write_look(&mut object, &src.look, &item.look, self.dpi, self.files);
             return Ok(object);
         }
         new_object(item, self.dpi, self.files, names)
@@ -1119,7 +1119,13 @@ fn set_content(object: &mut Object, old: &ItemKind, new: &ItemKind, dpi: f64, fi
 }
 
 /// Write what changed in an item's look into its object: a text has only a shadow.
-fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::PictureLook, dpi: f64) {
+fn write_look(
+    object: &mut Object,
+    old: &model::PictureLook,
+    new: &model::PictureLook,
+    dpi: f64,
+    files: FindFile<'_>,
+) {
     if new == old {
         return;
     }
@@ -1149,6 +1155,24 @@ fn write_look(object: &mut Object, old: &model::PictureLook, new: &model::Pictur
     let part = |l: &model::PictureLook| (l.flip_x, l.flip_y, l.crop);
     if part(new) != part(old) {
         write_shown_part(&mut image.transforms, part(new));
+    }
+    if new.shape != old.shape {
+        image.apply_shape = new.shape.is_some();
+        // One that is turned off is still named, as in the original.
+        if let Some(shape) = &new.shape {
+            image.invert_shape = shape.invert;
+            if image.shape_file != shape.source {
+                image.shape_file = shape.source.clone();
+                let (w, h) = source_size(files, &shape.source);
+                image.shape_transforms = Some(Transforms::identity("0000", w, h));
+            }
+        }
+    }
+    if new.eraser.is_none()
+        && old.eraser.is_some()
+        && let Some(eraser) = &mut image.eraser
+    {
+        eraser.apply = false;
     }
     // The eraser has a mirror of its own, which the original turns over with the picture's.
     if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
@@ -1456,7 +1480,7 @@ fn new_object(item: &Item, dpi: f64, files: FindFile<'_>, names: &mut Names) -> 
     let style = shadow_style(&Shadow::default_with(false), dpi);
     let shadow = model::Shadow { style, ..model::Shadow::default() };
     let written = model::PictureLook { shadow, ..model::PictureLook::default() };
-    write_look(&mut object, &written, &item.look, dpi);
+    write_look(&mut object, &written, &item.look, dpi, files);
     if let ItemKind::Text(t) = &item.kind {
         let written = text_style(&object, dpi);
         write_text_style(&mut object, &written, &t.style, dpi);

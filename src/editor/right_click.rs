@@ -1,12 +1,14 @@
 //! What a right-click on the page does to the selection, and the commands only the right-click menus
-//! have: Paste where the pointer was, Unlock and Restore aspect. The rules, and which of them are
+//! have: Paste where the pointer was, Unlock, Clear image and Restore aspect. The rules, and which of them are
 //! openscrap's own, are in `research/right-click-menus.md`.
 
 use egui::Pos2;
 
 use super::{Editor, Handle, MIN_SIDE, bounds, contains};
 use crate::gallery;
-use crate::model::{Item, ItemId, ItemKind, Paper, Placement, Size};
+use crate::model::{
+    AdjustColour, Crop, Item, ItemId, ItemKind, Paper, PictureLook, Placement, Size,
+};
 
 impl Editor {
     /// Right-click this screen point: select the object there, or nothing on the bare page. A
@@ -88,6 +90,53 @@ impl Editor {
         let before = self.page.clone();
         for id in self.selection() {
             self.page.set_locked(id, false);
+        }
+        self.remember(before);
+    }
+
+    /// The selected photos and embellishments that have a picture and are not locked.
+    fn clearable(&self) -> Vec<ItemId> {
+        let mut selection = self.selection();
+        selection.retain(|id| {
+            let kind = self.page.get(*id).map(|item| &item.kind);
+            let filled = matches!(
+                kind,
+                Some(ItemKind::Photo { source } | ItemKind::Embellishment { source })
+                    if !source.is_empty()
+            );
+            filled && !self.page.is_locked(*id)
+        });
+        selection
+    }
+
+    /// Whether a selected photo or embellishment has a picture to take out.
+    pub fn can_clear_image(&self) -> bool {
+        !self.clearable().is_empty()
+    }
+
+    /// Take the picture out of the selected photos and embellishments. Each becomes an empty photo
+    /// frame in the same place, with its transparency, shadow and (a photo's) shape. What was done
+    /// to the picture itself goes with it.
+    pub fn clear_image(&mut self) {
+        self.end_drag();
+        let before = self.page.clone();
+        for id in self.clearable() {
+            let Some(item) = self.page.get(id) else { continue };
+            // An embellishment's shape is never shown, so it must not show now.
+            let was_photo = matches!(item.kind, ItemKind::Photo { .. });
+            let look = PictureLook {
+                crop: Crop::WHOLE,
+                adjust: AdjustColour::default(),
+                flip_x: false,
+                flip_y: false,
+                shape: item.look.shape.clone().filter(|_| was_photo),
+                eraser: None,
+                ..item.look.clone()
+            };
+            if let Some(kind) = self.page.kind_mut(id) {
+                *kind = ItemKind::Photo { source: String::new() };
+            }
+            let _ = self.page.set_look(id, look);
         }
         self.remember(before);
     }

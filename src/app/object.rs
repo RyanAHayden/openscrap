@@ -44,6 +44,9 @@ pub static UNLOCK: Command = Command::new("Unlock", "Unlock the selected object(
 pub static RESTORE_ASPECT: Command =
     Command::new("Restore aspect", "Give the selected object(s) the shape of their picture again")
         .on_editor(Editor::restore_aspect, Editor::can_restore_aspect);
+pub static CLEAR_IMAGE: Command =
+    Command::new("Clear image", "Take the picture out of the selected object(s)")
+        .on_editor(Editor::clear_image, Editor::can_clear_image);
 pub static BENDABLE: Command =
     Command::new("Bendable", "Turn bending of the selected text on or off");
 pub static SAVE_AS_PNG: Command =
