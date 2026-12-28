@@ -40,6 +40,7 @@ mod picture_loader;
 pub mod picture_picker;
 mod plain_window;
 pub mod preferences;
+pub mod publish_images;
 pub mod recent;
 mod refusal;
 pub mod rulers;
@@ -95,6 +96,8 @@ pub struct App {
     preferences: preferences::Preferences,
     /// The settings file they are kept in.
     pub settings: Option<std::path::PathBuf>,
+    /// Making picture files of pages and objects.
+    pub publishing: publish_images::Publishing,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
     /// What each of the system's file windows is made from.
@@ -123,6 +126,7 @@ impl App {
             customize: customize::Customize::default(),
             preferences: preferences::Preferences::default(),
             settings: None,
+            publishing: publish_images::Publishing::default(),
             autosave: autosave::AutoSave::default(),
             file_window: rfd::AsyncFileDialog::new(),
         }

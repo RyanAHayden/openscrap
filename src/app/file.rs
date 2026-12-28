@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
 use super::save::{self, Next};
-use super::{App, icons, open, recent, templates};
+use super::{App, icons, open, publish_images, recent, templates};
 
 pub static NEW: Command = Command::new("New", "Create a new scrapbook")
     .key(Modifiers::COMMAND, Key::N)
@@ -45,7 +45,9 @@ pub static EXIT: Command = Command::new("Exit", "Quit the application")
     .on_app(|app| save::ask(app, Next::Exit), |_| true);
 
 pub static IMAGES: Command =
-    Command::new("Images...", "Publish your scrapbook to images in a folder").icon(icons::images);
+    Command::new("Images...", "Publish your scrapbook to images in a folder")
+        .icon(icons::images)
+        .on_app(publish_images::publish, |_| true);
 pub static PDF: Command =
     Command::new("PDF...", "Publish your scrapbook to a PDF file").icon(icons::pdf);
 pub static HTML: Command =

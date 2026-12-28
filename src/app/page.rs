@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, import_pages, page_dialogs, page_settings};
+use super::{App, icons, import_pages, page_dialogs, page_settings, publish_images};
 
 pub static ADD: Command = Command::new("Add", "Add a new page to your project")
     .key(Modifiers::NONE, Key::Insert)
@@ -25,7 +25,8 @@ pub static ORGANIZE: Command = Command::new("Organize...", "Organize the order o
     .icon(icons::page_organize)
     .on_app(page_dialogs::organize, always);
 pub static SAVE_AS_IMAGE: Command =
-    Command::new("Save As Image...", "Save the current page to an image");
+    Command::new("Save As Image...", "Save the current page to an image")
+        .on_app(publish_images::save_page, always);
 pub static SETTINGS: Command =
     Command::new("Settings...", "View the page's background and size settings")
         .icon(icons::page_settings)

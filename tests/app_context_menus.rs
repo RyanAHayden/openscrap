@@ -161,8 +161,8 @@ fn the_page_has_its_menu() {
     assert!(names(&h).is_empty());
     right_click(&mut h, &app, BARE);
     assert_eq!(names(&h), PAGE_MENU);
-    // Nothing was copied, and Journal Text and Save As Image are not built.
-    let greyed = ["Paste", "Journal Text", "Save As Image..."];
+    // Nothing was copied, and Journal Text is not built.
+    let greyed = ["Paste", "Journal Text"];
     assert_eq!(lit(&h), PAGE_MENU.into_iter().filter(|n| !greyed.contains(n)).collect::<Vec<_>>());
     assert_eq!(app.borrow().editor.selected, None);
     pick(&mut h, "Caption...");
@@ -177,15 +177,7 @@ fn an_object_has_its_menu_and_delete_works() {
     right_click(&mut h, &app, (2.0, 2.0));
     assert_eq!(app.borrow().editor.selection(), [ids[0]]);
     assert_eq!(names(&h), OBJECT_MENU);
-    let greyed = [
-        "Properties",
-        "Group",
-        "Ungroup",
-        "Unpin",
-        "Clear image",
-        "Restore aspect",
-        "Save As PNG...",
-    ];
+    let greyed = ["Properties", "Group", "Ungroup", "Unpin", "Clear image", "Restore aspect"];
     assert_eq!(
         lit(&h),
         OBJECT_MENU.into_iter().filter(|n| !greyed.contains(n)).collect::<Vec<_>>()
