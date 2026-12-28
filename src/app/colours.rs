@@ -4,6 +4,8 @@
 //!
 //! What was decided is in `research/ui-colours.md`, "Dark mode".
 
+pub mod text;
+
 use egui::{Color32, Context, Stroke, Theme, Ui, Visuals};
 
 use super::{App, preferences};
