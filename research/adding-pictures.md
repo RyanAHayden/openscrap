@@ -115,8 +115,9 @@ Measured (kind, picture, page, result):
 
 ## How drops reach openscrap
 
-- winit reports drops on Windows, macOS and X11. On Windows and macOS it gives no position
-  with them (read from its code), so src/app/drop.rs takes the pointer's next move, or its last known place.
+- On X11 winit tells of the files, but not where (read from its code): src/app/drop.rs takes the pointer's next move, or its last known place.
+- On Windows src/app/drop/windows.rs is a drop target of our own, in place of winit's. It takes the exact drop point from Windows (B24).
+- On macOS winit tells of the files. src/app/drop/macos.rs asks macOS where the pointer is at that moment (type-checked only, not run on a Mac).
 - On Wayland winit reports nothing. src/app/drop/wayland.rs listens itself on the window's connection.
 - Live test on Wayland: headless sway with its own runtime folder, a GTK window as the drag source, and a virtual
   pointer (wlr-virtual-pointer).
@@ -139,7 +140,7 @@ so it drew on Mesa's software Vulkan driver (lavapipe). Results:
 
 - One png, mouse still after letting go: the Drag and Drop Assistant opened with a preview. OK added Photo at 579,488, exactly the drop point. Also exact with no rest before letting go (303,1315).
 - Drop on the grey Stage beside the page: added there, at -166,764, exactly the drop point.
-- Mouse moving on right after letting go: 40 px and 92 screen px off (landed 1034,957 for 1131,902; and 965,405 for 1131,212). Filed as B24.
+- Mouse moving on right after letting go: 40 px and 92 screen px off (landed 1034,957 for 1131,902; and 965,405 for 1131,212). Filed as B24, and B24 fixed it: three such drops then landed exactly.
 - png, jpg and txt together: asked for the png, then the jpg. The txt was passed over silently. Embellishment and Background (tile) were chosen, and both came out right.
 - txt alone: Notice "notes.txt" is not a picture that can be put on the page.
 - After a drop the keyboard stays with Explorer: Enter opened notes.txt in Notepad. Mouse answers work. Filed as B25.
@@ -150,5 +151,6 @@ Setup for later Windows checks:
 - Put vulkan-1.dll (LunarG runtime 1.4.370.0), vulkan_lvp.dll, lvp_icd.x86_64.json and dxil.dll (Mesa 26.3.3 msvc) beside the exe. Set WGPU_BACKEND=vulkan.
 - The Vulkan loader ignored VK_DRIVER_FILES there, probably because everything ran elevated. The driver was registered in HKLM\SOFTWARE\Khronos\Vulkan\Drivers instead: value name is the json's path, DWORD 0.
 - UAC was off, so Explorer and openscrap had the same rights. Windows blocks drops from Explorer onto a program run as administrator (general knowledge, not tried).
+- ui.py's `place openscrap` can take the app's console window, whose title has "openscrap" too. Click the title bars of Explorer and openscrap to bring them to the front.
 
 Not verified on Windows: Background (stretched), Paper Scrap and "Don't ask me this anymore" (same code as the tests cover); a real graphics card; a Windows 10 or 11 desktop; a physical mouse; a screen scale other than 100%; two screens. macOS was not run.

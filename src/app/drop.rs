@@ -21,8 +21,14 @@ use crate::project::PictureKind;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod wayland;
 
-/// How long to wait for the pointer to tell where files were dropped, in seconds: most systems
-/// tell of the files first.
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+/// How long to wait for the pointer to tell where files were dropped, in seconds: X11 tells of the
+/// files first.
 const POINTER_WAIT: f64 = 0.3;
 
 /// What a dropped picture can become.
@@ -63,17 +69,31 @@ pub struct Drops {
     told: Arc<Mutex<VecDeque<Drop>>>,
     #[cfg(all(unix, not(target_os = "macos")))]
     listener: Option<Arc<wayland::Listener>>,
+    #[cfg(target_os = "macos")]
+    pointer: Option<Arc<macos::Pointer>>,
 }
 
 impl Drops {
-    /// Hear of dropped files where the window library does not tell (Wayland).
+    /// Hear of dropped files, and where they are dropped, where the window library does not tell.
     pub(super) fn listen(&mut self, frame: &eframe::Frame, ctx: &egui::Context) {
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             self.listener = wayland::listen(frame, ctx, self.told.clone()).map(Arc::new);
         }
-        #[cfg(not(all(unix, not(target_os = "macos"))))]
-        let _ = (frame, ctx);
+        #[cfg(windows)]
+        windows::listen(frame, ctx, self.told.clone());
+        #[cfg(target_os = "macos")]
+        {
+            let _ = ctx;
+            self.pointer = macos::Pointer::of(frame).map(Arc::new);
+        }
+    }
+
+    /// Files dropped at this place in the window, in points: what a listener of ours hears (for tests).
+    pub fn tell(&self, files: Vec<PathBuf>, at: Pos2) {
+        if let Ok(mut told) = self.told.lock() {
+            told.push_back(Drop { files, at: Some(at) });
+        }
     }
 }
 
@@ -102,6 +122,12 @@ pub(super) fn take(app: &mut App, ctx: &egui::Context) {
         });
         (files.collect::<Vec<_>>(), moved, input.pointer.latest_pos(), input.time)
     });
+    #[cfg(target_os = "macos")]
+    if !files.is_empty()
+        && let Some(at) = app.drops.pointer.as_ref().and_then(|pointer| pointer.now(ctx))
+    {
+        return begin(app, files, Some(at));
+    }
     if !files.is_empty() {
         app.drops.waiting = Some((files, now + POINTER_WAIT));
     }
