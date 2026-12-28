@@ -451,7 +451,9 @@ fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
     };
     // While `picked_in` is there, the next frame is the one to tell how the reading went.
     let first = one.picked_in.is_some();
-    let whole = |file| if first { None } else { one.preview.whole(ctx, file, one.waiting) };
+    let whole = |file| {
+        if first { None } else { one.preview.whole(ctx, file, one.waiting, &mut app.editor.images) }
+    };
     let read = file.map(whole);
     one.waiting = matches!(read, Some(None));
     if one.waiting {

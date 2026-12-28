@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use egui::{Color32, ColorImage, Mesh, Rect, Shape, TextureHandle, TextureOptions, Ui, pos2, vec2};
+use vello::peniko::ImageData;
 
 use crate::app::drop::checkers;
 use crate::app::open;
@@ -59,8 +60,8 @@ struct State {
     /// Why it could not be read.
     broken: Option<String>,
     /// The whole picture as it was read from its file, for the page to get at OK, and how the file
-    /// was then.
-    whole: Option<(Picture, Stamp)>,
+    /// was then. With its halves, so that the page's first drawing does not have to make them.
+    whole: Option<(Picture, Vec<ImageData>, Stamp)>,
     /// The picture's file, for a stand-in without a GPU.
     file: Option<PathBuf>,
     /// The size in pixels of the checkers that were made.
@@ -153,7 +154,8 @@ impl Preview {
         let stamp = stamp(file)?;
         let picture = page_render::read_picture(file)?;
         self.use_picture(&picture, Some(file.to_path_buf()));
-        self.state().whole = Some((picture, stamp));
+        let halves = page_render::all_halves(&picture.data);
+        self.state().whole = Some((picture, halves, stamp));
         Ok(())
     }
 
@@ -178,12 +180,14 @@ impl Preview {
 
     /// The whole picture of this file, for the page, without holding the window up: `None` while it
     /// is being read. That starts again when the file is another one than was read. An error when it
-    /// is gone, or was found broken since `asked` for before; asked for anew, it is read again.
+    /// is gone, or was found broken since `asked` for before; asked for anew, it is read again. The
+    /// page's `images` get its halves.
     pub(in crate::app) fn whole(
         &self,
         ctx: &egui::Context,
         file: &Path,
         asked: bool,
+        images: &mut Images,
     ) -> Option<Result<Picture, String>> {
         let state = self.state();
         if state.reading {
@@ -196,7 +200,8 @@ impl Preview {
             Ok(now) => now,
             Err(why) => return Some(Err(why)),
         };
-        if let Some((picture, _)) = state.whole.as_ref().filter(|(_, then)| *then == now) {
+        if let Some((picture, halves, _)) = state.whole.as_ref().filter(|(.., then)| *then == now) {
+            images.halves_made(&picture.data, halves.clone());
             return Some(Ok(picture.clone()));
         }
         drop(state);

@@ -65,6 +65,7 @@ pub use fit::{
 pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;
+pub(crate) use halves::all_halves;
 pub use ink::text_ink;
 pub use pictures::*;
 pub use recolour::screen_scene;

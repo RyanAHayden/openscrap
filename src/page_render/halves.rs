@@ -68,6 +68,11 @@ impl Halves {
 }
 
 impl Images {
+    /// These are [`all_halves`] of a picture the page is about to get, made beside the window.
+    pub(crate) fn halves_made(&mut self, picture: &ImageData, halves: Vec<ImageData>) {
+        self.halves.add(picture, halves);
+    }
+
     /// Whether the scene being made is for the screen.
     pub(super) fn for_screen(&self) -> bool {
         self.halves.on
@@ -88,7 +93,7 @@ impl Images {
 }
 
 /// All halves of a picture that can be needed, for one made beside the window.
-pub(super) fn all_halves(picture: &ImageData) -> Vec<ImageData> {
+pub(crate) fn all_halves(picture: &ImageData) -> Vec<ImageData> {
     let mut halves: Vec<ImageData> = Vec::new();
     while halves.last().unwrap_or(picture).width.max(halves.last().unwrap_or(picture).height) > 1 {
         halves.push(halved(halves.last().unwrap_or(picture)));
