@@ -20,7 +20,6 @@ file. The findings and the decisions are in `research/preferences.md`.
 - Auto-save copies a changed scrapbook every 30 minutes by default, into Documents, openscrap, Auto-Save. The
   oldest copies are deleted for good when there are more than the purge level, over all scrapbooks.
 - "Don't ask me this anymore" is kept in the settings file, so it lasts across starts.
-- "Exclude duplicate categories" leaves out a Gallery set only when the name and the picture names both match.
 - Display Quality offers the page renderer's three ways only.
 - Full list, with the reasons: `research/preferences.md`.
 
@@ -30,10 +29,12 @@ file. The findings and the decisions are in `research/preferences.md`.
 - Spell Checker page: task F61.
 - Email page: no email feature yet.
 - "Show only template-safe fonts": no font list yet. Task F47 builds it.
+- "Show templates", "Show gallery content" and "Exclude duplicate categories" (Content): no install is left to show
+  them from. Task C6a removed the install detection.
 
 ## Checks
 
-- `tests/app_preferences.rs`: 13 tests.
+- `tests/app_preferences.rs`: 12 tests.
 - Screenshots of the five pages in `target/tmp/preferences-shots` were looked at by eye.
 
 ## What failed
@@ -44,13 +45,13 @@ file. The findings and the decisions are in `research/preferences.md`.
 
 - The first full test run failed in `tests/app_menus.rs`: it lists the commands that work, and Preferences was not
   among them yet.
+- Merging main (C6a) took away the Scrapbook MAX! 2 install, so the three Content boxes and their tests were removed.
 
 ## Review
 
 - Fixed: the open auto-save was not recognized when opened through a link, so the purge could delete it.
 - Fixed: unticking "Automatically create object" and ticking it again forgot what the assistant was told.
-- Kept: three ways to draw pictures, the Content group's title, and what counts as a duplicate category. The reasons
-  are in `research/preferences.md`.
+- Kept: three ways to draw pictures, and the Content group's title. The reasons are in `research/preferences.md`.
 - Kept: auto-saves share picture files with the scrapbook (hard links). A program that changes a picture inside the
   scrapbook's folder in place changes it in the auto-save too. openscrap itself never does that.
 

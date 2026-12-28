@@ -65,8 +65,6 @@ pub struct App {
     pub no_pictures: bool,
     /// Exporting and importing templates.
     pub templates: templates::Templates,
-    /// Where a new scrapbook's themes come from.
-    pub new: new_scrapbook::New,
     /// The pictures of theme pages and imported pages, until a save copies them into the scrapbook.
     theme_pictures: Option<page_dialogs::ThemePictures>,
     /// The built-in content and the user's own.
@@ -77,6 +75,8 @@ pub struct App {
     pub drops: drop::Drops,
     /// What is set in Edit > Preferences. Changed through [`App::use_preferences`].
     preferences: preferences::Preferences,
+    /// The settings file they are kept in.
+    pub settings: Option<std::path::PathBuf>,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
 }
@@ -94,13 +94,13 @@ impl App {
             open: open::Open::default(),
             recent: recent::Recent::default(),
             no_pictures: false,
-            new: new_scrapbook::New::default(),
             templates: templates::Templates::default(),
             theme_pictures: None,
             content: Content::default(),
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),
             preferences: preferences::Preferences::default(),
+            settings: None,
             autosave: autosave::AutoSave::default(),
         }
     }
@@ -110,8 +110,23 @@ impl App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
     }
 
-    /// Take the papers, embellishments, fonts and themes from these content folders, beside those
-    /// of an install.
+    /// Take up what this user has: their preferences and recent projects, the original's scrapbooks
+    /// in their documents, and the built-in content and their own.
+    pub fn load_user(&mut self) {
+        self.save.restore();
+        self.settings = crate::features::settings_path();
+        for problem in preferences::load(self) {
+            eprintln!("{problem}");
+        }
+        self.recent = recent::Recent::for_user();
+        if let Some(file) = self.editor.file() {
+            self.recent.add(file);
+        }
+        self.open.originals = open::original_folders(save::user_documents().as_deref());
+        self.use_content(Content::find());
+    }
+
+    /// Take the papers, embellishments, fonts and themes from these content folders.
     pub fn use_content(&mut self, content: Content) {
         for root in content.roots() {
             // Its fonts are found through this too.
@@ -119,16 +134,6 @@ impl App {
         }
         self.pictures.use_content(&content);
         self.content = content;
-    }
-
-    /// Take the original's content from this install: papers, embellishments, fonts, themes and the
-    /// scrapbooks made with it.
-    pub fn use_install(&mut self, install: &crate::install::Install) {
-        let documents = save::user_documents();
-        self.open.originals = open::original_folders(Some(&install.root), documents.as_deref());
-        self.editor.images.add_root(install.root.clone());
-        self.new.use_install(install);
-        self.pictures.use_install(install);
     }
 
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
@@ -193,20 +198,7 @@ pub fn run(mut app: App) -> Result<(), String> {
             .with_inner_size([1000.0, 720.0]),
         ..Default::default()
     };
-    app.save.restore();
-    app.recent = recent::Recent::for_user();
-    if let Some(file) = app.editor.file() {
-        app.recent.add(file);
-    }
-    app.new.settings = crate::features::settings_path();
-    for problem in preferences::load(&mut app) {
-        eprintln!("{problem}");
-    }
-    app.open.originals = open::original_folders(None, save::user_documents().as_deref());
-    if let Ok(install) = crate::install::find_user_install(None) {
-        app.use_install(&install);
-    }
-    app.use_content(Content::find());
+    app.load_user();
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
         if !tried_gpu {

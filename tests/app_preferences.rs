@@ -15,11 +15,9 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::drop::AddAs;
 use openscrap::app::preferences::{self, BlankPage, Preferences};
 use openscrap::app::recent::Recent;
-use openscrap::app::{App, edit, file, object, settings};
-use openscrap::builtin_content::{Content, ContentRoot};
+use openscrap::app::{App, edit, file, settings};
 use openscrap::editor::{Editor, UNDO_LEVELS};
 use openscrap::features::Extras;
-use openscrap::install::{Found, Install, keep_install, kept_install};
 use openscrap::model::{ItemKind, Page, Placement, Resolution, Size, SizeUnit};
 use openscrap::page_render::Sampling;
 use openscrap::project::{Document, PictureKind};
@@ -28,8 +26,7 @@ use openscrap::project::{Document, PictureKind};
 struct Folder(PathBuf);
 
 impl Folder {
-    /// With an install that has a theme, a scrapbook and two sets of paper scraps, one of which is
-    /// in the user's own content too.
+    /// With a picture, and a scrapbook made with the original.
     fn new() -> Folder {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let made = MADE.fetch_add(1, Ordering::Relaxed);
@@ -37,25 +34,11 @@ impl Folder {
         let path = std::env::temp_dir().join(name);
         fs::create_dir_all(&path).unwrap();
         let folder = Folder(path.canonicalize().unwrap());
-        let scraps = "Gallery/Images/Paper Scraps";
-        for set in [
-            folder.install().join(scraps).join("Brick"),
-            folder.install().join(scraps).join("Cork"),
-            folder.0.join("own").join(scraps).join("Cork"),
-        ] {
-            picture(&set.join("one.png"));
-        }
         picture(&folder.0.join("beach.png"));
-        fs::create_dir_all(folder.install().join("Templates")).unwrap();
-        fs::write(folder.install().join("Templates/Autumn.sm2t"), "no theme").unwrap();
         let theirs = folder.theirs().join("Theirs");
         fs::create_dir_all(&theirs).unwrap();
         Document::new_blank("").write(&theirs.join("Theirs.sbm")).unwrap();
         folder
-    }
-
-    fn install(&self) -> PathBuf {
-        self.0.join("prefix/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
     }
 
     fn theirs(&self) -> PathBuf {
@@ -78,15 +61,10 @@ impl Folder {
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.pictures.pictures = Some(self.0.clone());
         app.pictures.documents = Some(self.0.clone());
-        app.new.settings = Some(self.settings());
+        app.settings = Some(self.settings());
         app.autosave.folder = Some(self.autosaves());
         assert_eq!(preferences::load(&mut app), Vec::<String>::new());
-        app.use_install(&Install::open(&self.install(), Found::Configured).unwrap());
         app.open.originals = vec![self.theirs()];
-        app.use_content(Content {
-            builtin: None,
-            user: Some(ContentRoot::new(self.0.join("own"))),
-        });
         RefCell::new(app)
     }
 
@@ -237,7 +215,7 @@ fn the_defaults_are_the_originals_and_cancel_changes_nothing() {
     assert_eq!(listed(&h), pages);
     tick(&mut h, "Enabled");
     show(&mut h, &app, "Content");
-    tick(&mut h, "Show templates");
+    tick(&mut h, "Show project files");
     press(&mut h, "Cancel");
     assert!(!is_open(&h));
     show(&mut h, &app, "Document");
@@ -401,63 +379,27 @@ fn not_asking_about_dropped_pictures_is_kept_and_taken_back() {
     assert_eq!(app.borrow().drops.always, Some(AddAs::Item(PictureKind::Photo)));
 }
 
-/// The scrapbooks, the themes and the sets of paper scraps the app's windows list.
-fn offered(h: &mut Harness<'_>, app: &RefCell<App>) -> [Vec<String>; 3] {
-    let mut all = [Vec::new(), Vec::new(), Vec::new()];
-    for (command, into) in [&file::OPEN, &file::NEW, &object::PAPER_SCRAP].into_iter().zip(&mut all)
-    {
-        assert!(command.run(&mut app.borrow_mut()));
-        h.run();
-        *into = listed(h);
-        press(h, "Cancel");
-    }
-    all
+/// Whether File > Open lists the scrapbook made with the original.
+fn lists_theirs(h: &mut Harness<'_>, app: &RefCell<App>) -> bool {
+    assert!(file::OPEN.run(&mut app.borrow_mut()));
+    h.run();
+    let there = listed(h).iter().any(|name| name == "Theirs");
+    press(h, "Cancel");
+    there
 }
 
 #[test]
-fn the_originals_content_is_left_out() {
+fn the_originals_scrapbooks_are_left_out() {
     let folder = Folder::new();
     let app = folder.start();
     let mut h = harness(&app);
-    let count = |names: &[String], name: &str| names.iter().filter(|one| *one == name).count();
-    let [scrapbooks, themes, sets] = offered(&mut h, &app);
-    assert_eq!((count(&scrapbooks, "Theirs"), count(&themes, "Autumn")), (1, 1));
-    assert_eq!((count(&sets, "Brick"), count(&sets, "Cork")), (1, 1), "Cork is listed once");
-
+    assert!(lists_theirs(&mut h, &app));
     show(&mut h, &app, "Content");
-    tick(&mut h, "Exclude duplicate categories");
+    tick(&mut h, "Show project files");
     press(&mut h, "OK");
     let app = restarted(&folder, &app);
     let mut h = harness(&app);
-    let [_, _, sets] = offered(&mut h, &app);
-    assert_eq!((count(&sets, "Brick"), count(&sets, "Cork")), (1, 2));
-
-    // One at a time: each leaves out its own.
-    for (box_, left) in [
-        ("Show project files", [0, 1, 1]),
-        ("Show templates", [0, 0, 1]),
-        ("Show gallery content", [0; 3]),
-    ] {
-        show(&mut h, &app, "Content");
-        tick(&mut h, box_);
-        press(&mut h, "OK");
-        let again = restarted(&folder, &app);
-        let mut h = harness(&again);
-        let [scrapbooks, themes, sets] = offered(&mut h, &again);
-        let seen = [count(&scrapbooks, "Theirs"), count(&themes, "Autumn"), count(&sets, "Brick")];
-        assert_eq!(seen, left, "without {box_}");
-        assert_eq!(count(&sets, "Cork"), if left[2] == 1 { 2 } else { 1 }, "the user's own stays");
-    }
-}
-
-#[test]
-fn a_set_of_the_same_name_with_other_pictures_stays() {
-    let folder = Folder::new();
-    picture(&folder.install().join("Gallery/Images/Paper Scraps/Cork/another.png"));
-    let app = folder.start();
-    let mut h = harness(&app);
-    let [_, _, sets] = offered(&mut h, &app);
-    assert_eq!(sets.iter().filter(|one| *one == "Cork").count(), 2);
+    assert!(!lists_theirs(&mut h, &app));
 }
 
 #[test]
@@ -547,9 +489,8 @@ fn the_settings_files_other_lines_stay() {
     let folder = Folder::new();
     let file = folder.settings();
     fs::create_dir_all(file.parent().unwrap()).unwrap();
-    let text = "# mine\nextras = clipart-search # a note\nundo levels = 4\nsomething = else\n";
+    let text = "# mine\nextras = clipart-search # a note\nundo levels = 4\nother = /a = b # c\n";
     fs::write(&file, text).unwrap();
-    keep_install(&file, Path::new("/a = b/c # d")).unwrap();
     let app = folder.start();
     assert_eq!(app.borrow().preferences().editor.undo_levels, 4);
     let mut h = harness(&app);
@@ -558,10 +499,8 @@ fn the_settings_files_other_lines_stay() {
     number(&mut h, "Interval:", "7");
     press(&mut h, "OK");
     let now = fs::read_to_string(&file).unwrap();
-    let left =
-        "# mine\nextras = clipart-search # a note\nsomething = else\ninstall = /a = b/c # d\n";
+    let left = "# mine\nextras = clipart-search # a note\nother = /a = b # c\n";
     assert_eq!(now, format!("{left}auto-save interval = 7\n"));
-    assert_eq!(kept_install(&file), Some("/a = b/c # d".into()));
 
     // What cannot be is said, and is at its default.
     let wrong = "undo levels = 0\nselected color = red\nBlank Page Width = 1e9\nauto-save = NO\n";

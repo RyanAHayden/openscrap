@@ -24,7 +24,7 @@ use crate::editor::Editor;
 pub(super) const BIN: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
 
 /// The folder the original keeps its scrapbooks in, in the user's documents.
-const ORIGINAL: [&str; 2] = [crate::install::INSTALL_FOLDER, "Projects"];
+const ORIGINAL: [&str; 2] = ["Scrapbook MAX! 2.0", "Projects"];
 
 /// A thumbnail's place in the list: how far apart they are, and the room round the picture.
 pub(super) const ACROSS: f32 = 169.0;
@@ -109,31 +109,14 @@ fn to_trash(path: &Path) -> Result<(), String> {
     trash::delete(path).map_err(|e| e.to_string())
 }
 
-/// The original's scrapbooks folders that exist: in the user's documents, and in the documents of
-/// the users of the Windows drive (a Wine prefix has one) that the original is installed on.
-pub fn original_folders(install: Option<&Path>, documents: Option<&Path>) -> Vec<PathBuf> {
-    let mut places: Vec<PathBuf> = documents.map(Path::to_path_buf).into_iter().collect();
-    let drive = install.and_then(|install| {
-        let programs = install.ancestors().find(|folder| {
-            let name = folder.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            name.starts_with("program files")
-        });
-        programs?.parent()
-    });
-    // On Windows itself the other users' scrapbooks are not this user's to open.
-    if let Some(drive) = drive.filter(|_| cfg!(not(windows))) {
-        let users = std::fs::read_dir(drive.join("users")).into_iter().flatten().flatten();
-        let mut users: Vec<PathBuf> = users.map(|user| user.path()).collect();
-        users.sort();
-        for user in users {
-            places.extend(["Documents", "My Documents"].map(|name| user.join(name)));
-        }
-    }
-    let mut seen = HashSet::new();
-    places
+/// The original's scrapbooks folder in the user's documents, if it exists.
+pub fn original_folders(documents: Option<&Path>) -> Vec<PathBuf> {
+    documents
+        .map(|documents| {
+            ORIGINAL.iter().fold(documents.to_path_buf(), |path, part| path.join(part))
+        })
+        .filter(|folder| folder.is_dir())
         .into_iter()
-        .map(|place| ORIGINAL.iter().fold(place, |path, part| path.join(part)))
-        .filter(|folder| folder.is_dir() && seen.insert(real(folder)))
         .collect()
 }
 

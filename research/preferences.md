@@ -1,8 +1,8 @@
 # Preferences (F49)
 
 Findings and decisions from F49. No original program was run for this (clean-room). Known facts come from
-`research/ui-inventory.md` section 5, "Preferences". Terms are in GLOSSARY.md: Original install, Gallery set,
-Project file, Page renderer, Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
+`research/ui-inventory.md` section 5, "Preferences". Terms are in GLOSSARY.md: Project file, Page renderer,
+Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 
 ## The window
 
@@ -76,19 +76,18 @@ Project file, Page renderer, Drag and Drop Assistant, Scrapbooks folder, Page Se
 
 ### Content
 
-- The group is titled "Content From Scrapbook MAX! 2". The inventory had "Content From Previous Versions". "Previous
-  versions" means the Original install.
-- Show project files, Show templates, Show gallery content. "Exclude duplicate categories" is greyed while gallery
-  content is off.
-- Hiding content only leaves it out of the lists. Pictures already in a scrapbook still show.
-- "Exclude duplicate categories" leaves out one of the Original install's Gallery sets only when openscrap's or the
-  user's own set has the same name AND pictures of the same names.
-- The reason for the second test: our built-in sets share names with the original's (Canvas) but hold other pictures.
+- The group is titled "Content From Scrapbook MAX! 2". The inventory had "Content From Previous Versions".
+- One box: "Show project files", ticked by default. Unticked, the user's own scrapbooks in
+  Documents/Scrapbook MAX! 2.0/Projects are not listed in File > Open.
+- Hiding content only leaves it out of the list. Pictures already in a scrapbook still show.
+- openscrap no longer reads a Scrapbook MAX! 2 install (task C6a), so there is no template or gallery set to show.
+  The boxes for those were taken out. See "Left out".
 
 ### Blank Project Defaults
 
 - Width, Height, Size units, Resolution, Resolution units. The same size tab as Page Settings, with its presets.
-- Blank Scrapbook in New uses these. That is so also when the Original install has that template.
+- Blank Scrapbook in New uses these. That is so also when a theme named Blank Scrapbook is in the built-in or the
+  user's Templates.
 - Page > Add keeps following the largest page.
 - Same limits as Page Settings: 1 to 30000 pixels a side, resolution up to 2400 pixels per inch, at least 1.
 
@@ -105,6 +104,8 @@ Project file, Page renderer, Drag and Drop Assistant, Scrapbooks folder, Page Se
 
 - File associations (Document): no meaning here.
 - The whole Performance page (memory usage, page cache size, thumbnail provider): no meaning here.
+- "Show templates", "Show gallery content" and "Exclude duplicate categories" (Content): built, then taken out when
+  main's task C6a removed the Scrapbook MAX! 2 install. With no install, nothing is there to show.
 
 ## Left for later
 

@@ -1,7 +1,7 @@
 //! Object > Photo, Embellishment and Paper Scrap, and Page Settings' Select: the window to choose the picture in, and the
 //! picture put on the page.
 //!
-//! Embellishments, paper scraps and backgrounds are chosen from the gallery of the user's install: its sets at
+//! Embellishments, paper scraps and backgrounds are chosen from the galleries: their sets at
 //! the left, the pictures of the one picked at the right. Photos, and pictures from anywhere else
 //! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. What the
 //! original does, and where this differs, is in `research/adding-pictures.md`.
@@ -23,8 +23,7 @@ use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
 use super::{App, icons};
 use crate::builtin_content::{Content, ContentRoot};
-use crate::gallery::{self, GallerySet, PictureFormat};
-use crate::install::{ContentKind, Install};
+use crate::gallery::{self, ContentKind, GallerySet, PictureFormat};
 use crate::model::ItemId;
 use crate::project::PictureKind;
 
@@ -43,13 +42,8 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// Where pictures to add are looked for.
 #[derive(Debug, Clone)]
 pub struct Pictures {
-    /// The `Gallery/Images` folder of the user's install.
-    pub gallery: Option<PathBuf>,
     /// The `Gallery/Images` folders of the built-in content and of the user's own.
     galleries: Vec<PathBuf>,
-    /// Whether the install's gallery is shown, and whether its sets that are elsewhere too are not.
-    pub(super) show_install: bool,
-    pub(super) no_doubles: bool,
     /// The user's own pictures and documents folders.
     pub pictures: Option<PathBuf>,
     pub documents: Option<PathBuf>,
@@ -61,10 +55,7 @@ pub struct Pictures {
 impl Default for Pictures {
     fn default() -> Pictures {
         Pictures {
-            gallery: None,
             galleries: Vec::new(),
-            show_install: true,
-            no_doubles: true,
             pictures: save::user_pictures(),
             documents: save::user_documents(),
             last: None,
@@ -74,10 +65,6 @@ impl Default for Pictures {
 }
 
 impl Pictures {
-    pub(super) fn use_install(&mut self, install: &Install) {
-        self.gallery = Some(install.root.join("Gallery").join("Images"));
-    }
-
     pub(super) fn use_content(&mut self, content: &Content) {
         self.galleries = content.roots().map(ContentRoot::gallery).collect();
     }
@@ -99,41 +86,24 @@ impl Pictures {
             Wanted::Background => ContentKind::Backgrounds,
             _ => return Vec::new(),
         };
-        let of = |galleries: &mut dyn Iterator<Item = &PathBuf>| {
-            let mut sets = Vec::new();
-            for category in gallery::scan_galleries(galleries) {
-                if category.kind == content {
-                    flat(category.sets, &mut sets);
-                }
-            }
-            sets
-        };
-        let own = of(&mut self.galleries.iter());
-        let mut sets = of(&mut self.install_gallery());
-        if self.no_doubles {
-            sets.retain(|set| !own.iter().any(|other| same_set(set, other)));
+        let mut sets = Vec::new();
+        for category in
+            gallery::scan_galleries(&self.galleries).into_iter().filter(|one| one.kind == content)
+        {
+            flat(category.sets, &mut sets);
         }
-        sets.extend(own);
         sets
-    }
-
-    /// The install's gallery, when it is shown.
-    fn install_gallery(&self) -> impl Iterator<Item = &PathBuf> {
-        self.gallery.iter().filter(|_| self.show_install)
     }
 
     /// The shortcuts at the left of the folders: name, icon and place.
     fn shortcuts(&self) -> [(&'static str, icons::Icon, Option<Place>); 4] {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
         let documents = || folder(self.documents.clone());
-        let gallery = || {
-            let mut all = self.install_gallery().chain(&self.galleries);
-            all.find_map(|one| folder(Some(one.clone())))
-        };
-        let photos = self.install_gallery().next().map(|gallery| gallery.join("Photos"));
+        let gallery = || self.galleries.iter().find_map(|one| folder(Some(one.clone())));
+        let photos = self.galleries.iter().find_map(|one| folder(Some(one.join("Photos"))));
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
-            ("Gallery", icons::gallery, folder(photos).or_else(gallery)),
+            ("Gallery", icons::gallery, photos.or_else(gallery)),
             ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]
@@ -148,17 +118,6 @@ impl Pictures {
         let first = || self.shortcuts().into_iter().find_map(|(_, _, place)| place);
         last.or_else(first).unwrap_or(Place::Computer)
     }
-}
-
-/// Whether two sets have one name and pictures of the same names, so that one can stand for both.
-fn same_set(one: &GallerySet, other: &GallerySet) -> bool {
-    let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-    let pictures = |set: &GallerySet| {
-        let mut names: Vec<_> = set.pictures.iter().map(|one| name(&one.path)).collect();
-        names.sort();
-        names
-    };
-    name(&one.path) == name(&other.path) && pictures(one) == pictures(other)
 }
 
 /// What the folders window can show.

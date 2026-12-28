@@ -4,8 +4,8 @@
 //! What the original does, and where this differs, is in `research/preferences.md`.
 
 use egui::{
-    Button, Checkbox, Color32, CornerRadius, DragValue, FontId, Frame, Grid, Key, Mesh, Modifiers,
-    Rect, Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, vec2,
+    Button, Checkbox, Color32, CornerRadius, DragValue, FontId, Grid, Key, Mesh, Modifiers, Rect,
+    Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, vec2,
 };
 
 use super::drop::AddAs;
@@ -57,19 +57,16 @@ impl Default for AutoSaving {
     }
 }
 
-/// What is shown of an install of the original.
+/// What is shown of the original's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OriginalContent {
+    /// The scrapbooks made with it, in the user's documents.
     pub projects: bool,
-    pub templates: bool,
-    pub gallery: bool,
-    /// Leave out its gallery sets that openscrap or the user has too.
-    pub no_doubles: bool,
 }
 
 impl Default for OriginalContent {
     fn default() -> OriginalContent {
-        OriginalContent { projects: true, templates: true, gallery: true, no_doubles: true }
+        OriginalContent { projects: true }
     }
 }
 
@@ -129,15 +126,13 @@ impl App {
     pub fn use_preferences(&mut self, preferences: Preferences) {
         self.editor.set_preferences(preferences.editor);
         self.drops.always = preferences.drop_as;
-        self.pictures.show_install = preferences.content.gallery;
-        self.pictures.no_doubles = preferences.content.no_doubles;
         self.preferences = preferences;
     }
 }
 
 /// Put the preferences in the settings file in force. Gives back what in it could not be used.
 pub fn load(app: &mut App) -> Vec<String> {
-    let Some(file) = &app.new.settings else { return Vec::new() };
+    let Some(file) = &app.settings else { return Vec::new() };
     let (preferences, problems) = settings::read(file);
     app.use_preferences(preferences);
     problems
@@ -146,7 +141,7 @@ pub fn load(app: &mut App) -> Vec<String> {
 /// Put these preferences in force and keep them for the next start.
 fn set(app: &mut App, preferences: Preferences) -> Result<(), String> {
     app.use_preferences(preferences);
-    match &app.new.settings {
+    match &app.settings {
         Some(file) => settings::keep(file, &app.preferences),
         None => Ok(()),
     }
@@ -429,14 +424,6 @@ fn environment(ui: &mut Ui, set: &mut Preferences, drop_choice: AddAs) {
 fn content(ui: &mut Ui, set: &mut OriginalContent) {
     group(ui, "Content From Scrapbook MAX! 2", |ui| {
         tick(ui, &mut set.projects, "Show project files");
-        tick(ui, &mut set.templates, "Show templates");
-        tick(ui, &mut set.gallery, "Show gallery content");
-        let inset = Frame::new().inner_margin(egui::Margin { left: 18, ..Default::default() });
-        inset.show(ui, |ui| {
-            ui.add_enabled_ui(set.gallery, |ui| {
-                tick(ui, &mut set.no_doubles, "Exclude duplicate categories");
-            });
-        });
     });
 }
 

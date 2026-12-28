@@ -5,7 +5,7 @@ under an open licence kept beside it. Nothing from Scrapbook MAX! 2 goes here.
 
 - `Gallery/Images/{Backgrounds,Embellishments,Paper Scraps,Shapes}/<set>/`: PNG and JPEG pictures. A set's
   `_sbmax.jpg` is its icon.
-- `Templates/`: themes (`.sm2t`).
+- `Templates/`: themes (`.sm2t`): Warm Craft, Everyday Bright and Botanical Journal. Licences: `LICENSES-templates.md`.
 - `Fonts/`: fonts (`.ttf`, `.otf`, `.ttc`) and their licences.
 
 A debug build reads this folder in place. A release build carries it inside the program and unpacks it to

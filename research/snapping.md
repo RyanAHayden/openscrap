@@ -119,8 +119,11 @@ Driver: `journal/2026-12-26-T38-resize-snapping-on-windows/drv.py`. It runs in t
 ## openscrap
 
 - Files: `src/editor/snap.rs` (new), `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs`.
+- Letting go of Shift mid-resize (B16a, B16b):
+  - A caption whose resize started with Shift keeps its aspect, as in the original.
+  - A photo's corner keeps the aspect it had at that moment, and journal text's right side the height it had then, as in the original.
+  - Decided, not measured: the other sides of journal text, and a photo's sides, do the same. So do embellishments and papers. A caption's side, with Shift pressed only after the button, goes back to the height at the start.
 - Differences from the original:
-  - Letting go of Shift mid-resize goes back to the starting shape for a photo's corner and for journal text's right side (filed as B16b). A caption whose resize started with Shift keeps its aspect, as in the original (B16a).
   - With Shift on one ribbon text or caption, the box is round its frame, not its letters.
   - Ribbon text and bendable captions still show the eight handles without Shift. A drag on them moves the object. The control dots are F48.
 

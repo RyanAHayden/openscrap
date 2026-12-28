@@ -1,5 +1,5 @@
 //! The preferences in the user's settings file: a line `name = value` for each one that is not at
-//! its default. The file's other lines (`extras`, `install`, comments) are left as they are.
+//! its default. The file's other lines (`extras`, comments) are left as they are.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -71,9 +71,6 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         ("stage color", colour(editor.stage)),
         ("dropped pictures", word(&DROPS, drop_as)),
         ("show original projects", yes(content.projects)),
-        ("show original templates", yes(content.templates)),
-        ("show original gallery", yes(content.gallery)),
-        ("exclude duplicate categories", yes(content.no_doubles)),
         ("blank page width", blank_page.width.to_string()),
         ("blank page height", blank_page.height.to_string()),
         ("blank page unit", word(&UNITS, &blank_page.unit)),
@@ -104,9 +101,6 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         "stage color" => editor.stage = read_colour(text)?,
         "dropped pictures" => *drop_as = value(&DROPS, text)?,
         "show original projects" => content.projects = yes()?,
-        "show original templates" => content.templates = yes()?,
-        "show original gallery" => content.gallery = yes()?,
-        "exclude duplicate categories" => content.no_doubles = yes()?,
         "blank page width" => blank_page.width = length()?,
         "blank page height" => blank_page.height = length()?,
         "blank page unit" => blank_page.unit = value(&UNITS, text)?,

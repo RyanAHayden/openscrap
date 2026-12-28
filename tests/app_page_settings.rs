@@ -12,9 +12,9 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::page_settings::{CUSTOM, PRESETS};
 use openscrap::app::recent::Recent;
 use openscrap::app::{App, page, save};
+use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::install::{Found, Install};
 use openscrap::model::{
     ItemKind, Page, Paper, Placement, Resolution, Rgba, Size, SizeUnit, TextItem,
 };
@@ -29,7 +29,7 @@ const GREEN: [u8; 3] = [30, 160, 60];
 const BLUE: [u8; 3] = [40, 60, 200];
 
 impl Folder {
-    /// With an install that has two backgrounds, and a folder of the user's pictures.
+    /// With a gallery of the user's own that has two backgrounds, and a folder of the user's pictures.
     fn new() -> Folder {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let made = MADE.fetch_add(1, Ordering::Relaxed);
@@ -37,9 +37,8 @@ impl Folder {
         let path = std::env::temp_dir().join(name);
         fs::create_dir_all(&path).unwrap();
         let folder = Folder(path.canonicalize().unwrap());
-        let sky = folder.install().join("Gallery/Images/Backgrounds/Sky");
+        let sky = folder.content().join("Gallery/Images/Backgrounds/Sky");
         fs::create_dir_all(&sky).unwrap();
-        fs::create_dir_all(folder.install().join("Templates")).unwrap();
         fs::create_dir_all(folder.pictures()).unwrap();
         // Left half red, right half green.
         let halves = |x: u32, _: u32| image::Rgb(if x < 100 { RED } else { GREEN });
@@ -50,8 +49,8 @@ impl Folder {
         folder
     }
 
-    fn install(&self) -> PathBuf {
-        self.0.join("prefix/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
+    fn content(&self) -> PathBuf {
+        self.0.join("content")
     }
 
     fn pictures(&self) -> PathBuf {
@@ -69,7 +68,8 @@ impl Folder {
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.pictures.pictures = Some(self.pictures());
         app.pictures.documents = Some(self.pictures());
-        app.use_install(&Install::open(&self.install(), Found::Configured).unwrap());
+        let user = Some(ContentRoot::new(self.content()));
+        app.use_content(Content { builtin: None, user });
         let app = RefCell::new(app);
         let mut h = harness(&app);
         save::save_as(&mut app.borrow_mut());

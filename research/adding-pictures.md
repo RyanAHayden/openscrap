@@ -1,8 +1,7 @@
 # Adding pictures: Photo, Embellishment, Paper Scrap and drops (F42)
 
 Findings from F42. The original is 2.0.7 under Wine. Everything here is measured unless a line says otherwise.
-Terms are in GLOSSARY.md: Picture picker, Drag and Drop Assistant, Empty photo frame, Page model, Project file,
-Original install.
+Terms are in GLOSSARY.md: Picture picker, Drag and Drop Assistant, Empty photo frame, Page model, Project file.
 
 ## The menu items and the Picture picker
 
@@ -103,7 +102,7 @@ Measured (kind, picture, page, result):
 - Dropped items keep their own kind's name, not "PhotoN".
 - No Help button and no Views buttons in the picker.
 - My Computer shows Home, File System and the mounted drives off Windows.
-- With no Original install found, Embellishment and Paper Scrap go straight to the file picker.
+- The install search is gone (C6a). Embellishment and Paper Scrap show the sets of the built-in and the user's own galleries, and go straight to the file picker when there are none of their kind.
 - "Don't ask me this anymore" is kept in the settings file, so it lasts across starts. Edit > Preferences,
   Environment, has it as "Automatically create object (don't ask)" to untick.
 - A new project that is not saved yet copies its pictures when it is saved.
