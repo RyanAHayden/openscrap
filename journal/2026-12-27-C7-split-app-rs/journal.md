@@ -1,6 +1,6 @@
 # C7: split src/app.rs
 
-No behaviour change. The split only moves code, so open tasks stop waiting on one big file.
+No behaviour change. Code moved, plus two empty placeholders, so open tasks stop waiting on one big file.
 
 ## What changed
 
@@ -9,8 +9,9 @@ No behaviour change. The split only moves code, so open tasks stop waiting on on
 - src/app/window.rs holds app::run and the clipboard reader. app::run is re-exported, so callers do not change.
 - src/app/context_menus.rs is new and empty. It is for F34, the right-click menus.
 - src/app/customize.rs is new and empty. It is for F62, the Customize window.
-- Each new file has a show() that does nothing. contents.rs calls it.
-- Each has an empty state field on App.
+- context_menus.rs and customize.rs each have a show() that does nothing. contents.rs calls it.
+- Each of those two has an empty state field on App.
+- F34 and F62 can move the call if their design needs another place in the drawing order (that means editing contents.rs).
 
 ## Why the two empty files
 
