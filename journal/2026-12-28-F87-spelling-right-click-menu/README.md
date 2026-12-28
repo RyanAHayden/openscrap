@@ -39,7 +39,7 @@ The menu was taken out of F61 (commit fd25f7b) as not asked for. This version di
 
 ## What failed
 
-- Nothing failed.
+- With the menu open on one word, a right-click on another put the new menu behind the text's window, so a pick did nothing. The spec review suspected it, and a test step showed it. The menu is now moved to the front. The test covers it.
 - Most code edits were made with a Python script from the shell. The run's rule was to use the edit tool. The results were checked by the build, the tests and the diff.
 
 ## Checks run

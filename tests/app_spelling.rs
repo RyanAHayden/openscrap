@@ -346,6 +346,9 @@ fn the_right_click_menu_changes_a_word() {
     assert!(rows(&h).is_empty());
     assert_eq!(words(&h), "laek Rycroft sumer ");
 
+    // With the menu open on another word, a right-click moves it to this one.
+    right_click(&mut h, at + vec2(40.0, 0.0));
+    assert!(!rows(&h).is_empty() && !rows(&h).contains(&"lake".to_string()), "{:?}", rows(&h));
     right_click(&mut h, at);
     pick(&mut h, "lake");
     assert!(rows(&h).is_empty(), "a pick closes the menu");

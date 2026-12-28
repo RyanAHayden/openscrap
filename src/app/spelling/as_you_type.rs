@@ -174,6 +174,12 @@ fn menu(shown: &TextEditOutput, state: &mut InText) -> Option<(Range<usize>, Str
             ui.close();
         }
     });
+    if let Some(shown) = &still
+        && response.secondary_clicked()
+    {
+        // The click brought the text's window to the front, over a menu that was open already.
+        response.ctx.move_to_top(shown.response.layer_id);
+    }
     if picked.is_some() {
         response.request_focus();
         state.picked = picked;
