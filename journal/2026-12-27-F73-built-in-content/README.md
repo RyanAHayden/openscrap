@@ -30,7 +30,7 @@ openscrap now finds its built-in content and your own content with no install. A
 - Files dropped from a later version are removed from the unpacked folder. Files the user put there stay.
 - Built-in themes cannot be renamed or deleted: a new version would bring them back. The user's own can.
 - If two folders have a set with the same name, both are listed.
-- `assets/` holds only its README for now. The content comes with F74 to F78.
+- `assets/` has its README and the fonts of F77 for now. The other content comes with F74 to F78.
 
 ## Checked
 
@@ -44,4 +44,4 @@ openscrap now finds its built-in content and your own content with no install. A
 ## Not verified
 
 - Windows and macOS.
-- Real built-in content: there is none yet, so its look in the windows was not seen (F74 to F78 bring it).
+- Real built-in pictures and themes: there are none yet, so their look in the windows was not seen (F74 to F78 bring them).

@@ -1,9 +1,7 @@
-//! The Help menu: the Help window and its topics, the About box, and the User's Guide of the
-//! user's own install.
+//! The Help menu: the Help window and its topics, and the About box.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::path::Path;
 
 use egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::Harness;
@@ -162,56 +160,22 @@ fn about_shows_the_version_and_closes_by_a_click_or_escape() {
     assert_eq!(app.borrow().editor.page.items().len(), 1);
 }
 
-/// A made-up install with a guide in it, in a folder of this test's own.
-fn install_with_guide(name: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-    std::fs::create_dir_all(root.join("Docs")).unwrap();
-    std::fs::write(root.join("Docs/User Guide.pdf"), b"%PDF-").unwrap();
-    root
-}
-
-/// Run frames until this holds: the guide is opened beside the app, not in a frame.
-fn wait(h: &mut Harness<'_>, what: &str, done: impl Fn(&Harness<'_>) -> bool) {
-    let limit = Instant::now() + Duration::from_secs(30);
-    while !done(h) {
-        assert!(Instant::now() < limit, "{what}");
-        std::thread::sleep(Duration::from_millis(5));
-        h.run();
-    }
-}
-
 #[test]
-fn the_users_guide_opens_from_the_install_when_it_is_there() {
-    let app = blank();
-    assert!(!help::USERS_GUIDE.enabled(&app.borrow()), "greyed with no install");
-    app.borrow_mut().help.find_users_guide(Path::new("/no/such/install"));
-    assert!(!help::USERS_GUIDE.enabled(&app.borrow()), "greyed when the install has no guide");
+fn the_help_menu_has_no_users_guide() {
+    let names: Vec<_> = help::MENU
+        .iter()
+        .filter_map(|entry| match entry {
+            Entry::Command(command) => Some(command.name),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["openscrap Help", "Home Page", "Online Community", "About openscrap"]);
 
-    let root = install_with_guide("help-guide");
-    app.borrow_mut().help.find_users_guide(&root);
-    // Stands in for the system's PDF program: it leaves a note beside the guide.
-    app.borrow_mut().help.open_file =
-        |file| std::fs::write(file.with_extension("opened"), b"").map_err(|e| e.to_string());
-    let note = root.join("Docs/User Guide.opened");
-    let _ = std::fs::remove_file(&note);
-    let mut h = harness(&app);
-    pick(&mut h, help::USERS_GUIDE.name);
-    wait(&mut h, "the guide opens", |_| note.is_file());
-}
-
-#[test]
-fn a_users_guide_that_does_not_open_says_why() {
     let app = blank();
-    let root = install_with_guide("help-guide-fails");
-    app.borrow_mut().help.find_users_guide(&root);
-    app.borrow_mut().help.open_file = |_| Err("no PDF program".to_string());
     let mut h = harness(&app);
-    pick(&mut h, help::USERS_GUIDE.name);
-    let text =
-        format!("Cannot open {}: no PDF program", root.join("Docs/User Guide.pdf").display());
-    wait(&mut h, "the message shows", |h| says(h, &text));
-    press(&mut h, Key::Escape);
-    assert!(!says(&h, &text));
+    press(&mut h, Key::F1);
+    topic(&mut h, "Help menu");
+    assert!(h.query_all_by_label_contains("User's Guide").next().is_none());
 }
 
 /// Pictures to look at: `target/tmp/help-shots`.

@@ -153,12 +153,6 @@ A template is a scrapbook kept as a file. Make a new scrapbook from it, or add i
 - You can keep this window open while you work. Drag its title to move it and its edges to resize it.
 - Close it with the cross at its top right.
 
-## User's Guide
-
-Help > Scrapbook MAX! User's Guide opens the original's own book, a PDF file, in your PDF reader. It is read from your own copy of Scrapbook MAX! 2. The command is grey when openscrap finds no copy, or the copy has no guide.
-
-The guide describes the original, so not everything in it works in openscrap yet.
-
 ## About box
 
 Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it.

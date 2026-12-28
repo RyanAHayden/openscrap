@@ -1,29 +1,21 @@
 # openscrap
 
-A Rust remake of Scrapbook MAX! 2 (the Windows digital scrapbooking app by Bluegrass Publishing), reverse
-engineered from the original and then improved. Same features and file formats first, then better.
+A standalone, clean-room Rust take on Scrapbook MAX! 2 (the Windows digital scrapbooking app by Bluegrass
+Publishing). It keeps the original's features (except Movie and Slideshow publishing) and file formats, then makes
+them better.
 
-## You need your own copy of the original
+## No Scrapbook MAX! 2 needed
 
-openscrap ships none of the original's content (papers, embellishments, shapes, fonts, music, templates). It
-reads them at runtime from your own install of Scrapbook MAX! 2. Without one, the content is missing.
+The goal: openscrap needs no Scrapbook MAX! 2 install. It will ship its own content, all copyright-free:
 
-Where it looks, in order:
+- Shapes, paper scraps and backgrounds.
+- Embellishments.
+- Starter templates.
+- Fonts under the SIL Open Font License (OFL).
+- Clipart search and stock photo search, built in and online.
 
-1. The path in the `OPENSCRAP_INSTALL` environment variable. It may name the install folder, a Wine prefix, or a
-   Windows drive root. If it is set but holds no install, only step 2 is tried, else that is an error.
-2. The `install = <folder>` line in the settings file, `~/.config/openscrap/settings`. Find It... on the welcome
-   screen or the New window writes it, and keeps the other lines. When that folder is gone, the
-   search goes on.
-3. Wine prefixes: `$WINEPREFIX`, `~/.wine`, winetricks' prefixes in `~/.local/share/wineprefixes/`, and
-   Bottles' in `~/.local/share/bottles/bottles/`.
-4. Windows' Program Files folders, for an install folder named like `Scrapbook MAX! 2.0` (letter case ignored).
-
-Check what it finds:
-
-```
-cargo run -- --find-install
-```
+It supports `.sbm` project files and `.sm2t` template files. From here on it is built clean-room, from the specs in
+`research/`. It has no Movie or Slideshow publishing.
 
 ## Build and test
 
@@ -49,16 +41,18 @@ The window has the original's eight menus: File, Edit, Align, Page, Object, Effe
 
 Early. So far:
 
-- Finding the original's install and listing its content folders.
 - Scanning the content galleries.
 - Reading project files (`.sbm`) and template pages.
 - The app window opens with all eight menus and the toolbars.
-- Help, About and the User's Guide work. The help text is `docs/help.md`.
+- Help and About work. The help text is `docs/help.md`.
 - Undo, Redo, Caption, Ribbon Text, Previous Page and Next Page work.
 - Other menu items are greyed until they are built.
 - The page editor can select, move, resize and turn items.
 - Saving is not there yet.
 
-Findings about the original's file formats and behaviour are in `research/`.
+Not built yet: the bundled content and the clipart and stock photo searches. Until they are, the app looks for a
+Scrapbook MAX! 2 install to fill its galleries, and runs without one with that content missing.
+
+The specs for the original's file formats and behaviour are in `research/`.
 Features beyond the original are called extras: all off by default, and turned on in the settings file
 (`extras = a, b`) or with `OPENSCRAP_FEATURES=a,b`.

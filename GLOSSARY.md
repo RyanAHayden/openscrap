@@ -7,7 +7,7 @@ detail. (Format after mattpocock/skills domain-modeling, MIT.)
 ## Language
 
 **Extra**:
-A feature openscrap adds beyond the original (e.g. remove background, clipart search); off until turned on, highlighted in the UI when on.
+A feature openscrap adds beyond the original (e.g. remove background); off until turned on, highlighted in the UI when on. The starter content and the built-in clipart and stock photo search are not extras.
 _Said_: new features, optional features
 _On screen_: Extras
 _In code_: src/features.rs

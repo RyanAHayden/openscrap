@@ -84,6 +84,7 @@ fn this_build_finds_the_repos_content_and_the_users_folder() {
         assert!(user.path.ends_with("openscrap"), "{user:?}");
     }
     // What is in it so far can be read.
+    assert!(!TextLayouts::new().add_fonts_for_root(&builtin.path).is_empty());
     for category in scan_galleries([builtin.gallery()]) {
         for picture in category.sets.iter().flat_map(|set| &set.pictures) {
             picture.load().unwrap();

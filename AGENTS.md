@@ -1,34 +1,28 @@
 # Agent notes
 
-openscrap: a Rust remake of Scrapbook MAX! 2 (Windows digital scrapbooking app by Bluegrass Publishing),
-reverse engineered from the original and then improved. Same features and file formats first, then better.
+openscrap: a standalone, clean-room Rust take on Scrapbook MAX! 2 (Windows digital scrapbooking app by Bluegrass
+Publishing). It keeps the original's features (except Movie and Slideshow publishing) and file formats, then makes
+them better.
 
 ## Non-negotiable
 
 - **The original's files never enter git.** Installer, installed program, its content (papers,
   embellishments, fonts, templates), decompiles, dumps and screenshots of it live in git-ignored `context/`.
-  About to `git add` something under `context/`? Stop. Where openscrap needs the original's content, it reads
-  it at runtime from the user's own install.
-- **No decompiled code in the source.** Read the decompile, understand it, write our own Rust. No `FUN_…`,
+  About to `git add` something under `context/`? Stop. openscrap needs no install. Bundled content under `assets/`
+  is made by us, or is CC0, public domain or OFL-style licensed, with its provenance and license recorded. It is
+  never copied or traced from the original.
+- **No decompiled code in the source.** Write our own Rust from the specs. No `FUN_…`,
   `DAT_…` or bare addresses in shipped code: those go in `research/` notes only.
-- **Product key and logins are never written down** (not in git, notes, journals or task text). A task that
-  needs the licensed app asks for it through the runner's Needs you.
+- **Product key and logins are never written down** (not in git, notes, journals or task text).
 - **Say what you did not verify.** Every journal entry ends with `## Not verified`: each thing not checked
-  against the original, and why, or `none`.
+  against the spec or by running it, and why, or `none`. No comparison with the original is expected or needed.
 
-## The original
+## Clean-room
 
-- Installer: `context/installer/scrapbook-max-trial.exe` (2.0 trial, Setup Factory 8.0, 32-bit; sha256
-  `91b56e5a…54b7b6`). The full version unlocks with the user's product key.
-- Full installer: `context/installer/full/install-scrapbook-max.exe` (Setup Factory 8, 2.0.7.0, from the user's
-  2012 backup); the user's key (likely a serial and an activation code) is in `context/installer/full/Key.txt` (read it
-  there; never copy it out). Installed under Wine in `context/wine-full` (`wine install-scrapbook-max.exe /S`); layout and the
-  headless-Wine recipe are in `research/install-layout.md`. Activation is not done yet.
-- The run lives on rycs (omarchy-corsairai) since 2026-12-26. Wine 11.23 is `~/.local/bin/wine` there (a copy in
-  `~/.local/opt/wine`, no system package); no `windows-vm` there. Ghidra is `/usr/bin/ghidra`. Plain
-  `cargo fmt` and `cargo clippy` fail there (rustup's default has neither): run `~/.cargo/bin/cargo +stable fmt` or `clippy`.
-- Findings go in `research/<topic>.md`: file formats, UI inventory, behaviour notes. Compare against the
-  real app: same input project, same output (saved file, exported image).
+- Build from the specs in `research/<topic>.md`.
+- Do not run the original (under Wine or in a Windows VM). Do not decompile it. Do not read the old dumps in `context/`.
+- Where `research/` is silent, decide, and write the decision down in `research/`. New findings go there too.
+- Older `research/` notes that mention Wine or the install are history, not a requirement.
 
 ## Build and layout
 
@@ -37,6 +31,8 @@ reverse engineered from the original and then improved. Same features and file f
 - The gate (`test` in `runner.toml`) is the tests, then CI's format and clippy checks on rustup's stable
   toolchain. Set up or refresh it as `docs/SETUP.md` says; never pin a version, so it moves with CI.
 - `context/` is a symlink in task worktrees, shared by all of them: put dumps there, never in git.
+- Plain `cargo fmt` and `cargo clippy` fail on the run machine rycs (rustup's default has neither): run
+  `~/.cargo/bin/cargo +stable fmt` or `clippy`.
 
 ## Extras (features beyond the original)
 
@@ -46,6 +42,8 @@ reverse engineered from the original and then improved. Same features and file f
 - Every UI element an extra adds is shown only when `Extras::highlight(extra)` returns `Some`, and is drawn
   with that `Highlight` (accent outline and badge), so the user can tell new behaviour from parity. Never pick
   the look yourself.
+- The bundled starter content and the built-in clipart and stock photo search are part of the standard app, not
+  extras.
 
 ## How to write replies
 
