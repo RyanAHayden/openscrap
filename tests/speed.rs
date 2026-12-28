@@ -441,7 +441,7 @@ fn first_line_with(file: &str, what: &str) -> String {
 }
 
 #[test]
-#[ignore = "a measurement of a few minutes, for a machine with a graphics card"]
+#[ignore = "a measurement that can take over an hour, for a machine with a graphics card"]
 fn the_speed_of_a_heavy_page() {
     let frames = frames_wanted();
     let folder = folder();

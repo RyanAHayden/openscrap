@@ -3,7 +3,7 @@
 - Short run: 5 frames per action, not 200. Times are from a busy machine.
 - The slowest steps are opening the page, dragging, zooming and Properties.
 - Fast enough already: nothing happening, scrolling at 100 %, selecting.
-- No fix is made here. B44b, B44c and B44d fix them. B44a1 does the full run.
+- No fix is made here. B44b, B44c, B44d and B46 are to fix them. B44a1 does the full run.
 
 ## What is measured
 
@@ -47,9 +47,9 @@
 ## Machine and run
 
 - Release build.
-- AMD Radeon 8060S graphics, driver RADV, 128 GB memory class.
+- AMD Radeon 8060S graphics, driver RADV, 130477976 kB of memory.
 - Processor: AMD Ryzen AI Max+ 395, 16 cores, 32 threads. Linux.
-- Other work kept the machine busy. The load was about 61 on 32 threads.
+- Other work kept the machine busy. The load before the run was 60.70, 53.90 and 49.13 (over 1, 5 and 15 minutes) on 32 threads.
 - So the times are too high by an unknown amount.
 - No debug build was measured yet. `Cargo.toml` still sets no build profile.
 
@@ -103,7 +103,10 @@
 3. **Zoom also makes all 16 shadows again at each notch of the wheel**, about 0.4 to 0.5 s.
    - It has its own task: B46.
 4. **Double-click to Properties.** 66 ms in the middle. 174 ms at the slowest.
-   - About 60 ms is in the window column.
+   - About 60 ms is in the window column. No timer splits it further.
+   - Opening Properties also copies and shrinks the picture (`smaller()` in `src/app/picture_properties/preview.rs`).
+     That has no timer, so it is in the window column too. Drawing a menu frame takes 1 to 2 ms, so the copy is the likely
+     cause. This is not proven: B44b should time it.
    - The slowest one also read a mask file and made a shadow for the preview.
    - For B44b.
 
