@@ -303,7 +303,7 @@ fn the_originals_paths_under_wine_are_found() {
     for (n, (files, project)) in cases.iter().enumerate() {
         let name = format!("Mine{n}");
         let app = open(&folder.scrapbook(&name, &blank(), &[("beach.jpg", RED)]));
-        // As with an install in that prefix.
+        // As with a content folder in that prefix.
         app.borrow_mut().editor.images.add_root(folder.0.join("prefix/drive_c/Program Files"));
         paste_text(&app, &ORIGINALS.replace("{files}", files).replace("{project}", project));
         assert_eq!(saved(&app).pages[0].objects.len(), 1);

@@ -533,7 +533,7 @@ These are openscrap's own decisions, where the notes on the original were silent
 - MediaFiles is written inside each picture's Object, also for pictures in a group. Reading takes it from inside the object, or from right after it.
 - MediaFiles holds whole paths. It is empty when there is no file. The notes do not say whether the original's are whole paths.
 - Whole paths are written as Windows programs know them. On Linux and macOS that is Wine's drive Z:, the whole disk (`Z:\home\...`).
-- Reading takes plain paths too. Off Windows, Z: is the whole disk, and C: is the `drive_c` folder of the Wine prefix that the install or the open project is in. Other drives are not looked up.
+- Reading takes plain paths too. Off Windows, Z: is the whole disk, and C: is the `drive_c` folder of the Wine prefix that the open project is in, or else of the user's own (`WINEPREFIX`, or `.wine` in the home folder). Other drives are not looked up.
 - SourceProjectName is the project file's whole path. It is empty when the scrapbook was never saved.
 - When MediaFiles gives no usable file, and it is a whole path, the picture is looked for in that project's Resources.
 - No XML declaration is written. One is accepted when reading.

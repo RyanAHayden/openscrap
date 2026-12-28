@@ -183,7 +183,8 @@ impl Editor {
         }
     }
 
-    /// The `drive_c` folders of the Wine prefixes that the open project and the install are in.
+    /// The `drive_c` folders of the Wine prefixes that the open project and the content folders are
+    /// in, and then of the user's own prefix.
     fn drives_c(&self) -> Vec<PathBuf> {
         let folders = self.images.roots().iter().map(PathBuf::as_path).chain(self.folder());
         let is_drive = |folder: &&Path| {
@@ -191,7 +192,9 @@ impl Editor {
         };
         let drives = folders.filter_map(|folder| folder.ancestors().find(is_drive));
         let drives: BTreeSet<PathBuf> = drives.map(Path::to_path_buf).collect();
-        drives.into_iter().collect()
+        let set = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let prefix = set("WINEPREFIX").or_else(|| Some(set("HOME")?.join(".wine")));
+        drives.into_iter().chain(prefix.map(|prefix| prefix.join("drive_c"))).collect()
     }
 
     /// Put copies of what was cut or copied on top of the page shown and select them: a little
