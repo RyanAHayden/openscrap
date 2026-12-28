@@ -29,8 +29,8 @@ pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     renderer: Renderer,
-    /// Which pictures the renderer still holds.
-    atlas: Atlas,
+    /// Which pictures the renderer still holds; `None` when that is not known.
+    atlas: Option<Atlas>,
 }
 
 /// A new vello renderer, holding no pictures.
@@ -52,7 +52,7 @@ impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
         check_limits(&device.limits())?;
         let renderer = new_renderer(&device)?;
-        Ok(Gpu { device, queue, renderer, atlas: Atlas::default() })
+        Ok(Gpu { device, queue, renderer, atlas: Some(Atlas::default()) })
     }
 
     /// A device of its own, with no window: for export and tests. An error when this machine has
@@ -92,10 +92,10 @@ impl Gpu {
     /// first when this one would leave pictures out for those of the scenes before.
     pub fn render(&mut self, scene: &Scene, texture: &wgpu::Texture) -> Result<(), String> {
         let pictures = pictures(scene);
-        if !self.atlas.draw(&pictures) {
+        if !self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)) {
+            self.atlas = None;
             self.renderer = new_renderer(&self.device)?;
-            self.atlas = Atlas::default();
-            self.atlas.draw(&pictures);
+            self.atlas.insert(Atlas::default()).draw(&pictures);
         }
         let view = texture.create_view(&Default::default());
         let size = texture.size();

@@ -2,16 +2,12 @@
 //! texture of limited size, and leaves out, without a word, those of a new drawing that no longer
 //! fit beside them. [`Atlas`] goes through the same steps, so it knows beforehand.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use vello::Scene;
 use vello::kurbo::Affine;
 use vello::low_level::vello_encoding::{Patch, Resolver};
 use vello::peniko::ImageData;
-
-/// vello may throw a picture out once it was in none of this many drawings before the one it needs
-/// the room for. It never does so sooner.
-const KEPT_DRAWINGS: u64 = 2;
 
 /// The pictures of a scene, in the order vello finds a place for them.
 pub(super) fn pictures(scene: &Scene) -> Vec<ImageData> {
@@ -28,10 +24,10 @@ pub(super) fn pictures(scene: &Scene) -> Vec<ImageData> {
 pub(super) struct Atlas {
     /// The same code that hands out the places in the renderer.
     resolver: Resolver,
-    /// How many drawings there were.
-    drawings: u64,
-    /// The pictures known to be in the atlas, and the drawing each was last in.
-    held: HashMap<u64, u64>,
+    /// Whether there was a drawing.
+    used: bool,
+    /// The pictures in the atlas.
+    held: HashSet<u64>,
     /// The pictures of the last drawing, when a new atlas could not hold them all either.
     too_many: Option<Vec<u64>>,
 }
@@ -41,7 +37,7 @@ impl Atlas {
     /// cannot be ruled out) and a new renderer may do better.
     pub(super) fn draw(&mut self, pictures: &[ImageData]) -> bool {
         let ids: Vec<u64> = pictures.iter().map(|picture| picture.data.id()).collect();
-        let was_new = self.drawings == 0;
+        let was_new = !std::mem::replace(&mut self.used, true);
         let all_held = self.place(pictures, &ids);
         if all_held {
             self.too_many = None;
@@ -57,25 +53,17 @@ impl Atlas {
 
     /// Find each picture its place, as the renderer will. Whether all surely have one.
     fn place(&mut self, pictures: &[ImageData], ids: &[u64]) -> bool {
-        self.drawings += 1;
         let mut scene = Scene::new();
         for picture in pictures {
             scene.draw_image(picture, Affine::IDENTITY);
         }
         let (_, _, placed) = self.resolver.resolve(scene.encoding(), &mut Vec::new());
+        // vello throws old pictures out in no fixed order, and the room that leaves depends on
+        // it: from then on the renderer's places may be others than the ones found here.
         if placed.evicted > 0 {
-            let now = self.drawings;
-            self.held.retain(|_, last| now - *last <= KEPT_DRAWINGS);
+            return false;
         }
-        let new: HashSet<u64> = placed.images.iter().map(|(image, ..)| image.data.id()).collect();
-        let mut all = true;
-        for id in ids {
-            if new.contains(id) || self.held.contains_key(id) {
-                self.held.insert(*id, self.drawings);
-            } else {
-                all = false;
-            }
-        }
-        all
+        self.held.extend(placed.images.iter().map(|(image, ..)| image.data.id()));
+        ids.iter().all(|id| self.held.contains(id))
     }
 }

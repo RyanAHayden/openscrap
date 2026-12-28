@@ -59,8 +59,8 @@ fn the_built_in_themes_pages_keep_their_pictures_when_drawn_in_a_row() {
             let alone = render_page(&mut fresh, &page.page, &mut images, 40.0).unwrap();
             drawn += 1;
             let apart = apart(&in_a_row, &alone);
-            // Smooth edges may be rounded differently from one place in the atlas to another.
-            if apart > 2 {
+            // A picture elsewhere in the atlas is rounded differently here and there.
+            if apart > 1 {
                 wrong.push(format!("{} page {}: {apart} apart", theme.name, at + 1));
             }
         }
