@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::clipart::{commons_answer, commons_license, plain, read, text, without_tags};
+use super::clipart::{
+    commons_answer, commons_license, copy_of_original, largest_copy, plain, read, text,
+    without_tags,
+};
 use super::{Found, Http, License, SearchError};
 
 /// How many photos are asked for at once: the most Openverse gives without an account.
@@ -19,11 +22,8 @@ const ENOUGH: usize = 12;
 const ASKS: u32 = 4;
 /// How far Openverse goes on without an account.
 const OPENVERSE_END: u64 = 240;
-/// How wide the small pictures of Commons are, and a photo for the page. It only makes a few sizes.
+/// How wide the small pictures of Commons are. It only makes a few sizes.
 const SMALL: &str = "250";
-const SMALL_PART: &str = "/250px-";
-const LARGE_PART: &str = "/1920px-";
-const LARGE: u64 = 1920;
 /// What makes an Unsplash photo a JPEG of that size.
 const UNSPLASH_LARGE: &str = "fm=jpg&q=85&fit=max&w=1920&h=1920";
 /// How much longer than the other a side of a square photo may be.
@@ -309,8 +309,7 @@ fn commons(
         let original = text(&info["url"])?;
         let small = text(&info["thumburl"]).unwrap_or_else(|| original.clone());
         // Originals can be huge, and Commons soon refuses to send more of them.
-        let made = width > LARGE && small.contains(SMALL_PART);
-        let file = if made { small.replacen(SMALL_PART, LARGE_PART, 1) } else { original };
+        let file = largest_copy(&small, width).unwrap_or(original);
         let found = Found {
             title: title.to_string(),
             creator: about("Artist").map(|artist| without_tags(&artist)).filter(|a| !a.is_empty()),
@@ -357,7 +356,8 @@ fn openverse(
             license,
             source: Service::Openverse.name(),
             small: text(&one["thumbnail"]).unwrap_or_else(|| file.clone()),
-            file,
+            // Many are from Commons, which soon refuses to send more originals.
+            file: copy_of_original(&file, one["width"].as_u64()).unwrap_or(file),
         };
         Some(Photo { found, used: None })
     });
