@@ -257,30 +257,14 @@ fn scrapbooks_are_found_in_every_folder_by_their_files_name() {
 }
 
 #[test]
-fn the_originals_folders_are_found_from_its_install() {
+fn the_originals_folder_is_found_in_the_documents() {
     let folder = Folder::new();
-    let drive = folder.0.join("prefix/drive_c");
-    let install = drive.join("Program Files (x86)/Scrapbook MAX! 2.0");
     let own = "Scrapbook MAX! 2.0/Projects";
-    let wine = drive.join("users/sam/Documents").join(own);
     let documents = folder.0.join("Documents");
-    for made in [&install, &wine, &documents.join(own), &drive.join("users/Public/Documents")] {
-        fs::create_dir_all(made).unwrap();
-    }
-    // Wine links the user's documents into the prefix: the same folder is taken once.
-    #[cfg(unix)]
-    {
-        fs::create_dir_all(drive.join("users/alex")).unwrap();
-        std::os::unix::fs::symlink(&documents, drive.join("users/alex/Documents")).unwrap();
-    }
-    let found = original_folders(Some(&install), Some(&documents));
-    if cfg!(windows) {
-        assert_eq!(found, [documents.join(own)]);
-    } else {
-        assert_eq!(found, [documents.join(own), wine]);
-    }
-    assert_eq!(original_folders(None, Some(&documents)), [documents.join(own)]);
-    assert!(original_folders(Some(&folder.0.join("elsewhere")), None).is_empty());
+    assert!(original_folders(Some(&documents)).is_empty());
+    fs::create_dir_all(documents.join(own)).unwrap();
+    assert_eq!(original_folders(Some(&documents)), [documents.join(own)]);
+    assert!(original_folders(None).is_empty());
 }
 
 #[test]

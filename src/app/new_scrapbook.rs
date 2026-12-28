@@ -1,77 +1,21 @@
-//! File > New: the "Create New Scrapbook" window, with the themes of the user's install and a name
-//! for the new scrapbook. Also the search for that install when it was not found.
+//! File > New: the "Create New Scrapbook" window, with the built-in themes and the user's own, and
+//! a name for the new scrapbook.
 //!
 //! What the original does, and where this differs, is in `research/new-scrapbook.md`.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use egui::{
-    Button, Color32, FontId, Id, Key, Label, Modifiers, Popup, Rect, RichText, Stroke, TextEdit,
-    Ui, UiBuilder, pos2, vec2,
+    Color32, FontId, Id, Key, Modifiers, Popup, Rect, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
 };
 
 use super::artwork::{self, Lean};
-use super::open::{self, Browsing, Picture};
-use super::page_dialogs::PageDialog;
+use super::open::{self, Picture};
 use super::save::{self, Dialog};
 use super::{App, menus, templates, thumbnails};
 use crate::editor::Editor;
-use crate::install::{self, ContentKind, Install, SearchEnv};
 use crate::project::Document;
 use crate::template::{self, Template, TemplateError};
-
-/// How high the line about a missing install is.
-const HINT: f32 = 58.0;
-
-/// Where new scrapbooks come from, apart from the window itself.
-#[derive(Debug, Clone)]
-pub struct New {
-    /// The install's Templates folder.
-    pub templates: Option<PathBuf>,
-    /// Whether the user's install was found.
-    pub found: bool,
-    /// The settings file an install the person points to is kept in.
-    pub settings: Option<PathBuf>,
-    /// Asks for the folder the original is installed in.
-    pub browse: fn() -> Browsing,
-    /// The folder window's answer, while it is open.
-    browsing: Option<Browsing>,
-}
-
-impl Default for New {
-    fn default() -> New {
-        New { templates: None, found: false, settings: None, browse: ask_folder, browsing: None }
-    }
-}
-
-impl New {
-    /// Take the themes from this install.
-    pub(super) fn use_install(&mut self, install: &Install) {
-        self.templates = install.folder(ContentKind::Templates).map(|folder| folder.path.clone());
-        self.found = true;
-    }
-
-    /// Whether the folder window is open.
-    pub(super) fn is_browsing(&self) -> bool {
-        self.browsing.is_some()
-    }
-
-    /// Ask for the install's folder.
-    pub(super) fn find(&mut self) {
-        self.browsing = Some((self.browse)());
-    }
-
-    /// Wait for the folder window no more.
-    pub(super) fn stop_finding(&mut self) {
-        self.browsing = None;
-    }
-}
-
-fn ask_folder() -> Browsing {
-    let dialog = rfd::AsyncFileDialog::new().set_title("Find Scrapbook MAX! 2");
-    Browsing::wait_for(dialog.pick_folder())
-}
 
 /// A theme in the window; one with no file is the empty page openscrap makes itself.
 #[derive(Clone, PartialEq)]
@@ -192,61 +136,14 @@ impl Themes {
 
 /// Show the themes, the first one picked.
 pub(super) fn show_themes(app: &mut App) {
-    app.new.browsing = None;
     let themes = Themes::new(&templates::theme_folders(app), save::FIRST_NAME.to_string());
     app.save.show(Dialog::New(themes));
-}
-
-/// Do what the folder window was answered, if it was: use the install in the folder and keep it
-/// in the settings. `back` is the window it was opened from. Returns whether there was an answer.
-pub(super) fn find_answered(app: &mut App, ctx: &egui::Context, back: &Dialog) -> bool {
-    let Some(browsing) = &app.new.browsing else { return false };
-    let Some(answer) = browsing.answer() else {
-        ctx.request_repaint_after(Duration::from_millis(100));
-        return false;
-    };
-    app.new.browsing = None;
-    let Some(folder) = answer else { return false };
-    ctx.request_repaint();
-    let Ok(found) = install::find_install(Some(&folder), &SearchEnv::default()) else {
-        let text = format!(
-            "Scrapbook MAX! 2 is not in this folder:\n{}\n\nPick the folder it is installed in. \
-             It has the folders Gallery and Templates in it.",
-            folder.display()
-        );
-        app.save.notice(&text, Some(back.clone()));
-        return true;
-    };
-    app.use_install(&found);
-    let back = match back {
-        Dialog::New(old) => {
-            Dialog::New(Themes::new(&templates::theme_folders(app), old.name.clone()))
-        }
-        Dialog::Page(PageDialog::Add(old)) => {
-            let themes = Themes::of_pages(&templates::theme_folders(app), old.name.clone());
-            Dialog::Page(PageDialog::Add(themes))
-        }
-        other => other.clone(),
-    };
-    let kept = app.new.settings.as_deref().map(|file| install::keep_install(file, &found.root));
-    match kept {
-        Some(Err(why)) => {
-            let text = format!(
-                "Scrapbook MAX! 2 was found, but its folder could not be kept for the next \
-                 start.\n{why}"
-            );
-            app.save.notice(&text, Some(back));
-        }
-        _ => app.save.show(back),
-    }
-    true
 }
 
 /// What was done in the window.
 pub(super) enum Answer {
     Ok,
     Cancel,
-    Find,
     /// Change the picked theme itself.
     Theme(Change),
 }
@@ -262,24 +159,14 @@ pub(super) enum Change {
 
 /// Show the window and do what is answered.
 pub(super) fn show(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh: bool) {
-    if find_answered(app, ctx, &Dialog::New(themes.clone())) {
-        return;
-    }
-    let answer = window(&app.new, ctx, &mut themes, true, fresh);
+    let answer = window(ctx, &mut themes, true, fresh);
     if answer.is_some() {
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
     match answer {
         Some(Answer::Ok) => create(app, themes, false),
-        Some(Answer::Cancel) => {
-            app.new.stop_finding();
-            app.save.leave();
-        }
-        Some(Answer::Find) => {
-            app.new.find();
-            app.save.keep(Dialog::New(themes));
-        }
+        Some(Answer::Cancel) => app.save.leave(),
         Some(Answer::Theme(change)) => {
             // A menu that is opening is by the theme's place, which the new name can change.
             Popup::close_all(ctx);
@@ -289,7 +176,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh
     }
 }
 
-/// Do this to the picked theme's file, in the user's install.
+/// Do this to the picked theme's file.
 fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
     let picked = themes.picked;
     let elsewhere = matches!(change, Change::To(at, _) if at != picked);
@@ -381,8 +268,8 @@ fn listed_again(app: &App, old: &Themes, picked: Option<&Path>) -> Themes {
 }
 
 /// The window as it stands, under a box that is open over it.
-pub(super) fn behind(app: &App, ctx: &egui::Context, themes: &Themes) {
-    window(&app.new, ctx, &mut themes.clone(), false, false);
+pub(super) fn behind(ctx: &egui::Context, themes: &Themes) {
+    window(ctx, &mut themes.clone(), false, false);
 }
 
 /// Make the new scrapbook and open it. `overwrite`: a scrapbook that has its name may be replaced.
@@ -443,27 +330,24 @@ pub fn make(template: Option<&Path>, folder: &Path) -> Result<PathBuf, String> {
     })
 }
 
-/// Draw the window. `live`: it takes keys and clicks. While the folder window is open, only
-/// Cancel does.
+/// Draw the window. `live`: it takes keys and clicks.
 pub(super) fn window(
-    new: &New,
     ctx: &egui::Context,
     themes: &mut Themes,
     live: bool,
     fresh: bool,
 ) -> Option<Answer> {
-    let browsing = new.is_browsing();
     let field = Id::unique((themes.title, "name"));
     // Read before the field sees them: Escape would only leave it. An open right-click menu, and a
     // theme's new name, have the keys to themselves.
     let keys = live && !fresh && themes.renaming.is_none() && !Popup::is_any_open(ctx);
     let pressed = |key| keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
     let escape = pressed(Key::Escape);
-    let enter = keys && !browsing && ctx.input(|input| input.key_pressed(Key::Enter));
+    let enter = keys && ctx.input(|input| input.key_pressed(Key::Enter));
     // In the name, the arrows move the cursor.
     let typing = ctx.memory(|memory| memory.has_focus(field));
     let steps = [Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown]
-        .map(|key| !typing && !browsing && pressed(key));
+        .map(|key| !typing && pressed(key));
 
     let Themes { title, asks, name, .. } = themes;
     let (title, asks) = (*title, *asks);
@@ -473,9 +357,6 @@ pub(super) fn window(
         title,
         "Select a Theme:",
         |ui| {
-            if browsing {
-                ui.disable();
-            }
             let columns = open::columns_in(ui);
             let across = columns as isize;
             for (stepped, by) in steps.into_iter().zip([-1, 1, -across, across]) {
@@ -483,7 +364,7 @@ pub(super) fn window(
                     themes.step(by);
                 }
             }
-            panel(ui, themes, columns, new.found)
+            panel(ui, themes, columns)
         },
         |ui| {
             let strip = ui.max_rect();
@@ -494,9 +375,6 @@ pub(super) fn window(
                 strip.right_bottom() + vec2(34.0, 0.0)
             });
             ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
-                if browsing {
-                    ui.disable();
-                }
                 // An edge when it has no focus, too.
                 let edge = Stroke::new(1.0, Color32::from_gray(160));
                 ui.visuals_mut().widgets.inactive.bg_stroke = edge;
@@ -516,11 +394,9 @@ pub(super) fn window(
             ui.scope_builder(UiBuilder::new().max_rect(buttons), |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    ui.add_enabled_ui(!browsing, |ui| {
-                        if artwork::button(ui, "OK", 120.0, Lean::Left) {
-                            picked = Some(Answer::Ok);
-                        }
-                    });
+                    if artwork::button(ui, "OK", 120.0, Lean::Left) {
+                        picked = Some(Answer::Ok);
+                    }
                     if artwork::button(ui, "Cancel", 120.0, Lean::Right) {
                         picked = Some(Answer::Cancel);
                     }
@@ -541,13 +417,11 @@ pub(super) fn window(
     button.or(picked).or(escape.then_some(Answer::Cancel)).or(enter.then_some(Answer::Ok))
 }
 
-/// The themes, and a line under them when the install they come from was not found.
-fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Option<Answer> {
+/// The themes.
+fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize) -> Option<Answer> {
     let all = ui.available_rect_before_wrap();
-    let foot = if found { 0.0 } else { HINT };
-    let (above, below) = all.split_top_bottom_at_y(all.bottom() - foot);
     let (mut answer, mut named) = (None, None);
-    ui.scope_builder(UiBuilder::new().max_rect(above), |ui| {
+    ui.scope_builder(UiBuilder::new().max_rect(all), |ui| {
         let Themes { themes, picked, follow, renaming, .. } = themes;
         let mut naming = renaming.take();
         let follow = std::mem::take(follow).then_some(*picked);
@@ -590,12 +464,6 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize, found: bool) -> Optio
             }
         });
     });
-    if !found {
-        let inside = UiBuilder::new().max_rect(below.shrink2(vec2(14.0, 6.0)));
-        if ui.scope_builder(inside, not_found).inner {
-            answer = Some(Answer::Find);
-        }
-    }
     named.or(answer)
 }
 
@@ -643,22 +511,4 @@ fn name_field(ui: &mut Ui, place: Rect, now: &mut Renaming) -> Named {
         return if escaped { Named::GivenUp } else { Named::Done };
     }
     Named::Typing
-}
-
-/// Say that the user's install was not found, with a button to find it. Returns whether that was
-/// clicked.
-pub(super) fn not_found(ui: &mut Ui) -> bool {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let edge = Stroke::new(1.0, Color32::from_gray(160));
-        ui.visuals_mut().widgets.inactive.bg_stroke = edge;
-        let clicked = ui.add(Button::new("Find It...").min_size(vec2(84.0, 28.0))).clicked();
-        ui.add_space(8.0);
-        let text = "Scrapbook MAX! 2 was not found on this computer. Its themes, papers and fonts \
-                    come from your own copy. If you have one, show openscrap its folder.";
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.add(Label::new(RichText::new(text).size(13.0).color(Color32::BLACK)).wrap());
-        });
-        clicked
-    })
-    .inner
 }
