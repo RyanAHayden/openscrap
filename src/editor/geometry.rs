@@ -259,6 +259,13 @@ pub fn keeps_aspect(kind: &ItemKind, handle: Handle, shift: bool) -> bool {
     by_default != shift
 }
 
+/// Whether a resize that started with Shift held goes on as if it still were once Shift is let
+/// go: a caption's does, and journal text's and a picture's do not, as in the original
+/// (`research/snapping.md`, "Same drags on Windows").
+pub(super) fn keeps_shift(kind: &ItemKind) -> bool {
+    matches!(kind, ItemKind::Text(text) if text.kind == TextKind::Caption)
+}
+
 /// The placement after dragging `handle` of an item placed at `start` to the page point `to`
 /// (inches). The opposite corner or side stays where it was; the turn is kept. A side that keeps
 /// the aspect grows the other way from the item's top or left side, as in the original.
