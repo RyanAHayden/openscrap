@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Pos2, Rect, Role, vec2};
@@ -726,10 +727,19 @@ fn the_windows_are_drawn() {
     shot(&mut h, "select-shape");
     pick(&mut h, "half");
     press(&mut h, "OK");
-    let shaped = shot(&mut h, "shape");
+    // The shape is read beside the window.
+    let until = Instant::now() + Duration::from_secs(60);
+    let shaped = loop {
+        let shaped = shot(&mut h, "shape");
+        let cut = shaped.get_pixel(right.x as u32, right.y as u32).0;
+        if cut[0] == cut[1] && cut[1] == cut[2] {
+            break shaped;
+        }
+        assert!(Instant::now() < until, "the checkers never show: {cut:?}");
+        std::thread::sleep(Duration::from_millis(5));
+        h.run();
+    };
     near(&shaped, left, RED);
-    let cut = shaped.get_pixel(right.x as u32, right.y as u32).0;
-    assert!(cut[0] == cut[1] && cut[1] == cut[2], "the checkers show: {cut:?}");
     press(&mut h, "Settings...");
     shot(&mut h, "shadow-settings");
     press(&mut h, "Cancel");

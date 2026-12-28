@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Pos2, Rect, Role, vec2};
@@ -841,7 +842,15 @@ fn the_windows_are_drawn() {
         h.get_by_role_and_label(Role::ListBoxOption, "brick").click();
         h.run();
         press(&mut h, "OK");
-        let picture = shot(&mut h, "caption-image");
+        // The picture is read beside the window.
+        let until = Instant::now() + Duration::from_secs(60);
+        let mut picture = shot(&mut h, "caption-image");
+        while gpu && count(&h, &picture, GREEN) <= 200 {
+            assert!(Instant::now() < until, "the letters never show the picture");
+            std::thread::sleep(Duration::from_millis(5));
+            h.run();
+            picture = shot(&mut h, "caption-image");
+        }
         assert_eq!(count(&h, &picture, GREEN) > 200, gpu, "the letters show the picture");
         h.get_by_role_and_label(Role::ComboBox, "Font: Default").click();
         h.run();

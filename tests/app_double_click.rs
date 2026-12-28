@@ -1,11 +1,13 @@
 //! A double-click on a theme, a page to import, a picture in Select Photo and an empty photo frame,
 //! when drawing is slow and when it is quick. The rule is in research/opening.md; the list of
-//! scrapbooks is tested for it in tests/app_open.rs.
+//! scrapbooks is tested for it in tests/app_open.rs. And how soon the window of what was double-clicked
+//! on the page is there.
 
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::{Key, Modifiers, PointerButton, Pos2, Role, vec2};
 use egui_kittest::Harness;
@@ -14,7 +16,7 @@ use openscrap::app::recent::Recent;
 use openscrap::app::{App, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::model::{ItemKind, Page, Placement, Size};
+use openscrap::model::{ItemKind, Page, Placement, Size, TextItem};
 
 /// A second click that waited for a slow frame, and one that came too late, with quick frames.
 const SLOW_FRAME: &[f64] = &[0.4];
@@ -49,6 +51,10 @@ impl Folder {
             let empty = ItemKind::Photo { source: String::new() };
             page.add(empty, Placement::new(x, 1.0, 2.0, 2.0));
         }
+        self.app_on(page)
+    }
+
+    fn app_on(&self, page: Page) -> RefCell<App> {
         let mut app = App::new(Editor::new(page, Extras::none()));
         app.save.folder = Some(self.0.join("scrapbooks"));
         app.recent = Recent::kept_in(self.0.join("config/recent"));
@@ -176,4 +182,115 @@ fn a_click_on_each_of_two_frames_is_no_double_click() {
     assert!(!lists(&h, "beach.png"));
     let second = app.borrow().editor.page.ids()[1];
     assert_eq!(app.borrow().editor.selection(), [second]);
+}
+
+/// How long a frame that opens a window may take, in a release build.
+const FRAME: Duration = Duration::from_millis(16);
+/// Other programs can hold one frame up, not the quickest of a few.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// Double-click here on the page. How long the frame of the second click took, or the one after it,
+/// which shows the window: the longer of the two.
+fn double_click(h: &mut Harness<'_>, at: Pos2) -> Duration {
+    click(h, at);
+    h.step();
+    click(h, at);
+    let frames = [(); 2].map(|()| {
+        let from = Instant::now();
+        h.step();
+        from.elapsed()
+    });
+    assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_some(), "no window yet");
+    frames[0].max(frames[1])
+}
+
+fn is_quick(what: &str, took: &[Duration], most: Duration) {
+    let quickest = took.iter().min().unwrap();
+    println!("{what}: {quickest:?} at best of {took:?}, at most {most:?}");
+    assert!(*quickest < most, "{what} took {quickest:?}, more than {most:?}");
+}
+
+/// The window of a photo of 6000 by 4000 pixels is there at once, its preview a moment later, and at
+/// once the second time.
+#[test]
+fn a_large_photo_opens_at_once() {
+    let folder = Folder::new();
+    let file = folder.0.join("large.jpg");
+    image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])).save(&file).unwrap();
+    // A debug build is many times slower: there it must take less than half of what shrinking the
+    // photo takes.
+    let kept = image::RgbaImage::new(4096, 2731);
+    let from = Instant::now();
+    std::hint::black_box(image::imageops::thumbnail(&kept, 900, 600));
+    let most = if cfg!(debug_assertions) { from.elapsed() / 2 } else { FRAME };
+    let (mut first, mut second) = (Vec::new(), Vec::new());
+    for _ in 0..TRIES {
+        let made = std::panic::catch_unwind(|| {
+            egui_kittest::wgpu::create_render_state(
+                egui_kittest::wgpu::default_wgpu_setup(),
+                egui_wgpu::RendererOptions::PREDICTABLE,
+            )
+        });
+        let Ok(made) = made else {
+            assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
+            eprintln!("skipped: no wgpu adapter on this machine");
+            return;
+        };
+        // Read anew each time, so that nothing is kept of it.
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        let photo = ItemKind::Photo { source: file.to_str().unwrap().to_string() };
+        page.add(photo, Placement::new(1.0, 1.0, 6.0, 4.0));
+        let app = folder.app_on(page);
+        app.borrow_mut().editor.attach_gpu(&made).unwrap();
+        let mut h = Harness::builder()
+            .with_size(vec2(1000.0, 720.0))
+            .with_max_steps(200)
+            .with_step_dt(1.0 / 60.0)
+            .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+            .build_ui(|ui| app.borrow_mut().ui(ui));
+        h.run();
+        // The middle of the preview: red once the photo is in it.
+        let shows_photo = |h: &mut Harness<'_>| {
+            let top = h.get_by_label("Preview").rect().bottom();
+            let below = h.get_by_role_and_label(Role::Button, "Crop").rect().top();
+            let [r, g, b, _] = h.render().unwrap().get_pixel(500, ((top + below) / 2.0) as u32).0;
+            assert!(g.abs_diff(b) < 8, "neither the photo nor the checkers: {r} {g} {b}");
+            r.abs_diff(g) > 100
+        };
+        let at = app.borrow().editor.to_screen((4.0, 3.0));
+        first.push(double_click(&mut h, at));
+        let until = Instant::now() + Duration::from_secs(60);
+        while !shows_photo(&mut h) {
+            assert!(Instant::now() < until, "the preview never shows the photo");
+            std::thread::sleep(Duration::from_millis(2));
+            h.step();
+        }
+        h.get_by_role_and_label(Role::Button, "Cancel").click();
+        h.run();
+        second.push(double_click(&mut h, at));
+        assert!(shows_photo(&mut h), "the small copy was not kept");
+    }
+    is_quick("the first time", &first, most);
+    is_quick("the second time", &second, most);
+}
+
+#[test]
+fn a_text_and_an_empty_photo_frame_open_at_once() {
+    let folder = Folder::new();
+    let empty = ItemKind::Photo { source: String::new() };
+    for (what, kind) in [("a text", ItemKind::Text(TextItem::caption("Summer"))), ("empty", empty)]
+    {
+        let took: Vec<Duration> = (0..TRIES)
+            .map(|_| {
+                let mut page = Page::new(Size::new(8.0, 8.0));
+                page.add(kind.clone(), Placement::new(1.0, 1.0, 6.0, 4.0));
+                let app = folder.app_on(page);
+                let mut h = harness(&app);
+                let at = app.borrow().editor.to_screen((4.0, 3.0));
+                double_click(&mut h, at)
+            })
+            .collect();
+        let most = if cfg!(debug_assertions) { FRAME * 60 } else { FRAME };
+        is_quick(what, &took, most);
+    }
 }

@@ -42,6 +42,29 @@ impl std::fmt::Debug for PageView {
     }
 }
 
+/// Draws pages as an editor does, on any thread.
+#[derive(Clone)]
+pub(crate) struct PageDrawer(Arc<Mutex<PageView>>);
+
+impl PageDrawer {
+    /// What [`Editor::picture_of`] gives.
+    pub(crate) fn picture_of(
+        &self,
+        page: &Page,
+        images: &mut page_render::Images,
+        side: u32,
+    ) -> Option<Result<image::RgbaImage, String>> {
+        let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
+        // Reading the pictures can take long, and the window draws its page with the same renderer.
+        let scene = page_render::scene(page, images, pixels_per_inch);
+        let (width, height) = page_render::pixel_size(page, pixels_per_inch);
+        let mut view = self.0.lock().ok()?;
+        let texture = view.gpu.texture(width, height);
+        let drawn = view.gpu.render(&scene, &texture);
+        Some(drawn.and_then(|()| view.gpu.read_back(&texture)))
+    }
+}
+
 impl Editor {
     /// Draw the page with its pictures through vello on egui's GPU, from then on (see
     /// [`page_render`]). Without it the editor draws plain stand-ins for pictures. An error when
@@ -87,9 +110,12 @@ impl Editor {
         images: &mut page_render::Images,
         side: u32,
     ) -> Option<Result<image::RgbaImage, String>> {
-        let mut view = self.view.as_ref()?.lock().ok()?;
-        let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
-        Some(page_render::render_page(&mut view.gpu, page, images, pixels_per_inch))
+        self.page_drawer()?.picture_of(page, images, side)
+    }
+
+    /// What draws this editor's pages, to draw one beside the window; `None` without a GPU.
+    pub(crate) fn page_drawer(&self) -> Option<PageDrawer> {
+        self.view.clone().map(PageDrawer)
     }
 
     /// Draw with another editor's page renderer, and look pictures up where it does, after this
