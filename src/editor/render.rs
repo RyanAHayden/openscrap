@@ -148,6 +148,7 @@ impl Editor {
             view.texture = Some((texture, id));
             view.shown = None;
         }
+        self.images.take_recoloured();
         let generation = self.images.generation();
         let sampling = self.sampling();
         let fresh = view.scene.as_ref().is_some_and(|s| {
@@ -159,7 +160,12 @@ impl Editor {
         if !fresh {
             // Only on the screen: thumbnails and other pictures of a page are drawn as always.
             self.images.sampling = sampling;
-            let scene = page_render::scene(&self.page, &mut self.images, pixels_per_inch);
+            // A large picture has its old colours until the new are worked out, then `wake` has the
+            // page drawn again.
+            let ctx = painter.ctx().clone();
+            let wake = move || ctx.request_repaint();
+            let scene =
+                page_render::screen_scene(&self.page, &mut self.images, pixels_per_inch, wake);
             self.images.sampling = page_render::Sampling::default();
             let page = self.page.clone();
             view.scene = Some(PageScene { scene, page, pixels_per_inch, generation, sampling });
