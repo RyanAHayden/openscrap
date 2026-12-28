@@ -53,12 +53,13 @@ Release build, no graphics card used, busy Linux machine.
 ## Finding: the first window of a test process
 
 - The very first text window of a test process still takes 41 to 46 ms. With the old code it took 65 ms.
-- The dictionary is not the cause of that part. It is probably fonts, but this was not looked into.
+- The dictionary is not the cause of that part. It is the list of the system's fonts, read twice, once for each user of it:
+  28 ms in src/page_render.rs when the window is made, and 36 ms in src/text_metrics.rs in a later frame (timed with
+  temporary prints). A run that showed a text before has read them already.
 - The five-tries test does not guard it.
-- A follow-up is filed for it.
+- Left alone here, as it is the page renderer's part and not the Spell checker's. Filed as B52.
 
 ## Not verified
 
 - The real window, by hand.
 - Windows and macOS.
-- What the first window's 41 to 46 ms is made of.

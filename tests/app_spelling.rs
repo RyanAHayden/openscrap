@@ -337,7 +337,8 @@ fn wrong_words_are_marked_while_typing() {
     assert_eq!(waves(&h), 2);
 }
 
-/// The first text window of a run does not wait for a large dictionary; its waves come after.
+/// A text window does not wait for a large dictionary that is not read yet; its waves come after.
+/// The first window of a process also lists the system's fonts, which is not measured here.
 #[test]
 fn a_large_dictionary_is_read_beside_the_window() {
     let folder = Folder::new();
