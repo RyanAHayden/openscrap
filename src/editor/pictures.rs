@@ -12,7 +12,7 @@ use crate::page_render::{self, Picture};
 use crate::project::PictureKind;
 
 /// The folder a project's pictures are in, as its project file writes it.
-const PICTURES: [&str; 2] = ["AutoPlay", "Images"];
+pub(super) const PICTURES: [&str; 2] = ["AutoPlay", "Images"];
 
 /// The size a picture of this many pixels gets as a new item, on a page of this many page pixels.
 ///
@@ -192,7 +192,7 @@ impl Editor {
 
 /// A file's name and its ending with the dot, without what a project file or Windows cannot have
 /// in a file's name.
-fn safe_name(file: &Path) -> (String, String) {
+pub(super) fn safe_name(file: &Path) -> (String, String) {
     let safe = |part: Option<&std::ffi::OsStr>| -> String {
         let part = part.unwrap_or_default().to_string_lossy();
         let cannot = |c: char| "\\/:*?\"<>|".contains(c) || c.is_control() || c > '\u{ff}';
