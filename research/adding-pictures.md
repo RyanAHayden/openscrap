@@ -105,6 +105,7 @@ Measured (kind, picture, page, result):
   - The preview shows the frame's own flips and colour changes, as the page will.
   - If the file is gone at OK, a notice says so and the window stays.
   - A large photo is read beside the window. Checkers show until it is ready. A broken file is told a moment later, over Select Photo, which is back as it was.
+  - OK uses the photo that was read for the window; it is not read again. If it is still being read, the window waits as it was at OK, and can be cancelled. If the file has changed since, it is read again, beside the window (B50).
   - Decisions where research was silent: Cancel closes everything, not back to Select Photo. The window also opens when the photo already has the frame's shape. No Help button, as in the Picture picker.
 - Paper Scraps keep their exact aspect, from the menu too.
 - Dropped items keep their own kind's name, not "PhotoN".

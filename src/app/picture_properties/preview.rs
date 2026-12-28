@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use egui::{Color32, ColorImage, Mesh, Rect, Shape, TextureHandle, TextureOptions, Ui, pos2, vec2};
 
@@ -57,12 +58,23 @@ struct State {
     reading: bool,
     /// Why it could not be read.
     broken: Option<String>,
+    /// The whole picture as it was read from its file, for the page to get at OK, and how the file
+    /// was then.
+    whole: Option<(Picture, Stamp)>,
     /// The picture's file, for a stand-in without a GPU.
     file: Option<PathBuf>,
     /// The size in pixels of the checkers that were made.
     checkers: (u32, u32),
     /// What was drawn last; no texture when it could not be.
     shown: Option<(Drawn, Option<TextureHandle>)>,
+}
+
+/// A file's length and when it was last changed: others when something else was written to it.
+type Stamp = (u64, Option<SystemTime>);
+
+fn stamp(file: &Path) -> Result<Stamp, String> {
+    let about = std::fs::metadata(file).map_err(|why| format!("{}: {why}", file.display()))?;
+    Ok((about.len(), about.modified().ok()))
 }
 
 /// The preview. Its copies share what they draw.
@@ -126,32 +138,70 @@ impl Preview {
         file: &Path,
     ) -> Result<(Preview, (u32, u32)), String> {
         let own = gallery::picture_size(file).map_err(|why| why.to_string())?;
-        let (preview, file) = (Preview::default(), file.to_path_buf());
+        let preview = Preview::default();
         if u64::from(own.0) * u64::from(own.1) <= AT_ONCE {
-            preview.use_picture(&page_render::read_picture(&file)?, Some(file));
-            return Ok((preview, own));
+            preview.read_file(file)?;
+        } else {
+            preview.read_beside(ctx, file);
         }
+        Ok((preview, own))
+    }
+
+    /// Read this file, and show what is in it from now on.
+    fn read_file(&self, file: &Path) -> Result<(), String> {
+        // Before the reading: a change during it is seen, too.
+        let stamp = stamp(file)?;
+        let picture = page_render::read_picture(file)?;
+        self.use_picture(&picture, Some(file.to_path_buf()));
+        self.state().whole = Some((picture, stamp));
+        Ok(())
+    }
+
+    /// [`Preview::read_file`] on a thread of its own, then have the window drawn again.
+    fn read_beside(&self, ctx: &egui::Context, file: &Path) {
+        let (reader, ctx, file) = (self.clone(), ctx.clone(), file.to_path_buf());
         {
-            let mut state = preview.state();
-            (state.reading, state.file) = (true, Some(file.clone()));
+            let mut state = self.state();
+            (state.reading, state.broken) = (true, None);
+            (state.whole, state.file) = (None, Some(file.clone()));
         }
-        let (reader, ctx) = (preview.clone(), ctx.clone());
         std::thread::spawn(move || {
             // A broken file must not leave the window waiting.
-            let read = catch_unwind(AssertUnwindSafe(|| page_render::read_picture(&file)));
-            let broken = match read.unwrap_or_else(|_| Err("the file is broken".to_string())) {
-                Ok(picture) => {
-                    reader.use_picture(&picture, Some(file));
-                    None
-                }
-                Err(why) => Some(why),
-            };
+            let read = catch_unwind(AssertUnwindSafe(|| reader.read_file(&file)));
+            let read = read.unwrap_or_else(|_| Err("the file is broken".to_string()));
             let mut state = reader.state();
-            (state.reading, state.broken) = (false, broken);
+            (state.reading, state.broken) = (false, read.err());
             drop(state);
             ctx.request_repaint();
         });
-        Ok((preview, own))
+    }
+
+    /// The whole picture of this file, for the page, without holding the window up: `None` while it
+    /// is being read. That starts again when the file is another one than was read. An error when it
+    /// is gone, or was found broken since `asked` for before; asked for anew, it is read again.
+    pub(in crate::app) fn whole(
+        &self,
+        ctx: &egui::Context,
+        file: &Path,
+        asked: bool,
+    ) -> Option<Result<Picture, String>> {
+        let state = self.state();
+        if state.reading {
+            return None;
+        }
+        if let Some(why) = state.broken.clone().filter(|_| asked) {
+            return Some(Err(why));
+        }
+        let now = match stamp(file) {
+            Ok(now) => now,
+            Err(why) => return Some(Err(why)),
+        };
+        if let Some((picture, _)) = state.whole.as_ref().filter(|(_, then)| *then == now) {
+            return Some(Ok(picture.clone()));
+        }
+        drop(state);
+        self.read_beside(ctx, file);
+        None
     }
 
     /// Whether the picture could be read, or why not. `None` while it is still being read.
