@@ -281,3 +281,29 @@ fn a_name_is_made_fit_for_a_file() {
     assert_eq!(file_name("..\\up"), "_up");
     assert_eq!(file_name(" .. "), "");
 }
+
+/// The second click brings the window to the front, over the menu that is open already.
+#[test]
+fn a_second_right_click_beside_the_open_menu_leaves_it_in_front() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = window(&app);
+    let garden = h.get_by_role_and_label(Role::ListBoxOption, "Garden").rect();
+    // The menu opens right and down of the first click, so the second one is not on it.
+    for at in [garden.center(), garden.center() - vec2(30.0, 30.0)] {
+        h.hover_at(at);
+        h.run();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+            h.run();
+        }
+    }
+    h.get_by_role_and_label(Role::MenuItem, "Delete").click();
+    h.run();
+    assert!(shows(&h, "Send template \"Garden\" to the"));
+}
