@@ -391,3 +391,10 @@ _Said_: crop to fit, pick the crop
 _On screen_: Adjust to Fit
 _In code_: app::adjust_to_fit::AdjustToFit
 _Avoid_: crop dialog
+
+**Publish**:
+Make files of the scrapbook's pages or objects for others to look at, such as pictures; the scrapbook itself stays as it is
+_Said_: save pages as pictures, export
+_On screen_: Publish To, Save As Image, Save As PNG
+_In code_: publish, publish::images, app::publish_images
+_Avoid_: render, export pages

@@ -192,6 +192,29 @@ Object > Properties (Ctrl+Enter) opens the Properties window of the selected pic
 - Edit > Undo takes back each of these, too.
 - A scrapbook has at most 250 pages.
 
+## Pictures of your pages
+
+- Page > Save As Image saves the page shown as one picture file.
+- File > Publish To > Images saves every page in a folder you pick, one picture file for each page.
+- Right-click a selected object and pick Save As PNG to save just that object as a PNG. Nothing behind it is saved. Select several objects to save them together in one picture.
+- A picture can be a JPG, PNG or TIF file. Pick the kind under Image type.
+- Preset Full Size makes one picture pixel for each page pixel.
+- Preset Standard fits the picture inside 1024 x 1024 pixels.
+- Preset Web/Email fits the picture inside 650 x 650 pixels.
+- Preset Custom uses the Width and Height you type. The page keeps its shape, so it is never stretched.
+- A Width or Height of 0 follows the other side. Both cannot be 0.
+- The line Picture size says how large the picture will be.
+- JPEG quality sets how good a JPG is. 100 is the best, and the file is the largest.
+- Make background transparent, for PNG, leaves out the page's background. The objects stay.
+- Publish To names each file after the scrapbook and the page, such as Trip - Page 2.jpg.
+- Before it replaces a file, openscrap asks.
+- Browse... opens the system's file window, so you can pick a place and a name.
+- Save As Image and Save As PNG start in your Pictures folder.
+- Publish To puts its pictures in openscrap, Published Files, then the scrapbook's name, then Images, in your Documents folder.
+- An empty photo frame is left out of the pictures.
+- Cancel while saving stops the work. Pictures already finished stay. If there are any, openscrap says how many.
+- If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
+
 ## Templates
 
 A template is a scrapbook kept as a file. Make a new scrapbook from it, or add its pages to one. You can make a template from your scrapbook, or use one someone else made.

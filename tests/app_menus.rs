@@ -300,12 +300,12 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
     let mut built = vec!["New", "Open...", "Save", "Save As..."];
-    built.extend(["Export Template...", "Import Template...", "Exit"]);
+    built.extend(["Images...", "Export Template...", "Import Template...", "Exit"]);
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
     built.extend(["Unlock All", "Preferences..."]);
     built.push("To Page");
     built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
-    built.push("Settings...");
+    built.extend(["Save As Image...", "Settings..."]);
     built.extend(["Photo", "Embellishment", "Paper Scrap", "Caption", "Ribbon Text"]);
     built.extend(["Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);

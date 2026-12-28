@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, picture_picker, picture_properties};
+use super::{App, icons, picture_picker, picture_properties, publish_images};
 use crate::editor::Editor;
 use crate::project::PictureKind;
 
@@ -51,7 +51,8 @@ pub static CLEAR_IMAGE: Command =
 pub static BENDABLE: Command =
     Command::new("Bendable", "Turn bending of the selected text on or off");
 pub static SAVE_AS_PNG: Command =
-    Command::new("Save As PNG...", "Save the selected object as a PNG picture");
+    Command::new("Save As PNG...", "Save the selected object as a PNG picture")
+        .on_app(publish_images::save_png, publish_images::can_save_png);
 
 /// The Object menu.
 pub static MENU: &[Entry] = &[

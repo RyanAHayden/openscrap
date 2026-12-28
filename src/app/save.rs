@@ -16,7 +16,7 @@ use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
 use super::picture_properties::{self, Properties};
-use super::{App, autosave, preferences, thumbnails, welcome};
+use super::{App, autosave, preferences, publish_images, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
@@ -77,6 +77,8 @@ pub(super) enum Dialog {
     Dropped(Dropped),
     /// Edit > Preferences.
     Preferences(Box<preferences::Window>),
+    /// One of the boxes of Save As Image, Publish to Images and Save As PNG.
+    Publish(publish_images::PublishDialog),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -366,6 +368,11 @@ pub(super) fn watch_close(app: &mut App, ctx: &egui::Context) {
     if app.save.closing || !ctx.input(|input| input.viewport().close_requested()) {
         return;
     }
+    if publish_images::is_working(app) {
+        // Its box stays, with the way to stop it: closing now would cut the pictures off.
+        ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        return;
+    }
     app.editor.end_drag();
     if app.editor.changed() {
         ctx.send_viewport_cmd(ViewportCommand::CancelClose);
@@ -494,6 +501,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 preferences::show(app, ctx, window, fresh);
                 None
             }
+            Dialog::Publish(dialog) => {
+                publish_images::show(app, ctx, dialog, fresh);
+                None
+            }
             Dialog::Notice(ref text, ref back) => {
                 match back.as_deref() {
                     Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
@@ -506,6 +517,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     }
                     Some(Dialog::AdjustToFit(fit)) => adjust_to_fit::behind(app, ctx, fit),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
+                    Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
                     _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
@@ -553,7 +565,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Replace(themes), _) => app.save.show(Dialog::New(themes)),
         (Dialog::DeleteTheme(themes), 0) => new_scrapbook::delete_theme(app, themes),
         (Dialog::DeleteTheme(themes), _) => app.save.show(Dialog::New(themes)),
-        (Dialog::Template(_), _) => {}
+        (Dialog::Template(_) | Dialog::Publish(_), _) => {}
         (Dialog::Notice(_, back), _) => {
             if let Some(back) = back {
                 app.save.show(*back);
