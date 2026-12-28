@@ -28,7 +28,7 @@ Clipart Search no longer gives up at once when Wikimedia Commons and Openverse a
 
 ## Checked
 
-- All 11 tests in `tests/clipart_search.rs`.
+- All 12 tests in `tests/clipart_search.rs`. One is from the spec review: a search stopped while Commons answers does not use up an Openverse search.
 - All 11 tests in `tests/stock_photo_search.rs`.
 - The unit tests of `online_search`.
 - The pictures of the waiting window (busy, busy-more) were looked at.

@@ -82,7 +82,8 @@ pub fn search_while(
             None => first(http, services, words, &mut waiting)?,
         };
         // A part may hold nothing that is free to use, with more after it.
-        if !part.found.is_empty() || part.more.is_none() || part.more == at {
+        let last = !part.found.is_empty() || part.more.is_none() || part.more == at;
+        if last || waiting.is_over(false) {
             return Ok(part);
         }
         at = part.more;
@@ -103,6 +104,9 @@ fn first(
             Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
             done => return done,
         };
+        if waiting.is_over(why == SearchError::Busy) {
+            return Err(why);
+        }
         if why != SearchError::Busy || http.refusals.holds(&services.commons) {
             // Waiting for Commons is no use.
             let other = || openverse(http, services, words, 1);

@@ -18,7 +18,7 @@ use openscrap::app::clipart_search::Clipart;
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::ItemKind;
-use openscrap::online_search::clipart::{More, Services, search};
+use openscrap::online_search::clipart::{More, Services, search, search_while};
 use openscrap::online_search::{Http, License, SearchError};
 
 const RED: [u8; 4] = [220, 30, 40, 255];
@@ -374,6 +374,18 @@ fn a_commons_that_wants_to_be_left_alone_is_not_waited_for() {
         assert_eq!(found.more, Some(More::Openverse(2)));
     }
     assert_eq!(internet.asked("/commons").len(), 1);
+}
+
+#[test]
+fn a_search_that_is_stopped_while_commons_answers_does_not_ask_openverse() {
+    let internet = Internet::new();
+    internet.set(|served| served.busy = 1000);
+    // Not wanted any more once Commons was asked for the fifth time.
+    let wanted = |_| internet.asked("/commons").len() < 5;
+    let stopped = search_while(&http(), &internet.services(), "flower", None, &wanted);
+    assert_eq!(stopped, Err(SearchError::Busy));
+    assert_eq!(internet.asked("/commons").len(), 5);
+    assert!(internet.asked("/openverse").is_empty());
 }
 
 #[test]

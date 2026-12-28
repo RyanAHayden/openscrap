@@ -35,6 +35,12 @@ impl<'a> Waiting<'a> {
         self.pauses >= FIRST_PAUSES
     }
 
+    /// Whether the search is not wanted any more, so that nothing else is to be asked. `busy` is
+    /// whether it is still held up by a busy service.
+    pub fn is_over(&self, busy: bool) -> bool {
+        !(self.wanted)(busy)
+    }
+
     /// Wait before the busy service is asked again. False when that is no use: it took too long, or
     /// the search is not wanted any more.
     pub fn pause(&mut self) -> bool {
