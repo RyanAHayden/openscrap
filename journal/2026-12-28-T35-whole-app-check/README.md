@@ -74,8 +74,10 @@ in research/ui-inventory.md has a tick, a reason or a task id.
 
 ## Decisions
 
-- Commands known only from the original's program file, with no way to reach them in it (section 7 of the
-  inventory), are not gaps. The reason is written beside each box.
+- Section 7 of the inventory lists commands known only from the original's program file. Some are built under another
+  name and are ticked. Those the original gave no way to reach are not gaps. The reason is written beside each box.
+- No photos come with openscrap, and that is not filed as a gap: the project's goal names stock photo search for them.
+  So the photos here came from Stock Photo Search, and that step needs the internet.
 
 ## Test suite
 
@@ -92,3 +94,4 @@ in research/ui-inventory.md has a tick, a reason or a task id.
 - Whether an install exists elsewhere on the machine. It was not searched for: the clean-room rule forbids using one,
   and the app cannot find one.
 - The PDF was drawn by poppler only.
+- Page 1 after the reload was compared by eye only, not pixel by pixel.
