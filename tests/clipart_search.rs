@@ -36,6 +36,10 @@ struct Served {
     asked: Vec<String>,
     /// How many times Commons still says that it is busy.
     busy: u32,
+    /// How many seconds Openverse says it is to be left alone, when it refuses to answer.
+    refuses: Option<u32>,
+    /// The same for Commons.
+    commons_refuses: Option<u32>,
     /// Whether nothing works.
     down: bool,
     /// How long a picture for the page takes to come.
@@ -92,14 +96,27 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
     // The rest is read too: closing before that would cut the answer off.
     lines.take_while(|line| !line.is_empty()).for_each(drop);
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
-    let (busy, down, slow) = {
+    let (busy, refuses, down, slow) = {
         let mut state = state.lock().unwrap();
         state.asked.push(path.clone());
         let busy = path.starts_with("/commons") && state.busy > 0;
         state.busy -= u32::from(busy);
-        (busy, state.down, state.slow)
+        let refuses = if path.starts_with("/openverse") {
+            state.refuses
+        } else {
+            state.commons_refuses.filter(|_| path.starts_with("/commons"))
+        };
+        (busy, refuses, state.down, state.slow)
     };
     if down {
+        return;
+    }
+    if let Some(seconds) = refuses {
+        let head = format!(
+            "HTTP/1.1 429 Too Many Requests\r\nRetry-After: {seconds}\r\nContent-Length: 0\r\n\
+            Connection: close\r\n\r\n"
+        );
+        let _ = stream.write_all(head.as_bytes());
         return;
     }
     let body = if path.starts_with("/commons") {
@@ -328,6 +345,38 @@ fn a_busy_service_is_asked_again_and_then_the_other_one() {
 }
 
 #[test]
+fn when_both_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| (served.busy, served.refuses) = (8, Some(49509)));
+    let found = search(&http, &services, "flower", None).unwrap();
+    assert_eq!((found.found.len(), found.more), (19, Some(More::Commons(20))));
+    assert_eq!(internet.asked("/commons").len(), 9);
+
+    internet.set(|served| served.busy = 8);
+    assert_eq!(search(&http, &services, "flower", None).unwrap().found.len(), 19);
+    assert_eq!(internet.asked("/openverse").len(), 1, "once over two searches");
+
+    // Load More waits too. Nothing waits for ever.
+    internet.set(|served| served.busy = 8);
+    assert_eq!(search(&http, &services, "flower", found.more).unwrap().found.len(), 3);
+    internet.set(|served| served.busy = 1000);
+    assert_eq!(search(&http, &services, "flower", None), Err(SearchError::Busy));
+}
+
+#[test]
+fn a_commons_that_wants_to_be_left_alone_is_not_waited_for() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.commons_refuses = Some(3600));
+    for _ in 0..2 {
+        let found = search(&http, &services, "flower", None).unwrap();
+        assert_eq!(found.more, Some(More::Openverse(2)));
+    }
+    assert_eq!(internet.asked("/commons").len(), 1);
+}
+
+#[test]
 fn small_pictures_are_made_from_pictures_and_drawings() {
     let internet = Internet::new();
     let at = |path: &str| format!("{}/{path}", internet.address);
@@ -352,6 +401,55 @@ fn without_the_internet_the_search_says_so() {
     until(&mut h, "it says so again", |h| says(h, "Check the internet connection"));
     press(&mut h, "Cancel");
     assert!(app.borrow().editor.page.items().is_empty());
+}
+
+#[test]
+fn the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    let mut slow = http();
+    slow.pause = Duration::from_millis(200);
+    app.borrow_mut().pictures.clipart =
+        Clipart::new(slow, internet.services(), folder.0.join("downloads"));
+    let mut h = window(&app);
+    let waits = |h: &Harness<'_>| says(h, "is busy.\nTrying again");
+    // Longer than any pause but the last ones.
+    let still = |internet: &Internet, words: &str| {
+        let asked = internet.asked(words).len();
+        std::thread::sleep(Duration::from_millis(700));
+        assert_eq!(internet.asked(words).len(), asked, "{words} is still asked for");
+    };
+    internet.set(|served| (served.busy, served.refuses) = (1000, Some(49509)));
+    open(&mut h);
+    find(&mut h, "xyzzy");
+    until(&mut h, "it says so", waits);
+    assert!(h.query_by_role_and_label(Role::Button, "Try Again").is_none(), "it does so itself");
+
+    // A new search takes its place.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    find(&mut h, "flower");
+    until(&mut h, "it is asked", |_| !internet.asked("flower").is_empty());
+    still(&internet, "xyzzy");
+    internet.set(|served| served.busy = 0);
+    until(&mut h, "found", |h| says(h, "19 found"));
+
+    // Load More says so too. Closing the window stops it, and it can be asked again.
+    internet.set(|served| served.busy = 1000);
+    press(&mut h, "Load More");
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    press(&mut h, "Cancel");
+    still(&internet, "gsroffset=20");
+    open(&mut h);
+    assert!(says(&h, "19 found") && enabled(&h, "Load More"));
+
+    // A search that was stopped found nothing, but does not say that there is nothing.
+    find(&mut h, " pot");
+    until(&mut h, "it says so", waits);
+    press(&mut h, "Cancel");
+    still(&internet, "pot");
+    open(&mut h);
+    assert!(says(&h, "Type what you are looking for"));
 }
 
 #[test]
@@ -487,6 +585,11 @@ fn the_tab_is_drawn() {
     let folder = Folder::new();
     let app = folder.app(internet.services());
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
+    // Slow enough to see that it waits.
+    let mut slow = http();
+    slow.pause = Duration::from_millis(200);
+    app.borrow_mut().pictures.clipart =
+        Clipart::new(slow, internet.services(), folder.0.join("downloads"));
     let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clipart-search-shots");
     fs::create_dir_all(&shots).unwrap();
     let mut h = Harness::builder()
@@ -517,6 +620,17 @@ fn the_tab_is_drawn() {
     find(&mut h, "flower");
     until(&mut h, "found", |h| says(h, "19 found"));
     shot(&mut h, "found", 8 * 90 * 40);
+    internet.set(|served| (served.busy, served.refuses) = (1000, Some(49509)));
+    press(&mut h, "Load More");
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    shot(&mut h, "busy-more", 8 * 90 * 40);
+    h.get_by_role(Role::TextInput).focus();
+    h.run();
+    find(&mut h, " bed");
+    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again"));
+    shot(&mut h, "busy", 0);
+    internet.set(|served| served.busy = 0);
+    until(&mut h, "found", |h| says(h, "19 found"));
     internet.set(|served| served.down = true);
     find(&mut h, " pot");
     until(&mut h, "it says so", |h| says(h, "Check the internet connection"));

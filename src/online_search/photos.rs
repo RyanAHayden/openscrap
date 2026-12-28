@@ -433,7 +433,7 @@ fn keyed(
     let (count, page) = (AT_ONCE.to_string(), page.to_string());
     let mut query = vec![("query", question.words.as_str()), ("per_page", &count), ("page", &page)];
     query.extend(shape.map(|shape| ("orientation", shape)));
-    let answer = http.patiently(|| http.get_once(address, &query, Some(key)));
+    let answer = http.patiently(address, || http.get_once(address, &query, Some(key)));
     let answer = answer.map_err(|why| match why {
         SearchError::Broken(why) => SearchError::Broken(format!(
             "{}: {why} Check its key in the settings file.",

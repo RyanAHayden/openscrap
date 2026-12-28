@@ -16,8 +16,9 @@ use resvg::{tiny_skia, usvg};
 
 pub mod clipart;
 pub mod photos;
+mod waiting;
 
-/// How often a service that is busy is asked.
+/// How often a service that is busy is asked for a picture.
 const TRIES: u32 = 5;
 /// The most bytes of a picture that are read.
 const LARGEST: u64 = 40 * 1024 * 1024;
@@ -106,6 +107,8 @@ pub struct Http {
     agent: ureq::Agent,
     /// How long to wait before a busy service is asked again.
     pub pause: Duration,
+    /// The services that are not asked for now.
+    refusals: waiting::Refusals,
 }
 
 impl Default for Http {
@@ -116,23 +119,31 @@ impl Default for Http {
             .timeout_global(Some(Duration::from_secs(60)))
             .user_agent(USER_AGENT)
             .build();
-        Http { agent: config.into(), pause: Duration::from_secs(2) }
+        Http {
+            agent: config.into(),
+            pause: Duration::from_secs(2),
+            refusals: waiting::Refusals::default(),
+        }
     }
 }
 
 impl Http {
     /// What is at this address. A busy service is asked again a few times.
     pub fn get(&self, address: &str, query: &[(&str, &str)]) -> Result<Vec<u8>, SearchError> {
-        self.patiently(|| self.get_once(address, query, None))
+        self.patiently(address, || self.get_once(address, query, None))
     }
 
-    /// Ask once. `key` is for the services that want one, and goes to no other address.
+    /// Ask once, or not at all when the service said that it takes no more questions for a long
+    /// time. `key` is for the services that want one, and goes to no other address.
     fn get_once(
         &self,
         address: &str,
         query: &[(&str, &str)],
         key: Option<&str>,
     ) -> Result<Vec<u8>, SearchError> {
+        if self.refusals.holds(address) {
+            return Err(SearchError::Busy);
+        }
         let mut request = self.agent.get(address).query_pairs(query.iter().copied());
         if let Some(key) = key {
             request = request.header("Authorization", key);
@@ -140,17 +151,28 @@ impl Http {
         let mut answer = request.call().map_err(failure)?;
         match answer.status().as_u16() {
             200 => {}
-            429 | 503 => return Err(SearchError::Busy),
+            429 => {
+                let after = answer.headers().get("retry-after").and_then(|it| it.to_str().ok());
+                self.refusals.note(address, after.unwrap_or_default());
+                return Err(SearchError::Busy);
+            }
+            503 => return Err(SearchError::Busy),
             other => return Err(SearchError::Broken(format!("It answered with error {other}."))),
         }
         answer.body_mut().with_config().limit(LARGEST).read_to_vec().map_err(failure)
     }
 
     /// Do this again while the service is busy, but not for ever.
-    fn patiently<T>(&self, ask: impl Fn() -> Result<T, SearchError>) -> Result<T, SearchError> {
+    fn patiently<T>(
+        &self,
+        address: &str,
+        ask: impl Fn() -> Result<T, SearchError>,
+    ) -> Result<T, SearchError> {
         for _ in 1..TRIES {
             match ask() {
-                Err(SearchError::Busy) => std::thread::sleep(self.pause),
+                Err(SearchError::Busy) if !self.refusals.holds(address) => {
+                    std::thread::sleep(self.pause);
+                }
                 done => return done,
             }
         }
