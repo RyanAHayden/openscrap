@@ -14,6 +14,7 @@ use vello::peniko::{
 use super::copies::Copies;
 use super::recolour::Recolouring;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
+use super::steps::{Step, during};
 use crate::gallery;
 use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook, TextFill};
 
@@ -163,7 +164,8 @@ impl Images {
         if let Some(found) = self.cache.get(source) {
             return found.clone();
         }
-        let found = self.resolve(source).and_then(|path| read_picture(&path).ok());
+        let found =
+            during(Step::Read, || self.resolve(source).and_then(|path| read_picture(&path).ok()));
         self.cache.insert(source.to_string(), found.clone());
         found
     }
@@ -245,7 +247,9 @@ impl Images {
         if let Some(found) = self.masks.get(&key) {
             return found.clone();
         }
-        let found = self.resolve(&mask.source).and_then(|path| read_mask(&path, mask.invert).ok());
+        let found = during(Step::Read, || {
+            self.resolve(&mask.source).and_then(|path| read_mask(&path, mask.invert).ok())
+        });
         self.masks.insert(key, found.clone());
         found
     }

@@ -5,6 +5,7 @@ use vello::wgpu;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
 use super::atlas::{Atlas, pictures};
+use super::steps::{Step, during};
 
 /// An error when a device with these limits is too small for vello's shaders, naming what is
 /// missing. OpenGL devices are: egui asks for no storage buffers and no compute shaders there.
@@ -134,9 +135,11 @@ impl Gpu {
         base_color: Color,
     ) -> Result<(), String> {
         let pictures = pictures(scene);
-        if !self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)) {
+        let fits =
+            during(Step::Fit, || self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)));
+        if !fits {
             self.atlas = None;
-            self.renderer = new_renderer(&self.device)?;
+            self.renderer = during(Step::Card, || new_renderer(&self.device))?;
             self.atlas.insert(Atlas::default()).draw(&pictures);
         }
         let view = texture.create_view(&Default::default());
@@ -147,13 +150,19 @@ impl Gpu {
             height: size.height,
             antialiasing_method: AaConfig::Area,
         };
-        self.renderer
-            .render_to_texture(&self.device, &self.queue, scene, &view, &params)
-            .map_err(|e| e.to_string())
+        let renderer = &mut self.renderer;
+        during(Step::Card, || {
+            renderer.render_to_texture(&self.device, &self.queue, scene, &view, &params)
+        })
+        .map_err(|e| e.to_string())
     }
 
     /// The texture's pixels, read back from the GPU.
     pub fn read_back(&self, texture: &wgpu::Texture) -> Result<image::RgbaImage, String> {
+        during(Step::Card, || self.read_pixels(texture))
+    }
+
+    fn read_pixels(&self, texture: &wgpu::Texture) -> Result<image::RgbaImage, String> {
         let wgpu::Extent3d { width: w, height: h, .. } = texture.size();
         let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {

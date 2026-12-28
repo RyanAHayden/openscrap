@@ -10,6 +10,7 @@ use vello::peniko::{Blob, ImageAlphaType, ImageData};
 
 use super::atlas;
 use super::pictures::Images;
+use super::steps::{Step, during};
 
 /// How many copies are made at the same time: each takes some 250 MB while it is made.
 const MADE_AT_ONCE: usize = 4;
@@ -135,7 +136,12 @@ impl Images {
         };
         let key = (image.data.id(), limit);
         self.copies.used.insert(key);
-        let copy = self.copies.made.entry(key).or_insert_with(|| scaled_down(image, limit)).clone();
+        let copy = self
+            .copies
+            .made
+            .entry(key)
+            .or_insert_with(|| during(Step::Fit, || scaled_down(image, limit)));
+        let copy = copy.clone();
         let back = Affine::scale_non_uniform(
             f64::from(image.width) / f64::from(copy.width),
             f64::from(image.height) / f64::from(copy.height),

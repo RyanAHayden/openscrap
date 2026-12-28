@@ -1,0 +1,603 @@
+//! How fast the app draws a heavy page: 60 objects, 40 of them photos of 6000 x 4000, on an
+//! 11 x 8.5 inch page at 400 pixels per inch, in a window of 3840 x 2160 pixels. It drags, resizes,
+//! turns, zooms, scrolls, selects, opens the page and opens Properties, as a person does with the
+//! mouse, and prints how long the frames took and what the time went to. The numbers and what they
+//! say are in research/performance.md.
+//!
+//! It checks no speed and needs a graphics card, so it only runs when asked to:
+//!
+//! ```text
+//! cargo test --release --test speed -- --ignored --nocapture
+//! ```
+//!
+//! `OPENSCRAP_SPEED_FRAMES=20` times fewer frames than 200, for a slow build. The photos (some
+//! 300 MB) are made once and kept in `target/tmp/speed`.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use eframe::egui_wgpu::{RenderState, RendererOptions, ScreenDescriptor};
+use egui::{
+    CentralPanel, Context, Event, Frame, FullOutput, Key, Modifiers, MouseWheelSource,
+    MouseWheelUnit, PointerButton, Pos2, RawInput, Rect, Shape, TouchPhase, Vec2, ViewportId,
+    ViewportInfo, pos2, vec2,
+};
+use openscrap::app::{App, device};
+use openscrap::editor::{Editor, Handle};
+use openscrap::features::Extras;
+use openscrap::model::{
+    ItemId, ItemKind, Mask, Page, Paper, PictureLook, Placement, Resolution, Shadow, Size, TextItem,
+};
+use openscrap::page_render::{Step, StepTimes, take_step_times};
+use vello::wgpu;
+
+const WINDOW: (u32, u32) = (3840, 2160);
+const PHOTO: (u32, u32) = (6000, 4000);
+const PHOTOS: usize = 40;
+const OBJECTS: usize = 60;
+/// How often the page and Properties are opened: each time takes long.
+const OPENINGS: usize = 5;
+
+fn frames_wanted() -> usize {
+    let set = std::env::var("OPENSCRAP_SPEED_FRAMES").ok();
+    set.and_then(|frames| frames.parse().ok()).unwrap_or(200).max(1)
+}
+
+// ------------------------------------------------------------------ the scrapbook
+
+/// A photo that is no other one, with coarse and fine detail so that its file is as large as a
+/// camera's.
+fn photo(number: u32) -> image::RgbImage {
+    let mut noise = number.wrapping_mul(0x9e37_79b9) | 1;
+    image::RgbImage::from_fn(PHOTO.0, PHOTO.1, |x, y| {
+        noise ^= noise << 13;
+        noise ^= noise >> 17;
+        noise ^= noise << 5;
+        let grain = noise % 24;
+        let patch = (x / 250 + y / 250 + number) % 5 * 20;
+        let c = |v: u32| (v % 130 + patch + grain) as u8;
+        image::Rgb([c(x / 40 + number * 17), c(y / 30 + number * 31), c((x + y) / 60)])
+    })
+}
+
+/// The scrapbook's folder, with the photos in its `Resources`.
+fn folder() -> PathBuf {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("speed");
+    let resources = folder.join("Resources");
+    fs::create_dir_all(&resources).unwrap();
+    let next = AtomicU32::new(0);
+    std::thread::scope(|threads| {
+        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get().min(16)) {
+            threads.spawn(|| {
+                loop {
+                    let number = next.fetch_add(1, Ordering::Relaxed);
+                    if number as usize >= PHOTOS {
+                        break;
+                    }
+                    let file = resources.join(photo_name(number as usize));
+                    if !file.is_file() {
+                        // Under its own name only once it is whole.
+                        let part = file.with_extension("part");
+                        photo(number)
+                            .save_with_format(&part, image::ImageFormat::Jpeg)
+                            .and_then(|()| Ok(fs::rename(&part, &file)?))
+                            .unwrap();
+                    }
+                }
+            });
+        }
+    });
+    folder
+}
+
+fn photo_name(number: usize) -> String {
+    format!("photo-{number:02}.jpg")
+}
+
+/// One of the pictures that come with the app.
+fn gallery(file: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/Gallery/Images").join(file);
+    assert!(path.is_file(), "{}", path.display());
+    path.to_str().unwrap().to_string()
+}
+
+/// The page: 8 paper scraps, 40 photos in 5 rows (10 cut by a shape, 14 with a shadow, a third
+/// turned), 2 embellishments and 10 texts (2 with a shadow), over a background picture.
+fn heavy_page() -> Page {
+    let mut page = Page::new(Size::new(11.0, 8.5));
+    page.resolution = Resolution::per_inch(400.0);
+    page.background = Paper::Image(gallery("Backgrounds/Watercolor Washes/Ocean Wash.jpg"));
+    let shadowed = || Shadow { enabled: true, ..Shadow::default() };
+    for (i, paper) in ["Kraft", "Linen", "Plaid", "Cork"].iter().cycle().take(8).enumerate() {
+        let set = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets/Gallery/Images/Paper Scraps")
+            .join(paper);
+        let mut files: Vec<_> =
+            fs::read_dir(set).unwrap().map(|file| file.unwrap().path()).collect();
+        files.retain(|file| !file.file_name().unwrap().to_str().unwrap().starts_with('_'));
+        files.sort();
+        let source = files[0].to_str().unwrap().to_string();
+        let (x, y) = ((i % 4) as f64 * 2.7 + 0.2, (i / 4) as f64 * 4.1 + 0.2);
+        let kind = ItemKind::Paper { paper: Paper::Image(source) };
+        page.add(kind, Placement::new(x, y, 2.5, 3.9));
+    }
+    let shapes = ["Basic/Oval.png", "Basic/Hexagon.png", "Basic/Arch.png"];
+    for i in 0..PHOTOS {
+        let (x, y) = ((i % 8) as f64 * 1.32 + 0.15, (i / 8) as f64 * 1.62 + 0.3);
+        let turn = if i % 3 == 0 { 8.0 - (i % 7) as f64 * 3.0 } else { 0.0 };
+        let kind = ItemKind::Photo { source: photo_name(i) };
+        let id = page.add(kind, Placement::new(x, y, 1.65, 1.1).rotated(turn));
+        let mut look = PictureLook::default();
+        if i % 4 == 1 {
+            let source = gallery(&format!("Shapes/{}", shapes[i % shapes.len()]));
+            look.shape = Some(Mask { source, invert: false });
+        }
+        if i % 3 == 0 {
+            look.shadow = shadowed();
+        }
+        page.set_look(id, look).unwrap();
+    }
+    for (file, x) in
+        [("Hearts & Stickers/Balloons.png", 0.3), ("Botanicals & Frames/Fern.png", 9.4)]
+    {
+        let source = gallery(&format!("Embellishments/{file}"));
+        page.add(ItemKind::Embellishment { source }, Placement::new(x, 7.0, 1.2, 1.2));
+    }
+    for i in 0..10 {
+        let text = match i % 3 {
+            0 => TextItem::caption("Summer by the sea"),
+            1 => {
+                TextItem::new("We walked along the beach all day and found many shells.", "", 14.0)
+            }
+            _ => TextItem::ribbon("The best days of the year"),
+        };
+        let (x, y) = ((i % 5) as f64 * 2.15 + 0.3, (i / 5) as f64 * 4.0 + 1.35);
+        let id = page.add(ItemKind::Text(text), Placement::new(x, y, 1.9, 0.5));
+        if i % 5 == 0 {
+            page.set_shadow(id, shadowed()).unwrap();
+        }
+    }
+    assert_eq!(page.len(), OBJECTS);
+    page
+}
+
+/// Save a scrapbook of this one page in the folder.
+fn save(folder: &Path, name: &str, page: Page) -> PathBuf {
+    let file = folder.join(name);
+    let project = Editor::new(page, Extras::none()).as_project();
+    project.save_in(folder).unwrap().write(&file).unwrap();
+    file
+}
+
+// ------------------------------------------------------------------ the window
+
+/// What one frame took.
+#[derive(Clone, Copy, Default)]
+struct Timed {
+    whole: Duration,
+    steps: StepTimes,
+    /// Waiting for the graphics card to finish.
+    waited: Duration,
+}
+
+impl Timed {
+    fn card(&self) -> Duration {
+        self.steps.of(Step::Card) + self.waited
+    }
+
+    /// What is left: the menus, the toolbars, the outlines and the editor's own work.
+    fn window(&self) -> Duration {
+        self.whole.saturating_sub(self.steps.total() + self.waited)
+    }
+
+    fn add(&mut self, other: &Timed) {
+        self.whole += other.whole;
+        self.waited += other.waited;
+        self.steps = self.steps.plus(&other.steps);
+    }
+}
+
+/// The app in a window that is drawn as eframe draws it, but on no screen: a frame is not held up
+/// until the screen can show it.
+struct Window {
+    app: App,
+    ctx: Context,
+    card: RenderState,
+    shown: wgpu::TextureView,
+    screen: ScreenDescriptor,
+    time: f64,
+    held: Modifiers,
+    /// The texts the last frame drew.
+    texts: Vec<String>,
+}
+
+impl Window {
+    fn new() -> Window {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let configuration = device::configuration();
+        let made = RenderState::create(&configuration, &instance, None, RendererOptions::default());
+        let card = pollster::block_on(made).expect("a graphics card");
+        let size = wgpu::Extent3d { width: WINDOW.0, height: WINDOW.1, depth_or_array_layers: 1 };
+        let shown = card.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("window"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: card.target_format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let mut app = App::blank(Extras::none());
+        app.editor.attach_gpu(&card).unwrap();
+        Window {
+            app,
+            ctx: Context::default(),
+            shown: shown.create_view(&Default::default()),
+            card,
+            screen: ScreenDescriptor {
+                size_in_pixels: [WINDOW.0, WINDOW.1],
+                pixels_per_point: 1.0,
+            },
+            time: 0.0,
+            held: Modifiers::NONE,
+            texts: Vec::new(),
+        }
+    }
+
+    /// One frame, `before` counted in, with these events.
+    fn frame_after(&mut self, before: impl FnOnce(&mut App), events: Vec<Event>) -> Timed {
+        self.time += 1.0 / 60.0;
+        let window = Rect::from_min_size(Pos2::ZERO, vec2(WINDOW.0 as f32, WINDOW.1 as f32));
+        let viewport =
+            ViewportInfo { native_pixels_per_point: Some(1.0), ..ViewportInfo::default() };
+        let input = RawInput {
+            viewports: [(ViewportId::ROOT, viewport)].into_iter().collect(),
+            screen_rect: Some(window),
+            max_texture_side: Some(self.card.device.limits().max_texture_dimension_2d as usize),
+            time: Some(self.time),
+            events,
+            ..RawInput::default()
+        };
+        take_step_times();
+        let began = Instant::now();
+        before(&mut self.app);
+        let (ctx, app) = (self.ctx.clone(), &mut self.app);
+        let output = ctx.run_ui(input, |ui| {
+            CentralPanel::default().frame(Frame::NONE).show(ui, |ui| app.ui(ui));
+        });
+        let texts = texts(&output);
+        self.paint(output);
+        let steps = take_step_times();
+        let given = Instant::now();
+        self.card.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        self.texts = texts;
+        Timed { whole: began.elapsed(), steps, waited: given.elapsed() }
+    }
+
+    fn frame(&mut self, events: Vec<Event>) -> Timed {
+        self.frame_after(|_| {}, events)
+    }
+
+    /// Give the graphics card what the window shows, as eframe does.
+    fn paint(&mut self, output: FullOutput) {
+        let RenderState { device, queue, renderer, .. } = &self.card;
+        let mut renderer = renderer.write();
+        for (id, images) in &output.textures_delta.set {
+            for image in images {
+                renderer.update_texture(device, queue, *id, image);
+            }
+        }
+        let shapes = self.ctx.tessellate(output.shapes, output.pixels_per_point);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let more = renderer.update_buffers(device, queue, &mut encoder, &shapes, &self.screen);
+        {
+            let target = wgpu::RenderPassColorAttachment {
+                view: &self.shown,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            };
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(target)],
+                ..Default::default()
+            });
+            renderer.render(&mut pass.forget_lifetime(), &shapes, &self.screen);
+        }
+        queue.submit(more.into_iter().chain([encoder.finish()]));
+        for id in &output.textures_delta.free {
+            renderer.free_texture(id);
+        }
+    }
+
+    /// Frames in which nothing happens, until what went before has settled.
+    fn rest(&mut self) {
+        for _ in 0..40 {
+            self.frame(Vec::new());
+        }
+    }
+
+    fn button(&self, at: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: self.held,
+        }
+    }
+
+    fn click(&mut self, at: Pos2) {
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.frame(vec![self.button(at, true)]);
+        self.frame(vec![self.button(at, false)]);
+    }
+
+    /// Press the button here, time each frame of a drag round a circle, and let go.
+    fn drag(&mut self, from: Pos2, frames: usize) -> Vec<Timed> {
+        let was = self.app.editor.page.clone();
+        self.frame(vec![Event::PointerMoved(from)]);
+        self.frame(vec![self.button(from, true)]);
+        let mut at = from;
+        // Past the distance a click may shake.
+        for _ in 0..4 {
+            at += vec2(6.0, 4.0);
+            self.frame(vec![Event::PointerMoved(at)]);
+        }
+        let centre = at + vec2(80.0, 0.0);
+        let timed = (1..=frames).map(|i| {
+            let turned = std::f32::consts::PI + i as f32 / 40.0;
+            let to = centre + Vec2::angled(turned) * 80.0;
+            let before = self.app.editor.page.clone();
+            let timed = self.frame(vec![Event::PointerMoved(to)]);
+            assert!(self.app.editor.page != before, "frame {i} of the drag changed nothing");
+            at = to;
+            timed
+        });
+        let timed = timed.collect();
+        self.frame(vec![self.button(at, false)]);
+        assert!(self.app.editor.can_undo());
+        self.app.editor.undo();
+        assert!(self.app.editor.page == was);
+        self.rest();
+        timed
+    }
+
+    fn wheel(&mut self, at: Pos2, unit: MouseWheelUnit, delta: Vec2) -> Timed {
+        let modifiers = self.held;
+        let (phase, source) = (TouchPhase::Move, MouseWheelSource::Unknown);
+        let wheel = Event::MouseWheel { unit, delta, phase, source, modifiers };
+        self.frame(vec![Event::PointerMoved(at), wheel])
+    }
+
+    /// A point of the screen where a click selects this item.
+    fn spot(&self, id: ItemId) -> Pos2 {
+        let editor = &self.app.editor;
+        let place = editor.page.get(id).unwrap().placement;
+        let steps =
+            |from: f64, length: f64| (1..20).map(move |i| from + length * f64::from(i) / 20.0);
+        let spots = steps(place.y, place.size.height)
+            .flat_map(|y| steps(place.x, place.size.width).map(move |x| (x, y)));
+        let seen = spots.filter(|at| editor.hit_test(*at) == Some(id));
+        // The one nearest to its middle.
+        let off = |at: &(f64, f64)| (at.0 - place.centre().0).hypot(at.1 - place.centre().1);
+        let best = seen.min_by(|a, b| off(a).total_cmp(&off(b)));
+        editor.to_screen(best.expect("some of it is seen"))
+    }
+}
+
+/// The texts in what a frame draws.
+fn texts(output: &FullOutput) -> Vec<String> {
+    fn add(shape: &Shape, texts: &mut Vec<String>) {
+        match shape {
+            Shape::Text(text) => texts.push(text.galley.text().to_string()),
+            Shape::Vec(shapes) => shapes.iter().for_each(|shape| add(shape, texts)),
+            _ => {}
+        }
+    }
+    let mut texts = Vec::new();
+    output.shapes.iter().for_each(|shape| add(&shape.shape, &mut texts));
+    texts
+}
+
+// ------------------------------------------------------------------ the report
+
+fn ms(time: Duration) -> f64 {
+    time.as_secs_f64() * 1000.0
+}
+
+/// A row for the frame in the middle and one for the slowest, each with where its time went.
+fn row(report: &mut String, what: &str, mut timed: Vec<Timed>) {
+    timed.sort_by_key(|frame| frame.whole);
+    let picked = [("middle", timed[timed.len() / 2]), ("slowest", timed[timed.len() - 1])];
+    for (which, frame) in picked {
+        let step = |step| ms(frame.steps.of(step));
+        let line = format!(
+            "| {what} | {} | {which} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} | {:.1} |",
+            timed.len(),
+            ms(frame.whole),
+            step(Step::Scene),
+            step(Step::Shadows),
+            step(Step::Read),
+            step(Step::Fit),
+            ms(frame.card()),
+            ms(frame.window()),
+        );
+        println!("{line}");
+        writeln!(report, "{line}").unwrap();
+    }
+}
+
+fn first_line_with(file: &str, what: &str) -> String {
+    let text = fs::read_to_string(file).unwrap_or_default();
+    let line = text.lines().find(|line| line.starts_with(what)).unwrap_or("unknown");
+    line.trim_start_matches(what).trim_start_matches([' ', '\t', ':']).to_string()
+}
+
+#[test]
+#[ignore = "a measurement of a few minutes, for a machine with a graphics card"]
+fn the_speed_of_a_heavy_page() {
+    let frames = frames_wanted();
+    let folder = folder();
+    let heavy = save(&folder, "Heavy.sbm", heavy_page());
+    let empty = save(&folder, "Empty.sbm", Page::new(Size::new(11.0, 8.5)));
+    let open = |file: &Path| {
+        let file = file.to_path_buf();
+        move |app: &mut App| {
+            app.editor.show_instead(Editor::open(&file, Extras::none()).unwrap());
+        }
+    };
+    let mut report = String::new();
+
+    let mut window = Window::new();
+    let info = window.card.adapter.get_info();
+    println!(
+        "{} build, {}, {}, {} ({:?})",
+        if cfg!(debug_assertions) { "debug" } else { "release" },
+        first_line_with("/proc/cpuinfo", "model name"),
+        first_line_with("/proc/meminfo", "MemTotal"),
+        info.name,
+        info.backend,
+    );
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    println!(
+        "| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|");
+    window.rest();
+
+    let mut opening = Vec::new();
+    for _ in 0..OPENINGS.min(frames) {
+        window.frame_after(open(&empty), Vec::new());
+        window.rest();
+        opening.push(window.frame_after(open(&heavy), Vec::new()));
+        let editor = &mut window.app.editor;
+        assert_eq!(editor.page.len(), OBJECTS);
+        assert!(editor.images.missing(&editor.page).is_empty());
+        window.rest();
+    }
+    row(&mut report, "Open the page", opening);
+
+    // Photos somewhere in the middle of the stack: with no shape or shadow, upright; and ten of all
+    // sorts.
+    let photos: Vec<ItemId> = {
+        let page = &window.app.editor.page;
+        let photos = page.items().iter().filter(|item| matches!(item.kind, ItemKind::Photo { .. }));
+        photos.map(|item| item.id).collect()
+    };
+    assert_eq!(photos.len(), PHOTOS);
+    let one = photos[20];
+    let shadowed = photos[18];
+    let idle: Vec<Timed> = (0..frames).map(|_| window.frame(Vec::new())).collect();
+    row(&mut report, "Nothing happens", idle);
+
+    let at = window.spot(one);
+    window.click(at);
+    assert_eq!(window.app.editor.selection(), [one]);
+    let timed = window.drag(at, frames);
+    row(&mut report, "Drag one object", timed);
+
+    window.app.editor.select(photos[14..24].to_vec());
+    window.rest();
+    let at = window.spot(photos[23]);
+    let timed = window.drag(at, frames);
+    row(&mut report, "Drag ten objects", timed);
+
+    for (what, id) in [("one object", one), ("a photo with a shadow", shadowed)] {
+        window.app.editor.select(vec![id]);
+        window.rest();
+        let editor = &window.app.editor;
+        let corner = |(handle, _): &(Handle, Pos2)| *handle == Handle::Corner(2);
+        let corner = editor.handles().into_iter().find(corner).unwrap().1;
+        let out = (0..60).map(|i| corner + Vec2::splat(i as f32));
+        let turn = out.into_iter().find(|at| editor.handle_at(*at) == Some(Handle::Rotate));
+        let turn = turn.expect("a place to turn it from");
+        let timed = window.drag(corner, frames);
+        row(&mut report, &format!("Resize {what}"), timed);
+        let timed = window.drag(turn, frames);
+        row(&mut report, &format!("Turn {what}"), timed);
+    }
+
+    let middle = pos2(WINDOW.0 as f32 / 2.0, WINDOW.1 as f32 / 2.0);
+    window.held = Modifiers::COMMAND;
+    window.frame(vec![Event::ModifiersChanged(window.held)]);
+    let timed = (0..frames).map(|i| {
+        let before = window.app.editor.zoom_percent();
+        let notch = if i / 20 % 2 == 0 { 1.0 } else { -1.0 };
+        let timed = window.wheel(middle, MouseWheelUnit::Line, vec2(0.0, notch));
+        assert!(window.app.editor.zoom_percent() != before);
+        timed
+    });
+    let timed = timed.collect();
+    window.held = Modifiers::NONE;
+    window.frame(vec![Event::ModifiersChanged(window.held)]);
+    row(&mut report, "Zoom", timed);
+
+    window.app.editor.zoom_to(100.0);
+    window.rest();
+    let timed = (0..frames).map(|i| {
+        let before = window.app.editor.to_screen((0.0, 0.0));
+        // The page is a little higher than the window: up and down in it.
+        let down = if i / 15 % 2 == 0 { -40.0 } else { 40.0 };
+        let timed = window.wheel(middle, MouseWheelUnit::Point, vec2(0.0, down));
+        (timed, window.app.editor.to_screen((0.0, 0.0)) != before)
+    });
+    let timed: Vec<(Timed, bool)> = timed.collect();
+    let moved: Vec<Timed> = timed.iter().filter(|(_, moved)| *moved).map(|(t, _)| *t).collect();
+    assert!(moved.len() * 10 >= frames * 9, "only {} frames scrolled", moved.len());
+    row(&mut report, "Scroll at 100%", moved);
+    window.app.editor.fit_all();
+    window.rest();
+
+    let mut timed = Vec::new();
+    for i in 0..frames.div_ceil(2) {
+        let id = photos[i * 7 % PHOTOS];
+        let at = window.spot(id);
+        window.frame(vec![Event::PointerMoved(at)]);
+        timed.push(window.frame(vec![window.button(at, true)]));
+        timed.push(window.frame(vec![window.button(at, false)]));
+        assert_eq!(window.app.editor.selection(), [id]);
+    }
+    row(&mut report, "Select", timed);
+
+    let open = |window: &Window| window.texts.iter().any(|text| text == "Photo Properties");
+    let mut timed = Vec::new();
+    for i in 0..(OPENINGS * 4).min(frames) {
+        // Long enough for the next click to be a first one.
+        window.rest();
+        let at = window.spot(photos[i * 7 % PHOTOS]);
+        window.click(at);
+        window.frame(vec![window.button(at, true)]);
+        assert!(!open(&window));
+        // From letting go of the second click until the window is on the screen.
+        let mut whole = window.frame(vec![window.button(at, false)]);
+        let mut waited = 1;
+        while !open(&window) {
+            assert!(waited < 30, "Properties did not open");
+            whole.add(&window.frame(Vec::new()));
+            waited += 1;
+        }
+        timed.push(whole);
+        let escape = |pressed| Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        window.frame(vec![escape(true)]);
+        window.frame(vec![escape(false)]);
+        window.rest();
+        assert!(!open(&window));
+    }
+    row(&mut report, "Double-click to Properties", timed);
+
+    let build = if cfg!(debug_assertions) { "debug" } else { "release" };
+    fs::write(folder.join(format!("{build}.md")), report).unwrap();
+}
