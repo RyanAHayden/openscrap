@@ -1,0 +1,35 @@
+   Compiling openscrap v0.1.0 (/home/rycs/runs/openscrap/s1)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 27s
+     Running tests/stock_photo_search.rs (target/debug/build/openscrap/f539e41dbb2f32c9/out/stock_photo_search-f539e41dbb2f32c9)
+
+running 14 tests
+test a_search_finds_only_photos_that_are_free_to_use_part_by_part ... ok
+test when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone ... FAILED
+test a_shape_commons_has_none_of_is_looked_for_in_openverse ... ok
+test a_photo_is_added_while_commons_refuses_to_send_originals ... ok
+test a_busy_service_makes_way_for_the_next_one ... ok
+test the_keys_are_read_from_the_settings_file_and_stay_there ... ok
+test only_photos_of_the_orientation_wanted_are_found ... ok
+test without_the_internet_the_search_says_so ... ok
+test a_clicked_photo_fills_the_empty_photo_frame ... ok
+test with_a_key_pexels_and_unsplash_are_asked_first ... ok
+test a_clicked_photo_is_put_on_the_page_and_in_the_scrapbook ... ok
+test a_photo_on_its_way_is_not_added_after_cancel ... ok
+test a_japanese_title_is_drawn_in_a_font_that_has_it_or_as_a_readable_name ... ok
+test the_tab_is_drawn ... ok
+
+failures:
+
+---- when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone stdout ----
+
+thread 'when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone' (1213993) panicked at tests/stock_photo_search.rs:540:38:
+called `Result::unwrap()` on an `Err` value: Busy
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone
+
+test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.85s
+
+error: test failed, to rerun pass `--test stock_photo_search`
