@@ -207,7 +207,7 @@ fn an_imported_packs_photos_are_behind_the_gallery_shortcut() {
     import(&app, &mut h, &folder.pack());
     ctrl(&mut h, Key::Num1);
     press(&mut h, "Gallery");
-    assert_eq!(listed(&h), ["harbour.png"]);
+    assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery", "harbour.png"]);
     pick(&mut h, "harbour.png");
     press(&mut h, "OK");
     let app = app.borrow();
@@ -215,4 +215,29 @@ fn an_imported_packs_photos_are_behind_the_gallery_shortcut() {
         app.editor.page.items(),
         [one] if matches!(&one.kind, ItemKind::Photo { source } if source.contains("harbour"))
     ));
+}
+
+#[test]
+fn the_gallery_shortcut_reaches_both_galleries_without_photos() {
+    let folder = Folder::new();
+    let own = folder.own().join("Gallery/Images/Embellishments/Mine");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("star.png"), png()).unwrap();
+    let app = folder.app();
+    let mut h = window(&app);
+    for (gallery, set, file) in [
+        ("Built-in Gallery", "Botanicals & Frames", "Autumn Leaf.png"),
+        ("My Gallery", "Mine", "star.png"),
+    ] {
+        ctrl(&mut h, Key::Num1);
+        press(&mut h, "Gallery");
+        assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery"]);
+        for name in [gallery, "Embellishments", set] {
+            pick(&mut h, name);
+            press(&mut h, "OK");
+        }
+        pick(&mut h, file);
+        press(&mut h, "OK");
+    }
+    assert_eq!(app.borrow().editor.page.items().len(), 2, "one from each");
 }
