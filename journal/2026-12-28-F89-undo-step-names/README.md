@@ -21,7 +21,8 @@ The Edit menu now names the step: "Undo object move", "Redo delete object(s)". W
 
 ## What failed
 
-- Nothing.
+- The first full test run: a test in `tests/app_customize_menus.rs` expected plain "Undo" after a caption was added. It now expects "Undo add caption".
+- The second: five tests in `tests/editor_clipboard.rs` looked for the row by the bare name Undo. Their helper now takes the step's name after it.
 
 ## Not verified
 

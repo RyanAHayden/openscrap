@@ -7,7 +7,7 @@ use std::path::Path;
 
 use egui::{Event, Key, Modifiers, OutputCommand, Role, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::commands::Command;
 use openscrap::app::{App, edit};
 use openscrap::editor::Editor;
@@ -93,7 +93,13 @@ fn give(h: &mut Harness<'_>, by: By, command: &'static Command) {
             h.get_by_role_and_label(Role::MenuItem, "Arrange").hover();
             h.run_steps(8);
         }
-        h.get_by_role_and_label(Role::MenuItem, command.name).click();
+        // Undo and Redo have the name of the step after their own.
+        let named = command.step.is_some().then(|| format!("{} ", command.name));
+        let row = h.query_all_by_role(Role::MenuItem).find(|row| {
+            let label = row.accesskit_node().label().unwrap_or_default();
+            label == command.name || named.as_ref().is_some_and(|name| label.starts_with(name))
+        });
+        row.unwrap_or_else(|| panic!("no row for {}", command.name)).click();
     } else {
         // egui turns these three into events of their own.
         match command.name {
