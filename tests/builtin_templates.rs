@@ -166,7 +166,8 @@ fn every_theme_makes_a_scrapbook_that_is_drawn_and_saved_and_read_again() {
     for theme in bundled() {
         let name = &theme.name;
         let blank = BlankPage::default();
-        let project = new_scrapbook::make(Some(&theme.file), &folder.join(name), &blank).unwrap();
+        let project =
+            new_scrapbook::make(Some(&theme.file), &folder.join(name), &blank, |_| Ok(())).unwrap();
         let made = Document::read(&project).unwrap();
         let first = pages(&made);
 

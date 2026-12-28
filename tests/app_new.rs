@@ -21,6 +21,17 @@ use openscrap::template::{Template, TemplateError, themes, windows_path};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+thread_local! {
+    /// The folder that is the running test's trash.
+    static TRASH: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
+}
+
+/// Put this in the test's trash.
+fn to_trash(path: &Path) -> Result<(), trash::Error> {
+    let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
+    fs::rename(path, to).map_err(|e| trash::Error::Unknown { description: e.to_string() })
+}
+
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
 
@@ -30,8 +41,19 @@ impl Folder {
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("openscrap-new-{}-{made}", std::process::id());
         let path = std::env::temp_dir().join(name);
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(path.join("trash")).unwrap();
+        TRASH.set(path.join("trash"));
         Folder(path)
+    }
+
+    /// A scrapbook "Zoo" with another scrapbook and a photo of the person's own in its folder.
+    fn zoo(&self) -> PathBuf {
+        let zoo = self.scrapbooks().join("Zoo");
+        fs::create_dir_all(zoo.join("mine")).unwrap();
+        fs::write(zoo.join("Zoo.sbm"), b"another scrapbook").unwrap();
+        fs::write(zoo.join("Farm.sbm"), b"a second scrapbook").unwrap();
+        fs::write(zoo.join("mine/cow.jpg"), b"the only copy").unwrap();
+        zoo
     }
 
     fn scrapbooks(&self) -> PathBuf {
@@ -68,6 +90,7 @@ impl Folder {
         let mut app = App::blank(Extras::none());
         app.save.folder = Some(self.scrapbooks());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
+        app.open.trash = to_trash;
         RefCell::new(app)
     }
 
@@ -257,6 +280,71 @@ fn a_taken_name_asks_and_no_goes_back() {
     assert!(taken.join("Resources/AutoPlay/Images/leaf.png").exists());
 }
 
+/// Answer the window with "Zoo", which is taken, and the question with Yes.
+fn new_over_zoo(h: &mut Harness<'_>) {
+    name(h, "Zoo");
+    press(h, "OK");
+    press(h, "Yes");
+}
+
+/// The names in this folder, sorted.
+fn names(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(folder).unwrap();
+    let mut names: Vec<String> =
+        entries.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+}
+
+/// All that [`Folder::zoo`] made is in this folder.
+fn assert_whole_zoo(zoo: &Path) {
+    assert_eq!(names(zoo), ["Farm.sbm", "Zoo.sbm", "mine"]);
+    assert_eq!(fs::read(zoo.join("Zoo.sbm")).unwrap(), b"another scrapbook");
+    assert_eq!(fs::read(zoo.join("Farm.sbm")).unwrap(), b"a second scrapbook");
+    assert_eq!(fs::read(zoo.join("mine/cow.jpg")).unwrap(), b"the only copy");
+}
+
+#[test]
+fn what_else_a_replaced_folder_held_is_in_the_trash() {
+    // A theme's scrapbook and an empty page are made in two ways.
+    for theme in ["Garden", "Blank Scrapbook"] {
+        let folder = Folder::new();
+        let zoo = folder.zoo();
+        let app = folder.app_with_themes();
+        let mut h = new_window(&app);
+        pick(&mut h, theme);
+        new_over_zoo(&mut h);
+        assert_eq!(opened(&app), Some(zoo.join("Zoo.sbm")));
+        assert_eq!(names(&folder.scrapbooks()), ["Zoo"]);
+        assert!(!zoo.join("Farm.sbm").exists() && !zoo.join("mine").exists());
+        assert_eq!(names(&folder.0.join("trash")), ["Zoo (replaced)"], "{theme}");
+        assert_whole_zoo(&folder.0.join("trash/Zoo (replaced)"));
+    }
+}
+
+#[test]
+fn a_folder_the_trash_refuses_is_not_replaced() {
+    let folder = Folder::new();
+    let zoo = folder.zoo();
+    let app = folder.app_with_themes();
+    app.borrow_mut().open.trash = |_| {
+        // Windows' code for a full disk.
+        let description = "windows error".to_string();
+        Err(trash::Error::Os { code: 0x8027_0032_u32 as i32, description })
+    };
+    let mut h = new_window(&app);
+    pick(&mut h, "Garden");
+    new_over_zoo(&mut h);
+    assert!(shows(&h, "The scrapbook could not be made."));
+    assert!(shows(&h, "could not go to the trash because the disk is full."));
+    assert_eq!(names(&folder.scrapbooks()), ["Zoo"], "nothing else is left there");
+    assert_whole_zoo(&zoo);
+    assert_eq!(opened(&app), None);
+    key(&mut h, Key::Enter);
+    assert_eq!(picked(&h).as_deref(), Some("Garden"), "another name can be given");
+    assert!(!shows(&h, "The scrapbook could not be made."));
+}
+
 #[test]
 fn the_open_scrapbook_can_be_replaced_by_a_new_one() {
     let folder = Folder::new();
@@ -398,7 +486,8 @@ fn closing_the_welcome_screen_asks_to_close_the_app() {
 #[test]
 fn a_blank_scrapbook_needs_no_theme() {
     let folder = Folder::new();
-    let file = new_scrapbook::make(None, &folder.0.join("Plain"), &BlankPage::default()).unwrap();
+    let file = new_scrapbook::make(None, &folder.0.join("Plain"), &BlankPage::default(), to_trash)
+        .unwrap();
     let editor = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((editor.page_count(), editor.page.len()), (1, 0));
     assert_eq!(editor.page.size.width, 8.0);
@@ -427,6 +516,7 @@ fn the_shipped_themes_make_whole_scrapbooks() {
             Some(&theme.file),
             &folder.0.join(&theme.name),
             &BlankPage::default(),
+            to_trash,
         )
         .unwrap();
         let mut editor = Editor::open(&file, Extras::none()).unwrap();

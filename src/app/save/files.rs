@@ -41,13 +41,16 @@ pub fn save_backup(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
 }
 
 /// Make a scrapbook of this project file and what `fill` puts beside it, in the folder `folder`,
-/// named as the project file. A folder of that name is replaced. Gives back the new project file.
+/// named as the project file. A folder of that name goes to the trash with all that is in it. Gives
+/// back the new project file.
 pub fn create(
     document: &Document,
     folder: &Path,
+    trash: Trash,
     fill: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
-    make(folder, delete, |new, file| {
+    let away = |old: &Path| put_in_trash(old, folder, trash);
+    make(folder, away, |new, file| {
         clear(new)?;
         fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
         fill(new)?;
