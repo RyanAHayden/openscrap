@@ -10,6 +10,7 @@ use crate::model::{Page, Size};
 
 pub mod align;
 mod artwork;
+pub mod autosave;
 mod colour_button;
 pub mod commands;
 pub mod drop;
@@ -29,9 +30,11 @@ pub mod page_settings;
 mod picture_loader;
 pub mod picture_picker;
 mod plain_window;
+pub mod preferences;
 pub mod recent;
 pub mod rulers;
 pub mod save;
+pub mod settings;
 pub mod status_bar;
 pub mod templates;
 pub mod thumbnails;
@@ -70,6 +73,12 @@ pub struct App {
     pub pictures: picture_picker::Pictures,
     /// The picture files dropped on the window.
     pub drops: drop::Drops,
+    /// What is set in Edit > Preferences. Changed through [`App::use_preferences`].
+    preferences: preferences::Preferences,
+    /// The settings file they are kept in.
+    pub settings: Option<std::path::PathBuf>,
+    /// The copies made of a scrapbook while it is worked on.
+    pub autosave: autosave::AutoSave,
 }
 
 impl App {
@@ -90,6 +99,9 @@ impl App {
             content: Content::default(),
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),
+            preferences: preferences::Preferences::default(),
+            settings: None,
+            autosave: autosave::AutoSave::default(),
         }
     }
 
@@ -98,10 +110,14 @@ impl App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
     }
 
-    /// Take up what this user has: their recent projects, the original's scrapbooks in their
-    /// documents, and the built-in content and their own.
+    /// Take up what this user has: their preferences and recent projects, the original's scrapbooks
+    /// in their documents, and the built-in content and their own.
     pub fn load_user(&mut self) {
         self.save.restore();
+        self.settings = crate::features::settings_path();
+        for problem in preferences::load(self) {
+            eprintln!("{problem}");
+        }
         self.recent = recent::Recent::for_user();
         if let Some(file) = self.editor.file() {
             self.recent.add(file);
@@ -174,6 +190,7 @@ impl App {
         }
         help::show(self, ui.ctx());
         save::show(self, ui.ctx(), held);
+        autosave::watch(self, ui.ctx());
     }
 }
 

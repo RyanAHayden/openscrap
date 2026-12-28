@@ -14,12 +14,12 @@ use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
-use super::{App, thumbnails, welcome};
+use super::{App, autosave, preferences, thumbnails, welcome};
 use crate::editor::Editor;
 
 mod files;
 pub(crate) use files::replace_file;
-pub(super) use files::{create, save_copy};
+pub(super) use files::{create, save_backup, save_copy};
 
 /// The name of a scrapbook that was never saved, as the original's New offers it.
 pub(super) const FIRST_NAME: &str = "My Scrapbook";
@@ -69,6 +69,8 @@ pub(super) enum Dialog {
     Pictures(Picker),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
+    /// Edit > Preferences.
+    Preferences(Box<preferences::Window>),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),
 }
@@ -228,7 +230,9 @@ pub(super) fn name(editor: &Editor) -> Option<String> {
 /// Save the scrapbook to its project file. One that has none yet is asked a name.
 pub fn save(app: &mut App) {
     app.editor.end_drag();
-    let Some(file) = app.editor.file().map(Path::to_path_buf) else { return save_as(app) };
+    let file = app.editor.file().map(Path::to_path_buf);
+    // An auto-save goes away in time: a scrapbook opened from one is saved elsewhere.
+    let Some(file) = file.filter(|file| !app.autosave.holds(file)) else { return save_as(app) };
     match files::save(&app.editor, &file) {
         Ok(()) => saved(app, &file),
         Err(why) => failed(app, &why, None),
@@ -239,7 +243,13 @@ pub fn save(app: &mut App) {
 pub fn save_as(app: &mut App) {
     app.editor.end_drag();
     let name = name(&app.editor);
-    let offered = name.map_or(FIRST_NAME.to_string(), |name| format!("Copy of {name}"));
+    let backup = app.editor.file().is_some_and(|file| app.autosave.holds(file));
+    let offered = match name {
+        // The scrapbook it was made of.
+        Some(name) if backup => autosave::scrapbook_name(&name).unwrap_or(&name).to_string(),
+        Some(name) => format!("Copy of {name}"),
+        None => FIRST_NAME.to_string(),
+    };
     app.save.show(Dialog::Name(offered));
 }
 
@@ -466,6 +476,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 drop::show(app, ctx, dropped, fresh);
                 None
             }
+            Dialog::Preferences(window) => {
+                preferences::show(app, ctx, window, fresh);
+                None
+            }
             Dialog::Notice(ref text, ref back) => {
                 match back.as_deref() {
                     Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
@@ -473,6 +487,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::Welcome) => welcome::behind(ctx),
                     Some(Dialog::Page(page)) => page_dialogs::behind(app, ctx, page),
                     Some(Dialog::Pictures(picker)) => picture_picker::behind(app, ctx, picker),
+                    Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
@@ -512,7 +527,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
-        (Dialog::Pictures(_) | Dialog::Dropped(_), _) => {}
+        (Dialog::Pictures(_) | Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),

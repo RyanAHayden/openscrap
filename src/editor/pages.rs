@@ -188,7 +188,8 @@ impl Editor {
     }
 
     /// Show another scrapbook's editor in place of this one, with this one's page renderer, the
-    /// install's folders its pictures are looked up in, To Page, and what was cut or copied.
+    /// install's folders its pictures are looked up in, the preferences, To Page, and what was cut or
+    /// copied.
     pub fn show_instead(&mut self, mut other: Editor) {
         let own = self.folder().map(|folder| [folder.join("Resources"), folder.to_path_buf()]);
         for root in self.images.roots() {
@@ -198,6 +199,7 @@ impl Editor {
         }
         self.hand_clipboard_to(&mut other);
         other.align_to_page = self.align_to_page;
+        other.set_preferences(self.preferences);
         other.view = self.view.take();
         other.forget_drawn_page();
         *self = other;

@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::icons;
+use super::{icons, preferences};
 use crate::editor::Editor;
 
 const CTRL: Modifiers = Modifiers::COMMAND;
@@ -103,7 +103,8 @@ pub static UNPIN: Command = Command::new("Unpin", "Unpin the selected object(s)"
     .key(CTRL_SHIFT, Key::P)
     .on_editor(Editor::unpin, Editor::can_unpin);
 pub static PREFERENCES: Command =
-    Command::new("Preferences...", "Customize the design environment");
+    Command::new("Preferences...", "Customize the design environment")
+        .on_app(preferences::open, |_| true);
 
 /// Edit > Select.
 pub static SELECT: &[Entry] = &[

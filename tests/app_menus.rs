@@ -302,7 +302,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     let mut built = vec!["New", "Open...", "Save", "Save As..."];
     built.extend(["Export Template...", "Import Template...", "Exit"]);
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
-    built.push("Unlock All");
+    built.extend(["Unlock All", "Preferences..."]);
     built.push("To Page");
     built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
     built.push("Settings...");
@@ -320,7 +320,8 @@ fn a_greyed_item_does_nothing_and_leaves_the_menu_open() {
     let app = blank();
     let mut h = harness(&app);
     open_menu(&mut h, "Edit");
-    let lit = |name: &str| ["Select", "Arrange", "Unlock All"].iter().any(|n| name.starts_with(n));
+    let built = ["Select", "Arrange", "Unlock All", "Preferences"];
+    let lit = |name: &str| built.iter().any(|n| name.starts_with(n));
     assert!(rows(&h).iter().all(|r| r.2 == lit(r.0.as_str())));
     h.get_by_role_and_label(Role::MenuItem, "Undo").click();
     h.run();
@@ -430,7 +431,7 @@ fn a_command_on_the_app_runs_only_while_it_is_lit() {
     assert!(TWICE.run(&mut app) && !TWICE.run(&mut app));
     assert_eq!(app.editor.page.items().len(), 2);
     assert!(edit::UNDO.run(&mut app) && object::CAPTION.run(&mut app));
-    let not_built = &edit::PREFERENCES;
+    let not_built = &view::RESET_MENU;
     assert!(matches!(not_built.action, Action::NotBuilt) && !not_built.run(&mut app));
 }
 

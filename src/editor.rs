@@ -6,7 +6,8 @@
 //! item's corner and side handles (and its sides) resize it ([`resized`]), a drag in the rotate
 //! zone just outside a corner turns it ([`rotated`]), with the original's pointers ([`Pointer`]);
 //! Undo (Ctrl+Z) and Redo (Ctrl+Y) take moves, resizes and turns back and forth, up to
-//! [`UNDO_LEVELS`] of them. [`Editor::open`] shows a project file's pages, one page tab each.
+//! [`UNDO_LEVELS`] of them unless the person sets another number ([`EditorPreferences`]).
+//! [`Editor::open`] shows a project file's pages, one page tab each.
 //!
 //! With a GPU ([`Editor::attach_gpu`], done by [`crate::app::run`]) the page, its papers, photos and
 //! embellishments are drawn by the page renderer ([`crate::page_render`], vello) into a texture
@@ -62,9 +63,6 @@ pub const HANDLE_FILL: [u8; 4] = [247, 250, 246, 255];
 /// Edge of a resize handle's circle, RGBA, as the original draws it.
 pub const HANDLE_EDGE: [u8; 4] = [193, 208, 215, 255];
 
-/// Edge of a resize handle's circle on a group, RGBA: its outline as light as [`HANDLE_EDGE`] is.
-pub const GROUPED_HANDLE_EDGE: [u8; 4] = [148, 184, 115, 255];
-
 /// The pointer the editor shows, as the original does: an arrow off the selected item, the
 /// four-way arrow over it, a two-way arrow over a resize handle or side, and a curved arrow just
 /// outside a corner, where a drag turns the item.
@@ -119,6 +117,7 @@ mod input;
 mod page_settings;
 mod pages;
 mod pictures;
+mod preferences;
 mod render;
 mod scroll;
 mod selection;
@@ -143,6 +142,8 @@ pub use page_settings::{BackgroundPicture, PageSettings};
 pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
 pub use pictures::{fitting_crop, new_picture_size};
+pub use preferences::EditorPreferences;
+use preferences::handle_edge;
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
@@ -203,8 +204,10 @@ pub struct Editor {
     gesture: Option<Gesture>,
     /// The page as it was when the drag in progress started, to undo it.
     before_gesture: Option<Page>,
-    /// Changes to take back, oldest first, at most [`UNDO_LEVELS`]: one history for the whole
-    /// project, as the original keeps it.
+    /// What the person set in Preferences.
+    preferences: EditorPreferences,
+    /// Changes to take back, oldest first, at most [`EditorPreferences::undo_levels`]: one history
+    /// for the whole project, as the original keeps it.
     undo: Vec<Step>,
     /// Changes undone, to do again, the last undone last.
     redo: Vec<Step>,
@@ -257,6 +260,7 @@ impl Editor {
             uses: Vec::new(),
             gesture: None,
             before_gesture: None,
+            preferences: EditorPreferences::default(),
             undo: Vec::new(),
             redo: Vec::new(),
             clipboard: None,
@@ -425,6 +429,7 @@ impl Editor {
         let Some(step) = self.redo.pop() else { return false };
         let redone = self.swap_step(step);
         self.undo.extend(redone);
+        self.drop_oldest_changes();
         self.after_history();
         true
     }
@@ -458,9 +463,7 @@ impl Editor {
     /// Add a change to the history. Clears Redo.
     fn remember_step(&mut self, step: Step) {
         self.undo.push(step);
-        if self.undo.len() > UNDO_LEVELS {
-            self.undo.remove(0);
-        }
+        self.drop_oldest_changes();
         self.redo.clear();
     }
 
@@ -496,14 +499,14 @@ impl Editor {
             }
             let kind = if dominant { OutlineKind::Selected } else { OutlineKind::AlsoSelected };
             let colour = match self.is_group(item) {
-                _ if pinned => PINNED_OUTLINE,
-                true => GROUPED_OUTLINE,
-                false => SELECTED_OUTLINE,
+                _ if pinned => self.preferences.pinned,
+                true => self.preferences.grouped,
+                false => self.preferences.selected,
             };
             out.push(Outline { item, kind, colour, corners: corners(&placement) });
         }
         if boxed && let Some((item, frame)) = self.selected.zip(self.handle_frame()) {
-            let (kind, colour) = (OutlineKind::SelectionBox, SELECTED_OUTLINE);
+            let (kind, colour) = (OutlineKind::SelectionBox, self.preferences.selected);
             out.push(Outline { item, kind, colour, corners: corners(&frame) });
         }
         out
@@ -542,7 +545,7 @@ impl Editor {
         self.handle_wheel(&response);
         self.lay_out(ui, room);
         let painter = ui.painter_at(self.stage);
-        painter.rect_filled(self.stage, CornerRadius::ZERO, colour(STAGE));
+        painter.rect_filled(self.stage, CornerRadius::ZERO, colour(self.preferences.stage));
         let page_size =
             vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
         let page_rect = Rect::from_min_size(self.origin, page_size);
@@ -658,9 +661,7 @@ impl Editor {
                         continue;
                     }
                     painter.add(Shape::closed_line(line, stroke));
-                    let grouped = outline.colour == GROUPED_OUTLINE;
-                    let edge = if grouped { GROUPED_HANDLE_EDGE } else { HANDLE_EDGE };
-                    let edge = Stroke::new(1.0, colour(edge));
+                    let edge = Stroke::new(1.0, colour(handle_edge(outline.colour)));
                     for (_, p) in self.handles() {
                         painter.circle(snap(p), HANDLE_RADIUS, colour(HANDLE_FILL), edge);
                     }
