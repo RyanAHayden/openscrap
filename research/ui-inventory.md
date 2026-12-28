@@ -182,8 +182,8 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 
 ## 4. Context menus [seen]
 
-- [ ] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings...
-- [ ] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown).
+- [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text and Save As Image (F55); Paste with nothing copied]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties (dialog not built), Bendable on a text (F48), Save As PNG (F55)]
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 

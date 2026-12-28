@@ -349,3 +349,10 @@ _Said_: online clipart search, search online
 _On screen_: Clipart Search
 _In code_: app::clipart_search::Clipart, online_search::clipart
 _Avoid_: web search, online gallery
+
+**Right-click menu**:
+The menu that opens where the person right-clicks: the page's on the bare page, an object's on an object
+_Said_: context menu
+_On screen_: the menu at the pointer after a right-click
+_In code_: context_menus, ContextMenus, Editor::right_click
+_Avoid_: popup menu
