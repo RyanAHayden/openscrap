@@ -457,6 +457,45 @@ fn a_dropped_file_that_fails_does_not_keep_the_next_one_out() {
 }
 
 #[test]
+fn the_sets_start_at_the_top_each_time_the_window_opens() {
+    let folder = Folder::new();
+    for number in 10..30 {
+        for kind in ["Embellishments", "Paper Scraps", "Backgrounds"] {
+            let file = format!("Gallery/Images/{kind}/Set {number}/one.png");
+            picture(&folder.content().join(file), (30, 20), GREEN);
+        }
+    }
+    let app = folder.app();
+    let mut h = harness(&app);
+    for (key, first) in [(Key::Num2, "Buttons"), (Key::Num3, "Brick")] {
+        ctrl(&mut h, key);
+        let top = h.get_by_role_and_label(Role::ListBoxOption, first).rect();
+        h.hover_at(top.center());
+        h.run();
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -10_000.0),
+            source: egui::MouseWheelSource::Unknown,
+            phase: egui::TouchPhase::Move,
+            modifiers: Modifiers::NONE,
+        });
+        // The scrolling is spread over some frames.
+        h.run_steps(20);
+        h.run();
+        assert!(!listed(&h).contains(&first.to_string()), "scrolled out of sight");
+        // Picking one leaves the list where it is.
+        pick(&mut h, "Set 29");
+        assert_eq!(picked(&h), ["Set 29"]);
+        press(&mut h, "Cancel");
+
+        ctrl(&mut h, key);
+        assert_eq!(h.get_by_role_and_label(Role::ListBoxOption, first).rect(), top);
+        assert_eq!(picked(&h), [first]);
+        press(&mut h, "Cancel");
+    }
+}
+
+#[test]
 fn my_pictures_is_my_documents_when_there_is_none() {
     let folder = Folder::new();
     picture(&folder.0.join("home/Documents/doc.png"), (30, 20), RED);
