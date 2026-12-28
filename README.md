@@ -22,6 +22,19 @@ You can add your own pictures, templates and fonts in the openscrap folder of yo
 
 It supports `.sbm` project files and `.sm2t` template files. It is built clean-room, from the specs in `research/`.
 
+## Download
+
+Get openscrap from the [releases page](https://github.com/RyanAHayden/openscrap/releases):
+
+- **Windows:** the file that ends in `-windows-x64-setup.exe`. It needs no admin rights. Windows may warn about an
+  unknown publisher, as the installer is not signed: choose More info, then Run anyway. The `.zip` has the same files,
+  to unpack by hand.
+- **Linux:** the file that ends in `-linux-x64.tar.gz`. Unpack it and start `openscrap`.
+- **macOS:** no download yet. Build it as below.
+
+`SHA256SUMS.txt` on the same page has each file's SHA-256. How a release is made:
+[`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Build and test
 
 You need a recent stable Rust toolchain (the crate uses edition 2024).

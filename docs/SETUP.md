@@ -25,7 +25,7 @@ What the machine that runs the merge gate needs outside this repo.
     `licenses/DirectX Shader Compiler/`.
   - `openscrap-VERSION-windows-x64-setup.exe`, the installer made by `tools/windows_installer.nsi`.
 
-  It publishes nothing. There is no release workflow yet.
+  It publishes nothing. The release workflow runs it for a version tag: see [`RELEASING.md`](RELEASING.md).
 - **Needs:**
   - Python 3.11 or newer.
   - Internet, the first time.

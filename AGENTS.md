@@ -33,6 +33,7 @@ them better.
 - `context/` is a symlink in task worktrees, shared by all of them: put dumps there, never in git.
 - Plain `cargo fmt` and `cargo clippy` fail on the run machine rycs (rustup's default has neither): run
   `~/.cargo/bin/cargo +stable fmt` or `clippy`.
+- A release: `docs/RELEASING.md`. A pushed tag `vX.Y.Z` builds and publishes the downloads.
 
 ## Extras (features beyond the original)
 
