@@ -318,6 +318,8 @@ The Eraser hides parts of a photo or embellishment. The picture file itself is n
 - The ending you type there (.jpg, .png or .tif) sets Image type. With no ending, Image type stays as it is.
 - Save As Image and Save As PNG start in your Pictures folder.
 - Publish To puts its pictures in openscrap, Published Files, then the scrapbook's name, then Images, in your Documents folder.
+- When the pictures are saved, a box says so. Its tick box "Open output folder" is ticked at first. OK opens the folder.
+- The scrapbook remembers the folder it was published to when you save it.
 - An empty photo frame is left out of the pictures.
 - Cancel while saving stops the work. Pictures already finished stay. If there are any, openscrap says how many.
 - If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
@@ -342,6 +344,8 @@ The Eraser hides parts of a photo or embellishment. The picture file itself is n
 - Cancel while saving stops the work. Nothing new is written, and no old file is changed.
 - An empty photo frame is left out of the pages.
 - If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
+- When the PDF or web pages are saved, a box says so. Its tick box "Open output folder" is ticked at first. A PDF also has "Open PDF file", not ticked at first. OK opens what is ticked.
+- The scrapbook remembers the place it was published to when you save it.
 
 ## Printing
 

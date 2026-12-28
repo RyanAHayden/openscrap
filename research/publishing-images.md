@@ -104,6 +104,28 @@ Code: `src/publish/images.rs` (drawing and files), `src/publish.rs` (progress an
   - Why: a page cannot be drawn without a graphics device.
 - While the work runs, a box shows "Saving page N of M", or "Saving the picture", with a bar and Cancel.
 
+## Once it is published (F86)
+
+Shared by Publish To > Images, PDF and HTML. Each kind has its own boxes, as noted here.
+
+- The "Publish Complete" box has "Open output folder", ticked at first.
+- PDF also has "Open PDF file", not ticked at first.
+  - Why: our decision. The research says only that the box has it. One thing opens, not two.
+- OK (and Enter or Escape) opens what is ticked, in the system's program.
+- For PDF, the output folder is the one the file is in.
+- What is ticked is remembered until openscrap is closed, as in Export Template's box.
+- The place goes in the project file's PublishLocations on the next Save: Images_Folder, PDF_Filename or HTML_OutputFolder.
+  - Each kind keeps the others' places.
+  - The place is the whole path, with no slash at the end, in the form of the system openscrap runs on.
+- The scrapbook then counts as changed, so Save is on and closing asks.
+  - Publishing to the place the file already holds is no change. The saved file would be the same, so there is nothing to ask about.
+- Undo does not take the place back.
+- Not kept, and no tick boxes: Save As Image, Save As PNG, printing to a file (not Publish To), and a publish that was stopped or failed.
+- A scrapbook in no file yet keeps the place until its first save.
+- Auto-save makes a copy after a publish only if the pages also differ from its last copy, or there is no copy since. So a crash could lose the place, never pages.
+- The place is not offered the next time you publish. The window starts at the usual folder.
+  - Whether the original offers it is not known.
+
 ## The system's file window on Linux (seen in T51)
 
 - GTK, through the desktop portal.

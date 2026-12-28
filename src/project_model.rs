@@ -61,7 +61,8 @@ use crate::model::{
 use crate::project::{
     AdjustColor, Caption, Document, Element, Eraser, Fill, Font, HexColour, Image,
     InteractiveRectangle, JournalText, Matrix, Object, ObjectBody, Outline, Picture, PictureKind,
-    Point, RectangleSettings, RibbonText, Segments, Shadow, SmoothedLine, Transforms,
+    Point, PublishLocations, RectangleSettings, RibbonText, Segments, Shadow, SmoothedLine,
+    Transforms,
 };
 use crate::text_metrics;
 
@@ -240,6 +241,16 @@ impl ProjectPages {
         let mut document = document.clone();
         document.pages.clear();
         ProjectPages { pages, document }
+    }
+
+    /// Where the project was last published; `None` when its file does not say.
+    pub fn publish_locations(&self) -> Option<&PublishLocations> {
+        self.document.publish_locations.as_ref()
+    }
+
+    /// The same, to write a place in.
+    pub fn publish_locations_mut(&mut self) -> &mut PublishLocations {
+        self.document.publish_locations.get_or_insert_default()
     }
 
     /// The project file with these page models in it. Untouched pages and items

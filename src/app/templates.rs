@@ -289,11 +289,17 @@ fn write_template(app: &App, choices: &Choices, file: &Path) -> Result<(), Strin
 
 /// Show the user's templates in the system's file manager, without waiting for it.
 fn show_folder(app: &App) {
-    let Some(folder) = own_folder(app, "Templates") else { return };
+    if let Some(folder) = own_folder(app, "Templates") {
+        open_outside(app, folder);
+    }
+}
+
+/// Open a file or folder in the system's program for it, without waiting for that.
+pub(super) fn open_outside(app: &App, place: PathBuf) {
     let open_file = app.help.open_file;
     std::thread::spawn(move || {
-        if let Err(why) = open_file(&folder) {
-            eprintln!("cannot open {}: {why}", folder.display());
+        if let Err(why) = open_file(&place) {
+            eprintln!("cannot open {}: {why}", place.display());
         }
     });
 }
@@ -546,10 +552,25 @@ fn answer(ui: &mut Ui, buttons: &[&str], fresh: bool, on_box: bool) -> Option<us
 fn exported(ctx: &egui::Context, open_folder: &mut bool, fresh: bool) -> bool {
     let text = "Your template has been exported. To use it, choose File > New to make a scrapbook \
                 from it, or Page > Add to add pages from it.";
-    let picked = save::boxed(ctx, "Export Complete", |ui| {
+    complete(ctx, "Export Complete", text, &mut [("Open templates folder", open_folder)], fresh)
+}
+
+/// Say that something is made, over boxes to tick for what to open then. Returns whether OK was
+/// picked.
+pub(super) fn complete(
+    ctx: &egui::Context,
+    title: &str,
+    text: &str,
+    ticks: &mut [(&str, &mut bool)],
+    fresh: bool,
+) -> bool {
+    let picked = save::boxed(ctx, title, |ui| {
         ui.label(label(text));
         ui.add_space(10.0);
-        let on_box = ui.add(Checkbox::new(open_folder, label("Open templates folder"))).has_focus();
+        let mut on_box = false;
+        for (name, ticked) in ticks {
+            on_box |= ui.add(Checkbox::new(ticked, label(name))).has_focus();
+        }
         answer(ui, &["OK"], fresh, on_box)
     });
     picked.is_some()

@@ -19,7 +19,7 @@ use super::open::Browsing;
 use super::page_settings::{group, words};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::{self, Dialog, Sign};
-use super::{App, autosave, help, print, publish_pdf_html};
+use super::{App, autosave, help, print, publish_pdf_html, templates};
 use crate::model::ItemKind;
 use crate::page_render::{Gpu, Images};
 use crate::publish::images::{ImageType, Job, MOST_PIXELS, PageFile, full_size, size_within};
@@ -70,6 +70,10 @@ pub struct Publishing {
     browsing: Option<Browsing>,
     /// The work going on.
     working: Option<Working>,
+    /// Whether the folder is shown once the scrapbook is published.
+    open_folder: bool,
+    /// Whether the PDF file is opened once it is made.
+    open_pdf: bool,
 }
 
 impl Default for Publishing {
@@ -79,6 +83,8 @@ impl Default for Publishing {
             pictures: save::user_pictures(),
             browsing: None,
             working: None,
+            open_folder: true,
+            open_pdf: false,
         }
     }
 }
@@ -189,6 +195,17 @@ pub(super) struct Form {
     agreed: Option<PathBuf>,
 }
 
+/// What File > Publish To made of the scrapbook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PublishedAs {
+    /// Pictures, in a folder.
+    Images,
+    /// One file.
+    Pdf,
+    /// Web pages, in a folder.
+    Html,
+}
+
 /// One of the boxes of the three commands.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum PublishDialog {
@@ -206,6 +223,8 @@ pub(super) enum PublishDialog {
     Working(Option<Box<Form>>),
     /// They are made: what to say.
     Done(String),
+    /// The scrapbook is published there: what to say, and what to open then.
+    Published(PublishedAs, PathBuf, String),
     /// One of the boxes of Publish to PDF and Publish to HTML.
     PdfHtml(Box<publish_pdf_html::Settings>, publish_pdf_html::Step),
     /// One of the boxes of Print, Print Setup and Print Preview.
@@ -214,6 +233,47 @@ pub(super) enum PublishDialog {
 
 pub(super) fn open(app: &mut App, dialog: PublishDialog) {
     app.save.show(Dialog::Publish(dialog));
+}
+
+/// The scrapbook is published in this file or folder: note that in the scrapbook, and say it.
+pub(super) fn published(app: &mut App, made: PublishedAs, place: &Path, text: String) {
+    // Whole, and with no slash at its end, as the original writes it.
+    let place = std::path::absolute(place).unwrap_or_else(|_| place.to_path_buf());
+    let place: PathBuf = place.components().collect();
+    let kept = place.to_string_lossy().into_owned();
+    app.editor.published(|places| match made {
+        PublishedAs::Images => places.images_folder = kept,
+        PublishedAs::Pdf => places.pdf_filename = kept,
+        PublishedAs::Html => places.html_output_folder = kept,
+    });
+    open(app, PublishDialog::Published(made, place, text));
+}
+
+/// Say that the scrapbook is published, and open what is ticked. Returns whether OK was picked.
+fn show_published(
+    app: &mut App,
+    ctx: &egui::Context,
+    (made, place, text): (PublishedAs, PathBuf, String),
+    fresh: bool,
+) -> bool {
+    let Publishing { open_folder, open_pdf, .. } = &mut app.publishing;
+    let mut ticks = vec![("Open output folder", open_folder)];
+    let pdf = made == PublishedAs::Pdf;
+    if pdf {
+        ticks.push(("Open PDF file", open_pdf));
+    }
+    if !templates::complete(ctx, "Publish Complete", &text, &mut ticks, fresh) {
+        return false;
+    }
+    app.save.close();
+    if app.publishing.open_folder {
+        let folder = place.parent().filter(|_| pdf).unwrap_or(&place);
+        templates::open_outside(app, folder.to_path_buf());
+    }
+    if pdf && app.publishing.open_pdf {
+        templates::open_outside(app, place);
+    }
+    true
 }
 
 /// The scrapbook's name, as a file can have it.
@@ -585,6 +645,9 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PublishDialog, fr
             }
             done
         }
+        PublishDialog::Published(made, place, text) => {
+            show_published(app, ctx, (made, place, text), fresh)
+        }
         PublishDialog::PdfHtml(settings, step) => {
             publish_pdf_html::show(app, ctx, settings, step, fresh)
         }
@@ -648,14 +711,16 @@ fn show_working(app: &mut App, ctx: &egui::Context, form: Option<Box<Form>>, fre
     // A title no other box has: one of the same title would have the other's size.
     let polled = poll(app, ctx, "Saving Pictures", ("Saving", "the picture"), fresh);
     let Some((place, saved, result)) = polled else { return false };
+    let folder = place.clone();
     let place = place.display();
     let several = form.as_ref().is_some_and(|form| form.all);
     match result {
-        Ok(()) if several && count == 1 => {
-            open(app, PublishDialog::Done(format!("1 picture was saved in\n{place}")));
-        }
         Ok(()) if several => {
-            open(app, PublishDialog::Done(format!("{count} pictures were saved in\n{place}")));
+            let text = match count {
+                1 => format!("1 picture was saved in\n{place}"),
+                _ => format!("{count} pictures were saved in\n{place}"),
+            };
+            published(app, PublishedAs::Images, &folder, text);
         }
         Ok(()) => open(app, PublishDialog::Done(format!("The picture was saved as\n{place}"))),
         // With nothing saved there is nothing to tell.

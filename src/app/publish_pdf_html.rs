@@ -11,8 +11,9 @@ use egui::{Id, Key, Modifiers, TextEdit, Ui, UiBuilder, vec2};
 use super::page_settings::{group, words};
 use super::plain_window::{buttons, window as plain_window};
 use super::publish_images::{
-    self as shared, Form, PRESETS, Preset, PublishDialog, Wanted, ask, can_draw, list, open,
-    published_folder, replace_question, row, scrapbook, size_rows, start_work, wait_for_file,
+    self as shared, Form, PRESETS, Preset, PublishDialog, PublishedAs, Wanted, ask, can_draw, list,
+    open, published, published_folder, replace_question, row, scrapbook, size_rows, start_work,
+    wait_for_file,
 };
 use super::save::Dialog;
 use super::{App, help};
@@ -242,16 +243,17 @@ fn show_working(app: &mut App, ctx: &egui::Context, settings: Box<Settings>, fre
     let title = if pdf { "Saving PDF" } else { "Saving HTML" };
     let polled = shared::poll(app, ctx, title, ("Saving", "the page"), fresh);
     let Some((place, _, result)) = polled else { return false };
-    let place = place.display();
     match result {
         Ok(()) if pdf => {
-            open(app, PublishDialog::Done(format!("The PDF was saved as\n{place}")));
+            let text = format!("The PDF was saved as\n{}", place.display());
+            published(app, PublishedAs::Pdf, &place, text);
         }
         Ok(()) => {
             let text = format!(
-                "The web pages were saved in\n{place}\n\nOpen index.html there to see them."
+                "The web pages were saved in\n{}\n\nOpen index.html there to see them.",
+                place.display()
             );
-            open(app, PublishDialog::Done(text));
+            published(app, PublishedAs::Html, &place, text);
         }
         // Nothing is written, so there is nothing to tell.
         Err(PublishError::Stopped) => {}
