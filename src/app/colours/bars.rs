@@ -119,7 +119,7 @@ pub const DARK: Bars = Bars {
         outline: rgb(186, 196, 212),
         pale: rgb(66, 74, 88),
         blue: rgb(84, 144, 230),
-        red: rgb(232, 84, 70),
+        red: rgb(240, 102, 88),
         brown: rgb(170, 116, 72),
         greyed_black: 60,
         greyed_percent: 40,
