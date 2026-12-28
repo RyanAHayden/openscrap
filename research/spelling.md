@@ -95,7 +95,7 @@ These are not marked:
 - The usual dictionary is the one for the system's language (sys-locale), such as `en-US` or `de_DE.UTF-8`. The best match is the same language and country. Then the language as at home (`de_DE` for `de`). Then any dictionary for the language.
 - English (en_US) is used when the language is not known: none, C or POSIX.
 - When there is none for the language, pressing Spelling shows a notice that says so, not the Spelling window. No word is marked.
-- A main dictionary is read the first time a text window or the Spelling window needs it, and kept. It is read again only when the list changes. One that could not be read is tried again next time.
+- A main dictionary is read beside the first text window that needs it, on a thread (B48). The red waves follow when it is there, with nothing more typed. Until then no word is marked and no slip is auto-corrected. The Spelling button and OK in Preferences after a spelling change wait for the same reading. They do not start another one. It is kept, and read again only when the list changes. One that could not be read is tried again next time.
 - Encoding: the `SET` line of the .aff file. With no `SET` line, windows-1252, as Hunspell has it. A name that is not known is reported as a problem.
 - On the Spell Checker page, the list "Main Dictionaries" holds them in order. Suggestions come from the first to the last.
 - Openscrap ships no dictionary, and has no Dictionaries folder of its own. A dictionary elsewhere is added with Add > From a file... on the Spell Checker page.
@@ -175,6 +175,7 @@ Release build, with LibreOffice's dictionaries. Each is read once per run.
 
 - Reading: en_US 15 ms, hu_HU 78 ms, de_DE_frami 161 ms.
 - Suggestions: 2 to 370 ms per word.
+- B48, beside the text window: 60,000 made-up words read in 19 to 23 ms, the window opens in 3.6 to 3.9 ms. Release build, no graphics card, busy Linux machine.
 
 ## Not verified
 
