@@ -371,14 +371,16 @@ fn each_preset_sets_the_size() {
     let folder = Folder::new();
     let app = folder.app(blank());
     let mut h = harness(&app);
-    assert_eq!(PRESETS.len() + 1, 14, "with Custom");
+    assert_eq!(PRESETS.len() + 1, 15, "with Custom");
     size_tab(&mut h, &app);
     let first = ["Regular Scrapbook - Square (8 x 8)", "8", "8", "Inches", "200", "Pixels/Inch"];
     assert_eq!(fields(&h), first);
-    for (name, width, height) in PRESETS {
+    // The first is 4K, and each after it is in inches at 200.
+    for (at, (name, size)) in PRESETS.into_iter().enumerate() {
         choose(&mut h, "Presets:", name);
-        let (width, height) = (width.to_string(), height.to_string());
-        assert_eq!(fields(&h), [name, &width, &height, "Inches", "200", "Pixels/Inch"]);
+        let (width, height) = (size.width.to_string(), size.height.to_string());
+        let (unit, resolution) = if at == 0 { ("Pixels", "400") } else { ("Inches", "200") };
+        assert_eq!(fields(&h), [name, &width, &height, unit, resolution, "Pixels/Inch"]);
     }
     choose(&mut h, "Presets:", "Letter - Tall (8.5 x 11)");
     press(&mut h, "OK");
@@ -392,6 +394,51 @@ fn each_preset_sets_the_size() {
     assert_eq!((page.size.width, page.size.height), (8.5, 11.0));
     undo(&mut h);
     assert_eq!(shown(&app), blank());
+}
+
+#[test]
+fn a_page_is_made_4k_and_then_another_preset() {
+    let folder = Folder::new();
+    let app = folder.app(blank());
+    let mut h = harness(&app);
+    let four_k = ["4K - Wide (3840 x 2160)", "3840", "2160", "Pixels", "400", "Pixels/Inch"];
+    size_tab(&mut h, &app);
+    choose(&mut h, "Presets:", four_k[0]);
+    press(&mut h, "OK");
+    let page = &saved(&mut h, &app, &folder).pages[0];
+    assert_eq!((page.width, page.height), (3840.0, 2160.0));
+    let size = &page.size;
+    assert_eq!((size.width, size.height, size.resolution), (3840.0, 2160.0, 400.0));
+    assert_eq!((size.resolution_unit, size.height_width_unit), (0, 0));
+
+    // The page has the preset's name when it is read again, and another preset is in inches.
+    size_tab(&mut h, &app);
+    assert_eq!(fields(&h), four_k);
+    choose(&mut h, "Presets:", "Letter - Wide (11 x 8.5)");
+    let wide = ["Letter - Wide (11 x 8.5)", "11", "8.5", "Inches", "200", "Pixels/Inch"];
+    assert_eq!(fields(&h), wide);
+    press(&mut h, "OK");
+    let page = &saved(&mut h, &app, &folder).pages[0];
+    assert_eq!((page.width, page.height), (2200.0, 1700.0));
+    assert_eq!((page.size.resolution, page.size.height_width_unit), (200.0, 1));
+}
+
+#[test]
+fn letter_wide_has_its_name_at_400_too() {
+    let folder = Folder::new();
+    let mut page = Page::new(Size::new(11.0, 8.5));
+    page.resolution = Resolution::per_inch(400.0);
+    let app = folder.app(page);
+    let mut h = harness(&app);
+    size_tab(&mut h, &app);
+    let wide = ["Letter - Wide (11 x 8.5)", "11", "8.5", "Inches", "400", "Pixels/Inch"];
+    assert_eq!(fields(&h), wide);
+    // No other size or resolution has.
+    enter(&mut h, "Resolution:", "300");
+    assert_eq!(fields(&h)[0], CUSTOM);
+    choose(&mut h, "Presets:", "Letter - Tall (8.5 x 11)");
+    enter(&mut h, "Resolution:", "400");
+    assert_eq!(fields(&h)[0], CUSTOM);
 }
 
 #[test]
@@ -505,7 +552,7 @@ fn a_size_that_cannot_be_is_said() {
         assert!(h.query_by_label_contains(said).is_some(), "{field} {wrong}");
         press(&mut h, "OK");
         assert!(is_open(&h));
-        choose(&mut h, "Presets:", PRESETS[0].0);
+        choose(&mut h, "Presets:", PRESETS[1].0);
     }
     key(&mut h, Modifiers::NONE, Key::Escape);
     assert!(!is_open(&h));
@@ -736,7 +783,12 @@ fn the_tabs_are_drawn() {
     h.get_by_role_and_label(Role::Tab, "Size").click();
     h.run();
     h.render().unwrap().save(dir.join("size.png")).unwrap();
-    choose(&mut h, "Presets:", PRESETS[0].0);
+    let list = "Presets: Regular Scrapbook - Square (8 x 8)";
+    h.get_by_role_and_label(Role::ComboBox, list).click();
+    h.run();
+    h.render().unwrap().save(dir.join("presets.png")).unwrap();
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    choose(&mut h, "Presets:", PRESETS[1].0);
     press(&mut h, "OK");
     h.render().unwrap().save(dir.join("fit.png")).unwrap();
     press(&mut h, "Yes");

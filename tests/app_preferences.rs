@@ -423,29 +423,42 @@ fn no_other_program_is_named() {
     assert!(h.query_all_by_label_contains("Older Scrapbooks").next().is_some());
 }
 
-/// The Presets list and the Resolution field.
-fn preset_and_resolution(h: &Harness<'_>) -> [String; 2] {
-    let mut lists = h.query_all_by_role(Role::ComboBox);
-    let preset = lists.find_map(|one| {
-        let label = one.accesskit_node().label().unwrap_or_default().to_string();
-        label.strip_prefix("Presets: ").map(str::to_string)
-    });
-    let resolution = h.get_by_role_and_label(Role::TextInput, "Resolution:");
-    [preset.unwrap(), resolution.accesskit_node().value().unwrap_or_default()]
+/// What the size's fields show: preset, width, height, unit and resolution.
+fn size_fields(h: &Harness<'_>) -> [String; 5] {
+    let list = |name: &str| {
+        let mut lists = h.query_all_by_role(Role::ComboBox);
+        let shown = lists.find_map(|one| {
+            let label = one.accesskit_node().label().unwrap_or_default().to_string();
+            label.strip_prefix(name).map(str::to_string)
+        });
+        shown.unwrap_or_else(|| panic!("no list {name}"))
+    };
+    let typed = |name| {
+        let field = h.get_by_role_and_label(Role::TextInput, name);
+        field.accesskit_node().value().unwrap_or_default()
+    };
+    [
+        list("Presets: "),
+        typed("Width:"),
+        typed("Height:"),
+        list("Size units: "),
+        typed("Resolution:"),
+    ]
 }
 
 #[test]
-fn a_blank_page_is_letter_wide_at_400_until_a_size_is_saved() {
+fn a_blank_page_is_4k_until_a_size_is_saved() {
     let folder = Folder::new();
     let app = folder.start();
     let mut h = harness(&app);
     show(&mut h, &app, "Blank Project Defaults");
-    assert_eq!(preset_and_resolution(&h), ["Letter - Wide (11 x 8.5)", "400"]);
+    let four_k = ["4K - Wide (3840 x 2160)", "3840", "2160", "Pixels", "400"];
+    assert_eq!(size_fields(&h), four_k);
     press(&mut h, "OK");
     assert_eq!(app.borrow().preferences().blank_page, BlankPage::default());
     assert!(!folder.settings().exists(), "the default is not written");
 
-    // A preset is at 200, and 8 x 8 at 200 is kept.
+    // The other presets are at 200, and 8 x 8 at 200 is kept.
     show(&mut h, &app, "Blank Project Defaults");
     choose(&mut h, "Presets:", "Regular Scrapbook - Square (8 x 8)");
     press(&mut h, "OK");
@@ -459,7 +472,8 @@ fn a_blank_page_is_letter_wide_at_400_until_a_size_is_saved() {
     assert_eq!(app.borrow().preferences().blank_page, square);
     let mut h = harness(&app);
     show(&mut h, &app, "Blank Project Defaults");
-    assert_eq!(preset_and_resolution(&h), ["Regular Scrapbook - Square (8 x 8)", "200"]);
+    let eight = ["Regular Scrapbook - Square (8 x 8)", "8", "8", "Inches", "200"];
+    assert_eq!(size_fields(&h), eight);
 }
 
 /// Older versions left out what was at the default of then: 8 x 8 inches at 200.
