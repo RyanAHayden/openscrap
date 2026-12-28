@@ -203,6 +203,16 @@ fn about_shows_the_version_and_closes_by_a_click_or_escape() {
 }
 
 #[test]
+fn about_names_no_other_program() {
+    let app = blank();
+    let mut h = harness(&app);
+    pick(&mut h, "About openscrap");
+    assert!(h.query_all_by_label_contains("Scrapbook MAX").next().is_none());
+    assert!(says(&h, "An open-source digital scrapbooking app"));
+    assert!(says(&h, "openscrap is an independent project with content of its own."));
+}
+
+#[test]
 fn the_help_menu_has_no_users_guide() {
     let names: Vec<_> = help::MENU
         .iter()

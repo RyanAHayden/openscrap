@@ -152,16 +152,9 @@ fn about(ui: &mut Ui) {
     line(ui, crate::NAME, 34.0, 20);
     line(ui, &format!("Version {}", crate::VERSION), 14.0, 60);
     ui.add_space(14.0);
-    line(ui, "A remake of Scrapbook MAX! 2, the digital scrapbooking app.", 13.0, 30);
+    line(ui, "An open-source digital scrapbooking app", 13.0, 30);
     ui.add_space(8.0);
-    line(
-        ui,
-        "openscrap is not made or endorsed by the makers of Scrapbook MAX!. That name and the \
-         original's papers, embellishments and other content belong to their owners. openscrap \
-         has content of its own and needs no copy of the original.",
-        12.0,
-        95,
-    );
+    line(ui, "openscrap is an independent project with content of its own.", 12.0, 95);
 }
 
 /// Open a file in the system's program for it.
