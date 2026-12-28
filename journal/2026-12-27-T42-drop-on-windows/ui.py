@@ -17,7 +17,9 @@ u.SetProcessDPIAware()
 B = "C:\\t42\\"
 P = None
 # The VM has no graphics card and openscrap crashes on Windows' own software renderer (B19): Mesa's lavapipe
-# (its files beside the program) stands in for a graphics card, so the unchanged build runs.
+# (its files beside the program) stands in for a graphics card, so the unchanged build runs. The Vulkan loader
+# ignored VK_DRIVER_FILES there: the driver must also be in the registry, see "Setup for later Windows checks" in
+# research/adding-pictures.md.
 os.environ["VK_DRIVER_FILES"] = B + "lvp_icd.x86_64.json"
 os.environ["WGPU_BACKEND"] = "vulkan"
 ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)

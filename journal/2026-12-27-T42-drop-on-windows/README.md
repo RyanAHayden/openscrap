@@ -25,7 +25,9 @@ Dropping a picture file from Explorer onto the page works on real Windows, in th
 ## Machines not used
 
 - The MacBook is off limits to agents (the desktop's ACCESS.md). It was not contacted.
-- The work laptop, the Steam Deck, the T490 and the NAS were not tried. The VM did the Windows part, and none of these is a Mac.
+- The work laptop (Windows) did not answer; Tailscale last saw it 4 days ago.
+- The Steam Deck timed out and the T490's name did not resolve. Both run Linux.
+- The NAS was not tried: it is Linux too.
 - An iOS simulator on the desktop is not macOS.
 - GitHub's macOS runners were not started. The git fence refuses pushing a branch before `done` (see T2's journal). A drag there also needs screen-control permission, which was not tried.
 
