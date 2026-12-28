@@ -12,7 +12,7 @@ to come:
 
 - Shapes, paper scraps and backgrounds.
 - Starter templates.
-- Stock photo search, built in and online.
+- Built-in stock photos.
 
 You can add your own pictures, templates and fonts in the `openscrap` folder of your documents.
 
@@ -52,7 +52,7 @@ Early. So far:
 - The page editor can select, move, resize and turn items.
 - Saving is not there yet.
 
-Not built yet: the stock photo search, and most of the starter content. So far `assets/` has the
+Not built yet: most of the starter content. So far `assets/` has the
 embellishments and fonts.
 
 The specs for the original's file formats and behaviour are in `research/`.

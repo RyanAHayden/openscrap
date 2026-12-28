@@ -115,6 +115,7 @@ Measured (kind, picture, page, result):
 - Non-picture files dropped together with pictures are passed over silently. Dropped alone, they give a notice.
   What the original does there is not known.
 - Select Embellishment has a second tab, Clipart Search: free clipart found on the internet. See `research/online-search.md`.
+- Select Photo, also for an empty photo frame, has a second tab, Stock Photos: free photos found on the internet. See `research/online-search.md`.
 
 ## How drops reach openscrap
 

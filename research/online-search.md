@@ -1,10 +1,10 @@
-# Online search: free clipart (F79)
+# Online search: free clipart (F79) and free photos (F80)
 
 Our own decisions for the online search. The original Scrapbook MAX! 2 had no such search, so nothing here comes from it.
 
-This file covers clipart only. A later task adds photos.
+This file covers clipart (F79, first) and free photos (F80, last).
 
-Terms are in GLOSSARY.md: Clipart Search, Embellishment, Picker, Built-in content, Extra.
+Terms are in GLOSSARY.md: Clipart Search, Stock Photo Search, Embellishment, Picker, Built-in content, Extra, Empty photo frame.
 
 Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
@@ -74,3 +74,59 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 - Clipart Search is part of the standard app. It is not an Extra.
 - The Extra `clipart-search` in `src/features.rs` is something else. It searches the Built-in content by word.
+
+## Free photos (F80)
+
+The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos, not drawings. Its code is in `src/online_search/photos.rs`.
+
+### Which service is asked, and when
+
+- Pexels, then Unsplash. Each is asked only with the user's own key for it. Without a key, it is skipped.
+- Then Wikimedia Commons, then Openverse. Neither needs a key.
+- The next one is asked when one is busy. For Commons, it is also asked when Commons' answer cannot be read.
+- A refused key is said, not skipped. The message says to check the key in the settings file.
+- Offline is said at once. No other service is asked.
+- Load More stays on its service.
+
+### Free to use
+
+- Without a key, only CC0 and public domain are kept.
+- CC BY is left out. It needs a credit line, and a page has no place for it.
+
+### Wikimedia Commons
+
+- The words are sent with `filemime:image/jpeg haslicense:unrestricted`.
+- It gives 20 at a time when all shapes are wanted.
+- Commons cannot filter by shape. So with an orientation, the app asks for 50 at a time, up to 4 times, until it has 12. Then it picks the photos of that shape by their sides.
+- Square means one side is at most 1.1 times the other.
+
+### Openverse
+
+- `category=photograph`. Same licence filter as clipart.
+- `aspect_ratio` is `wide`, `tall` or `square` for the shape wanted. None is sent for All.
+- When Commons finds none of the shape in its first part, but has more, Openverse's first page is asked (F80a1).
+- If Openverse gives none, or fails, the empty Commons part is kept. Load More goes on in Commons.
+- Measured 2026-12-28: "beach", Square: 0 in the first 200 of Commons, 20 on the first page of Openverse.
+
+### Sizes
+
+- Small: 250 px wide from Commons. Openverse sends its thumbnail. Pexels and Unsplash send their own small picture.
+- Page, from Commons: the 1920 px wide picture Commons makes, or the original when it is not wider than that.
+- Page, from Openverse: its own file, as it is.
+- Page, from Pexels: its large picture.
+- Page, from Unsplash: at most 1920 x 1920, as a JPEG.
+
+### Keys
+
+- `pexels key = ...` and `unsplash key = ...` go in the settings file. There is no field for them in Preferences.
+- A key goes only to its own service.
+- Unsplash is told when its photo is used, as it asks.
+
+### Adding
+
+- Object > Photo always adds a new photo.
+- An empty photo frame is filled by double-clicking it, then using the Stock Photos tab there.
+
+### Testing
+
+- Pexels and Unsplash were only tested against a stand-in server.
