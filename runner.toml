@@ -8,6 +8,7 @@ test = "cargo test --workspace && ~/.cargo/bin/cargo +stable fmt --all --check &
 build = "cargo build --workspace"
 links = ["context"]          # the original's installer and dumps: git-ignored, shared by every worktree
 slots = 2
+auto_release = { every = 10 }  # queue a release by itself once 10 tasks have landed since the last one
 notes = ".runner"            # the runner's own files here: git-ignore it
 mode = "rapid"
 rules = "AGENTS.md"
