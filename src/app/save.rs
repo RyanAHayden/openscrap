@@ -9,6 +9,7 @@ use egui::{
     Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
+use super::adjust_to_fit::{self, AdjustToFit};
 use super::drop::{self, Dropped};
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
@@ -70,6 +71,8 @@ pub(super) enum Dialog {
     Pictures(Picker),
     /// The properties of a picture on the page, or of a new one.
     Properties(Box<Properties>),
+    /// Which part of a photo an empty photo frame gets.
+    AdjustToFit(Box<AdjustToFit>),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
     /// Edit > Preferences.
@@ -479,6 +482,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 picture_properties::show(app, ctx, properties, fresh);
                 None
             }
+            Dialog::AdjustToFit(fit) => {
+                adjust_to_fit::show(app, ctx, fit, fresh);
+                None
+            }
             Dialog::Dropped(dropped) => {
                 drop::show(app, ctx, dropped, fresh);
                 None
@@ -497,6 +504,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::Properties(properties)) => {
                         picture_properties::behind(app, ctx, properties);
                     }
+                    Some(Dialog::AdjustToFit(fit)) => adjust_to_fit::behind(app, ctx, fit),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     _ => {}
                 }
@@ -537,7 +545,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), 0) => open::delete(app, chooser),
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
-        (Dialog::Pictures(_) | Dialog::Properties(_), _) => {}
+        (Dialog::Pictures(_) | Dialog::Properties(_) | Dialog::AdjustToFit(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

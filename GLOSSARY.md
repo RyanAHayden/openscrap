@@ -384,3 +384,10 @@ _Said_: shortcut, shortcut key
 _On screen_: Key assignments, Press new shortcut key:
 _In code_: customize::shortcuts::Shortcuts
 _Avoid_: hotkey, accelerator
+
+**Adjust to Fit**:
+The window that asks which part of a photo an empty photo frame shows, after the photo is picked
+_Said_: crop to fit, pick the crop
+_On screen_: Adjust to Fit
+_In code_: app::adjust_to_fit::AdjustToFit
+_Avoid_: crop dialog

@@ -22,8 +22,8 @@ use crate::model::{
 use crate::page_render;
 use crate::project::PictureKind;
 
-mod crop;
-mod preview;
+pub(super) mod crop;
+pub(super) mod preview;
 
 use preview::{ERASER, Preview, SHAPE, Shown};
 

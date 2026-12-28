@@ -608,7 +608,9 @@ fn a_clicked_photo_fills_the_empty_photo_frame() {
     assert_eq!(source(&app, 0), "");
     internet.set(|served| served.down = false);
     press(&mut h, "Try Again");
-    until(&mut h, "it is in the frame", |_| !source(&app, 0).is_empty());
+    until(&mut h, "which part is asked", |h| says(h, "select the area"));
+    assert_eq!(source(&app, 0), "");
+    press(&mut h, "OK");
 
     assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
     assert_eq!(source(&app, 0), "AutoPlay\\Images\\Beach 001.jpg");
@@ -710,6 +712,8 @@ fn the_tab_is_drawn() {
     press(&mut h, "Try Again");
     until(&mut h, "found", |h| says(h, "found."));
     press(&mut h, "Beach 005, PD");
-    until(&mut h, "it is in the frame", |_| !source(&app, 0).is_empty());
+    until(&mut h, "which part is asked", |h| says(h, "select the area"));
+    assert_eq!(source(&app, 0), "");
+    press(&mut h, "OK");
     shot(&mut h, "page", 5000);
 }

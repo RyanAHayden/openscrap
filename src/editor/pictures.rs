@@ -82,17 +82,17 @@ impl Editor {
         Ok(self.add_item(kind, Placement::new(x, y, width / dpi, height / dpi)))
     }
 
-    /// Put this picture file in a photo frame. The frame stays as it is, and shows the middle of
-    /// the picture, cropped to its shape.
-    pub fn fill_frame(&mut self, frame: ItemId, file: &Path) -> Result<(), String> {
+    /// Put this picture file in a photo frame. The frame stays as it is, and shows this part of the
+    /// picture ([`fitting_crop`] gives the middle one of its shape).
+    pub fn fill_frame(&mut self, frame: ItemId, file: &Path, crop: Crop) -> Result<(), String> {
         let Some(item) = self.page.get(frame) else {
             return Err("the frame is no longer on the page".to_string());
         };
-        let (mut look, place) = (item.look.clone(), item.placement.size);
-        let Read { picture, size } = read(file)?;
+        let mut look = item.look.clone();
+        let Read { picture, .. } = read(file)?;
         let source = self.take_in(file, picture)?;
         let before = self.page.clone();
-        look.crop = fitting_crop(size, place);
+        look.crop = crop;
         if let Some(kind) = self.page.kind_mut(frame) {
             *kind = ItemKind::Photo { source };
         }

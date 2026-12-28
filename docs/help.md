@@ -104,9 +104,9 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The file picker has shortcuts on the left: My Pictures, Gallery (the Photos folder of the galleries), My Documents and My Computer.
 - The file picker shows picture files: png, jpg, gif, bmp and tif.
 - After you pick a picture, its Properties window opens. OK puts the picture on the page, and Cancel adds nothing.
-- Clipart Search and Stock Photos work the same way. Filling an empty photo frame and dropped files do not open the window.
+- Clipart Search and Stock Photos work the same way. Filling an empty photo frame does not open this window. It opens Adjust to Fit instead. Dropped files do not open either window.
 - The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
-- Double-click an empty photo frame to pick a photo for it. The photo fills the frame. It is cropped from its middle to the frame's shape. Undo takes it back.
+- Double-click an empty photo frame to pick a photo for it. Then Adjust to Fit opens and asks which part of the photo to use. A box on the photo keeps the frame's shape. Drag inside the box to move it, or drag a handle to resize it. OK puts the photo in the frame, and Undo takes it back. Cancel leaves the frame empty.
 - Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
 - Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
 - The new item's top left goes where you let go.
@@ -121,7 +121,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Type a word and press Enter. For one shape only, pick Landscape, Portrait or Square.
 - Each photo has a badge: CC0, PD, Pexels or Unsplash. Hover over a photo to see its title, photographer, license and source.
 - Load More shows the next part of the results.
-- Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, the photo goes in at once.
+- Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, Adjust to Fit opens first. OK puts the photo in the frame.
 - You need the internet to search and to add a photo. After that the photo is kept in the scrapbook.
 - The words go to Wikimedia Commons, or to Openverse when Commons is busy or finds none.
 - To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first.
