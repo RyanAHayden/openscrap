@@ -181,7 +181,7 @@ impl Place {
     }
 }
 
-/// A folder for each of these galleries, and then the pictures in their Photos folders.
+/// A folder for each of these galleries, and then what is in their Photos folders, folders first.
 fn in_galleries(all: &[(&'static str, PathBuf)]) -> Vec<Entry> {
     let folder = |(name, path): &(&str, PathBuf)| Entry {
         name: name.to_string(),
@@ -192,7 +192,9 @@ fn in_galleries(all: &[(&'static str, PathBuf)]) -> Vec<Entry> {
         // A gallery without photos has no such folder.
         Place::Folder(path.join("Photos")).entries().unwrap_or_default()
     });
-    all.iter().map(folder).chain(photos.filter(|one| !one.folder)).collect()
+    let mut entries: Vec<Entry> = all.iter().map(folder).chain(photos).collect();
+    entries.sort_by_key(|one| !one.folder);
+    entries
 }
 
 /// The drives of this computer. Off Windows: the user's home, the whole disk, and what is plugged

@@ -104,7 +104,7 @@ Measured (kind, picture, page, result):
 - My Computer shows Home, File System and the mounted drives off Windows.
 - The install search is gone (C6a). Embellishment and Paper Scrap show the sets of the built-in and the user's own galleries, and go straight to the file picker when there are none of their kind.
 - The Gallery shortcut (F71) shows two folders, Built-in Gallery and My Gallery (the user's own), and then the
-  pictures in the Photos folder of each. With only one gallery there it opens that one's Photos folder, else the
+  folders and pictures in the Photos folder of each. With only one gallery there it opens that one's Photos folder, else the
   gallery itself.
 - "Don't ask me this anymore" lasts until the app closes. F49 keeps it in the settings.
 - A new project that is not saved yet copies its pictures when it is saved.

@@ -205,9 +205,10 @@ fn an_imported_packs_photos_are_behind_the_gallery_shortcut() {
     let app = folder.app();
     let mut h = window(&app);
     import(&app, &mut h, &folder.pack());
+    fs::create_dir_all(folder.own().join("Gallery/Images/Photos/Summer")).unwrap();
     ctrl(&mut h, Key::Num1);
     press(&mut h, "Gallery");
-    assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery", "harbour.png"]);
+    assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery", "Summer", "harbour.png"]);
     pick(&mut h, "harbour.png");
     press(&mut h, "OK");
     let app = app.borrow();

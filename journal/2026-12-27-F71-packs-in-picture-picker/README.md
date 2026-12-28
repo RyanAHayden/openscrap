@@ -9,7 +9,7 @@ The Picture picker shows the user's own gallery everywhere: its sets for Embelli
 
 ## What was built
 
-- `src/app/picture_picker.rs`: with two galleries there, Gallery shows two folders, Built-in Gallery and My Gallery, and then the pictures in the Photos folder of each.
+- `src/app/picture_picker.rs`: with two galleries there, Gallery shows two folders, Built-in Gallery and My Gallery, and then the folders and pictures in the Photos folder of each.
 - With only one gallery it works as before: its Photos folder, else the gallery itself.
 - `tests/app_gallery_packs.rs` (new), with the real built-in content in `assets/`:
   - A pack is imported in the app's window. Embellishment and Paper Scrap then list its sets beside the built-in ones, with no restart, and a picture from each is added. Before the import they are not there.
@@ -30,6 +30,10 @@ The Picture picker shows the user's own gallery everywhere: its sets for Embelli
 
 - The new tests, and those of adding pictures, page settings, built-in content and running without an install, pass. Clippy is clean.
 - A picture of the window at the Gallery shortcut was looked at: two folders and the photo.
+
+## Left for later
+
+- Up from My Gallery goes to the folder on disk, not back to the two galleries. Back and the shortcut do. Filed as a follow-up.
 
 ## Not verified
 
