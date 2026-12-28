@@ -184,3 +184,19 @@ large-page speed, and slint's GPU renderers (see "The checks R5 skipped"). Still
 - iced `Rotation::Floating` clipping might be avoidable with a layout trick; only the two stock modes were tried.
 - Windows/Wine behaviour; all runs were native Linux with a Vulkan GPU.
 - Dependency counts include test helpers and are only a rough size guide; build times were not measured cleanly.
+
+## OpenGL device limits (R22)
+
+Measured 2026-12-28 on AMD Radeon, Mesa 26.3.1, OpenGL 4.6, in a private headless sway. Details in
+`journal/2026-12-28-R22-opengl-own-limits/README.md`.
+
+- **Finding.** On OpenGL, egui asks for wgpu's `downlevel_webgl2_defaults`, which has no storage buffers and no compute. So the
+  Page renderer cannot start, and openscrap shows stand-ins. Asking for the adapter's own limits instead (`adapter.limits()` in
+  the device descriptor) lets the Page renderer draw real pictures on OpenGL 4.6.
+- **Limits alone are not enough.** On OpenGL 4.2 with its extensions, the adapter's limits were accepted, then vello's
+  shader threads panicked on `ARB_arrays_of_arrays`. With compute removed, the limits are 0 and the Page renderer refuses.
+- **Rule.** Ask for the adapter's own limits only when the backend is GL and the version is OpenGL 4.3+ (or OpenGL ES 3.1+),
+  read from the adapter's `driver_info`. Otherwise keep egui's default device descriptor. Other backends are unchanged.
+- **Software OpenGL.** On llvmpipe (device type Cpu) the window is black for a few seconds before the pictures come. If that is
+  over about 5 s, keep egui's default there too.
+- **Not checked.** Real old cards (only faked with Mesa overrides), OpenGL ES, Windows and macOS OpenGL, NVIDIA and Intel.

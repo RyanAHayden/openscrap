@@ -1,0 +1,33 @@
+diff --git i/src/app/window.rs w/src/app/window.rs
+index 5f0a750..1a630f2 100644
+--- i/src/app/window.rs
++++ w/src/app/window.rs
+@@ -9,7 +9,28 @@ fn system_clipboard_text() -> Option<String> {
+ 
+ /// Open the app's window. Returns when it closes.
+ pub fn run(mut app: App) -> Result<(), String> {
++    let mut wgpu_options = eframe::egui_wgpu::WgpuConfiguration::default();
++    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu_options.wgpu_setup {
++        setup.device_descriptor = std::sync::Arc::new(|adapter| {
++            let info = adapter.get_info();
++            let limits = adapter.limits();
++            eprintln!(
++                "R22 adapter {info:?} storage={} textures={} invocations={} x={} tex={}",
++                limits.max_storage_buffers_per_shader_stage,
++                limits.max_storage_textures_per_shader_stage,
++                limits.max_compute_invocations_per_workgroup,
++                limits.max_compute_workgroup_size_x,
++                limits.max_texture_dimension_2d,
++            );
++            eframe::wgpu::DeviceDescriptor {
++                label: Some("egui wgpu device"),
++                required_limits: limits,
++                ..Default::default()
++            }
++        });
++    }
+     let options = eframe::NativeOptions {
++        wgpu_options,
+         viewport: egui::ViewportBuilder::default()
+             .with_title(crate::NAME)
+             .with_inner_size([1000.0, 720.0]),
