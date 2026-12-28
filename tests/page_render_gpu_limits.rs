@@ -61,7 +61,9 @@ fn a_page_is_drawn_or_refused_without_a_graphics_card() {
     let software =
         wgpu::RequestAdapterOptions { force_fallback_adapter: true, ..Default::default() };
     let Ok(adapter) = pollster::block_on(instance.request_adapter(&software)) else {
-        assert!(!cfg!(windows), "Windows has a software renderer");
+        if cfg!(windows) {
+            panic!("Windows has a software renderer");
+        }
         eprintln!("skipped: no software renderer");
         return;
     };
