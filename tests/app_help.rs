@@ -129,6 +129,29 @@ fn help_covers_every_window_and_every_command() {
     }
 }
 
+/// The text's `### ` lines are subheadings, without their marks.
+#[test]
+fn subheadings_show_no_marks() {
+    let app = blank();
+    let mut h = harness(&app);
+    press(&mut h, Key::F1);
+    let mut subheadings = Vec::new();
+    let mut title = "";
+    for line in include_str!("../docs/help.md").lines() {
+        if let Some(name) = line.strip_prefix("## ") {
+            title = name;
+        } else if let Some(name) = line.strip_prefix("### ") {
+            subheadings.push((title, name));
+        }
+    }
+    assert!(subheadings.contains(&("Preferences", "Auto-saves")));
+    for (title, name) in subheadings {
+        topic(&mut h, title);
+        assert!(says(&h, name), "{title} has no subheading {name}");
+        assert!(!says(&h, &format!("### {name}")), "{title} shows the marks of {name}");
+    }
+}
+
 #[test]
 fn every_command_has_a_help_line() {
     for command in all() {
@@ -579,7 +602,7 @@ fn help_and_about_are_drawn() {
     press(&mut h, Key::F1);
     let first = shot(&mut h, "help");
     assert_ne!(first, start);
-    for title in ["The page editor", "File menu"] {
+    for title in ["The page editor", "Templates", "File menu"] {
         topic(&mut h, title);
         assert_ne!(shot(&mut h, title), first);
     }

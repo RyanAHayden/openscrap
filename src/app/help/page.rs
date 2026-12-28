@@ -5,8 +5,8 @@ use egui::{Color32, FontId, RichText, ScrollArea, Ui, vec2};
 
 use crate::app::commands::{Action, Command, Entry, MENUS};
 
-/// The help's text. Each `## ` heading starts a topic; under it are paragraphs and `- ` bullets,
-/// each on one line, in plain words with no other markdown.
+/// The help's text. Each `## ` heading starts a topic; under it are `### ` subheadings,
+/// paragraphs and `- ` bullets, each on one line, in plain words with no other markdown.
 const TEXT: &str = include_str!("../../../docs/help.md");
 
 const TITLE: FontId = FontId::proportional(20.0);
@@ -101,6 +101,12 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
     match topic {
         Topic::Text(lines) => {
             for line in lines {
+                if let Some(subheading) = line.strip_prefix("### ") {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(subheading).font(HEADING).color(INK));
+                    ui.add_space(3.0);
+                    continue;
+                }
                 match line.strip_prefix("- ") {
                     Some(bullet) => {
                         ui.horizontal_top(|ui| {
