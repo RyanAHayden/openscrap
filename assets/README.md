@@ -7,6 +7,8 @@ under an open licence kept beside it. Nothing from Scrapbook MAX! 2 goes here.
   `_sbmax.jpg` is its icon.
 - `Templates/`: themes (`.sm2t`): Warm Craft, Everyday Bright and Botanical Journal. Licences: `LICENSES-templates.md`.
 - `Fonts/`: fonts (`.ttf`, `.otf`, `.ttc`) and their licences.
+- `Dictionaries/`: the English (US) main dictionary for the spell checker: `en_US.dic` and
+  `en_US.aff`, with the upstream `README_en_US.txt` that holds its copyright notices. Licence: `LICENSES.md`.
 
 A debug build reads this folder in place. A release build carries it inside the program and unpacks it to
 the user's data folder (`~/.local/share/openscrap/content` on Linux). A package can put it in `assets` beside

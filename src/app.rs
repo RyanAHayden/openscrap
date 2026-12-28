@@ -8,7 +8,7 @@
 
 use eframe::egui_wgpu::wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
 
-use crate::builtin_content::Content;
+use crate::builtin_content::{Content, ContentRoot};
 use crate::editor::Editor;
 use crate::features::Extras;
 use crate::model::{Page, Size};
@@ -186,13 +186,14 @@ impl App {
         self.use_content(Content::find());
     }
 
-    /// Take the papers, embellishments, fonts and themes from these content folders.
+    /// Take the papers, embellishments, fonts, themes and dictionaries from these content folders.
     pub fn use_content(&mut self, content: Content) {
         for root in content.roots() {
             // Its fonts are found through this too.
             self.editor.images.add_root(root.path.clone());
         }
         self.pictures.use_content(&content);
+        self.spelling.builtin = content.builtin.as_ref().map(ContentRoot::dictionaries);
         self.content = content;
     }
 

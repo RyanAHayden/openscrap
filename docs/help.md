@@ -541,11 +541,13 @@ Edit > Preferences opens a window with six pages. Pick a page on the left. OK ke
 
 ### Spell checker
 
-openscrap has no dictionary of its own. It uses the dictionaries on your computer, so install one for your language.
+openscrap uses the dictionaries on your computer first. It brings one of its own: English (US).
 
 - Linux: install the hunspell package for your language from your distribution, for example hunspell-en_us on Arch.
 - Windows and macOS: LibreOffice's dictionaries are found if LibreOffice is installed. Otherwise, pick a .dic file with Add > From a file... on the Spell Checker page. Its .aff file must have the same name, beside it.
-- The usual dictionary is the one for your system's language. English is used when the language is not known. If there is none for yours, pressing Spelling shows a note that says so.
+- The usual dictionary is the one for your system's language. The English (US) one that openscrap brings is used for English when your system has no dictionary that fits. It is also used when the language is not known.
+- English (US) marks British spellings such as "colour" on an English (UK) system. Install an en_GB dictionary, or add one with Add > From a file..., to fix that.
+- For other languages, such as French, install a dictionary for yours. If there is none, pressing Spelling shows a note that says so.
 
 ## Help window
 

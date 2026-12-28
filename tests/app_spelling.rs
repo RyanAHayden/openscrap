@@ -16,6 +16,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::open::Browsing;
 use openscrap::app::preferences::{self, Preferences};
 use openscrap::app::{App, edit, object, settings};
+use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Size};
@@ -559,6 +560,97 @@ fn each_option_does_what_it_says() {
         press(&mut h, "Close");
         press(&mut h, "Cancel");
     }
+}
+
+/// The dictionaries openscrap brings.
+fn brought() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/Dictionaries")
+}
+
+/// An app as on a computer with no dictionary, with openscrap's own content.
+fn start_with_none(folder: &Folder, language: Option<&str>) -> RefCell<App> {
+    let app = folder.start();
+    {
+        let mut app = app.borrow_mut();
+        app.spelling.folders = vec![folder.0.join("not there")];
+        app.spelling.language = language.map(str::to_string);
+        let ours = ContentRoot::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"));
+        app.use_content(Content { builtin: Some(ours), user: None });
+    }
+    app
+}
+
+#[test]
+fn with_no_system_dictionary_the_english_one_it_brings_is_used() {
+    for language in [Some("en-US"), Some("en_GB.UTF-8"), Some("C"), None] {
+        let folder = Folder::new();
+        let app = start_with_none(&folder, language);
+        let mut h = harness(&app);
+        page(&mut h, &app);
+        assert!(has(&h, Role::ListBoxOption, "en_US"), "{language:?}");
+        assert!(!says(&h, "No dictionary was found"));
+        // Otherwise teh is put right as it is typed.
+        tick(&mut h, "Auto-correct text as you type");
+        press(&mut h, "OK");
+        assert_eq!(app.borrow().preferences().spelling.main, None, "it is not named");
+        new_text(&mut h, &app, &object::CAPTION);
+        write(&mut h, "the ");
+        assert_eq!(waves(&h), 0, "{language:?}");
+        write(&mut h, "teh ");
+        assert_eq!((words(&h).as_str(), waves(&h)), ("the teh ", 1), "{language:?}");
+        write(&mut h, "grandma\u{2019}s birthday can't scrapbook photos ");
+        assert_eq!(waves(&h), 1, "{language:?}");
+        press(&mut h, "Spelling");
+        assert_eq!(value(&h, "Change to:"), "the");
+    }
+
+    // It is no use for another language, but can be added.
+    let folder = Folder::new();
+    let app = start_with_none(&folder, Some("fr-FR"));
+    let mut h = harness(&app);
+    page(&mut h, &app);
+    assert!(says(&h, "No dictionary was found for your language."));
+    press(&mut h, "Add");
+    press(&mut h, "en_US");
+    press(&mut h, "OK");
+    let main = app.borrow().preferences().spelling.main.clone();
+    assert_eq!(main, Some(vec![brought().join("en_US.dic")]));
+}
+
+/// The system's dictionary for the language goes before the one openscrap brings, also when only
+/// another country's is there.
+#[test]
+fn a_system_dictionary_comes_before_the_one_it_brings() {
+    let folder = Folder::new();
+    for name in ["en_US", "en_ZA"] {
+        let file = folder.0.join("hunspell").join(name).with_extension("dic");
+        if name != "en_US" {
+            for ending in ["dic", "aff"] {
+                let from = folder.english().with_extension(ending);
+                fs::rename(from, file.with_extension(ending)).unwrap();
+            }
+        }
+        let app = start_with_none(&folder, Some("en-US"));
+        app.borrow_mut().spelling.folders = vec![folder.0.join("hunspell")];
+        let mut h = harness(&app);
+        page(&mut h, &app);
+        assert!(has(&h, Role::ListBoxOption, name), "{name}");
+        press(&mut h, "OK");
+        new_text(&mut h, &app, &object::CAPTION);
+        // A word that only the one openscrap brings has.
+        write(&mut h, "summer window ");
+        assert_eq!(waves(&h), 1, "{name}");
+    }
+}
+
+/// Its licence asks for the notices to go with it, and its source is written down.
+#[test]
+fn the_dictionary_it_brings_has_its_licence() {
+    let notes = fs::read_to_string(brought().join("README_en_US.txt")).unwrap();
+    assert!(notes.contains("by Kevin Atkinson") && notes.contains("Geoff Kuenning"));
+    let list = brought().parent().unwrap().join("LICENSES.md");
+    let list = fs::read_to_string(list).unwrap();
+    assert!(list.contains("Dictionaries/en_US.dic") && list.contains("README_en_US.txt"));
 }
 
 #[test]

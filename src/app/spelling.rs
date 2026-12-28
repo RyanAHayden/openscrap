@@ -87,6 +87,8 @@ pub enum Wanted {
 pub struct Spelling {
     /// Where dictionaries are looked for.
     pub folders: Vec<PathBuf>,
+    /// The folder of the dictionaries openscrap brings, for when those have none that fits.
+    pub builtin: Option<PathBuf>,
     /// The system's language, as `en-US`.
     pub language: Option<String>,
     /// Asks for a file with this file window, starting in this folder.
@@ -108,6 +110,7 @@ impl Default for Spelling {
     fn default() -> Spelling {
         Spelling {
             folders: Vec::new(),
+            builtin: None,
             language: None,
             browse: ask_system,
             browsing: None,
@@ -146,9 +149,14 @@ fn usual_custom(app: &App) -> Option<PathBuf> {
     app.settings.as_ref().map(|settings| settings.with_file_name(CUSTOM))
 }
 
-/// The main dictionaries when none are picked.
-fn usual_main(spelling: &Spelling, found: &[PathBuf]) -> Vec<PathBuf> {
-    dictionaries::for_language(found, spelling.language.as_deref()).into_iter().collect()
+/// The main dictionaries when none are picked: the system's for its language, or else the one
+/// openscrap brings.
+fn usual_main(spelling: &Spelling) -> Vec<PathBuf> {
+    let fits = |folders: &[PathBuf]| {
+        dictionaries::for_language(&dictionaries::find(folders), spelling.language.as_deref())
+    };
+    let system = fits(&spelling.folders);
+    system.or_else(|| fits(spelling.builtin.as_slice())).into_iter().collect()
 }
 
 /// Read the dictionaries that are set, unless they were already. Gives back what could not be read.
@@ -193,7 +201,7 @@ fn begin(app: &mut App) -> Vec<String> {
     let custom = options.custom.clone().or_else(|| usual_custom(app));
     let main = options.main.clone();
     let spelling = &mut app.spelling;
-    let main = main.unwrap_or_else(|| usual_main(spelling, &dictionaries::find(&spelling.folders)));
+    let main = main.unwrap_or_else(|| usual_main(spelling));
     spelling.custom.clear();
     if let Some(custom) = custom {
         match read_custom(&custom) {

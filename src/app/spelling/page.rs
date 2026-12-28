@@ -24,7 +24,7 @@ pub(in crate::app) struct Page {
     main: Vec<PathBuf>,
     /// The main dictionary that is picked.
     picked: usize,
-    /// The dictionaries on this computer.
+    /// The dictionaries on this computer, and those openscrap brings.
     found: Vec<PathBuf>,
     usual_custom: Option<PathBuf>,
     usual_main: Vec<PathBuf>,
@@ -35,9 +35,12 @@ pub(in crate::app) struct Page {
 impl Page {
     pub fn new(app: &App) -> Page {
         let options = &app.preferences.spelling;
-        let found = dictionaries::find(&app.spelling.folders);
+        // The system's own go before one of the same name that openscrap brings.
+        let folders: Vec<PathBuf> =
+            app.spelling.folders.iter().chain(&app.spelling.builtin).cloned().collect();
+        let found = dictionaries::find(&folders);
         let usual_custom = usual_custom(app);
-        let usual_main = usual_main(&app.spelling, &found);
+        let usual_main = usual_main(&app.spelling);
         let custom = options.custom.as_ref().or(usual_custom.as_ref());
         Page {
             custom: custom.map_or(String::new(), |file| file.display().to_string()),
