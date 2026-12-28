@@ -24,6 +24,36 @@ fn check_limits(limits: &wgpu::Limits) -> Result<(), String> {
     }
 }
 
+/// An error when drawing a page on this adapter would crash the program: Windows' own software
+/// renderer (WARP, used where there is no graphics card) crashes running vello's shaders as the old
+/// shader compiler (FXC) makes them. With the new one (DXC) it draws them. See
+/// `research/gui-stack.md`.
+pub fn check_adapter(info: &wgpu::AdapterInfo, new_compiler: bool) -> Result<(), String> {
+    let warp = info.backend == wgpu::Backend::Dx12 && info.device_type == wgpu::DeviceType::Cpu;
+    if warp && !new_compiler {
+        return Err(format!(
+            "Windows' software renderer ({}) cannot draw pages without dxcompiler.dll beside the program",
+            info.name
+        ));
+    }
+    Ok(())
+}
+
+/// Whether wgpu makes shaders with the new compiler. It does where it finds `dxcompiler.dll`, and
+/// then keeps it loaded.
+#[cfg(windows)]
+fn has_new_compiler() -> bool {
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    // SAFETY: the name is a constant that ends in a zero, and the handle is not used.
+    unsafe { GetModuleHandleW(windows_core::w!("dxcompiler.dll")) }.is_ok()
+}
+
+/// Only Windows has the choice.
+#[cfg(not(windows))]
+fn has_new_compiler() -> bool {
+    false
+}
+
 /// A GPU device with a vello renderer on it.
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -48,9 +78,10 @@ impl std::fmt::Debug for Gpu {
 
 impl Gpu {
     /// A vello renderer on this device (the editor passes egui's, so both share it). An error
-    /// when the device is too small for vello, as one with only OpenGL is.
+    /// when the device is too small for vello, as one with only OpenGL is, or would crash on it.
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
         check_limits(&device.limits())?;
+        check_adapter(&device.adapter_info(), has_new_compiler())?;
         let renderer = new_renderer(&device)?;
         Ok(Gpu { device, queue, renderer, atlas: Some(Atlas::default()) })
     }
