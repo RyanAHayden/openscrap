@@ -410,7 +410,7 @@ impl Content<'_> {
     /// The transform from the pixels of `image` to the w x h frame (inches). `image` is this
     /// content's picture, or an eraser's mask, which covers that picture: both are mirrored about
     /// the picture's own size, then cropped. A paper scrap is not enlarged by a crop, as in the
-    /// original, only moved along by it.
+    /// original, only moved along by it; its pattern is moved, turned and zoomed before that.
     pub(super) fn to_frame(&self, look: &PictureLook, w: f64, h: f64, image: &Picture) -> Affine {
         let unit =
             Affine::scale_non_uniform(1.0 / f64::from(image.width), 1.0 / f64::from(image.height));
@@ -420,7 +420,9 @@ impl Content<'_> {
             let tile = self.picture().unwrap_or(image);
             let size = (f64::from(tile.own_size.0), f64::from(tile.own_size.1));
             return Affine::translate((crop.x * w, crop.y * h))
-                * Affine::scale_non_uniform(size.0 / dpi, size.1 / dpi)
+                * Affine::scale(1.0 / dpi)
+                * Affine::new(look.pattern)
+                * Affine::scale_non_uniform(size.0, size.1)
                 * flip
                 * unit;
         }
