@@ -4,8 +4,9 @@
 use std::borrow::Cow;
 
 use egui::os::OperatingSystem;
-use egui::{Color32, FontId, RichText, ScrollArea, Ui, vec2};
+use egui::{FontId, RichText, ScrollArea, Ui, vec2};
 
+use crate::app::colours;
 use crate::app::commands::{Action, Command, Entry, MENUS};
 use crate::app::extra_mark::{self, BADGE_ROOM};
 use crate::features::Extras;
@@ -18,8 +19,6 @@ const TEXT: &str = include_str!("../../../docs/help.md");
 const TITLE: FontId = FontId::proportional(20.0);
 const HEADING: FontId = FontId::proportional(15.0);
 const BODY: FontId = FontId::proportional(13.0);
-const INK: Color32 = Color32::from_gray(30);
-const QUIET: Color32 = Color32::from_gray(95);
 /// The topic list's width.
 const LIST: f32 = 160.0;
 /// The window's size when it first opens.
@@ -108,7 +107,8 @@ pub(super) fn show(
 }
 
 fn topic(ui: &mut Ui, (title, topic): &(String, Topic), extras: &Extras) {
-    ui.label(RichText::new(title).font(TITLE).color(INK));
+    let colours = colours::text::of(ui.ctx());
+    ui.label(RichText::new(title).font(TITLE).color(colours.ink));
     ui.add_space(6.0);
     match topic {
         Topic::Text(lines) => {
@@ -116,20 +116,22 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic), extras: &Extras) {
                 let line = with_keys_of(line, ui.ctx().os());
                 if let Some(subheading) = line.strip_prefix("### ") {
                     ui.add_space(4.0);
-                    ui.label(RichText::new(subheading).font(HEADING).color(INK));
+                    ui.label(RichText::new(subheading).font(HEADING).color(colours.ink));
                     ui.add_space(3.0);
                     continue;
                 }
                 match line.strip_prefix("- ") {
                     Some(bullet) => {
                         ui.horizontal_top(|ui| {
-                            ui.label(RichText::new("•").font(BODY).color(INK));
+                            ui.label(RichText::new("•").font(BODY).color(colours.ink));
                             // Its own column, so a long bullet wraps beside its dot.
-                            ui.vertical(|ui| ui.label(RichText::new(bullet).font(BODY).color(INK)));
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(bullet).font(BODY).color(colours.ink))
+                            });
                         });
                     }
                     None => {
-                        ui.label(RichText::new(line).font(BODY).color(INK));
+                        ui.label(RichText::new(line).font(BODY).color(colours.ink));
                     }
                 }
                 ui.add_space(3.0);
@@ -147,6 +149,7 @@ fn with_keys_of(line: &str, os: OperatingSystem) -> Cow<'_, str> {
 
 /// The commands of a menu, each submenu's under its name.
 fn commands(ui: &mut Ui, entries: &[Entry], extras: &Extras) {
+    let colours = colours::text::of(ui.ctx());
     for entry in entries {
         match entry {
             Entry::Line | Entry::Recent(_) | Entry::OwnToolbars(_) => {}
@@ -156,7 +159,7 @@ fn commands(ui: &mut Ui, entries: &[Entry], extras: &Extras) {
             Entry::Command(_) => {}
             Entry::Menu(name, entries) => {
                 ui.add_space(4.0);
-                ui.label(RichText::new(*name).font(HEADING).color(INK));
+                ui.label(RichText::new(*name).font(HEADING).color(colours.ink));
                 ui.indent(*name, |ui| commands(ui, entries, extras));
                 ui.add_space(4.0);
             }
@@ -166,14 +169,15 @@ fn commands(ui: &mut Ui, entries: &[Entry], extras: &Extras) {
 
 /// A command's name and shortcut, and what it does under them.
 fn describe(ui: &mut Ui, command: &Command, extras: &Extras) {
+    let colours = colours::text::of(ui.ctx());
     let named = ui.horizontal(|ui| {
-        ui.label(RichText::new(command.name).font(BODY).color(INK).strong());
+        ui.label(RichText::new(command.name).font(BODY).color(colours.ink).strong());
         let shortcut = command.shortcut_text_in(ui.ctx());
         if !shortcut.is_empty() {
-            ui.label(RichText::new(shortcut).font(BODY).color(QUIET));
+            ui.label(RichText::new(shortcut).font(BODY).color(colours.quiet));
         }
         if matches!(command.action, Action::NotBuilt) {
-            ui.label(RichText::new("(not built yet)").font(BODY).color(QUIET).italics());
+            ui.label(RichText::new("(not built yet)").font(BODY).color(colours.quiet).italics());
         }
         let room = command.extra.map_or(0.0, |_| BADGE_ROOM);
         ui.add_space(room);
@@ -183,6 +187,6 @@ fn describe(ui: &mut Ui, command: &Command, extras: &Extras) {
         let place = named.response.rect.expand2(vec2(3.0, 1.0));
         extra_mark::mark(ui.painter(), place, place.right() - named.inner, highlight);
     }
-    ui.label(RichText::new(command.help).font(BODY).color(QUIET));
+    ui.label(RichText::new(command.help).font(BODY).color(colours.quiet));
     ui.add_space(5.0);
 }

@@ -13,7 +13,7 @@ use egui::{
 
 use super::commands::{Command, Entry};
 use super::save::Dialog;
-use super::{App, icons};
+use super::{App, colours, icons};
 
 mod page;
 mod topics;
@@ -128,8 +128,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
 /// anywhere, as the original's About, or by Escape.
 fn boxed(ctx: &egui::Context, name: &str, contents: impl FnOnce(&mut Ui)) -> bool {
     let frame = Frame::new()
-        .fill(Color32::WHITE)
-        .stroke(Stroke::new(1.0, Color32::from_gray(120)))
+        .fill(colours::of(ctx).window)
+        .stroke(Stroke::new(1.0, colours::text::of(ctx).box_edge))
         .corner_radius(CornerRadius::ZERO)
         .inner_margin(Margin::same(24));
     let id = Id::unique(name);
@@ -145,16 +145,17 @@ fn boxed(ctx: &egui::Context, name: &str, contents: impl FnOnce(&mut Ui)) -> boo
 
 /// What the About box says.
 fn about(ui: &mut Ui) {
-    let line = |ui: &mut Ui, text: &str, size: f32, grey: u8| {
+    let colours = colours::text::of(ui.ctx());
+    let line = |ui: &mut Ui, text: &str, size: f32, ink: Color32| {
         let font = FontId::proportional(size);
-        ui.label(RichText::new(text).font(font).color(Color32::from_gray(grey)));
+        ui.label(RichText::new(text).font(font).color(ink));
     };
-    line(ui, crate::NAME, 34.0, 20);
-    line(ui, &format!("Version {}", crate::VERSION), 14.0, 60);
+    line(ui, crate::NAME, 34.0, colours.name);
+    line(ui, &format!("Version {}", crate::VERSION), 14.0, colours.soft);
     ui.add_space(14.0);
-    line(ui, "An open-source digital scrapbooking app", 13.0, 30);
+    line(ui, "An open-source digital scrapbooking app", 13.0, colours.ink);
     ui.add_space(8.0);
-    line(ui, "openscrap is an independent project with content of its own.", 12.0, 95);
+    line(ui, "openscrap is an independent project with content of its own.", 12.0, colours.quiet);
 }
 
 /// Open a file in the system's program for it.

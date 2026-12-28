@@ -6,15 +6,14 @@ use std::ops::Range;
 
 use egui::text::{CCursor, CCursorRange};
 use egui::text_edit::TextEditOutput;
-use egui::{Color32, Event, Key, Popup, PopupCloseBehavior, Rect, SetOpenCommand, Shape};
+use egui::{Event, Key, Popup, PopupCloseBehavior, Rect, SetOpenCommand, Shape};
 use egui::{Stroke, Ui, pos2};
 
 use super::super::App;
-use super::super::menus;
+use super::super::{colours, menus};
 use super::corrections;
 use super::window::Check;
 
-const WAVE: Color32 = Color32::from_rgb(214, 30, 30);
 /// The most suggestions in the right-click menu.
 const OFFERED: usize = 5;
 
@@ -211,6 +210,7 @@ fn places(shown: &TextEditOutput, word: Range<usize>) -> Vec<Rect> {
 /// Draw a wave under these letters.
 fn underline(ui: &Ui, shown: &TextEditOutput, word: Range<usize>) {
     let painter = ui.painter().with_clip_rect(shown.text_clip_rect.expand2(egui::vec2(0.0, 2.0)));
+    let wave = Stroke::new(1.0, colours::text::of(ui.ctx()).wrong_word);
     for line in places(shown, word) {
         let (start, end) = (line.left_bottom(), line.right_bottom());
         let steps = ((end.x - start.x) / 2.0).ceil().max(1.0) as usize;
@@ -219,7 +219,7 @@ fn underline(ui: &Ui, shown: &TextEditOutput, word: Range<usize>) {
             pos2((start.x + step as f32 * 2.0).min(end.x), start.y - up)
         };
         let points = (0..=steps).map(point).collect();
-        painter.add(Shape::line(points, Stroke::new(1.0, WAVE)));
+        painter.add(Shape::line(points, wave));
     }
 }
 
