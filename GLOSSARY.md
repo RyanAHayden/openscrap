@@ -335,3 +335,17 @@ _Said_: page size, page background
 _On screen_: Page > Settings, tabs Background and Size
 _In code_: app::page_settings, editor::PageSettings
 _Avoid_: page properties, page setup
+
+**Auto-save**:
+A copy of a changed scrapbook, with its pictures, made every few minutes while it is worked on; the scrapbook's own project file is not touched, and the oldest copies are deleted
+_Said_: auto-save, autosave, backup copy
+_On screen_: Auto-Save; Trip - auto-save 3
+_In code_: app::autosave::AutoSave, Documents/openscrap/Auto-Save
+_Avoid_: snapshot, recovery file
+
+**Preferences**:
+What the person sets for the whole app in the window under Edit, kept in the settings file
+_Said_: preferences, settings, options
+_On screen_: Preferences...
+_In code_: app::preferences, app::settings
+_Avoid_: options window, config

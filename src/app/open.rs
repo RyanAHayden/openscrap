@@ -280,9 +280,11 @@ impl Chooser {
     }
 }
 
-/// The folders whose scrapbooks are listed: openscrap's own, then the original's.
+/// The folders whose scrapbooks are listed: openscrap's own, then the original's unless
+/// Preferences leaves them out.
 pub(super) fn folders(app: &App) -> Vec<PathBuf> {
-    app.save.folder.iter().chain(&app.open.originals).cloned().collect()
+    let originals = app.open.originals.iter().filter(|_| app.preferences.content.projects);
+    app.save.folder.iter().chain(originals).cloned().collect()
 }
 
 /// Show the scrapbooks to open one.

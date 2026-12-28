@@ -13,6 +13,7 @@ use egui::{Key, Modifiers, Role, ViewportCommand, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::open::Browsing;
+use openscrap::app::preferences::BlankPage;
 use openscrap::app::recent::Recent;
 use openscrap::app::{App, new_scrapbook, welcome};
 use openscrap::editor::Editor;
@@ -458,7 +459,7 @@ fn without_an_install_the_app_says_so_and_keeps_the_folder_it_is_shown() {
 #[test]
 fn a_blank_scrapbook_needs_no_install() {
     let folder = Folder::new();
-    let file = new_scrapbook::make(None, &folder.0.join("Plain")).unwrap();
+    let file = new_scrapbook::make(None, &folder.0.join("Plain"), &BlankPage::default()).unwrap();
     let editor = Editor::open(&file, Extras::none()).unwrap();
     assert_eq!((editor.page_count(), editor.page.len()), (1, 0));
     assert_eq!(editor.page.size.width, 8.0);
@@ -497,7 +498,12 @@ fn the_shipped_themes_make_whole_scrapbooks() {
     });
     let folder = Folder::new();
     for theme in themes(&root.join("Templates")) {
-        let file = new_scrapbook::make(Some(&theme.file), &folder.0.join(&theme.name)).unwrap();
+        let file = new_scrapbook::make(
+            Some(&theme.file),
+            &folder.0.join(&theme.name),
+            &BlankPage::default(),
+        )
+        .unwrap();
         let mut editor = Editor::open(&file, Extras::none()).unwrap();
         let blank = theme.name == "Blank Scrapbook";
         assert_eq!(editor.page_count(), if blank { 1 } else { 5 }, "{}", theme.name);

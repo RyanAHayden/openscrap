@@ -35,6 +35,28 @@ pub struct Picture {
     pub data: ImageData,
 }
 
+/// How the pixels between a picture's own are made when it is drawn larger or smaller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sampling {
+    /// The nearest pixel: fast, with hard steps.
+    Nearest,
+    /// A mix of the nearest four.
+    #[default]
+    Bilinear,
+    /// A mix of the nearest sixteen: the smoothest.
+    Bicubic,
+}
+
+impl Sampling {
+    fn quality(self) -> ImageQuality {
+        match self {
+            Sampling::Nearest => ImageQuality::Low,
+            Sampling::Bilinear => ImageQuality::Medium,
+            Sampling::Bicubic => ImageQuality::High,
+        }
+    }
+}
+
 /// The pictures a page names, found on disk and decoded once.
 #[derive(Debug, Clone, Default)]
 pub struct Images {
@@ -53,6 +75,8 @@ pub struct Images {
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
     /// drawn again.
     generation: u64,
+    /// How the pictures are drawn.
+    pub sampling: Sampling,
 }
 
 impl Images {
@@ -302,12 +326,13 @@ pub(super) fn draw_picture(
     (w, h): (f64, f64),
     picture: Option<&Picture>,
     opacity: f32,
+    sampling: Sampling,
 ) {
     match picture {
         Some(pic) => {
             let fit = Affine::scale_non_uniform(w / pic.width as f64, h / pic.height as f64);
             let brush = ImageBrush::new(pic.data.clone())
-                .with_quality(ImageQuality::Medium)
+                .with_quality(sampling.quality())
                 .with_alpha(opacity);
             s.draw_image(&brush, t * fit);
         }
@@ -379,14 +404,21 @@ impl Content<'_> {
             * unit
     }
 
-    fn draw(&self, s: &mut Scene, t: Affine, w: f64, h: f64, look: &PictureLook) {
+    fn draw(
+        &self,
+        s: &mut Scene,
+        t: Affine,
+        (w, h): (f64, f64),
+        look: &PictureLook,
+        sampling: Sampling,
+    ) {
         let opacity = look.opacity.clamp(0.0, 1.0) as f32;
         let frame = KRect::new(0.0, 0.0, w, h);
         match self.picture() {
             Some(pic) => {
                 let extend = if self.tiled() { Extend::Repeat } else { Extend::Pad };
                 let brush = ImageBrush::new(pic.data.clone())
-                    .with_quality(ImageQuality::Medium)
+                    .with_quality(sampling.quality())
                     .with_extend(extend)
                     .with_alpha(opacity);
                 let place = self.to_frame(look, w, h, pic);
@@ -435,7 +467,7 @@ pub(super) fn draw_with_look(
     if eraser.is_some() {
         s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
     }
-    content.draw(s, t, w, h, look);
+    content.draw(s, t, (w, h), look, images.sampling);
     let eraser = eraser.map(|m| (content.to_frame(look, w, h, &m), m));
     let shape = shape
         .map(|m| (Affine::scale_non_uniform(w / f64::from(m.width), h / f64::from(m.height)), m));

@@ -47,6 +47,9 @@ pub struct Pictures {
     pub gallery: Option<PathBuf>,
     /// The `Gallery/Images` folders of the built-in content and of the user's own.
     galleries: Vec<PathBuf>,
+    /// Whether the install's gallery is shown, and whether its sets that are elsewhere too are not.
+    pub(super) show_install: bool,
+    pub(super) no_doubles: bool,
     /// The user's own pictures and documents folders.
     pub pictures: Option<PathBuf>,
     pub documents: Option<PathBuf>,
@@ -60,6 +63,8 @@ impl Default for Pictures {
         Pictures {
             gallery: None,
             galleries: Vec::new(),
+            show_install: true,
+            no_doubles: true,
             pictures: save::user_pictures(),
             documents: save::user_documents(),
             last: None,
@@ -94,14 +99,27 @@ impl Pictures {
             Wanted::Background => ContentKind::Backgrounds,
             _ => return Vec::new(),
         };
-        let mut sets = Vec::new();
-        for category in gallery::scan_galleries(self.gallery.iter().chain(&self.galleries))
-            .into_iter()
-            .filter(|one| one.kind == content)
-        {
-            flat(category.sets, &mut sets);
+        let of = |galleries: &mut dyn Iterator<Item = &PathBuf>| {
+            let mut sets = Vec::new();
+            for category in gallery::scan_galleries(galleries) {
+                if category.kind == content {
+                    flat(category.sets, &mut sets);
+                }
+            }
+            sets
+        };
+        let own = of(&mut self.galleries.iter());
+        let mut sets = of(&mut self.install_gallery());
+        if self.no_doubles {
+            sets.retain(|set| !own.iter().any(|other| same_set(set, other)));
         }
+        sets.extend(own);
         sets
+    }
+
+    /// The install's gallery, when it is shown.
+    fn install_gallery(&self) -> impl Iterator<Item = &PathBuf> {
+        self.gallery.iter().filter(|_| self.show_install)
     }
 
     /// The shortcuts at the left of the folders: name, icon and place.
@@ -109,10 +127,10 @@ impl Pictures {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
         let documents = || folder(self.documents.clone());
         let gallery = || {
-            let mut all = self.gallery.iter().chain(&self.galleries);
+            let mut all = self.install_gallery().chain(&self.galleries);
             all.find_map(|one| folder(Some(one.clone())))
         };
-        let photos = self.gallery.as_ref().map(|gallery| gallery.join("Photos"));
+        let photos = self.install_gallery().next().map(|gallery| gallery.join("Photos"));
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
             ("Gallery", icons::gallery, folder(photos).or_else(gallery)),
@@ -130,6 +148,17 @@ impl Pictures {
         let first = || self.shortcuts().into_iter().find_map(|(_, _, place)| place);
         last.or_else(first).unwrap_or(Place::Computer)
     }
+}
+
+/// Whether two sets have one name and pictures of the same names, so that one can stand for both.
+fn same_set(one: &GallerySet, other: &GallerySet) -> bool {
+    let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+    let pictures = |set: &GallerySet| {
+        let mut names: Vec<_> = set.pictures.iter().map(|one| name(&one.path)).collect();
+        names.sort();
+        names
+    };
+    name(&one.path) == name(&other.path) && pictures(one) == pictures(other)
 }
 
 /// What the folders window can show.

@@ -10,6 +10,7 @@ use crate::model::{Page, Size};
 
 pub mod align;
 mod artwork;
+pub mod autosave;
 mod colour_button;
 pub mod commands;
 pub mod drop;
@@ -29,9 +30,11 @@ pub mod page_settings;
 mod picture_loader;
 pub mod picture_picker;
 mod plain_window;
+pub mod preferences;
 pub mod recent;
 pub mod rulers;
 pub mod save;
+pub mod settings;
 pub mod status_bar;
 pub mod templates;
 pub mod thumbnails;
@@ -72,6 +75,10 @@ pub struct App {
     pub pictures: picture_picker::Pictures,
     /// The picture files dropped on the window.
     pub drops: drop::Drops,
+    /// What is set in Edit > Preferences. Changed through [`App::use_preferences`].
+    preferences: preferences::Preferences,
+    /// The copies made of a scrapbook while it is worked on.
+    pub autosave: autosave::AutoSave,
 }
 
 impl App {
@@ -93,6 +100,8 @@ impl App {
             content: Content::default(),
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),
+            preferences: preferences::Preferences::default(),
+            autosave: autosave::AutoSave::default(),
         }
     }
 
@@ -172,6 +181,7 @@ impl App {
         }
         help::show(self, ui.ctx());
         save::show(self, ui.ctx(), held);
+        autosave::watch(self, ui.ctx());
     }
 }
 
@@ -189,6 +199,9 @@ pub fn run(mut app: App) -> Result<(), String> {
         app.recent.add(file);
     }
     app.new.settings = crate::features::settings_path();
+    for problem in preferences::load(&mut app) {
+        eprintln!("{problem}");
+    }
     app.open.originals = open::original_folders(None, save::user_documents().as_deref());
     if let Ok(install) = crate::install::find_user_install(None) {
         app.use_install(&install);

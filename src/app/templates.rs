@@ -83,10 +83,11 @@ fn own_folder(app: &App, name: &str) -> Option<PathBuf> {
     Some(app.save.folder.as_ref()?.parent()?.join(name))
 }
 
-/// The folders with themes: the install's, the built-in one and the user's own.
+/// The folders with themes: the install's (unless Preferences leaves them out), the built-in one and the user's own.
 pub(super) fn theme_folders(app: &App) -> Vec<PathBuf> {
     let builtin = app.content.builtin.as_ref().map(ContentRoot::templates);
-    let folders = app.new.templates.clone().into_iter().chain(builtin);
+    let install = app.new.templates.clone().filter(|_| app.preferences.content.templates);
+    let folders = install.into_iter().chain(builtin);
     folders.chain(own_folder(app, "Templates")).collect()
 }
 
