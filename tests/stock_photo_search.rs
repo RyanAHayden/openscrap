@@ -134,16 +134,24 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
         "openverse" => openverse(&path, address).into_bytes(),
         "pexels" => pexels(&path, address).into_bytes(),
         "unsplash" => unsplash(address).into_bytes(),
-        "small" => jpeg(250, 125),
+        "small" => {
+            // A copy for the page, not the one that is shown in the list.
+            if path.contains("px-") && !path.contains("/250px-") {
+                std::thread::sleep(slow);
+            }
+            jpeg(250, 125)
+        }
         "large" => {
             std::thread::sleep(slow);
             jpeg(1920, 960)
         }
         _ => b"no photo".to_vec(),
     };
+    let originals = refused.is_some() && path.starts_with("/large/original");
     let head = format!(
-        "HTTP/1.1 {} OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} OK\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n",
         refused.unwrap_or(200),
+        if originals { "Retry-After: 600\r\n" } else { "" },
         body.len()
     );
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
@@ -193,13 +201,24 @@ fn commons(path: &str, address: &str, last: u64) -> String {
                 5 if !cliffs => (2100, 2000),
                 _ => (3000, 2000),
             };
-            // The first is too small for Commons to make a large picture of.
-            let (width, height) = if n == 1 { (1600, 1200) } else { (width, height) };
+            // Some are smaller than the largest copy that Commons makes.
+            let (width, height) = match n {
+                1 => (1500, 1000),
+                7 => (960, 640),
+                8 => (200, 100),
+                _ => (width, height),
+            };
+            // Commons makes no copy of a photo that is smaller than the copy.
+            let small = if width > 250 {
+                format!("small/{n}/250px-{n}.jpg")
+            } else {
+                format!("large/original-{n}.jpg")
+            };
             format!(
                 r#"{{"title":"File:Beach {n:03}.jpg","index":{n},"imageinfo":[{{
                 "width":{width},"height":{height},
                 "url":"{address}/large/original-{n}.jpg?utm=1",
-                "thumburl":"{address}/small/{n}/250px-{n}.jpg?utm=1",
+                "thumburl":"{address}/{small}?utm=1",
                 "mime":"image/jpeg","extmetadata":{{"License":{{"value":"{code}"}},
                 "LicenseShortName":{{"value":"{short}"}},
                 "Artist":{{"value":"<a href='x'>Ann</a>"}}}}}}]}}"#
@@ -386,7 +405,7 @@ fn a_search_finds_only_photos_that_are_free_to_use_part_by_part() {
     let [one, two] = [0, 1].map(|at| &first.photos[at].found);
     assert_eq!((one.license, two.license), (License::Cc0, License::PublicDomain));
     assert_eq!((one.creator.as_deref(), one.source), (Some("Ann"), "Wikimedia Commons"));
-    assert!(one.file.contains("/large/original-1.jpg"), "it is small enough as it is");
+    assert!(one.file.contains("/small/1/1280px-1.jpg"), "{}", one.file);
     assert!(two.file.contains("/small/2/1920px-2.jpg"), "{}", two.file);
     assert_eq!(first.more, Some(More { service: Service::Commons, from: 20 }));
 
@@ -398,6 +417,30 @@ fn a_search_finds_only_photos_that_are_free_to_use_part_by_part() {
 
     let none = search(&http, &services, &asks("xyzzy", Orientation::All), None).unwrap();
     assert!(none.photos.is_empty() && none.more.is_none());
+}
+
+#[test]
+fn a_photo_is_added_while_commons_refuses_to_send_originals() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.refuses = vec![("large/original", 429)]);
+    let part = search(&http, &services, &beach(), None).unwrap();
+    let named = |title: &str| {
+        part.photos.iter().find(|one| one.found.title == title).expect("it was found")
+    };
+    // 1500, 960 and 3000 pixels wide.
+    for title in ["Beach 001", "Beach 007", "Beach 002"] {
+        let file = download(&http, &services, named(title), &folder.0);
+        assert!(file.as_ref().is_ok_and(|file| file.is_file()), "{title}: {file:?}");
+    }
+    assert!(internet.asked("/large/original").is_empty());
+    assert_eq!(internet.asked("/960px-7.jpg").len(), 1, "as wide as the photo is");
+
+    // Only the original is there of a photo smaller than any copy.
+    let tiny = named("Beach 008");
+    assert!(tiny.found.file.contains("/large/original-8.jpg"), "{}", tiny.found.file);
+    assert_eq!(download(&http, &services, tiny, &folder.0), Err(SearchError::Busy));
 }
 
 #[test]

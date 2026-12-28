@@ -40,6 +40,8 @@ struct Served {
     refuses: Option<u32>,
     /// The same for Commons.
     commons_refuses: Option<u32>,
+    /// Whether Commons sends no originals.
+    no_originals: bool,
     /// Whether nothing works.
     down: bool,
     /// How long a picture for the page takes to come.
@@ -103,6 +105,8 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
         state.busy -= u32::from(busy);
         let refuses = if path.starts_with("/openverse") {
             state.refuses
+        } else if path.starts_with("/full/") {
+            state.no_originals.then_some(600)
         } else {
             state.commons_refuses.filter(|_| path.starts_with("/commons"))
         };
@@ -161,6 +165,14 @@ fn commons(path: &str, address: &str) -> String {
             "url":"{address}/full/s.svg","thumburl":"{address}/small/250px-s.png",
             "mime":"image/svg+xml","extmetadata":{{"License":{{"value":"cc0"}},
             "Artist":{{"value":"花子"}}}}}}]}}]}}}}"#
+        );
+    }
+    if path.contains("gsrsearch=gull") {
+        return format!(
+            r#"{{"query":{{"pages":[{{"title":"File:Gull.png","index":1,"imageinfo":[{{
+            "width":700,"height":350,"url":"{address}/full/gull.png",
+            "thumburl":"{address}/small/250px-gull.png","mime":"image/png",
+            "extmetadata":{{"License":{{"value":"cc0"}}}}}}]}}]}}}}"#
         );
     }
     if !path.contains("gsrsearch=flower") {
@@ -331,6 +343,19 @@ fn a_search_finds_only_what_is_free_to_use_part_by_part() {
 
     let none = search(&http, &services, "xyzzy", None).unwrap();
     assert!(none.found.is_empty() && none.more.is_none());
+}
+
+#[test]
+fn clipart_that_is_no_drawing_is_added_while_commons_refuses_to_send_originals() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.no_originals = true);
+    let part = search(&http, &services, "gull", None).unwrap();
+    let file = http.download(&part.found[0], &folder.0);
+    assert!(file.as_ref().is_ok_and(|file| file.is_file()), "{file:?}");
+    assert_eq!(internet.asked("/500px-gull.png").len(), 1);
+    assert!(internet.asked("/full/").is_empty());
 }
 
 #[test]

@@ -62,6 +62,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 - PNG, JPEG and GIF are kept as they are.
 - Up to 40 MB is read. Anything else is refused.
+- Clipart that is not a drawing (a PNG or JPEG) uses the same copy rule as photos, from Commons and from Openverse. Code: `largest_copy` and `copy_of_original` in `src/online_search/clipart.rs`.
 
 ## Privacy
 
@@ -128,8 +129,14 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 ### Sizes
 
 - Small: 250 px wide from Commons. Openverse sends its thumbnail. Pexels and Unsplash send their own small picture.
-- Page, from Commons: the 1920 px wide picture Commons makes, or the original when it is not wider than that.
-- Page, from Openverse: its own file, as it is.
+- Page, from Commons: the largest copy Commons makes that is not wider than the photo, out of 1920, 1280, 960, 500, 330 and 250 px. The original only when the photo is narrower than 250 px.
+  - A 1500 px photo comes as 1280 px. A 655 px one comes as 500 px. A little detail is lost, but it can be added.
+  - Why: Commons soon answers 429 with retry-after 600 for originals (upload.wikimedia.org). Copies answer 200 (seen 2026-12-28, "Family Beach (7705349068)", 960 px wide).
+  - Measured 2026-12-28: for a 960 px wide JPEG, copies of 250, 330, 500, 960 and 1280 px all answered 200. For a 1784 px one, 500, 960, 1280 and 1920 px did.
+  - So Commons also makes copies wider than the original. The app does not use those, as they are only enlarged.
+  - PNG copies (500 and 960 px) answered 200. One with see-through parts kept its alpha channel.
+  - GIF copies were not measured.
+- Page, from Openverse: its own file, as it is. When that file is a JPEG, PNG or GIF original of Commons and Openverse gives its width, the copy is used, by the same rule.
 - Page, from Pexels: its large picture.
 - Page, from Unsplash: at most 1920 x 1920, as a JPEG.
 

@@ -15,6 +15,10 @@ const SMALL: &str = "250";
 /// The same in the address of a small picture, and what stands there for one to put on a page.
 const SMALL_PART: &str = "/250px-";
 const LARGE_PART: &str = "/960px-";
+/// How wide the copies are that Commons makes of its photos and other pictures of pixels.
+const COPIES: [u64; 6] = [1920, 1280, 960, 500, 330, 250];
+/// The longest name, in bytes, that a copy surely has in its address. Commons shortens longer ones.
+const LONGEST_NAME: usize = 160;
 /// Where the files of Commons are, and the pictures it makes of its drawings.
 const ORIGINALS: &str = "https://upload.wikimedia.org/wikipedia/commons/";
 const RENDERINGS: &str = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
@@ -182,7 +186,7 @@ fn commons(
         ("gsrlimit", &count),
         ("gsroffset", &offset),
         ("prop", "imageinfo"),
-        ("iiprop", "url|mime|extmetadata"),
+        ("iiprop", "url|mime|size|extmetadata"),
         ("iiextmetadatafilter", "License|LicenseShortName|Artist"),
         ("iiurlwidth", SMALL),
     ];
@@ -203,8 +207,12 @@ fn commons(
         let original = text(&info["url"])?;
         let small = text(&info["thumburl"]).unwrap_or_else(|| original.clone());
         // Commons soon refuses to send more originals, but not the pictures it makes of them.
-        let drawing = info["mime"] == "image/svg+xml" && small.contains(SMALL_PART);
-        let file = if drawing { small.replacen(SMALL_PART, LARGE_PART, 1) } else { original };
+        let copy = if info["mime"] != "image/svg+xml" {
+            info["width"].as_u64().and_then(|width| largest_copy(&small, width))
+        } else {
+            small.contains(SMALL_PART).then(|| small.replacen(SMALL_PART, LARGE_PART, 1))
+        };
+        let file = copy.unwrap_or(original);
         Some(Found {
             title: title.to_string(),
             creator: about("Artist").map(|artist| without_tags(&artist)).filter(|a| !a.is_empty()),
@@ -246,6 +254,8 @@ fn openverse(
         if let Some(rendering) = rendering(&file).filter(|_| drawing) {
             file = rendering.replacen(SMALL_PART, LARGE_PART, 1);
             small = Some(rendering);
+        } else if let Some(copy) = copy_of_original(&file, one["width"].as_u64()) {
+            file = copy;
         }
         Some(Found {
             title: text(&one["title"]).unwrap_or_else(|| "Clipart".to_string()),
@@ -266,6 +276,23 @@ fn rendering(original: &str) -> Option<String> {
     let path = original.strip_prefix(ORIGINALS)?;
     let name = path.rsplit('/').next()?;
     Some(format!("{RENDERINGS}{path}{SMALL_PART}{name}.png"))
+}
+
+/// The largest copy Commons has of a picture this wide, from the address of its small one. None is
+/// wider than the picture. Without one, there is only the original.
+pub(super) fn largest_copy(small: &str, width: u64) -> Option<String> {
+    let copy = COPIES.into_iter().find(|copy| *copy <= width)?;
+    small.contains(SMALL_PART).then(|| small.replacen(SMALL_PART, &format!("/{copy}px-"), 1))
+}
+
+/// The same for a picture of pixels of which only the address in Commons is known.
+pub(super) fn copy_of_original(original: &str, width: Option<u64>) -> Option<String> {
+    let path = original.strip_prefix(ORIGINALS)?;
+    let name = path.rsplit('/').next().filter(|name| name.len() <= LONGEST_NAME)?;
+    let (_, kind) = name.rsplit_once('.')?;
+    let kinds = ["jpg", "jpeg", "png", "gif"];
+    kinds.contains(&kind.to_lowercase().as_str()).then_some(())?;
+    largest_copy(&format!("{RENDERINGS}{path}{SMALL_PART}{name}"), width?)
 }
 
 /// The words without what Commons takes as orders, such as `insource:` or a leading `-`.
@@ -316,6 +343,22 @@ mod tests {
         let original = "https://upload.wikimedia.org/wikipedia/commons/b/b1/A.svg";
         assert_eq!(rendering(original).as_deref(), Some(small));
         assert_eq!(rendering("https://example.org/b/b1/A.svg"), None);
+    }
+
+    #[test]
+    fn a_picture_in_commons_has_a_copy_that_is_not_wider() {
+        let original = "https://upload.wikimedia.org/wikipedia/commons/c/c6/A_%281%29.jpg";
+        let copy = |width| copy_of_original(original, Some(width));
+        let at = |copy: u64| {
+            let folder = "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/A_%281%29.jpg";
+            Some(format!("{folder}/{copy}px-A_%281%29.jpg"))
+        };
+        assert_eq!([copy(4000), copy(1920), copy(1919)], [at(1920), at(1920), at(1280)]);
+        assert_eq!([copy(960), copy(655), copy(250), copy(249)], [at(960), at(500), at(250), None]);
+        assert_eq!(copy_of_original(original, None), None);
+        assert_eq!(copy_of_original(&original.replace("jpg", "tif"), Some(960)), None);
+        assert_eq!(copy_of_original("https://example.org/c/c6/A.jpg", Some(960)), None);
+        assert_eq!(largest_copy("https://example.org/A.jpg", 960), None);
     }
 
     #[test]
