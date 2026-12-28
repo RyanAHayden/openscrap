@@ -3,6 +3,8 @@
 //! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
 //! and what they do are in a file of their own; [`commands`] puts them together.
 
+use eframe::egui_wgpu::wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
+
 use crate::builtin_content::Content;
 use crate::editor::Editor;
 use crate::features::Extras;
@@ -32,6 +34,7 @@ pub mod picture_picker;
 mod plain_window;
 pub mod preferences;
 pub mod recent;
+mod refusal;
 pub mod rulers;
 pub mod save;
 pub mod settings;
@@ -79,6 +82,8 @@ pub struct App {
     pub settings: Option<std::path::PathBuf>,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
+    /// What each of the system's file windows is made from.
+    file_window: rfd::AsyncFileDialog,
 }
 
 impl App {
@@ -102,6 +107,7 @@ impl App {
             preferences: preferences::Preferences::default(),
             settings: None,
             autosave: autosave::AutoSave::default(),
+            file_window: rfd::AsyncFileDialog::new(),
         }
     }
 
@@ -134,6 +140,12 @@ impl App {
         }
         self.pictures.use_content(&content);
         self.content = content;
+    }
+
+    /// Make the system's file windows belong to this window, the app's own: they stay in front of
+    /// it, and on Windows it takes no clicks until they are answered.
+    pub fn own_file_windows(&mut self, window: &(impl HasWindowHandle + HasDisplayHandle)) {
+        self.file_window = rfd::AsyncFileDialog::new().set_parent(window);
     }
 
     /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
@@ -223,6 +235,7 @@ pub fn run(mut app: App) -> Result<(), String> {
             }
             app.no_pictures = !app.editor.on_gpu();
             app.drops.listen(frame, ui.ctx());
+            app.own_file_windows(frame);
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
     })

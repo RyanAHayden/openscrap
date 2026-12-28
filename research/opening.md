@@ -90,6 +90,8 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
   - It is a JPEG, 136 x 136, with the page centred on white.
   - This needs a graphics card that can draw it.
   - Two project files in one folder would share it. So it is not written there, and both show the blank sheet.
+- Browse's file window belongs to openscrap's window. On Windows, openscrap waits for it (B20, fixed).
+- A refused delete says why in plain words (B21, fixed).
 
 ## Browse and the Recycle Bin on Windows [seen T39]
 
@@ -105,12 +107,12 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwawa
   - A scrapbook with a non-ASCII name goes to the bin as well.
   - A folder with another file (notes.txt) in it: only the project file and Pages go. notes.txt stays.
   - The open scrapbook is refused with the Notice "That scrapbook is open...".
-  - A scrapbook another program holds open: a Notice, and nothing is deleted. The raw error text is B21.
+  - A scrapbook another program holds open: a Notice, and nothing is deleted. The raw error text was B21; fixed, the Notice now gives the reason in plain words.
 - Documents moved to a network share: its scrapbooks are listed. Windows keeps a Recycle Bin there, and Delete uses it.
 - A share with no Recycle Bin: Delete is refused with a Notice, and the scrapbook stays.
 - Flaws filed:
   - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened.
-  - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap.
+  - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap. Fixed: see the first bullet under "Where openscrap differs".
   - B19: openscrap crashes at start with no graphics card. Windows then uses its software renderer (WARP), and the page renderer crashes on it.
 - Not tried on Windows:
   - A scrapbook too big for the Recycle Bin. The trash code says it refuses rather than deleting for good.

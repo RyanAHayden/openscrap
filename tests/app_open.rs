@@ -6,7 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Sender, channel};
+use std::time::Duration;
 
+use eframe::egui_wgpu::wgpu::rwh::{
+    DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle, XlibWindowHandle,
+};
 use egui::accesskit::Toggled;
 use egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::Harness;
@@ -23,6 +27,29 @@ thread_local! {
     static BROWSER: Cell<Option<Sender<Option<PathBuf>>>> = const { Cell::new(None) };
     /// Where this test's trash is.
     static TRASH: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
+    /// What the last file window was made from.
+    static FILE_WINDOW: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+/// The trash's answer when it does not take a file, with no reason the app knows.
+fn refused(why: impl ToString) -> trash::Error {
+    trash::Error::Unknown { description: why.to_string() }
+}
+
+/// Stands for the app's window, which a test has none of.
+struct AppWindow;
+
+impl HasWindowHandle for AppWindow {
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        // Safety: it is a number that nothing here looks up.
+        Ok(unsafe { WindowHandle::borrow_raw(XlibWindowHandle::new(7741).into()) })
+    }
+}
+
+impl HasDisplayHandle for AppWindow {
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        Err(HandleError::Unavailable)
+    }
 }
 
 /// A folder of the test's own, gone when the test ends.
@@ -68,9 +95,10 @@ impl Folder {
         app.recent = Recent::kept_in(self.0.join("config/recent"));
         app.open.trash = |path| {
             let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
-            fs::rename(path, to).map_err(|e| e.to_string())
+            fs::rename(path, to).map_err(refused)
         };
-        app.open.browse = |_| {
+        app.open.browse = |dialog, _| {
+            FILE_WINDOW.set(format!("{dialog:?}"));
             let (tell, answer) = channel();
             BROWSER.set(Some(tell));
             Browsing::new(answer)
@@ -341,10 +369,33 @@ fn the_open_scrapbook_and_one_the_trash_refuses_are_not_deleted() {
     key(&mut h, Key::Enter);
     assert!(beach.exists());
 
-    app.borrow_mut().open.trash = |_| Err("the trash is full".to_string());
+    app.borrow_mut().open.trash = |_| Err(refused("the trash is gone"));
     delete(&mut h, "Wedding");
     key(&mut h, Key::Enter);
-    assert!(shows(&h, "the trash is full"));
+    assert!(shows(&h, "because the system refused it."));
+    key(&mut h, Key::Enter);
+    assert!(wedding.exists());
+    assert_eq!(listed(&h), ["Beach", "Wedding"]);
+}
+
+#[test]
+fn a_refused_delete_says_why_in_plain_words() {
+    let folder = Folder::new();
+    let [_, wedding] = folder.two();
+    let app = folder.app();
+    // What Windows answers for a scrapbook that another program has open [seen T39].
+    app.borrow_mut().open.trash = |_| {
+        let description =
+            "windows error: the destination is in use by another process (0x80270028)".to_string();
+        Err(trash::Error::Os { code: -2144927704, description })
+    };
+    let mut h = open_window(&app);
+    delete(&mut h, "Wedding");
+    key(&mut h, Key::Enter);
+    assert!(shows(&h, "because another program is using it."));
+    for raw in ["Error", "Os {", "code", "windows error", "0x8027"] {
+        assert!(!shows(&h, raw), "the Notice shows {raw}");
+    }
     key(&mut h, Key::Enter);
     assert!(wedding.exists());
     assert_eq!(listed(&h), ["Beach", "Wedding"]);
@@ -374,9 +425,25 @@ fn browse_opens_a_file_from_elsewhere() {
     h.get_by_role_and_label(Role::Button, "Browse...").click();
     h.run_steps(3);
     answer(Some(&away));
-    h.run_steps(3);
+    h.step();
+    // Drawn at once, without waiting for the mouse.
+    let next = h.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+    assert_eq!(next, Duration::ZERO);
+    h.run_steps(2);
     assert_eq!(opened(&app), Some(away));
     assert!(listed(&h).is_empty());
+}
+
+#[test]
+fn the_file_window_of_browse_belongs_to_the_apps_window() {
+    let folder = Folder::new();
+    let app = folder.app();
+    app.borrow_mut().own_file_windows(&AppWindow);
+    let mut h = open_window(&app);
+    h.get_by_role_and_label(Role::Button, "Browse...").click();
+    h.run_steps(3);
+    let made_from = FILE_WINDOW.take();
+    assert!(made_from.contains("7741"), "{made_from}");
 }
 
 #[test]

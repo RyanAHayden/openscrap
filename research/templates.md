@@ -133,6 +133,7 @@ The file format is in `research/file-formats.md`. The terms **Template** and **G
 - A template in a pack is checked as one imported by itself.
 - Pack fonts are not installed. The user is told.
 - One question covers every pack file that would be overwritten. Identical files are not asked about.
+- Import Template's file window belongs to openscrap's window. On Windows, openscrap waits for it (B20, fixed).
 
 ## Cross check
 

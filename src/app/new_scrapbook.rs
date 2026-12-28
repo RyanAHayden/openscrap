@@ -13,7 +13,7 @@ use super::artwork::{self, Lean};
 use super::open::{self, Picture};
 use super::preferences::BlankPage;
 use super::save::{self, Dialog};
-use super::{App, menus, templates, thumbnails};
+use super::{App, menus, refusal, templates, thumbnails};
 use crate::editor::Editor;
 use crate::project::Document;
 use crate::template::{self, Template, TemplateError};
@@ -252,7 +252,9 @@ pub(super) fn delete_theme(app: &mut App, themes: Themes) {
         return app.save.show(Dialog::New(themes));
     };
     if let Err(why) = (app.open.trash)(file) {
-        let text = format!("The template could not be deleted.\n{}: {why}", file.display());
+        eprintln!("cannot delete {}: {why}", file.display());
+        let because = refusal::because(&why);
+        let text = format!("The template could not be sent to the {} {because}", open::BIN);
         return app.save.notice(&text, Some(Dialog::New(themes)));
     }
     app.save.show(Dialog::New(listed_again(app, &themes, None)));
