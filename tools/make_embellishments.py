@@ -7,8 +7,8 @@ ImageMagick. Nothing is read from anywhere else: no fonts, no photos, no other a
     python3 tools/make_embellishments.py            # all of them, and each set's icon
     python3 tools/make_embellishments.py "Bow Red"  # only these pictures, and the icons
 
-One picture pixel is one page pixel, and a page has 200 to the inch. No picture has a drop shadow around it: the
-page's own shadow setting adds one.
+One picture pixel is one page pixel, and a page has 200 to the inch. No picture has a drop shadow around it: a
+picture's Shadow setting in the app adds one.
 """
 
 import base64

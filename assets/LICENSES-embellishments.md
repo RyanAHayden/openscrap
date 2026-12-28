@@ -29,7 +29,7 @@ These pictures come with openscrap. They are in `Gallery/Images/Embellishments`.
 
 - Redraw every picture and icon:
   - `python3 tools/make_embellishments.py`
-- Redraw one picture by its name, without `.png`:
+- Redraw one picture by its name, without `.png` (the set icons are redrawn too):
   - `python3 tools/make_embellishments.py "Bow Red"`
 
 ## Pictures by set

@@ -15,7 +15,7 @@ openscrap now comes with 54 transparent PNG embellishments in 4 sets. The pictur
 - Set names: Tape & Fasteners, Ribbons & Tags, Hearts & Stickers, Botanicals & Frames.
 - The drawing script is in `tools/`, outside `assets/`. A release build carries all of `assets/` inside the program. F73 covers this, and its work is in progress.
 - Sizes are at 200 pixels to the inch. One picture pixel is one page pixel (`research/adding-pictures.md`). So washi tape is about 5 in long.
-- No drop shadow is baked in. The page's own shadow setting adds one.
+- No drop shadow is baked in. A picture's Shadow setting in the app adds one.
 - Licence: CC0.
 
 ## Checked
