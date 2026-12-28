@@ -45,8 +45,11 @@ thread_local! {
 #[derive(Debug, Clone, Default)]
 struct Kept {
     printers: Vec<Printer>,
-    sent: Arc<Mutex<Vec<(Ticket, Vec<u8>)>>>,
+    sent: Arc<Mutex<Vec<Sent>>>,
 }
+
+/// What was asked, and the PDF file.
+type Sent = (Ticket, Vec<u8>);
 
 impl PrintSystem for Kept {
     fn printers(&self) -> Result<Vec<Printer>, String> {
@@ -239,7 +242,7 @@ fn combo<'h>(h: &'h Harness<'_>, name: &str) -> egui_kittest::Node<'h> {
     let is = |one: &egui_kittest::Node<'_>| {
         one.accesskit_node().label().is_some_and(|label| label.starts_with(name))
     };
-    h.query_all_by_role(Role::ComboBox).filter(is).last().expect(name)
+    h.query_all_by_role(Role::ComboBox).rfind(is).expect(name)
 }
 
 /// What this list shows.
