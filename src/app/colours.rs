@@ -9,6 +9,10 @@ use egui::{Color32, Context, Stroke, Theme, Ui, Visuals};
 use super::{App, preferences};
 use crate::features::Extra;
 
+pub mod bars;
+
+use bars::Bars;
+
 /// One set of colours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Colours {
@@ -16,13 +20,16 @@ pub struct Colours {
     pub window: Color32,
     /// Words on it.
     pub words: Color32,
+    /// The menus, toolbars, status bar, rulers and window frames.
+    pub bars: Bars,
 }
 
 /// The original's look, the one there is unless Dark Mode is ticked.
-pub static LIGHT: Colours = Colours { window: Color32::WHITE, words: Color32::BLACK };
+pub static LIGHT: Colours =
+    Colours { window: Color32::WHITE, words: Color32::BLACK, bars: bars::LIGHT };
 
 pub static DARK: Colours =
-    Colours { window: Color32::from_gray(32), words: Color32::from_gray(230) };
+    Colours { window: Color32::from_gray(32), words: Color32::from_gray(230), bars: bars::DARK };
 
 /// The set in use now.
 pub fn of(ctx: &Context) -> &'static Colours {
@@ -30,6 +37,11 @@ pub fn of(ctx: &Context) -> &'static Colours {
         Theme::Light => &LIGHT,
         Theme::Dark => &DARK,
     }
+}
+
+/// The set that goes with this look of egui's, where there is no more than a style.
+pub(super) fn of_look(visuals: &Visuals) -> &'static Colours {
+    if visuals.dark_mode { &DARK } else { &LIGHT }
 }
 
 /// Whether the app is to be drawn dark: Dark Mode is ticked, and its extra is on.
