@@ -1,0 +1,120 @@
+# Preferences (F49)
+
+Findings and decisions from F49. No original program was run for this (clean-room). Known facts come from
+`research/ui-inventory.md` section 5, "Preferences". Terms are in GLOSSARY.md: Original install, Gallery set,
+Project file, Page renderer, Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
+
+## The window
+
+- Edit > Preferences opens a plain window titled "Preferences".
+- Five pages in a list on the left: Document, Environment, Content, Blank Project Defaults, Display Quality.
+  Performance, Spell Checker and Email are not here. See "Left out" and "Left for later".
+- Bottom left: OK, Cancel, Help. Help opens the Preferences topic of the help.
+- Nothing changes until OK. Cancel drops the changes.
+- Escape is Cancel, unless a list or colour box is open over the window.
+- Enter is OK, unless a button or other control has the focus.
+- Up and Down arrows move between the pages when nothing has the focus.
+- OK with a wrong blank page size keeps the window open on Blank Project Defaults, and says what is wrong.
+- If the settings file cannot be written, the preferences are still in force for this run. The window says they
+  "could not be kept for the next start."
+
+## The settings file
+
+- The preferences are kept in `openscrap/settings` in the config folder: `$XDG_CONFIG_HOME` or `~/.config` on
+  Linux, `%APPDATA%` on Windows.
+- Each preference that is not at its default is one line: `name = value`. The name is in small letters, for example
+  `undo levels = 20`.
+- A default is not written. Only the non-default ones are.
+- Other lines are kept as they are: the lines other parts of the app keep there, and comments after `#`.
+- A line that cannot be used is reported on stderr, for example
+  `settings file, line 4: undo levels cannot be "500"`. That setting then has its default. The other lines still count.
+- A wrong blank page size puts the whole Blank Project Defaults back to the default size.
+- When OK writes the file, every named line is written again from the values now in force. A bad line goes then.
+- The file is written only when its text would change.
+
+## Decisions (research was silent)
+
+### Undo levels
+
+- The inventory names no page for Undo levels. So it is on Document, in a group "Undo": "Undo levels:" 1 to 100,
+  "Changes". The default is 10, as the app had it.
+- With fewer levels, the oldest changes are dropped at once.
+
+### Auto-save
+
+- Document, group "Auto-Save": "Enabled" (ticked at first), "Interval:" 30 Minutes (1 to 999), "Purge level:"
+  5 Documents (1 to 100).
+- Every interval, a copy is made if the scrapbook has changes that are neither saved nor in the last copy.
+- The copy is a whole scrapbook: its project file and its pictures. Each picture is hard-linked where the disk
+  can do it, otherwise copied.
+- Copies go to `Documents/openscrap/Auto-Save/`, in a folder named "<name> - auto-save <number>". The number goes
+  up from the newest copy.
+- The scrapbook's own file is never touched.
+- A copy of a copy keeps the original name. The part after " - auto-save " is dropped.
+- Purge level is how many copies are kept in total, over all scrapbooks. The oldest are deleted for good, not to
+  the trash.
+- The copy that is open is never deleted. Nothing else in the folder is deleted either. Only folders with a project
+  file of their own name count as copies.
+- No copy is made during a drag. It is tried again a little later.
+- A copy that cannot be made is said once, in a notice. It is said again only after a copy is made and another
+  fails.
+- To get a copy back: File > Open > Browse, then pick the copy's project file inside its folder.
+- Saving a scrapbook opened from a copy asks for a name. It offers the original scrapbook's name.
+
+### Colors
+
+- Selected, Grouped and Pinned set the outline of the selected object, group or pinned object. Stage sets the grey
+  round the page.
+- An outline's handles get a lighter edge of the same colour. The default Selected colour keeps its own handle edge.
+
+### Drag and Drop
+
+- "Automatically create object (don't ask)" remembers the choice made in the Drag and Drop Assistant.
+- Ticked here first, it means Photo.
+- Unticked, the question comes back.
+- "Don't ask me this anymore" in the Assistant ticks it. It is kept in the settings file, so it lasts across starts.
+
+### Content
+
+- The group is titled "Content From Scrapbook MAX! 2". The inventory had "Content From Previous Versions". "Previous
+  versions" means the Original install.
+- Show project files, Show templates, Show gallery content. "Exclude duplicate categories" is greyed while gallery
+  content is off.
+- Hiding content only leaves it out of the lists. Pictures already in a scrapbook still show.
+- "Exclude duplicate categories" leaves out one of the Original install's Gallery sets only when openscrap's or the
+  user's own set has the same name AND pictures of the same names.
+- The reason for the second test: our built-in sets share names with the original's (Canvas) but hold other pictures.
+
+### Blank Project Defaults
+
+- Width, Height, Size units, Resolution, Resolution units. The same size tab as Page Settings, with its presets.
+- Blank Scrapbook in New uses these. That is so also when the Original install has that template.
+- Page > Add keeps following the largest page.
+- Same limits as Page Settings: 1 to 30000 pixels a side, resolution up to 2400 pixels per inch, at least 1.
+
+### Display Quality
+
+- The Page renderer has three ways to draw a picture: nearest neighbor, bilinear, bicubic. Mitchell, lanczos and
+  area average are not offered.
+- "When zoomed out" (below 100%): default bilinear.
+- "When zoomed in" (100% and above): default bicubic. The original's default is lanczos, which we do not have.
+- "For temporary images" (while something is dragged): default bilinear.
+- Only the screen changes. Thumbnails and exports are drawn as before.
+
+## Left out
+
+- File associations (Document): no meaning here.
+- The whole Performance page (memory usage, page cache size, thumbnail provider): no meaning here.
+
+## Left for later
+
+- Spell Checker page: task F61.
+- Email page: no email feature yet.
+- "Show only template-safe fonts" (Content): there is no font list yet. Task F47 builds it.
+
+## Not verified
+
+- What the original's auto-save writes, and where.
+- What the original's purge level counts: copies per scrapbook, or all of them.
+- The original's limits for the interval, Undo levels and purge level. The limits here are ours.
+- Which page of the original holds Undo levels.

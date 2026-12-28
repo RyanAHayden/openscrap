@@ -104,7 +104,8 @@ Measured (kind, picture, page, result):
 - No Help button and no Views buttons in the picker.
 - My Computer shows Home, File System and the mounted drives off Windows.
 - With no Original install found, Embellishment and Paper Scrap go straight to the file picker.
-- "Don't ask me this anymore" lasts until the app closes. F49 keeps it in the settings.
+- "Don't ask me this anymore" is kept in the settings file, so it lasts across starts. Edit > Preferences,
+  Environment, has it as "Automatically create object (don't ask)" to untick.
 - A new project that is not saved yet copies its pictures when it is saved.
 - Characters that a project file or Windows cannot have in a name become _.
 - Non-picture files dropped together with pictures are passed over silently. Dropped alone, they give a notice.

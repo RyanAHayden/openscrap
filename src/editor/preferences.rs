@@ -5,7 +5,8 @@ use super::{
 };
 use crate::page_render::Sampling;
 
-/// The page editor's preferences. The defaults are the original's.
+/// The page editor's preferences. The defaults are the original's, or the nearest the page renderer
+/// has: bicubic for its lanczos, bilinear for its area average.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EditorPreferences {
     /// How many changes Undo can take back.

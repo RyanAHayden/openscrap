@@ -135,7 +135,9 @@ fn make(app: &mut App, purge_level: usize) -> Result<(), String> {
     app.autosave.last = pages;
     for (_, old) in app.autosave.copies().into_iter().skip(purge_level) {
         // The one that is open is still needed: its pictures are in it.
-        if app.editor.folder() == Some(&old) {
+        // It may have been opened through a link.
+        let real = |path: &Path| path.canonicalize().ok();
+        if app.editor.folder().and_then(real).is_some_and(|open| real(&old) == Some(open)) {
             continue;
         }
         if let Err(why) = fs::remove_dir_all(&old) {

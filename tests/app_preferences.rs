@@ -377,6 +377,13 @@ fn not_asking_about_dropped_pictures_is_kept_and_taken_back() {
     let page = app.borrow().editor.page.clone();
     assert!(matches!(page.items()[0].kind, ItemKind::Paper { .. }));
 
+    // Unticked and ticked again before OK, it is still what was picked.
+    show(&mut h, &app, "Environment");
+    tick(&mut h, "Automatically create object (don't ask)");
+    tick(&mut h, "Automatically create object (don't ask)");
+    press(&mut h, "OK");
+    assert_eq!(app.borrow().drops.always, paper);
+
     show(&mut h, &app, "Environment");
     tick(&mut h, "Automatically create object (don't ask)");
     press(&mut h, "OK");
@@ -658,6 +665,14 @@ fn copies_are_made_while_there_are_changes_and_the_oldest_are_deleted() {
     assert!(found.starts_with(&copy), "{found:?}");
 
     // Opened from there it is saved under a name of its own, for the copy goes in time.
+    // Its folder is known by another name, too, as when the documents are behind a link.
+    #[cfg(unix)]
+    let opened = {
+        let link = folder.0.join("link");
+        std::os::unix::fs::symlink(folder.autosaves(), &link).unwrap();
+        let file = link.join("Trip - auto-save 3/Trip - auto-save 3.sbm");
+        Editor::open(&file, Extras::none()).unwrap()
+    };
     app.borrow_mut().editor.show_instead(opened);
     add(&app);
     wait_for(&mut h, &folder, &[zero, "Trip - auto-save 3", "Trip - auto-save 4"]);

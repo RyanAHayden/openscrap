@@ -28,7 +28,8 @@ const WINDOW: egui::Vec2 = vec2(640.0, 440.0);
 const PAGES_WIDE: f32 = 170.0;
 const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 
-/// Everything Preferences sets. The defaults are the original's.
+/// Everything Preferences sets. The defaults are the original's, but for [`EditorPreferences`]' ways
+/// to draw pictures.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Preferences {
     pub autosave: AutoSaving,
@@ -186,6 +187,9 @@ pub(super) struct Window {
     shown: Shown,
     preferences: Preferences,
     blank_page: SizeFields,
+    /// What dropped pictures become when that is ticked: what the assistant was told, or what it
+    /// offers first.
+    drop_choice: AddAs,
 }
 
 /// Edit > Preferences.
@@ -193,7 +197,8 @@ pub(super) fn open(app: &mut App) {
     app.editor.end_drag();
     let preferences = app.preferences.clone();
     let blank_page = SizeFields::of_blank(&preferences.blank_page);
-    let window = Window { shown: Shown::Document, preferences, blank_page };
+    let drop_choice = preferences.drop_as.unwrap_or(AddAs::Item(PictureKind::Photo));
+    let window = Window { shown: Shown::Document, preferences, blank_page, drop_choice };
     app.save.show(Dialog::Preferences(Box::new(window)));
 }
 
@@ -347,7 +352,7 @@ fn page(ui: &mut Ui, window: &mut Window) {
     let set = &mut window.preferences;
     match window.shown {
         Shown::Document => document(ui, set),
-        Shown::Environment => environment(ui, set),
+        Shown::Environment => environment(ui, set, window.drop_choice),
         Shown::Content => content(ui, &mut set.content),
         Shown::BlankProject => size_tab(ui, &mut window.blank_page),
         Shown::DisplayQuality => display_quality(ui, &mut set.editor),
@@ -393,7 +398,7 @@ fn document(ui: &mut Ui, set: &mut Preferences) {
     });
 }
 
-fn environment(ui: &mut Ui, set: &mut Preferences) {
+fn environment(ui: &mut Ui, set: &mut Preferences, drop_choice: AddAs) {
     let colour = |ui: &mut Ui, name: &str, colour: &mut [u8; 4]| {
         ui.label(words(&format!("{name}:")));
         let mut rgb = [colour[0], colour[1], colour[2]];
@@ -417,9 +422,7 @@ fn environment(ui: &mut Ui, set: &mut Preferences) {
     group(ui, "Drag and Drop", |ui| {
         let mut always = set.drop_as.is_some();
         tick(ui, &mut always, "Automatically create object (don't ask)");
-        // What the assistant offers first, until another was picked there.
-        let first = AddAs::Item(PictureKind::Photo);
-        set.drop_as = always.then(|| set.drop_as.unwrap_or(first));
+        set.drop_as = always.then_some(drop_choice);
     });
 }
 
