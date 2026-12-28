@@ -13,7 +13,8 @@ use openscrap::builtin_content::{Bundle, Content, ContentRoot, Places};
 use openscrap::features::Extras;
 use openscrap::gallery::{scan_galleries, scan_gallery};
 use openscrap::install::ContentKind;
-use openscrap::page_render::TextLayouts;
+use openscrap::model::{Placement, TextItem};
+use openscrap::page_render::{TextLayouts, text_ink};
 use openscrap::template::{Template, themes};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -152,9 +153,13 @@ fn a_program_on_its_own_unpacks_its_content_once_and_again_when_it_changes() {
     fs::remove_file(at.join("Fonts/a.ttf")).unwrap();
     Content::find_in(&places(&home), &old);
     assert!(!at.join("Fonts/a.ttf").exists());
+    put(&at.join("Fonts/own.ttf"), b"own");
     let new = Bundle { fingerprint: "two", files: &[("Fonts/a.ttf", b"second")] };
     Content::find_in(&places(&home), &new);
     assert_eq!(fs::read(at.join("Fonts/a.ttf")).unwrap(), b"second");
+    // What the new one lacks is gone; the user's own file is not.
+    assert!(!at.join("Gallery/Images/Paper Scraps/Kraft/k.png").exists());
+    assert!(at.join("Fonts/own.ttf").exists());
 }
 
 #[test]
@@ -218,4 +223,33 @@ fn pages_are_drawn_with_the_fonts_of_both() {
     for root in [home.join("opt/bin/assets"), home.join("Documents/openscrap")] {
         assert!(roots.contains(&root), "{root:?} in {roots:?}");
     }
+    // A caption in the content's font is not drawn in the font for unknown ones.
+    let ink = |font: &str| {
+        let caption = TextItem { font: font.to_string(), ..TextItem::ribbon("Hello there") };
+        text_ink(&Placement::new(0.0, 0.0, 6.0, 1.0), &caption, &app.editor.images).unwrap()
+    };
+    assert_ne!(ink("Ubuntu Light"), ink("No Such Font"));
+}
+
+#[test]
+fn a_built_in_theme_is_not_renamed_or_deleted_and_the_users_own_is() {
+    let home = scratch("change");
+    let app = app(&home);
+    let mut h = harness(&app);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::N);
+    h.run();
+    for (theme, change, said) in [
+        ("Ours", "Rename", "Ours cannot be renamed or deleted: it comes with openscrap."),
+        ("Ours", "Delete", "Ours cannot be renamed or deleted: it comes with openscrap."),
+        ("Mine", "Delete", "Send template \"Mine\" to the"),
+    ] {
+        h.get_by_role_and_label(Role::ListBoxOption, theme).click_secondary();
+        h.run();
+        h.get_by_label(change).click();
+        h.run();
+        assert!(h.query_by_label_contains(said).is_some(), "{theme}: {change}");
+        h.key_press(Key::Escape);
+        h.run();
+    }
+    assert!(home.join("opt/bin/assets/Templates/Ours.sm2t").is_file());
 }

@@ -303,6 +303,15 @@ fn change_theme(app: &mut App, mut themes: Themes, change: Change) {
         );
         return app.save.notice(&text, Some(Dialog::New(themes)));
     };
+    if app.content.builtin.as_ref().is_some_and(|ours| file.starts_with(&ours.path)) {
+        // A new version would bring it back.
+        let text = format!(
+            "{} cannot be renamed or deleted: it comes with {}.",
+            themes.themes[themes.picked].name,
+            crate::NAME
+        );
+        return app.save.notice(&text, Some(Dialog::New(themes)));
+    }
     let at = themes.picked;
     let old = themes.themes[at].name.clone();
     match change {

@@ -11,11 +11,11 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::app::save;
 
-/// The file that says which bundle a folder was unpacked from.
+/// The file that says which bundle a folder was unpacked from: its fingerprint, then its files.
 const MARK: &str = ".unpacked";
 
 /// A folder with content in it.
@@ -153,10 +153,12 @@ pub static BUNDLE: Bundle = include!(concat!(env!("OUT_DIR"), "/builtin_content.
 
 impl Bundle {
     /// Write the files into this folder, unless this very bundle was unpacked there before. Files
-    /// of an earlier bundle that this one lacks are left.
+    /// of an earlier bundle that this one lacks are removed.
     pub fn unpack(&self, to: &Path) -> io::Result<()> {
         let mark = to.join(MARK);
-        if fs::read_to_string(&mark).is_ok_and(|there| there == self.fingerprint) {
+        let before = fs::read_to_string(&mark).unwrap_or_default();
+        let mut before = before.lines();
+        if before.next() == Some(self.fingerprint) {
             return Ok(());
         }
         for (name, bytes) in self.files {
@@ -167,7 +169,17 @@ impl Bundle {
             fs::create_dir_all(file.parent().unwrap_or(to))?;
             save::replace_file(&file, bytes)?;
         }
+        let inside =
+            |name: &Path| name.components().all(|part| matches!(part, Component::Normal(_)));
+        for old in before.filter(|old| self.files.iter().all(|(name, _)| name != old)) {
+            if inside(Path::new(old)) {
+                // It may be gone already.
+                let _ = fs::remove_file(to.join(old));
+            }
+        }
+        let names = self.files.iter().map(|(name, _)| *name);
+        let text = std::iter::once(self.fingerprint).chain(names).collect::<Vec<_>>().join("\n");
         // Last, so that an unpacking that was cut off is done again.
-        save::replace_file(&mark, self.fingerprint.as_bytes())
+        save::replace_file(&mark, text.as_bytes())
     }
 }
