@@ -19,6 +19,7 @@ mod artwork;
 pub mod autosave;
 pub mod clipart_search;
 mod colour_button;
+pub mod colours;
 pub mod commands;
 mod contents;
 pub mod context_menus;

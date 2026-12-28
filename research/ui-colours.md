@@ -45,3 +45,39 @@ turned), against `openscrap --editor` on the same saved project in headless sway
   handle-look check) rather than changed here.
 - The original's handle fill reads 247,250,246, not pure white, under Wine; real Windows was not checked.
 - With a shape applied, the outline still follows the photo's frame, not the shape.
+
+## Dark mode
+
+Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs` (colour sets) and
+`src/app/view.rs` (the View menu row). Test: `tests/app_dark_mode.rs`. Task F94a.
+
+- Turn it on with `extras = dark-mode` in the settings file, or with `OPENSCRAP_FEATURES=dark-mode`. Then restart.
+- While the Extra is on, View has "Dark Mode" under Ruler. It has a tick, the Extra's outline and its badge.
+  It has no shortcut.
+- The Dark Mode row is unticked at first. Turning the Extra on alone changes nothing but that row.
+- The choice is kept as `dark mode = yes` in the settings file. Unticked is the default, so then there is no line.
+  See `research/preferences.md`, "The settings file".
+- With the Extra off, that line stays in the file but does not count. All is light.
+- Dark Mode is not in the Preferences window. It is only in View.
+- The window follows this choice, not the system's light or dark setting.
+
+### Colour sets
+
+- `src/app/colours.rs` has a light set and a dark set. `colours::of(ctx)` gives the one in use.
+- Later parts of dark mode add their colours to both sets.
+- So far:
+  - Window background: light 255,255,255; dark 32,32,32.
+  - Words on the background: light 0,0,0; dark 230,230,230.
+- Dark also puts egui's own dark look under that background and those words.
+- Light is egui's own light look, untouched.
+
+### What does not change
+
+- The page, saved files, exports and prints do not take colours from `colours.rs`.
+- The crash message window stays light. It is a separate process.
+
+### Known gap
+
+- Menus, toolbars, the status bar, the stage and the windows still have fixed light colours.
+- In dark, the menu titles are black on dark grey, and hard to read.
+- F94b to F94f are queued to fix this part by part.
