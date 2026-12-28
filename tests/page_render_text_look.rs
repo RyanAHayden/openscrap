@@ -340,6 +340,7 @@ fn everything(kind: TextKind) -> TextStyle {
         italic: true,
         underline: true,
         strikethrough: true,
+        script: 161,
         align: if journal { TextAlign::Centre } else { TextAlign::Left },
         character_spacing: 1.5,
         line_spacing: if journal { 2.0 } else { 1.2 },

@@ -31,6 +31,12 @@ pub fn journal_height(text: &TextItem, width: f64, images: &Images) -> f64 {
     })
 }
 
+/// From the top of a text's highest letter to the bottom of its lowest, `|y` counted in, in inches.
+pub fn letters_height(text: &TextItem, images: &Images) -> f64 {
+    let scale = text.point_size.max(0.1) / POINTS_PER_INCH / EM;
+    with_fonts(images, |layouts| layouts.letters(text).height) * scale
+}
+
 /// Whether every word shows in a frame of this size: journal text drops the lines below its box, and
 /// ribbon text the letters past its curve's end. A caption always fits.
 pub fn text_fits(text: &TextItem, size: Size, images: &Images) -> bool {

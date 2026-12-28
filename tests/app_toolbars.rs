@@ -192,10 +192,13 @@ fn caption_ribbon_text_undo_and_redo_by_their_buttons() {
     };
     assert!(!lit(&h, "Undo") && !lit(&h, "Redo") && !lit(&h, "Save"));
 
-    h.get_by_role_and_label(Role::Button, "Add a Caption to the page").click();
-    h.run();
-    h.get_by_role_and_label(Role::Button, "Add Ribbon Text to the page").click();
-    h.run();
+    for tip in ["Add a Caption to the page", "Add Ribbon Text to the page"] {
+        h.get_by_role_and_label(Role::Button, tip).click();
+        h.run();
+        // The new text's window.
+        h.get_by_role_and_label(Role::Button, "OK").click();
+        h.run();
+    }
     assert_eq!(kinds(), [TextKind::Caption, TextKind::Ribbon]);
     assert!(lit(&h, "Undo") && !lit(&h, "Redo") && lit(&h, "Save"));
     h.get_by_role_and_label(Role::Button, "Undo").click();

@@ -496,6 +496,11 @@ pub fn properties(p: &Pen) {
     p.arc(6.5, 6.5, 2.4, (180.0, 270.0), 1.0, WHITE);
 }
 
+pub fn spelling(p: &Pen) {
+    // A tick.
+    p.line(&[(2.5, 8.5), (6.5, 12.5), (13.5, 3.5)], 2.8, GREEN);
+}
+
 pub fn crop(p: &Pen) {
     // Two corner pieces that cross.
     p.line(&[(4.5, 1.0), (4.5, 11.5), (15.0, 11.5)], 2.0, DARK);

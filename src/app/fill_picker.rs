@@ -1,12 +1,15 @@
 //! The Fill group of the text Properties windows: a plain colour, a blend of two or a picture, and
 //! how see-through it is. A picture's place is changed with the mouse in the preview.
 
-use egui::{Button, CursorIcon, Event, MouseWheelUnit, Pos2, Rect, Sense, Ui, vec2};
+use egui::{
+    Button, CursorIcon, Event, MouseWheelUnit, Pos2, Rect, Role, Sense, Ui, WidgetInfo, vec2,
+};
 
-use super::colour_button;
 use super::page_settings::{choice, group};
 use super::shadow_settings::{slider, solid, transparency};
-use crate::model::{Rgba, TextFill, TextItem};
+use super::{colour_button, icons};
+use crate::model::{Rgba, TextFill, TextItem, TextKind};
+use crate::page_render::{Images, letters_height};
 
 const STYLES: [(TextFill, &str); 3] = [
     (TextFill::Solid, "Solid Color"),
@@ -38,8 +41,8 @@ pub(super) fn show(ui: &mut Ui, text: &mut TextItem, named: bool) -> bool {
             ui.add_enabled_ui(fill == TextFill::Blend, |ui| {
                 colour(ui, "Second fill color", &mut text.style.colour_two);
             });
-            let button = Button::new("Select Image...");
-            select |= ui.add_enabled(fill == TextFill::Image, button).clicked();
+            let there = fill == TextFill::Image;
+            select |= icon_button(ui, there, "Select Image...", icons::gallery);
         });
         let now = transparency(f64::from(text.colour.a));
         if let Some(set) = slider(ui, "Transparency:", now, 0..=100, " %") {
@@ -47,6 +50,16 @@ pub(super) fn show(ui: &mut Ui, text: &mut TextItem, named: bool) -> bool {
         }
     });
     select
+}
+
+/// A button with an icon before its name. Whether it was clicked.
+pub(super) fn icon_button(ui: &mut Ui, enabled: bool, name: &str, icon: icons::Icon) -> bool {
+    let response = ui.add_enabled(enabled, Button::new(format!("      {name}")));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
+    let left = response.rect.left_center() + vec2(5.0, -icons::SIZE / 2.0);
+    let at = Rect::from_min_size(left, vec2(icons::SIZE, icons::SIZE));
+    icons::draw(ui.painter(), at, icon, enabled);
+    response.clicked()
 }
 
 /// A button for a colour. How solid it is stays.
@@ -60,7 +73,14 @@ pub(super) fn colour(ui: &mut Ui, name: &str, colour: &mut Rgba) {
 /// Change the fill picture's place with the mouse in the preview `at`, where the text's frame is
 /// `frame`, `wide` inches across: Ctrl and a drag moves it, Alt and a drag turns it, Ctrl and the
 /// wheel makes it larger or smaller.
-pub(super) fn place_picture(ui: &mut Ui, at: Rect, frame: Rect, wide: f64, text: &mut TextItem) {
+pub(super) fn place_picture(
+    ui: &mut Ui,
+    at: Rect,
+    frame: Rect,
+    wide: f64,
+    text: &mut TextItem,
+    images: &Images,
+) {
     let response = ui.interact(at, ui.scope_id().with("fill picture"), Sense::drag());
     // Picture pixels to a point of the screen.
     let pixels = wide * PIXELS_PER_INCH / f64::from(frame.width().max(1.0));
@@ -71,10 +91,14 @@ pub(super) fn place_picture(ui: &mut Ui, at: Rect, frame: Rect, wide: f64, text:
     // It is repeated from the frame's corner, or where the ribbon's curve or the bent top line starts.
     let start = match text.curve.first().or(text.lines.top.first()) {
         Some((x, y)) => (*x as f32, *y as f32),
-        None if text.kind == crate::model::TextKind::Ribbon => (0.0, 1.0),
+        None if text.kind == TextKind::Ribbon => (0.0, 1.0),
         None => (0.0, 0.0),
     };
-    let start = from_frame(frame.min + frame.size() * vec2(start.0, start.1));
+    let mut start = from_frame(frame.min + frame.size() * vec2(start.0, start.1));
+    if text.kind == TextKind::Ribbon {
+        // A letter's height above the curve.
+        start.1 -= letters_height(text, images) * PIXELS_PER_INCH;
+    }
     let middle = from_frame(frame.center());
     let middle = (middle.0 - start.0, middle.1 - start.1);
     let held = ui.input(|input| input.modifiers);

@@ -386,7 +386,14 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
         properties.plain.draw(ui, at, frame, scale, size, &properties.text, &app.editor);
     }
     if properties.tab == Tab::Settings && properties.text.style.fill == TextFill::Image {
-        fill_picker::place_picture(ui, at, frame, size.width, &mut properties.text);
+        fill_picker::place_picture(
+            ui,
+            at,
+            frame,
+            size.width,
+            &mut properties.text,
+            &app.editor.images,
+        );
     }
     let edge = Stroke::new(1.0, Color32::from_gray(120));
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
@@ -513,7 +520,7 @@ fn settings_tab(app: &App, ui: &mut Ui, properties: &mut Properties) -> Option<A
 fn words_box(ui: &mut Ui, properties: &mut Properties) {
     // The spell checker is not built yet (task F61).
     let spelling = |ui: &mut Ui| {
-        ui.add_enabled(false, Button::new("Spelling").min_size(vec2(76.0, 22.0)));
+        fill_picker::icon_button(ui, false, "Spelling", icons::spelling);
     };
     let text = &mut properties.text;
     let mut field = |ui: &mut Ui, edit: fn(&mut String) -> TextEdit<'_>, width: f32| {

@@ -54,7 +54,9 @@ mod ribbon;
 mod shadow;
 mod text;
 
-pub use fit::{font_families, font_sample, journal_height, text_fits, text_picture};
+pub use fit::{
+    font_families, font_sample, journal_height, letters_height, text_fits, text_picture,
+};
 pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;

@@ -21,7 +21,7 @@ use openscrap::model::{
     CaptionLines, Item, ItemKind, OverlapMode, Page, Placement, Rgba, Size, TextAlign, TextFill,
     TextItem, TextKind, TextOutline, TextStyle,
 };
-use openscrap::page_render::text_fits;
+use openscrap::page_render::{letters_height, text_fits};
 use openscrap::project::{Document, ObjectBody};
 
 const GREEN: [u8; 3] = [30, 160, 60];
@@ -682,6 +682,49 @@ fn properties_opens_by_a_double_click_and_not_for_a_locked_text() {
     app.borrow_mut().editor.select(vec![id]);
     run(&mut h, &app, &edit::LOCK);
     assert!(!object::PROPERTIES.enabled(&app.borrow()));
+}
+
+#[test]
+fn cancel_leaves_ribbon_and_journal_text_as_they_were() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = harness(&app);
+    for command in [&object::RIBBON_TEXT, &object::JOURNAL_TEXT] {
+        run(&mut h, &app, command);
+        press(&mut h, "OK");
+        let before = shown(&app);
+        run(&mut h, &app, &object::PROPERTIES);
+        write(&mut h, "Other words, and many more of them than there were");
+        number(&mut h, "Size:", "40");
+        tab(&mut h, "Advanced");
+        tick(&mut h, "Show outline");
+        press(&mut h, "Cancel");
+        assert_eq!(shown(&app), before);
+    }
+}
+
+#[test]
+fn a_ribbons_picture_turns_about_the_middle() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = harness(&app);
+    run(&mut h, &app, &object::RIBBON_TEXT);
+    choose(&mut h, "Style:", "Solid Color", "Image/Pattern");
+    h.get_by_role_and_label(Role::ListBoxOption, "brick").click();
+    h.run();
+    press(&mut h, "OK");
+    let at = preview(&h).center();
+    drag(&mut h, at + vec2(50.0, 0.0), at + vec2(-50.0, 0.0), Modifiers::ALT);
+    press(&mut h, "OK");
+    // The frame's middle, from the picture's start: a letter's height above the curve's left end.
+    let (words, size) = (text(&app), item(&app).placement.size);
+    let height = letters_height(&words, &app.borrow().editor.images);
+    let (mx, my) = (size.width * 100.0, (height - size.height / 2.0) * 200.0);
+    let [a, b, c, d, x, y] = words.style.fill_place;
+    assert!(a < 0.0, "it was turned: {a}");
+    // To a hundredth of a pixel: the screen's places are less exact than the page's.
+    let still = [a * mx + c * my + x - mx, b * mx + d * my + y - my];
+    assert!(still.iter().all(|moved| moved.abs() < 0.01), "the middle moved by {still:?}");
 }
 
 #[test]
