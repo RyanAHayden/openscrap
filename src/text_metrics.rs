@@ -17,8 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use parley::fontique::{
-    Blob, Collection, CollectionOptions, FontInfoOverride, FontStyle, FontWeight, FontWidth,
-    SourceCache,
+    Blob, Collection, FontInfoOverride, FontStyle, FontWeight, FontWidth, SourceCache,
 };
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
@@ -102,7 +101,7 @@ struct Fonts {
 impl Fonts {
     fn new() -> Fonts {
         Fonts {
-            collection: Collection::new(CollectionOptions { shared: false, system_fonts: true }),
+            collection: crate::system_fonts::collection(),
             cache: SourceCache::default(),
             folders: Vec::new(),
         }
@@ -121,10 +120,9 @@ impl Fonts {
             if !["ttf", "otf", "ttc"].iter().any(|f| ext.eq_ignore_ascii_case(f)) {
                 continue;
             }
-            let Ok(data) = std::fs::read(&file) else { continue };
-            let windows_names = crate::page_render::windows_family_names(&data);
-            let collection = data.starts_with(b"ttcf");
-            let blob = Blob::from(data);
+            let Ok(blob) = crate::system_fonts::read(&file) else { continue };
+            let windows_names = crate::page_render::windows_family_names(blob.data());
+            let collection = blob.data().starts_with(b"ttcf");
             let families = self.collection.register_fonts(blob.clone(), None);
             // The original names a font by its Windows family name: register it under that too
             // (not for a collection, where a name given would name every font in it).

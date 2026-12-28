@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use vello::peniko::Blob;
-
-use parley::fontique::FontInfoOverride;
+use parley::fontique::{FontInfoOverride, SourceCache};
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight,
     GenericFamily, Layout, LayoutContext, LineHeight, StyleProperty,
@@ -83,7 +81,7 @@ pub fn windows_family_names(data: &[u8]) -> Vec<String> {
 }
 
 /// Whether a file's name says it is a font file the page renderer reads.
-fn is_font_file(path: &Path) -> bool {
+pub(crate) fn is_font_file(path: &Path) -> bool {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     ["ttf", "otf", "ttc"].iter().any(|f| ext.eq_ignore_ascii_case(f))
 }
@@ -119,7 +117,10 @@ impl TextLayouts {
     /// Find the fonts on this machine (the system's font folders).
     pub fn new() -> TextLayouts {
         TextLayouts {
-            fonts: FontContext::new(),
+            fonts: FontContext {
+                collection: crate::system_fonts::collection(),
+                source_cache: SourceCache::default(),
+            },
             layouts: LayoutContext::new(),
             folders: Vec::new(),
             roots: Vec::new(),
@@ -130,11 +131,11 @@ impl TextLayouts {
     /// Use the fonts in this file too (TrueType or OpenType, one font or a collection): its
     /// family names, as text items name them. An error when it cannot be read or holds no font.
     pub fn add_font_file(&mut self, path: &Path) -> Result<Vec<String>, String> {
-        let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let windows_names = windows_family_names(&data);
+        let blob =
+            crate::system_fonts::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let windows_names = windows_family_names(blob.data());
         // A font named before this file was added may be in it.
         self.letter_fonts.clear();
-        let blob = Blob::from(data);
         let families = self.fonts.collection.register_fonts(blob.clone(), None);
         let mut names: Vec<String> = Vec::new();
         for (id, _) in families {
