@@ -207,6 +207,60 @@ fn a_caption_goes_on_keeping_its_aspect_only_when_its_resize_started_with_shift(
     }
 }
 
+/// Drag one item placed at `start` from this page point by `with` inches with Shift held, then by
+/// `without` with Shift let go.
+fn let_go_halfway(
+    kind: ItemKind,
+    start: Placement,
+    grabbed: (f64, f64),
+    with: Vec2,
+    without: Vec2,
+) -> Item {
+    let (app, ids) = app(&[(kind, start)]);
+    let mut h = harness(&app);
+    let before = app.borrow().editor.page.clone();
+    let scale = app.borrow().editor.points_per_inch;
+    let at = app.borrow().editor.to_screen(grabbed);
+    drag(&mut h, at, SHIFT, &[(with * scale, SHIFT), (without * scale, NONE)]);
+    let after = item(&app, ids[0]);
+    assert!(app.borrow_mut().editor.undo());
+    assert_eq!(app.borrow().editor.page, before, "one Undo takes it all back");
+    after
+}
+
+#[test]
+fn a_photos_corner_keeps_the_aspect_it_had_when_shift_was_let_go() {
+    // The original's drag, in its 200 pixels an inch: a 600x400 photo, 60 screen pixels to the
+    // right at 25% zoom, Shift let go after 25 of them, gives 837x479.
+    let start = Placement::new(1.5, 1.5, 3.0, 2.0);
+    let inches = |screen: f32| vec2(screen / 0.2531 / 200.0, 0.0);
+    let p = let_go_halfway(photo(), start, (4.5, 3.5), inches(25.0), inches(35.0)).placement;
+    let (w, h) = (p.size.width * 200.0, p.size.height * 200.0);
+    assert!((w - 837.0).abs() < 1.0 && (h - 479.0).abs() < 1.0, "{w} x {h}, not 837 x 479");
+    assert!((p.x - 1.5).abs() < 0.01 && (p.y - 1.5).abs() < 0.01, "the other corner stays: {p:?}");
+
+    // By the top left corner, the bottom right one stays.
+    let half = vec2(-0.5, 0.0);
+    let grown = let_go_halfway(photo(), BOX, (3.0, 3.0), half, half);
+    assert_box(&grown, 2.0, 5.0 - 2.0 / 0.9, 5.0, 2.0 / 0.9, "top left");
+}
+
+#[test]
+fn a_side_keeps_the_other_measure_it_had_when_shift_was_let_go() {
+    let half = vec2(0.5, 0.0);
+    for kind in [journal(), photo()] {
+        // Just inside the outline: a side's middle handle turns the item on its outer half.
+        let what = format!("{kind:?}");
+        let right = let_go_halfway(kind.clone(), BOX, (6.97, 4.0), half, half);
+        assert_box(&right, 3.0, 3.0, 5.0, 2.25, &what);
+        let left = let_go_halfway(kind.clone(), BOX, (3.03, 4.0), -half, -half);
+        assert_box(&left, 2.0, 3.0, 5.0, 2.25, &what);
+        let up = vec2(0.0, -0.5);
+        let top = let_go_halfway(kind, BOX, (5.0, 3.03), up, up);
+        assert_box(&top, 3.0, 2.0, 5.0, 3.0, &what);
+    }
+}
+
 #[test]
 fn shift_counts_when_the_button_goes_down_on_ribbon_text() {
     for (first, then, x, w) in [(SHIFT, NONE, 3.0, 5.0), (NONE, SHIFT, 4.0, 4.0)] {
