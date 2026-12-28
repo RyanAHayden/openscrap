@@ -236,6 +236,11 @@ impl Properties {
         }
     }
 
+    /// The help's topic for the window on top: this one, or Shadow Settings over it.
+    pub(super) fn help_topic(&self) -> &'static str {
+        if self.shadow.is_some() { "Shadow Settings" } else { "Picture Properties" }
+    }
+
     /// Whether the window has Custom shape. An embellishment's shape is kept, but never shown.
     fn has_shape(&self) -> bool {
         self.kind != PictureKind::Embellishment
@@ -387,7 +392,7 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
         Some(shadow_settings::Answer::Help) | None => {
             app.save.keep(Dialog::Properties(properties));
             if answer.is_some() {
-                help::open_topic(app, "Picture Properties");
+                help::open_topic(app, "Shadow Settings");
             }
             return;
         }

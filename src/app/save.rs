@@ -19,7 +19,7 @@ use super::page_dialogs::{self, PageDialog};
 use super::picture_picker::{self, Picker};
 use super::picture_properties::{self, Properties};
 use super::{
-    App, autosave, preferences, publish_images, red_eye, text_properties, thumbnails, welcome,
+    App, autosave, help, preferences, publish_images, red_eye, text_properties, thumbnails, welcome,
 };
 use crate::editor::Editor;
 
@@ -426,6 +426,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
     });
     ctx.input_mut(|input| input.events.extend(held));
     if let Some(dialog) = app.save.dialog.clone() {
+        help::key_in_box(app, ctx, &dialog);
         let fresh = std::mem::take(&mut app.save.fresh);
         let answer = match dialog {
             Dialog::Changes => {

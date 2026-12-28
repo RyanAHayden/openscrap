@@ -12,9 +12,11 @@ use egui::{
 };
 
 use super::commands::{Command, Entry};
+use super::save::Dialog;
 use super::{App, icons};
 
 mod page;
+mod topics;
 
 pub static HELP: Command = Command::new("openscrap Help", "Open the Help file")
     .key(Modifiers::NONE, Key::F1)
@@ -51,11 +53,13 @@ pub struct Help {
     /// Opens a file or folder in the system's program for it, and waits until that is done or
     /// fails.
     pub open_file: fn(&Path) -> Result<(), String>,
+    /// The frames for which the Help window still comes to the top, over the window it is about.
+    raise: u8,
 }
 
 impl Default for Help {
     fn default() -> Help {
-        Help { page: None, about: false, open_file: open_in_system }
+        Help { page: None, about: false, open_file: open_in_system, raise: 0 }
     }
 }
 
@@ -67,11 +71,31 @@ fn open_help(app: &mut App) {
 /// Open the Help window on the topic with this title.
 pub(super) fn open_topic(app: &mut App, title: &str) {
     app.help.page = page::topic_named(title).or(Some(0));
+    // A click on the window's Help button brings that window up too: once more after it.
+    app.help.raise = 2;
+}
+
+/// Help's key in a window: open the Help window on its topic.
+pub(super) fn key_in_window(app: &mut App, ctx: &egui::Context, title: &str) {
+    if HELP.pressed(ctx) {
+        open_topic(app, title);
+        ctx.request_repaint();
+    }
+}
+
+/// Help's key in the box that is open over the app.
+pub(super) fn key_in_box(app: &mut App, ctx: &egui::Context, dialog: &Dialog) {
+    key_in_window(app, ctx, topics::of(dialog));
 }
 
 /// While the About box is open, the rest of the app gets no keys: use them up, but for the Escape
-/// that closes it.
-pub(super) fn hold_keys(app: &App, ctx: &egui::Context) {
+/// that closes it. Help's key closes it too, and opens the Help window on it.
+pub(super) fn hold_keys(app: &mut App, ctx: &egui::Context) {
+    if app.help.about && HELP.pressed(ctx) {
+        app.help.about = false;
+        open_topic(app, "About box");
+        ctx.request_repaint();
+    }
     if !app.help.about {
         return;
     }
@@ -87,8 +111,14 @@ pub(super) fn hold_keys(app: &App, ctx: &egui::Context) {
 
 /// Show what the Help menu has open, over the app.
 pub(super) fn show(app: &mut App, ctx: &egui::Context) {
+    let over_box = app.save.is_asking() || app.customize.is_asking();
     let help = &mut app.help;
-    page::show(&mut help.page, ctx, app.save.is_asking());
+    let raise = help.raise > 0;
+    if raise {
+        help.raise -= 1;
+        ctx.request_repaint();
+    }
+    page::show(&mut help.page, ctx, over_box, raise);
     if help.about && boxed(ctx, "about", about) {
         help.about = false;
     }
@@ -128,7 +158,7 @@ fn about(ui: &mut Ui) {
         ui,
         "openscrap is not made or endorsed by the makers of Scrapbook MAX!. That name and the \
          original's papers, embellishments and other content belong to their owners. openscrap \
-         reads them from your own copy.",
+         has content of its own and needs no copy of the original.",
         12.0,
         95,
     );

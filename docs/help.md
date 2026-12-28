@@ -8,17 +8,28 @@ openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
 
 openscrap opens on the welcome screen. It asks what you want to do: make a new scrapbook, or open a saved one.
 
-To make a scrapbook, press Create a New Scrapbook. Pick a theme, type a name, then press OK. A theme is a ready-made set of pages with pictures and fonts. Blank Scrapbook is one empty 8 by 8 inch page. Double-click a theme to make it at once.
-
-If the name is taken, openscrap asks before it replaces that scrapbook. If you say Yes, the old scrapbook's whole folder goes to the trash as "<name> (replaced)", so you can get it back.
-
-Right-click one of your own themes to rename or delete it. Both change its file in openscrap, Templates, in your Documents folder; Delete puts the file in the trash. Built-in themes, and Blank Scrapbook, cannot be renamed or deleted.
+To make a scrapbook, press Create a New Scrapbook. The steps are in "New scrapbook" below.
 
 Add text to a page from the Object menu or the toolbar: Caption (Ctrl+4), Ribbon Text (Ctrl+5) or Journal Text (Ctrl+6). Each opens its Properties window first. OK puts the text on the page. Then drag it where you want it. See "Text Properties" below.
 
-openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
+openscrap is still being built. Four commands do nothing yet and are grey: Email, Order Prints Online, Home Page and Online Community. The menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
-openscrap comes with its own embellishments and fonts; its own papers and themes are still to come. You can add your own in the openscrap folder of your Documents folder: pictures in Gallery, templates in Templates and fonts in Fonts.
+openscrap comes with its own embellishments, fonts, papers and starter themes. You can add your own in the openscrap folder of your Documents folder: pictures in Gallery, templates in Templates and fonts in Fonts.
+
+## New scrapbook
+
+The New window is Create New Scrapbook. It opens from the welcome screen, or from File > New (Ctrl+N).
+
+- Pick a theme in the list, type a name in the box, then press OK.
+- A theme is a ready-made set of pages with pictures and fonts.
+- Blank Scrapbook is one empty page. At first it is 8 by 8 inches. Edit > Preferences, Blank Project Defaults, changes its size.
+- Double-click a theme to make it at once.
+- The name cannot be empty, and cannot hold the characters listed in "Saving your scrapbook".
+- If the name is taken, openscrap asks before it replaces that scrapbook. If you say Yes, the old scrapbook's whole folder goes to the trash as "<name> (replaced)", so you can get it back.
+- Right-click one of your own themes to rename or delete it. Both change its file in openscrap, Templates, in your Documents folder.
+- Rename gives the theme another name. Two themes cannot have the same name, whatever the capitals.
+- Delete sends the theme's file to the trash, after a question.
+- Built-in themes, and Blank Scrapbook, cannot be renamed or deleted.
 
 ## The app window
 
@@ -40,9 +51,17 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Then it lists each toolbar's buttons, with a tick, an icon and the shortcut. Click a button to show it or hide it.
 - The list stays open after a click.
 - Reset Toolbar at the end of a toolbar's list puts a built-in toolbar back as it was. It asks no question.
-- Customize... at the end of the list, or in a toolbar's right-click menu, opens the Customize window.
-- The Customize window has the tabs Toolbars, Commands, Keyboard and Options, and a Close button.
+- Customize... opens the Customize window, at the end of a toolbar's list or in its right-click menu. See "Customize window".
+- Your own toolbars are listed in View > Toolbars and in a toolbar's right-click menu.
+
+## Customize window
+
+The Customize window changes the toolbars, the menus and the shortcuts. It opens from Customize... at the end of a toolbar's list, or in a toolbar's right-click menu.
+
+- The window has the tabs Toolbars, Commands, Keyboard and Options, and a Close button.
 - Changes take effect at once. There is no Cancel. Escape closes the window.
+- Everything you change in the Customize window is kept for the next start.
+- If the settings file cannot be written, a message says so, and the changes last for this run only.
 - While the Customize window is open, the toolbar buttons and the menu items do not run their commands. The page still takes the mouse.
 - On the Toolbars tab, New... makes your own toolbar. You can have up to 10.
 - A toolbar's name can be up to 40 characters. Two toolbars cannot have the same name, whatever the capitals.
@@ -50,7 +69,6 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Rename... and Delete work on your own toolbars. Delete asks first.
 - Reset... on the Toolbars tab puts a built-in toolbar, or the menu bar, back as it was. It asks first.
 - Menu Bar is always ticked, and it cannot be hidden.
-- Your own toolbars are listed in View > Toolbars and in a toolbar's right-click menu.
 - On the Commands tab, pick a category and drag a command onto any toolbar or into a menu. A black mark shows where it goes.
 - A command is on a toolbar once. Dropping it there again moves it.
 - Drag a button along its toolbar, or to another toolbar, to move it.
@@ -63,8 +81,6 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - On the Options tab, Large icons shows bigger toolbar icons: 32 points instead of 24. It is off at first.
 - Show ScreenTips on toolbars shows the tip when you rest the pointer on a button. It is on at first.
 - Show shortcut keys in ScreenTips adds a button's shortcut to its tip. It is off at first.
-- Everything you change in the Customize window is kept for the next start.
-- If the settings file cannot be written, a message says so, and the changes last for this run only.
 
 ## Changing the menus
 
@@ -133,11 +149,8 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - After you pick a picture, its Properties window opens. OK puts the picture on the page, and Cancel adds nothing.
 - Clipart Search and Stock Photos work the same way. Filling an empty photo frame does not open this window. It opens Adjust to Fit instead. Dropped files do not open either window.
 - The new item goes to the top left of the page and is selected. A photo is made smaller, if it is too big, to fit half the page's width and height. An embellishment is made smaller to fit the whole page. A paper scrap is sized to half the page.
-- Double-click an empty photo frame to pick a photo for it. Then Adjust to Fit opens and asks which part of the photo to use. A box on the photo keeps the frame's shape. Drag inside the box to move it, or drag a handle to resize it. OK puts the photo in the frame, and Undo takes it back. Cancel leaves the frame empty.
-- Drag a picture file from the desktop or a file manager onto the page. The Drag and Drop Assistant asks what to make of it: Photo (the default), Embellishment, Paper Scrap, Background or Background (tile). Background makes the picture the page's background. Background (tile) repeats it across the page.
-- Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
-- The new item's top left goes where you let go.
-- When you drop several files, the question comes for each one. Cancel skips only that one.
+- Double-click an empty photo frame to pick a photo for it. Adjust to Fit opens next. See "Adjust to Fit".
+- Drop a picture file from the desktop onto the page to add it. See "Drag and Drop Assistant".
 - The picture is copied into the scrapbook. Once the scrapbook is saved, the original file can be moved or deleted.
 - Object > Embellishment (Ctrl+2) opens the picker. Its Clipart Search tab finds free clipart on the internet.
 - Type a word and press Enter or Search. English words work best.
@@ -150,8 +163,27 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Load More shows the next part of the results.
 - Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, Adjust to Fit opens first. OK puts the photo in the frame.
 - You need the internet to search and to add a photo. After that the photo is kept in the scrapbook.
-- The words go to Wikimedia Commons, or to Openverse when Commons is busy or finds none.
+- The words go to Wikimedia Commons, or to Openverse when Commons is busy or has none of the shape wanted.
 - To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first.
+
+## Drag and Drop Assistant
+
+The Drag and Drop Assistant opens when you drop a picture file from the desktop or a file manager onto the page. It asks what to make of the picture.
+
+- Its choices are Photo (the default), Embellishment, Paper Scrap, Background and Background (tile). The arrow keys pick one.
+- Background makes the picture the page's background, stretched over the page. Background (tile) repeats it across the page.
+- OK adds the picture as chosen. Cancel skips only that picture. Enter is OK, and Escape is Cancel.
+- The new item's top left goes where you let go.
+- When you drop several files, the question comes for each one.
+- Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
+
+## Adjust to Fit
+
+Adjust to Fit opens after you pick a photo for an empty photo frame, by double-clicking the frame or from Stock Photos. It asks which part of the photo the frame should show.
+
+- A box on the photo keeps the frame's shape. Drag inside the box to move it, or drag a handle to resize it.
+- OK puts the photo in the frame. Undo takes it back.
+- Cancel leaves the frame empty. Enter is OK, and Escape is Cancel.
 
 ## Picture Properties
 
@@ -173,15 +205,21 @@ Object > Properties (Ctrl+Enter) opens the Properties window of the selected pic
 - Custom shape cuts the picture by a shape. It is for a photo and a paper scrap only.
 - Select... picks the shape. Ticking Custom shape with no shape yet opens Select... at once. Cancel there leaves Custom shape unticked.
 - Invert shape, greyed until Custom shape is ticked, shows the picture outside the shape.
-- Shadow gives the picture a shadow. Settings... opens Shadow Settings.
-- Angle: the dot on the dial is on the side the light comes from. The shadow falls the other way. Type the angle, or turn the dial.
-- Color, Distance, Transparency and Blur set the shadow. Distance is in pixels, up to 100 on its slider. Blur goes up to 50 on its slider.
-- Global shares these settings with every other Global shadow on the page.
-- OK in Shadow Settings keeps its settings for the Properties window. OK in Properties then applies them.
+- Shadow gives the picture a shadow. Settings... opens Shadow Settings. See "Shadow Settings".
 - Adjust color, on the Advanced tab, turns color changes on. The sliders are greyed until it is ticked.
 - Hue, Saturation and Lightness change the picture's colors. Hue and Saturation each have a Relative tick. With Relative, Hue goes from -180 to 180 and Saturation from -100 to 100. Without it, Hue goes from 0 to 360 and Saturation from 0 to 100.
 - Lightness goes from -100 to 100.
 - OK applies all the changes in one step, so one Edit > Undo (Ctrl+Z) takes them all back. Cancel changes nothing.
+- The Help button in the window opens this topic.
+
+## Shadow Settings
+
+Shadow Settings opens from Settings... in the Shadow option of Picture Properties or Text Properties.
+
+- Angle: the dot on the dial is on the side the light comes from. The shadow falls the other way. Type the angle, or turn the dial.
+- Color, Distance, Transparency and Blur set the shadow. Distance is in pixels, up to 100 on its slider. Blur goes up to 50 on its slider.
+- Global shares these settings with every other Global shadow on the page.
+- OK keeps these settings for the window that opened it. OK in that window then applies them. Cancel changes nothing.
 - The Help button in the window opens this topic.
 
 ## Text Properties
@@ -194,7 +232,7 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - OK with no words asks you to enter some text. The window stays open.
 - The preview at the top shows the text as it will be, not turned. Without a graphics card, it shows the letters in the first colour only, with no outline, shadow or picture.
 - You can also right-click a text and pick Properties, or double-click it. Properties is not for a locked text. Unlock it first.
-- Spelling opens the Spelling window at the first wrong word. Its buttons are Ignore, Ignore All, Add, Change, Change All, Suggest and Close.
+- Spelling opens the Spelling window at the first wrong word. See "Spelling window".
 - Wrong words get a red wave as you type. Press the Spelling button to go through them and fix them. Dictionaries are set up in Preferences, Spell Checker: see "Spell checker" under Preferences.
 - Right-click a wrong word in the text box to fix just that word. The menu shows up to five suggestions, Ignore All, Add to Dictionary and Check Spelling.... Pick a suggestion to put it in place of the word. Ctrl+Z takes it back.
 - The menu opens only on a wrong word, and only with "Check spelling as you type" on and a dictionary installed. Escape closes the menu.
@@ -227,6 +265,18 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - A new journal text starts 579 pixels wide (200 to the inch), and as high as its words need. When its words no longer fit, the box grows down. It never gets smaller.
 - A pinned text keeps its frame, even if its words do not fit.
 - Changing only the colours, outline or shadow keeps the frame.
+
+## Spelling window
+
+The Spelling window opens from the Spelling button in Text Properties. It goes through the wrong words of the text one at a time, with the text round each one.
+
+- Ignore skips this word. Ignore All skips the word from now on.
+- Add puts the word in your custom dictionary.
+- Change replaces the word with the one in Change to. Change All does the same for every later match of the word.
+- Suggest lists possible spellings for the word.
+- Enter changes the word when Change to is filled in.
+- Close, or Escape, ends the check. A note says when the check is complete.
+- If no dictionary is installed, a note says so instead. See "Spell checker" under Preferences.
 
 ## Image Effects
 
@@ -321,11 +371,20 @@ The Eraser hides parts of a photo or embellishment. The picture file itself is n
 - Page > Duplicate (Ctrl+Shift+D) adds a copy of the page shown after the last one.
 - Page > Import adds pages from another saved scrapbook. Pick the scrapbook on the left and a page on the right, Ctrl-click to pick more pages, then press OK. Their pictures are copied into your scrapbook when you save.
 - Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
-- Page > Settings, Background tab: pick a page color, or a background picture. Turn on Tile image to repeat the picture, and set Transparency from 0 to 100.
-- Page > Settings, Size tab: pick a preset or type a width and height, then choose the units and the resolution. Nothing changes until you press OK.
-- If you change the page size and the page has objects, openscrap asks if the objects should change to fit. Yes scales them all to the new page and keeps the layout. No keeps each object's size and place. Cancel goes back to the window.
-- Edit > Undo takes back each of these, too.
+- Page > Settings sets the page's background and size. See "Page Settings".
 - A scrapbook has at most 250 pages.
+
+## Page Settings
+
+Page > Settings opens the Page Settings window, with the tabs Background and Size. OK applies the changes, and Cancel changes nothing. The Help button opens this topic.
+
+- Background tab: Background color picks the page's colour.
+- Tick Background image, then press Select... to pick a picture. The tick stays on once a picture is picked.
+- Tile image repeats the picture across the page. Transparency goes from 0 to 100.
+- Size tab: pick a preset from Presets, or type a width and height. Then choose the size units and the resolution.
+- Nothing changes until you press OK. A width or height that is not allowed is refused with a message.
+- If you change the page size and the page has objects, openscrap asks whether the objects should change to fit. Yes scales them all to the new page and keeps the layout. No keeps each object's size and place. Cancel goes back to the window.
+- Edit > Undo takes the change back.
 
 ## Pictures of your pages
 
@@ -472,10 +531,12 @@ openscrap has no dictionary of its own. It uses the dictionaries on your compute
 ## Help window
 
 - Pick a topic on the left to read it on the right.
+- F1 in any window opens this Help on that window's topic. A window's Help button does the same.
+- In the main window, F1 opens this Help where you left it, or on the first topic.
 - The menu topics list every command with its shortcut and what it does.
 - You can keep this window open while you work. Drag its title to move it and its edges to resize it.
 - Close it with the cross at its top right.
 
 ## About box
 
-Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it.
+Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it. F1 closes it and opens this topic.

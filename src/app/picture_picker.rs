@@ -332,6 +332,18 @@ impl Wanted {
     }
 }
 
+impl Picker {
+    /// The help's topic for this window: the one about what the picture is for.
+    pub(super) fn help_topic(&self) -> &'static str {
+        match self.wanted {
+            Wanted::Background => "Page Settings",
+            Wanted::Shape => "Picture Properties",
+            Wanted::Fill => "Text Properties",
+            Wanted::New(_) | Wanted::Frame(_) | Wanted::Change(_) => "Adding pictures",
+        }
+    }
+}
+
 /// Where the files shown come from.
 #[derive(Debug, Clone, PartialEq)]
 enum View {

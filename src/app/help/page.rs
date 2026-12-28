@@ -48,10 +48,11 @@ pub(super) fn topic_named(title: &str) -> Option<usize> {
 }
 
 /// Show the Help window, on the topic at `picked`. It closes when `picked` becomes `None`.
-pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bool) {
+/// `raise`: it comes to the top, its topic's name in sight.
+pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bool, raise: bool) {
     let Some(mut at) = *picked else { return };
     let mut open = true;
-    egui::Window::new(super::HELP.name)
+    let shown = egui::Window::new(super::HELP.name)
         .open(&mut open)
         .collapsible(false)
         // One opened from a box is over it.
@@ -69,7 +70,11 @@ pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bo
                         ui.set_width(LIST);
                         for (index, (title, _)) in topics.iter().enumerate() {
                             let title = RichText::new(title).font(BODY);
-                            if ui.selectable_label(index == at, title).clicked() {
+                            let row = ui.selectable_label(index == at, title);
+                            if raise && index == at {
+                                row.scroll_to_me(None);
+                            }
+                            if row.clicked() {
                                 at = index;
                             }
                         }
@@ -84,6 +89,9 @@ pub(super) fn show(picked: &mut Option<usize>, ctx: &egui::Context, over_box: bo
                     .show(ui, |ui| ui.vertical(|ui| topic(ui, &topics[at])));
             });
         });
+    if let Some(shown) = shown.filter(|_| raise) {
+        ctx.move_to_top(shown.response.layer_id);
+    }
     *picked = open.then_some(at);
 }
 

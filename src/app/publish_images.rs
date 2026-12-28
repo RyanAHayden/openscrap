@@ -223,6 +223,8 @@ pub(super) enum PublishDialog {
     Working(Option<Box<Form>>),
     /// They are made: what to say.
     Done(String),
+    /// The same, once the pages are printed.
+    Printed(String),
     /// The scrapbook is published there: what to say, and what to open then.
     Published(PublishedAs, PathBuf, String),
     /// One of the boxes of Publish to PDF and Publish to HTML.
@@ -637,7 +639,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PublishDialog, fr
             picked.is_some()
         }
         PublishDialog::Working(form) => show_working(app, ctx, form, fresh),
-        PublishDialog::Done(text) => {
+        PublishDialog::Done(text) | PublishDialog::Printed(text) => {
             let sign = Sign::Information;
             let done = save::message(ctx, crate::NAME, sign, &text, &["OK"], fresh).is_some();
             if done {
