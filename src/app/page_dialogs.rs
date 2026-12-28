@@ -236,7 +236,7 @@ fn add_picked(app: &mut App, themes: Themes) {
         return tell(app, "Duplicate Page Name", Sign::Warning, &text, back);
     }
     if let Some((template, page)) = themes.picked_page() {
-        match theme_page::read(template, page, &name, &mut app.theme_pictures) {
+        match theme_page::read(template, page, &name, &app.editor, &mut app.theme_pictures) {
             Ok((page, pictures)) => {
                 app.editor.images.add_root(pictures);
                 app.editor.add_page(page);

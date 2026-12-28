@@ -96,8 +96,12 @@ fn fixture(name: &str) -> Vec<u8> {
 }
 
 fn leaf() -> Vec<u8> {
+    square([20, 160, 60])
+}
+
+fn square(color: [u8; 3]) -> Vec<u8> {
     let mut bytes = std::io::Cursor::new(Vec::new());
-    let picture = image::RgbImage::from_pixel(136, 136, image::Rgb([20, 160, 60]));
+    let picture = image::RgbImage::from_pixel(136, 136, image::Rgb(color));
     picture.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
     bytes.into_inner()
 }
@@ -275,6 +279,59 @@ fn add_a_themes_page_and_save_copies_its_pictures() {
     drop(h);
     drop(app);
     assert!(!waits.exists(), "gone with the app");
+}
+
+/// The colour of the leaf this page of the scrapbook shows, and of its background's picture.
+fn leaf_and_background(editor: &Editor, page: &Page) -> [Option<[u8; 3]>; 2] {
+    let named = openscrap::page_render::sources(page);
+    ["leaf", "garden bg"].map(|name| {
+        let source = named.iter().find(|source| source.contains(name)).unwrap();
+        let file = editor.images.resolve(source)?;
+        Some(image::load_from_memory(&fs::read(file).unwrap()).unwrap().to_rgb8()[(0, 0)].0)
+    })
+}
+
+#[test]
+fn a_themes_picture_named_as_another_of_the_scrapbook_gets_a_name_of_its_own() {
+    let folder = Folder::new();
+    let app = folder.app(&THREE);
+    // The scrapbook has a page with a leaf and a background of its own. The theme's leaf is
+    // another one, and the theme does not have its background's file.
+    let (red, blue) = ([200, 30, 30], [30, 30, 200]);
+    let images = folder.0.join("Book/Resources/AutoPlay/Images");
+    fs::create_dir_all(&images).unwrap();
+    fs::write(images.join("leaf.png"), square(red)).unwrap();
+    fs::write(images.join("garden bg.jpg"), square(blue)).unwrap();
+    let mut own = ProjectPages::load(&Document::parse(&fixture("template.sbm")).unwrap()).pages;
+    let mut own = own.swap_remove(0);
+    own.set_name("Ours");
+    app.borrow_mut().editor.add_page(own);
+
+    let mut h = harness(&app);
+    // The second time the theme's leaf is there already, and is not copied again.
+    for _ in 0..2 {
+        key(&mut h, Modifiers::NONE, Key::Insert);
+        h.get_by_role_and_label(Role::ListBoxOption, "Garden Page 1").click();
+        h.run();
+        press(&mut h, "OK");
+    }
+    let right = |editor: &Editor, pages: &[LoadedPage]| {
+        let shows = |at: usize| leaf_and_background(editor, &pages[at].page);
+        assert_eq!(shows(3), [Some(red), Some(blue)], "the scrapbook's own");
+        assert_eq!(shows(4), [Some([20, 160, 60]), None], "the theme's");
+        assert_eq!(shows(5), [Some([20, 160, 60]), None], "the theme's again");
+    };
+    let pages = app.borrow().editor.project().unwrap().pages;
+    right(&app.borrow().editor, &pages);
+
+    let read = saved(&mut h, &app);
+    right(&app.borrow().editor, &read.pages);
+    let file = app.borrow().editor.file().unwrap().to_path_buf();
+    right(&Editor::open(&file, Extras::none()).unwrap(), &read.pages);
+    let mut there: Vec<_> =
+        fs::read_dir(&images).unwrap().map(|file| file.unwrap().file_name()).collect();
+    there.sort();
+    assert_eq!(there, ["garden bg.jpg", "leaf.png", "leaf_1.png"]);
 }
 
 #[test]
