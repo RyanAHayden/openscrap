@@ -13,7 +13,6 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::App;
 use openscrap::features::Extras;
-use openscrap::install::{Found, Install};
 use openscrap::template::{file_name, rename_theme};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -23,18 +22,17 @@ thread_local! {
     static TRASH: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
 }
 
-/// A folder of the test's own with an install in it, gone when the test ends.
+/// A folder of the test's own with the user's themes in it, gone when the test ends.
 struct Folder(PathBuf);
 
 impl Folder {
-    /// An install with Blank Scrapbook and the themes Garden and Sea.
+    /// The user's themes: Blank Scrapbook, Garden and Sea.
     fn new() -> Folder {
         static MADE: AtomicU32 = AtomicU32::new(0);
         let made = MADE.fetch_add(1, Ordering::Relaxed);
         let name = format!("openscrap-themes-{}-{made}", std::process::id());
         let folder = Folder(std::env::temp_dir().join(name));
         fs::create_dir_all(folder.trash()).unwrap();
-        fs::create_dir_all(folder.root().join("Gallery")).unwrap();
         fs::create_dir_all(folder.themes()).unwrap();
         for name in ["Blank Scrapbook", "Garden", "Sea"] {
             fs::write(folder.theme(name), template()).unwrap();
@@ -43,12 +41,8 @@ impl Folder {
         folder
     }
 
-    fn root(&self) -> PathBuf {
-        self.0.join("Scrapbook MAX! 2.0")
-    }
-
     fn themes(&self) -> PathBuf {
-        self.root().join("Templates")
+        self.0.join("documents/Templates")
     }
 
     fn theme(&self, name: &str) -> PathBuf {
@@ -62,8 +56,6 @@ impl Folder {
     fn app(&self) -> RefCell<App> {
         let mut app = App::blank(Extras::none());
         app.save.folder = Some(self.0.join("documents/Projects"));
-        app.use_install(&Install::open(&self.root(), Found::Configured).unwrap());
-        app.open.originals.clear();
         app.open.trash = |path| {
             let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
             fs::rename(path, to).map_err(|e| e.to_string())

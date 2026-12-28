@@ -6,13 +6,15 @@ them better.
 
 ## No Scrapbook MAX! 2 needed
 
-The goal: openscrap needs no Scrapbook MAX! 2 install. It will ship its own content, all copyright-free:
+openscrap needs no Scrapbook MAX! 2 install, and it does not look for one. It comes with its own content, all
+copyright-free. Its own content is in `assets/`: embellishments and fonts under the SIL Open Font License (OFL). Still
+to come:
 
 - Shapes, paper scraps and backgrounds.
-- Embellishments.
 - Starter templates.
-- Fonts under the SIL Open Font License (OFL).
 - Clipart search and stock photo search, built in and online.
+
+You can add your own pictures, templates and fonts in the `openscrap` folder of your documents.
 
 It supports `.sbm` project files and `.sm2t` template files. From here on it is built clean-room, from the specs in
 `research/`. It has no Movie or Slideshow publishing.
@@ -50,8 +52,8 @@ Early. So far:
 - The page editor can select, move, resize and turn items.
 - Saving is not there yet.
 
-Not built yet: the bundled content and the clipart and stock photo searches. Until they are, the app looks for a
-Scrapbook MAX! 2 install to fill its galleries, and runs without one with that content missing.
+Not built yet: the clipart and stock photo searches, and most of the starter content. So far `assets/` has the
+embellishments and fonts.
 
 The specs for the original's file formats and behaviour are in `research/`.
 Features beyond the original are called extras: all off by default, and turned on in the settings file

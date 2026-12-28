@@ -1,7 +1,7 @@
 //! Object > Photo, Embellishment and Paper Scrap: the window to choose the picture in, and the
 //! picture put on the page.
 //!
-//! Embellishments and paper scraps are chosen from the gallery of the user's install: its sets at
+//! Embellishments and paper scraps are chosen from the galleries: their sets at
 //! the left, the pictures of the one picked at the right. Photos, and pictures from anywhere else
 //! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. What the
 //! original does, and where this differs, is in `research/adding-pictures.md`.
@@ -22,8 +22,7 @@ use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
 use super::{App, icons};
 use crate::builtin_content::{Content, ContentRoot};
-use crate::gallery::{self, GallerySet, PictureFormat};
-use crate::install::{ContentKind, Install};
+use crate::gallery::{self, ContentKind, GallerySet, PictureFormat};
 use crate::model::ItemId;
 use crate::project::PictureKind;
 
@@ -42,8 +41,6 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// Where pictures to add are looked for.
 #[derive(Debug, Clone)]
 pub struct Pictures {
-    /// The `Gallery/Images` folder of the user's install.
-    pub gallery: Option<PathBuf>,
     /// The `Gallery/Images` folders of the built-in content and of the user's own.
     galleries: Vec<PathBuf>,
     /// The user's own pictures and documents folders.
@@ -57,7 +54,6 @@ pub struct Pictures {
 impl Default for Pictures {
     fn default() -> Pictures {
         Pictures {
-            gallery: None,
             galleries: Vec::new(),
             pictures: save::user_pictures(),
             documents: save::user_documents(),
@@ -68,10 +64,6 @@ impl Default for Pictures {
 }
 
 impl Pictures {
-    pub(super) fn use_install(&mut self, install: &Install) {
-        self.gallery = Some(install.root.join("Gallery").join("Images"));
-    }
-
     pub(super) fn use_content(&mut self, content: &Content) {
         self.galleries = content.roots().map(ContentRoot::gallery).collect();
     }
@@ -93,9 +85,8 @@ impl Pictures {
             _ => return Vec::new(),
         };
         let mut sets = Vec::new();
-        for category in gallery::scan_galleries(self.gallery.iter().chain(&self.galleries))
-            .into_iter()
-            .filter(|one| one.kind == content)
+        for category in
+            gallery::scan_galleries(&self.galleries).into_iter().filter(|one| one.kind == content)
         {
             flat(category.sets, &mut sets);
         }
@@ -106,14 +97,11 @@ impl Pictures {
     fn shortcuts(&self) -> [(&'static str, icons::Icon, Option<Place>); 4] {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
         let documents = || folder(self.documents.clone());
-        let gallery = || {
-            let mut all = self.gallery.iter().chain(&self.galleries);
-            all.find_map(|one| folder(Some(one.clone())))
-        };
-        let photos = self.gallery.as_ref().map(|gallery| gallery.join("Photos"));
+        let gallery = || self.galleries.iter().find_map(|one| folder(Some(one.clone())));
+        let photos = self.galleries.iter().find_map(|one| folder(Some(one.join("Photos"))));
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
-            ("Gallery", icons::gallery, folder(photos).or_else(gallery)),
+            ("Gallery", icons::gallery, photos.or_else(gallery)),
             ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]
