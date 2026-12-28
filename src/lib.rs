@@ -12,6 +12,7 @@ pub mod online_search;
 pub mod page_render;
 pub mod project;
 pub mod project_model;
+pub mod publish;
 pub mod sbm;
 pub mod template;
 pub mod text_metrics;

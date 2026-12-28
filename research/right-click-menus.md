@@ -61,7 +61,7 @@ Clear image (F81):
 
 Greyed rows:
 - Paste is greyed with nothing copied.
-- Journal Text, Save As Image, Save As PNG and Bendable are greyed, because they are not built yet (Save As Image and Save As PNG wait for F55, Bendable for F48).
+- Journal Text and Bendable are greyed, because they are not built yet (Bendable waits for F48).
 - Properties is greyed, because its dialog is not built yet.
 - Other rows are greyed by their own rules, as on the menu bar.
 - Effects is greyed by its own rules, as on the menu bar: its items are greyed until each is built (F81 built the submenu, not the items).

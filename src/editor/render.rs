@@ -59,6 +59,12 @@ impl Editor {
         self.view.is_some()
     }
 
+    /// The graphics device the page is drawn on, to draw on it elsewhere too; `None` without one.
+    pub(crate) fn graphics_device(&self) -> Option<(wgpu::Device, wgpu::Queue)> {
+        let view = self.view.as_ref()?.lock().ok()?;
+        Some((view.gpu.device.clone(), view.gpu.queue.clone()))
+    }
+
     /// A picture of this page of the project, its longer side this many pixels; `None` when there is
     /// no such page or no GPU to draw it.
     pub fn page_picture(

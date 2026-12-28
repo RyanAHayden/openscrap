@@ -119,9 +119,20 @@ impl Gpu {
         })
     }
 
-    /// Render a scene into a texture made by [`Gpu::texture`], over white. Starts a new renderer
-    /// first when this one would leave pictures out for those of the scenes before.
+    /// Render a scene into a texture made by [`Gpu::texture`], over white.
     pub fn render(&mut self, scene: &Scene, texture: &wgpu::Texture) -> Result<(), String> {
+        self.render_over(scene, texture, Color::WHITE)
+    }
+
+    /// Render a scene into a texture made by [`Gpu::texture`], over this colour; a see-through one
+    /// leaves the texture see-through where nothing is drawn. Starts a new renderer first when this
+    /// one would leave pictures out for those of the scenes before.
+    pub fn render_over(
+        &mut self,
+        scene: &Scene,
+        texture: &wgpu::Texture,
+        base_color: Color,
+    ) -> Result<(), String> {
         let pictures = pictures(scene);
         if !self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)) {
             self.atlas = None;
@@ -131,7 +142,7 @@ impl Gpu {
         let view = texture.create_view(&Default::default());
         let size = texture.size();
         let params = RenderParams {
-            base_color: Color::WHITE,
+            base_color,
             width: size.width,
             height: size.height,
             antialiasing_method: AaConfig::Area,

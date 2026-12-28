@@ -384,3 +384,10 @@ _Said_: shortcut, shortcut key
 _On screen_: Key assignments, Press new shortcut key:
 _In code_: customize::shortcuts::Shortcuts
 _Avoid_: hotkey, accelerator
+
+**Publish**:
+Make files of the scrapbook's pages or objects for others to look at, such as pictures; the scrapbook itself stays as it is
+_Said_: save pages as pictures, export
+_On screen_: Publish To, Save As Image, Save As PNG
+_In code_: publish, publish::images, app::publish_images
+_Avoid_: render, export pages

@@ -37,7 +37,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
   - [ ] Print... (no shortcut shown)
   - [ ] Order Prints Online... (opens a web page; not opened)
-  - [ ] Images...
+  - [x] Images... [openscrap F55: built; see research/publishing-images.md]
   - [ ] Movie... [openscrap leaves this out (C6b)]
   - [ ] Slideshow... [openscrap leaves this out (C6b)]
   - [ ] Photo CD... [openscrap leaves this out (C6b)]
@@ -94,7 +94,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Import...: pages from another scrapbook (Ctrl-click for several). [help] Dialog in section 5. [seen R8]
 - [x] Duplicate (Ctrl+Shift+D) [openscrap F40: built, see research/page-tabs.md]
 - [x] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8] [openscrap F40: built, see research/page-tabs.md]
-- [ ] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8]
+- [x] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8] [openscrap F55: built; see research/publishing-images.md]
 - [x] Settings...: Page Settings window (section 5). [openscrap F43: built, see research/page-settings.md]
 
 ### Object
@@ -182,8 +182,8 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 
 ## 4. Context menus [seen]
 
-- [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text and Save As Image (F55); Paste with nothing copied]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48), Save As PNG (F55)] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
+- [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
@@ -228,13 +228,13 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel. [openscrap F40: built, see research/page-tabs.md]
 - [x] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel. [openscrap F41: built; rules in research/import-pages.md]
 - [x] Organize Pages [seen R8]: list of page names, Move Up (greyed on the first page), Move Down; OK, Cancel, Help. [openscrap F40: built, see research/page-tabs.md]
-- [ ] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help. T32: reached from the page's right-click menu (not the File menu); Full Size PNG of a 12 in page is 2400 x 2400 RGB, one pixel per page pixel.
+- [x] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help. T32: reached from the page's right-click menu (not the File menu); Full Size PNG of a 12 in page is 2400 x 2400 RGB, one pixel per page pixel. [openscrap F55: built; see research/publishing-images.md]
 
 ### Print and publish
 - [ ] Print... [seen R8]: standard Windows Print dialog (Printer Name + Properties; Status, Type, Where, Comment, Print to file; Print range: All / Pages from..to (1 to page count) / Current Page; Copies: Number of copies, Collate; OK, Cancel).
 - [ ] Print Setup... [seen R8]: Printer group (Name, Properties; Status, Type, Where, Comment); group Paper (Size, Source "Automatically Select"); group Orientation (Portrait / Landscape); group "Page Scaling": radios "Shrink large pages" (default), "Fit to paper", "Scale to size:" (enables Height / Width and unit drop-downs, default Inches); OK, Cancel, Help. No Network button.
 - [ ] Print Preview [seen R8]: a full-window preview, not a dialog. Top button row: Print..., Next Page, Prev Page, Two Page, Zoom In, Zoom Out, Close. Status line "Page 1"; grey area with a white sheet.
-- [ ] Publish to Images [seen R8]: group "Image": "Output folder:" (default under `<Documents>\Scrapbook MAX! 2.0\Published Files\<project>\Images`) + Browse; "Preset:" (Full Size); group Advanced: Image type JPG, JPEG quality 90, Width x Height 0 x 0 (greyed for Full Size); OK, Cancel, Help.
+- [x] Publish to Images [seen R8]: group "Image": "Output folder:" (default under `<Documents>\Scrapbook MAX! 2.0\Published Files\<project>\Images`) + Browse; "Preset:" (Full Size); group Advanced: Image type JPG, JPEG quality 90, Width x Height 0 x 0 (greyed for Full Size); OK, Cancel, Help. [openscrap F55: built; see research/publishing-images.md]
 - [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help.
 - [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable.
 - [ ] Publish to Slideshow [seen R8]: group "Slideshow": Filename (default `<project>.exe`, a self-running exe) + Browse; Page time 5 seconds; Background colour drop-down (black); "Auto-start slideshow" (ticked); "Loop slideshow" (ticked); Preset (Standard); Advanced: JPEG quality 80, Width x Height 1024 x 1024; Music...; OK, Cancel, Help.
