@@ -409,6 +409,64 @@ fn the_originals_scrapbooks_are_left_out() {
     assert!(!lists_theirs(&mut h, &app));
 }
 
+/// The Presets list and the Resolution field.
+fn preset_and_resolution(h: &Harness<'_>) -> [String; 2] {
+    let mut lists = h.query_all_by_role(Role::ComboBox);
+    let preset = lists.find_map(|one| {
+        let label = one.accesskit_node().label().unwrap_or_default().to_string();
+        label.strip_prefix("Presets: ").map(str::to_string)
+    });
+    let resolution = h.get_by_role_and_label(Role::TextInput, "Resolution:");
+    [preset.unwrap(), resolution.accesskit_node().value().unwrap_or_default()]
+}
+
+#[test]
+fn a_blank_page_is_letter_wide_at_400_until_a_size_is_saved() {
+    let folder = Folder::new();
+    let app = folder.start();
+    let mut h = harness(&app);
+    show(&mut h, &app, "Blank Project Defaults");
+    assert_eq!(preset_and_resolution(&h), ["Letter - Wide (11 x 8.5)", "400"]);
+    press(&mut h, "OK");
+    assert_eq!(app.borrow().preferences().blank_page, BlankPage::default());
+    assert!(!folder.settings().exists(), "the default is not written");
+
+    // A preset is at 200, and 8 x 8 at 200 is kept.
+    show(&mut h, &app, "Blank Project Defaults");
+    choose(&mut h, "Presets:", "Regular Scrapbook - Square (8 x 8)");
+    press(&mut h, "OK");
+    let app = restarted(&folder, &app);
+    let square = BlankPage {
+        width: 8.0,
+        height: 8.0,
+        unit: SizeUnit::Inches,
+        resolution: Resolution::default(),
+    };
+    assert_eq!(app.borrow().preferences().blank_page, square);
+    let mut h = harness(&app);
+    show(&mut h, &app, "Blank Project Defaults");
+    assert_eq!(preset_and_resolution(&h), ["Regular Scrapbook - Square (8 x 8)", "200"]);
+}
+
+/// Older versions left out what was at the default of then: 8 x 8 inches at 200.
+#[test]
+fn a_size_an_older_version_saved_stays() {
+    let old = "blank page width = 12\nblank page height = 12\n";
+    let (set, problems) = settings::from_text(old);
+    assert!(problems.is_empty(), "{problems:?}");
+    let page = set.blank_page;
+    assert_eq!((page.width, page.height), (12.0, 12.0));
+    assert_eq!((page.unit, page.resolution), (SizeUnit::Inches, Resolution::default()));
+    let new = settings::with_preferences(old, &set);
+    assert!(new.contains("blank page resolution = 200\n"), "{new}");
+    assert_eq!(settings::from_text(&new).0, set);
+
+    let (set, _) = settings::from_text("blank page resolution = 300\n");
+    assert_eq!((set.blank_page.width, set.blank_page.height), (8.0, 8.0));
+    let (set, problems) = settings::from_text("blank page width = wide\n");
+    assert_eq!((set.blank_page, problems.len()), (BlankPage::default(), 1));
+}
+
 #[test]
 fn a_blank_scrapbook_has_the_size_that_was_set() {
     let folder = Folder::new();

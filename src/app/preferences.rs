@@ -90,15 +90,23 @@ pub struct BlankPage {
 impl Default for BlankPage {
     fn default() -> BlankPage {
         BlankPage {
-            width: 8.0,
-            height: 8.0,
+            width: 11.0,
+            height: 8.5,
             unit: SizeUnit::Inches,
-            resolution: Resolution::default(),
+            resolution: Resolution { pixels: 400.0, per_cm: false },
         }
     }
 }
 
 impl BlankPage {
+    /// The default there was before. A settings file from then has no line for what was at it.
+    pub(super) const BEFORE: BlankPage = BlankPage {
+        width: 8.0,
+        height: 8.0,
+        unit: SizeUnit::Inches,
+        resolution: Resolution { pixels: 200.0, per_cm: false },
+    };
+
     /// Give a project's page this size.
     pub(super) fn give(&self, page: &mut crate::project::Page) {
         let per_unit = self.unit.pixels(self.resolution);

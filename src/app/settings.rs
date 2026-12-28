@@ -1,5 +1,5 @@
 //! The preferences in the user's settings file: a line `name = value` for each one that is not at
-//! its default. The file's other lines (`extras`, comments) are left as they are.
+//! its default, and all of the blank page's lines when one of them is not. The file's other lines (`extras`, comments) are left as they are.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -40,6 +40,9 @@ const PATH_CODES: [(char, &str); 4] = [('#', "%23"), ('|', "%7C"), ('\n', "%0A")
 /// What the main dictionaries are when none are picked, and when all were taken out.
 const USUAL: &str = "system";
 const NONE: &str = "none";
+
+/// How the names of the blank page's lines start. They are written all together or not at all.
+const BLANK_PAGE: &str = "blank page ";
 
 /// The word for this value.
 fn word<T: PartialEq>(words: &[(T, &'static str)], value: &T) -> String {
@@ -213,9 +216,19 @@ fn parts(line: &str) -> Option<(String, &str)> {
 /// The preferences in this text, and what in it could not be used: those are at their default.
 pub fn from_text(text: &str) -> (Preferences, Vec<String>) {
     let (mut set, mut problems) = (Preferences::default(), Vec::new());
+    let mut sized = false;
     for (at, line) in text.lines().enumerate() {
         let Some((name, value)) = parts(line) else { continue };
-        if take(&mut set, &name, value).is_none() {
+        let mut new = set.clone();
+        let size = name.starts_with(BLANK_PAGE);
+        if size && !sized {
+            // What an older file leaves out of a size was at the default of its time.
+            new.blank_page = BlankPage::BEFORE;
+        }
+        if take(&mut new, &name, value).is_some() {
+            set = new;
+            sized |= size;
+        } else {
             problems.push(format!("settings file, line {}: {name} cannot be \"{value}\"", at + 1));
         }
     }
@@ -240,7 +253,8 @@ pub fn read(file: &Path) -> (Preferences, Vec<String>) {
 pub fn with_preferences(text: &str, set: &Preferences) -> String {
     let default = lines(&Preferences::default());
     let mut left: Vec<(&str, String)> = lines(set);
-    left.retain(|line| !default.contains(line));
+    let sized = set.blank_page != BlankPage::default();
+    left.retain(|line| !default.contains(line) || sized && line.0.starts_with(BLANK_PAGE));
     let mut new = String::new();
     for line in text.lines() {
         let named = parts(line).filter(|(name, _)| default.iter().any(|(one, _)| one == name));

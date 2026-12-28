@@ -25,6 +25,10 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 - Each preference that is not at its default is one line: `name = value`. The name is in small letters, for example
   `undo levels = 20`.
 - A default is not written. Only the non-default ones are.
+- Exception: the blank page lines (width, height, unit, resolution, resolution per) are written all together when the
+  size is not the default, or not at all.
+- Older versions wrote only the lines that differed from 8 by 8 inches at 200 per inch. So when a file has some blank
+  page line, a missing one is read as 8 by 8 inches at 200 per inch. A saved 12 by 12 therefore stays at 200.
 - Other lines are kept as they are: the lines other parts of the app keep there, and comments after `#`.
 - A line that cannot be used is reported on stderr, for example
   `settings file, line 4: undo levels cannot be "500"`. That setting then has its default. The other lines still count.
@@ -90,6 +94,13 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 ### Blank Project Defaults
 
 - Width, Height, Size units, Resolution, Resolution units. The same size tab as Page Settings, with its presets.
+- The default is ours, by the person's decision: Letter - Wide, 11 by 8.5 inches, at 400 pixels per inch (4400 by 3400
+  pixels). The original's default is 8 by 8 inches at 200.
+- Presets shows Letter - Wide for exactly this default (11 by 8.5 inches, 400 per inch). It shows in Page Settings too,
+  since the size tab is shared. Any other size at a resolution other than 200 is Custom.
+- Picking a preset, Letter - Wide too, sets 200 per inch.
+- Limit: a person who pressed OK with 8 by 8 inches at 200 in an older version has no blank page line in the file. That
+  cannot be told from never having chosen, so they get the new default.
 - Blank Scrapbook in New uses these. That is so also when a theme named Blank Scrapbook is in the built-in or the
   user's Templates.
 - Page > Add keeps following the largest page.
