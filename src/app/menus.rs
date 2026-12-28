@@ -1,6 +1,7 @@
 //! The menu bar and its menus, drawn from the command table with the original's look: a white bar,
 //! light grey menus with a square grey edge, an icon column, shortcuts flush right, greyed
-//! commands, and a blue row under the pointer.
+//! commands, and a blue row under the pointer. What is in them is in [`layout`]; while the
+//! Customize window is open they are drawn by [`changing`].
 
 use egui::containers::menu::{MenuBar, MenuButton, MenuConfig, MenuState, SubMenu};
 use egui::{
@@ -9,9 +10,14 @@ use egui::{
 };
 
 use super::App;
-use super::commands::{Command, Entry, MENUS};
+use super::commands::{Command, Entry};
 use super::icons::{self, Icon};
 use super::status_bar;
+
+pub mod changing;
+pub mod layout;
+
+use layout::Item;
 
 /// A menu's face.
 const FACE: Color32 = Color32::from_gray(245);
@@ -36,34 +42,71 @@ const GAP: f32 = 14.0;
 const AFTER: f32 = 20.0;
 pub(super) const FONT: FontId = FontId::proportional(12.0);
 
+/// Left of the first title, and left and right of each title's text.
+const BAR_START: f32 = 6.0;
+const TITLE_GAP: f32 = 8.0;
+
 /// Show the menu bar. Returns the command picked from it, if any.
-pub(super) fn bar(app: &App, ui: &mut Ui) -> Option<&'static Command> {
+pub(super) fn bar(app: &mut App, ui: &mut Ui) -> Option<&'static Command> {
+    if app.customize.is_open() {
+        changing::bar(app, ui);
+        return None;
+    }
+    let app = &*app;
     let mut picked = None;
-    let config = MenuConfig::new()
-        // A click on a greyed row leaves the menu open; picking a command closes it.
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .style(menu_look as fn(&mut Style))
-        .submenu_gap(0.0);
-    let bar = MenuBar::new().config(config).style(bar_look as fn(&mut Style)).ui(ui, |ui| {
-        ui.add_space(6.0);
-        for menu in &MENUS {
-            let title = egui::RichText::new(menu.name).font(FONT).color(TEXT);
-            let (title, open) =
-                MenuButton::new(title).ui(ui, |ui| rows(menu.entries, app, ui, &mut picked));
-            if open.is_some() {
-                let edge = Stroke::new(1.0, OPEN_TITLE);
-                ui.painter().rect_stroke(title.rect, CornerRadius::ZERO, edge, StrokeKind::Inside);
-            }
+    let titles: Vec<_> = app.customize.menus.in_bar().collect();
+    bar_rows(ui, &titles, |ui, (_, name)| {
+        let title = egui::RichText::new(name).font(FONT).color(TEXT);
+        let (title, open) = MenuButton::new(title).ui(ui, |ui| list(name, app, ui, &mut picked));
+        if open.is_some() {
+            let edge = Stroke::new(1.0, OPEN_TITLE);
+            ui.painter().rect_stroke(title.rect, CornerRadius::ZERO, edge, StrokeKind::Inside);
         }
     });
-    let under = bar.response.rect;
-    ui.painter().hline(under.x_range(), under.bottom() - 0.5, Stroke::new(1.0, EDGE));
     picked
+}
+
+/// The menu bar with these titles, each its place in the bar and its name, in as many rows as they
+/// need, and the line under it. Returns where it is.
+fn bar_rows(
+    ui: &mut Ui,
+    titles: &[(usize, &str)],
+    mut title: impl FnMut(&mut Ui, (usize, &str)),
+) -> egui::Rect {
+    let mut rows = vec![Vec::new()];
+    let mut x = BAR_START;
+    for one in titles {
+        let text = ui.painter().layout_no_wrap(one.1.to_string(), FONT, TEXT);
+        let wide = text.size().x + 2.0 * TITLE_GAP;
+        if x + wide > ui.available_width() && x > BAR_START {
+            rows.push(Vec::new());
+            x = BAR_START;
+        }
+        x += wide;
+        rows.last_mut().expect("there is a first row").push(*one);
+    }
+    let mut all = egui::Rect::NOTHING;
+    for row in rows {
+        let config = MenuConfig::new()
+            // A click on a greyed row leaves the menu open; picking a command closes it.
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+            .style(menu_look as fn(&mut Style))
+            .submenu_gap(0.0);
+        let bar = MenuBar::new().config(config).style(bar_look as fn(&mut Style)).ui(ui, |ui| {
+            ui.add_space(BAR_START);
+            for one in row {
+                title(ui, one);
+            }
+        });
+        all = all.union(bar.response.rect);
+    }
+    ui.painter().hline(all.x_range(), all.bottom() - 0.5, Stroke::new(1.0, EDGE));
+    all
 }
 
 /// The menu bar's titles: plain text, light grey under the pointer.
 fn bar_look(style: &mut Style) {
-    style.spacing.button_padding = vec2(8.0, 3.0);
+    style.spacing.button_padding = vec2(TITLE_GAP, 3.0);
     style.spacing.item_spacing.x = 0.0;
     let widgets = &mut style.visuals.widgets;
     for look in
@@ -85,6 +128,58 @@ pub(super) fn menu_look(style: &mut Style) {
     style.visuals.popup_shadow = Shadow::NONE;
     style.visuals.window_fill = FACE;
     style.visuals.window_stroke = Stroke::new(1.0, EDGE);
+}
+
+/// What is in the menu with this name, as it is now, with the menus in it opening beside their
+/// rows. A line is drawn only between two rows.
+pub(super) fn list(name: &str, app: &App, ui: &mut Ui, picked: &mut Option<&'static Command>) {
+    let Some(menu) = app.customize.menus.list(name) else { return };
+    let empty = "Empty";
+    let mut texts: Vec<_> = menu.shown().flat_map(|(_, item)| texts(item, app, ui)).collect();
+    if texts.is_empty() {
+        texts.push((empty.to_string(), String::new()));
+        ui.set_width(width_of(ui, &texts));
+        row(ui, empty, "", None, false, false);
+        return;
+    }
+    ui.set_width(width_of(ui, &texts));
+    let (mut any, mut line_due) = (false, false);
+    for (_, item) in menu.shown() {
+        if let Item::Entry(Entry::Line) = item {
+            line_due = any;
+            continue;
+        }
+        if self::texts(item, app, ui).is_empty() {
+            continue;
+        }
+        if line_due {
+            line(ui);
+        }
+        any = true;
+        // The recent projects have a line under them.
+        line_due = matches!(item, Item::Entry(Entry::Recent(_)));
+        match item {
+            Item::Entry(entry) => fill(std::slice::from_ref(entry), app, ui, picked),
+            Item::Menu(name) => {
+                let response = opening_row(ui, name);
+                SubMenu::new().show(ui, &response, |ui| list(name, app, ui, picked));
+            }
+        }
+    }
+}
+
+/// The names and shortcuts of an item's rows.
+fn texts(item: &Item, app: &App, ui: &Ui) -> Vec<(String, String)> {
+    let plain = |name: &str| (name.to_string(), String::new());
+    match item {
+        Item::Menu(name) => vec![plain(name)],
+        Item::Entry(Entry::Command(command)) => {
+            vec![(command.name.to_string(), command.shortcut_text_in(ui.ctx()))]
+        }
+        Item::Entry(Entry::Recent(_)) => app.recent.names().iter().map(|n| plain(n)).collect(),
+        Item::Entry(Entry::OwnToolbars(_)) => app.toolbars.own_names().map(plain).collect(),
+        Item::Entry(Entry::Line | Entry::Menu(..)) => Vec::new(),
+    }
 }
 
 /// A menu's rows, submenus opening beside theirs.
@@ -117,9 +212,6 @@ pub(super) fn fill(
                         ui.close();
                     }
                     status_bar::explain(&response, command);
-                }
-                if !names.is_empty() {
-                    line(ui);
                 }
             }
             Entry::OwnToolbars(commands) => {
@@ -267,8 +359,25 @@ fn row(
         && MenuState::from_ui(ui, |state, _| {
             state.open_item == Some(SubMenu::id_from_widget_id(response.id))
         });
+    let lit = shown || (enabled && (response.hovered() || response.has_focus()));
+    paint_row(ui, rect, name, shortcut, icon, enabled, opens, lit);
+    response
+}
+
+/// Draw a row here, blue when it is `lit`.
+#[allow(clippy::too_many_arguments)]
+fn paint_row(
+    ui: &Ui,
+    rect: egui::Rect,
+    name: &str,
+    shortcut: &str,
+    icon: Option<Icon>,
+    enabled: bool,
+    opens: bool,
+    lit: bool,
+) {
     let painter = ui.painter();
-    if shown || (enabled && (response.hovered() || response.has_focus())) {
+    if lit {
         painter.rect_filled(rect, CornerRadius::ZERO, PICKED);
     }
     let text = if enabled { TEXT } else { GREYED };
@@ -285,5 +394,4 @@ fn row(
         let end = pos2(rect.right() - AFTER, middle);
         painter.text(end, Align2::RIGHT_CENTER, shortcut, FONT, text);
     }
-    response
 }

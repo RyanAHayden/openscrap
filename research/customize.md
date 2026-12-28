@@ -31,7 +31,7 @@ App window.
 - Menu Bar is always ticked and greyed. Decision: without it most commands could not be reached.
 - New... offers the name "Custom 1".
 - Rename... and Delete are for the person's own toolbars. Delete asks first.
-- Reset... asks first. It is for built-in toolbars only.
+- Reset... asks first. It is for built-in toolbars, and for Menu Bar (see "The menu bar (F83)").
 - At most 10 own toolbars.
 - A name is up to 40 characters. It is unique, whatever the letter case. It holds none of `=`, `#`, `,`
   or a control character. Decision: these would break the settings file.
@@ -40,9 +40,10 @@ App window.
 
 ### Commands tab
 
-- Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus.
-- Drag a command onto any toolbar. A black mark shows where it goes.
-- While the window is open, toolbar buttons do not run their commands.
+- Categories: File, Edit, Align, Page, Object, Effects, View, Help, All Commands, Built-in Menus,
+  New Menu.
+- Drag a command onto any toolbar, or into a menu. A black mark shows where it goes.
+- While the window is open, toolbar buttons and menu items do not run their commands.
 - Drag a button along its toolbar, to another toolbar, or off.
   - A built-in toolbar's button dragged off is only hidden. Add or Remove Buttons brings it back.
   - Any other button dragged off is removed.
@@ -51,7 +52,7 @@ App window.
 - A line is drawn only between two buttons that are both shown.
 - All Commands lists single commands, including the ones inside submenus.
 - Submenus are under Built-in Menus. Decision: the original listed submenu names in All Commands.
-- Category "New Menu" is not built. See "Left out".
+- Category "New Menu" holds one item, New Menu, which makes a menu. See "The menu bar (F83)".
 
 ### Keyboard tab
 
@@ -95,10 +96,16 @@ Group "Other" only:
   - `show toolbar tips = no`
   - `shortcuts in toolbar tips = yes`
   - `shortcut Edit > Undo = Ctrl+Z, Ctrl+U`: the shortcuts of a command. Empty means none.
+- `menus = menu File, hidden menu Edit, menu Mine, ...`: the menu bar, in order. `hidden ` in front of a
+  built-in menu takes it off the bar.
+- `menu File = File > New, |, menu Publish To, recent projects, ...`: a menu's items, in order.
+- `menu Mine = Edit > Undo, ...`: one of the person's own menus, or a built-in menu that was changed.
+  Only menus that differ from the start are written.
 - A bad line is reported on stderr. The other lines still count.
 - A `shortcut` line for a command this version does not have stays in the file: it may be a later version's.
   What else cannot be read goes at the next change to the toolbars or shortcuts.
-- A built-in button missing from a line is taken as new in this version. It is shown after its neighbour.
+- A built-in button or menu item missing from a line is taken as new in this version. It is shown after its
+  neighbour.
 - If the file cannot be written, a message says so. The changes hold for this run only.
 - Decision: the ScreenTips setting is `show toolbar tips`. A line `toolbar tips = no` would read as a toolbar
   called "tips". This was tried and failed.
@@ -108,9 +115,7 @@ Group "Other" only:
 - "Personalized Menus and Toolbars" group: Always show full menus, the short delay, and Reset usage data.
   openscrap's menus always show everything.
 - "Menu" animation list. openscrap's menus have no animation.
-- Category "New Menu", and changing the menu bar. Not built. It is the follow-up below.
-- View > Reset Menu (Ctrl+Alt+R) stays greyed, as the menu bar cannot be changed yet.
-- Group lines cannot be added by hand.
+- Group lines cannot be added by hand, in toolbars or in menus.
 
 ## Decisions (research was silent)
 
@@ -118,9 +123,81 @@ Group "Other" only:
 - A built-in toolbar's button dragged off is hidden, not removed. Add or Remove Buttons brings it back.
 - Own toolbars are limited to 10.
 - Escape closes the window. There is no Cancel, because each change is already in force.
+- The menu bar rules (F83) are all decisions. See "The menu bar (F83)".
 
-## Follow-up
+## The menu bar (F83)
 
-- F83 (low, after F62): change the menu bar itself. The Customize window's New Menu category, menus made by
-  the person, commands dragged in and out of menus, and View > Reset Menu putting the menu bar back.
-- Its check: a test that adds a menu, restarts, finds it kept, then resets.
+Research was silent on all of this. Every rule here is our decision, made clean-room. The original was not run.
+Terms are in GLOSSARY.md: Own menu, Command, Customize window.
+
+### Making a menu
+
+- Commands tab: the last category is New Menu. It holds one item, New Menu.
+- Drag New Menu to the menu bar, or into a menu. A box asks "Menu name:". It offers "New Menu", then
+  "New Menu 2", and so on.
+- Cancel makes nothing.
+- A name is up to 40 characters. It is unique, whatever the letter case, and also against built-in menus.
+- A name holds none of `=`, `#`, `,` or a control character. Decision: these would break the settings file.
+- No limit on how many own menus there are. Decision: none set.
+
+### Moving commands and menus
+
+- While the Customize window is open, a click on a menu title opens that menu. It stays open until it is
+  clicked again, or another menu is opened. Decision.
+- A click on a menu's row opens the menu beside it.
+- Nothing in the menus runs while the window is open.
+- Dragging over a menu title or a menu's row opens that menu.
+- A black mark shows where a drop goes. Over the line between two groups, the upper half is the end of the
+  group above it, the lower half the start of the one below.
+- Commands can be dragged from the Commands tab, a toolbar, or another menu.
+  - Dropped into a menu, or along a menu, the command moves there.
+  - Dropped on a toolbar, it moves there.
+  - Dropped anywhere else, it is taken off.
+  - From the Commands tab, dragging adds the command. From a toolbar or a menu, it moves. Nothing is copied.
+- A command dropped on a menu's title goes at the end of that menu. Decision.
+- A menu holds each command once. Dropping it again moves it.
+- Menus can be moved along the menu bar, into a menu, or off the bar.
+- The menu bar holds only menus. A command dropped on its empty part changes nothing.
+- A menu dropped into itself, at any depth, changes nothing.
+- A line is drawn only between two rows. Lines cannot be moved or added.
+- The recent projects list (File) and the own toolbars list (View > Toolbars) cannot be moved. They show as
+  grey rows, "Recent projects" and "Your own toolbars".
+- The Built-in Menus category brings back a built-in menu, with its content as the person had changed it.
+- A command taken off all menus still works by its shortcut and its toolbar button.
+- Right-click menus and the status bar's zoom list do not change.
+
+### Where a menu shows
+
+- A menu exists once. A change to it is seen everywhere it is shown: in the menu bar, in menus, and as a
+  menu button on a toolbar (including Publish).
+- When the titles do not fit the window's width, the menu bar uses more rows. This also happens for a narrow
+  window with nothing changed.
+
+### Own menus
+
+- Right-click an own menu while the Customize window is open: Rename... or Delete.
+- Delete asks first. Dragging an own menu off the bar asks too.
+- An own menu's own menus go with it.
+- An own menu cannot go on a toolbar. Dropping it there counts as taking it off, so it asks whether to delete
+  it. Decision.
+- Built-in menus cannot be renamed.
+
+### Reset
+
+- View > Reset Menu (Ctrl+Alt+R) is greyed until something was changed.
+- It asks first, because own menus are deleted. It puts the menu bar and all menus back.
+- Toolbars tab: pick Menu Bar, then Reset.... It does the same.
+- Menu Bar still cannot be unticked.
+
+### Settings file
+
+- Only what differs from the start is written. Each change writes the file at once.
+- `menus = menu File, hidden menu Edit, menu Mine, ...` is the menu bar, in order.
+- `menu File = File > New, |, menu Publish To, recent projects, ...` and `menu Mine = Edit > Undo, ...` are
+  menus.
+- Items: a command's path, `|` a line, `menu X` a menu, `recent projects`, `own toolbars`.
+- `hidden ` in front of an item marks a built-in menu's own item that was taken off.
+- A built-in item missing from a line is taken as new in this version. It is shown after its neighbour.
+- An own menu that no menu holds is dropped.
+- A bad item is reported on stderr. The rest counts.
+- If two lines name one menu, the last counts.
