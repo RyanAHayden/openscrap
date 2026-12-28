@@ -309,6 +309,13 @@ fn a_command_goes_from_a_toolbar_to_a_menu_and_back() {
     drag(&mut h, from, &[to]);
     assert!(button(&h, "Bring Forward").is_some());
     assert!(!rows(&h).contains(&"Bring Forward".to_string()));
+    // Just under Redo, over the line: the end of that group, not the start of the next.
+    open_menu(&mut h, "Edit");
+    let from = button(&h, "Page Settings").unwrap();
+    let under_redo = row(&h, "Redo").center_bottom() + vec2(0.0, 2.0);
+    drag(&mut h, from, &[under_redo]);
+    assert_eq!(rows(&h)[..4], ["Undo", "Redo", "Settings...", "Cut"]);
+    assert!(row(&h, "Settings...").top() < row(&h, "Redo").bottom() + 1.0);
     // A command has no place in the menu bar itself: it stays where it was.
     let from = button(&h, "Bring Forward").unwrap();
     drag(&mut h, from, &[egui::pos2(900.0, 8.0)]);

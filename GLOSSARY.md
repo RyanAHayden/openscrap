@@ -398,3 +398,10 @@ _Said_: save pages as pictures, export
 _On screen_: Publish To, Save As Image, Save As PNG
 _In code_: publish, publish::images, app::publish_images
 _Avoid_: render, export pages
+
+**Own menu**:
+A menu the person made by dragging New Menu out of the Customize window to the menu bar or into another menu. It holds commands and menus, and can be renamed and deleted.
+_Said_: menus I made, new menu
+_On screen_: New Menu
+_In code_: menus::layout::Menus, Item, changing
+_Avoid_: custom menu, user menu

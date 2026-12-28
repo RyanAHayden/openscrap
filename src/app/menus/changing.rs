@@ -337,7 +337,18 @@ fn place(app: &App, ui: &Ui, lists: &[Drawn], item: Option<&Item>, pointer: Pos2
         if !can(&list.name) {
             return To::Refused;
         }
-        let next = list.items.iter().find(|(_, rect)| pointer.y < rect.center().y);
+        let next = list.items.iter().position(|(_, rect)| pointer.y < rect.center().y);
+        let before = next.and_then(|next| list.items.get(next.checked_sub(1)?));
+        let next = next.map(|next| &list.items[next]);
+        if let (Some((at, last)), Some((_, first))) = (before, next)
+            && first.top() - last.bottom() > 1.0
+            && pointer.y < (last.bottom() + first.top()) / 2.0
+        {
+            // Over the line between two groups: at the end of the first.
+            let y = last.bottom();
+            let mark = [pos2(list.rect.left() + 2.0, y), pos2(list.rect.right() - 2.0, y)];
+            return To::Place(list.name.clone(), at + 1, mark);
+        }
         let y = match (next, list.items.last()) {
             (Some((_, rect)), _) => rect.top(),
             (None, Some((_, last))) => last.bottom(),

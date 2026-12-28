@@ -217,11 +217,11 @@ impl Menus {
         names.into_iter().find(|name| self.wrong_name(name, None).is_none()).unwrap_or_default()
     }
 
-    /// Whether this menu is `other`, or `other` is somewhere in it.
+    /// Whether this menu is `other`, or `other` is to be seen somewhere in it.
     fn leads_to(&self, menu: &str, other: &str) -> bool {
         menu == other
             || self.list(menu).is_some_and(|list| {
-                list.items.iter().any(|placed| match &placed.item {
+                list.shown().any(|(_, item)| match item {
                     Item::Menu(inner) => self.leads_to(inner, other),
                     Item::Entry(_) => false,
                 })
@@ -337,7 +337,9 @@ impl Menus {
                 });
             }
             for placed in all {
-                if !menus.can_hold(&name, &placed.item) {
+                // One that is hidden is in no menu's way.
+                let hidden = !placed.shown && built_in.iter().any(|one| one.item == placed.item);
+                if !hidden && !menus.can_hold(&name, &placed.item) {
                     wrong.push((name.clone(), placed.item));
                 } else if let Some(list) = menus.list_mut(&name) {
                     list.items.push(placed);
@@ -381,6 +383,18 @@ mod tests {
         assert!(!menus.can_hold("Arrange", &menu("Edit")));
         assert!(menus.can_hold("Inner", &menu("Edit")) && menus.can_hold(BAR, &menu("Inner")));
         assert!(!menus.can_hold(BAR, &Item::Entry(Entry::Command(&edit::UNDO))));
+    }
+
+    #[test]
+    fn a_menu_taken_out_can_hold_the_one_it_was_in() {
+        let mut menus = Menus::default();
+        menus.place(BAR, 0, menu("Arrange"));
+        menus.take_off("Edit", &menu("Arrange"));
+        menus.place("Arrange", 0, menu("Edit"));
+        assert_eq!(menus.list("Arrange").unwrap().place_of(&menu("Edit")), Some(0));
+        assert!(!menus.can_hold("Edit", &menu("Arrange")));
+        let changed = menus.lists().iter().filter(|list| first().list(&list.name) != Some(list));
+        assert_eq!(Menus::restored(changed.cloned().collect()), (menus.clone(), Vec::new()));
     }
 
     #[test]
