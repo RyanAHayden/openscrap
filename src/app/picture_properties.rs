@@ -282,9 +282,19 @@ pub(super) fn can_open(app: &App) -> bool {
 
 /// Object > Properties.
 pub(super) fn open(app: &mut App) {
+    open_on(app, Tab::Settings);
+}
+
+/// Effects > Adjust Color: the same window, on its colours.
+pub(super) fn open_colours(app: &mut App) {
+    open_on(app, Tab::Advanced);
+}
+
+fn open_on(app: &mut App, tab: Tab) {
     app.editor.end_drag();
     let id = app.editor.picture_selected();
-    if let Some(properties) = id.and_then(|id| Properties::of_item(&mut app.editor, id)) {
+    if let Some(mut properties) = id.and_then(|id| Properties::of_item(&mut app.editor, id)) {
+        properties.tab = tab;
         app.save.show(Dialog::Properties(Box::new(properties)));
     }
 }

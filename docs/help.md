@@ -157,6 +157,28 @@ Object > Properties (Ctrl+Enter) opens the Properties window of the selected pic
 - OK applies all the changes in one step, so one Edit > Undo (Ctrl+Z) takes them all back. Cancel changes nothing.
 - The Help button in the window opens this topic.
 
+## Image Effects
+
+The Effects menu works on the selected photo or embellishment. When several are selected, it works on the one selected last.
+
+- Its commands are greyed for a text, a paper scrap, an empty photo frame and a locked object.
+- Flip Horizontal and Flip Vertical mirror the picture. A crop moves with the flip, so the same part stays shown.
+- Adjust Color opens the Properties window on its Advanced tab.
+- Grayscale and Sepia are color settings, not new pictures. Adjust Color can change them or turn them off again.
+- Remove Scratches, Blur, Sharpen, Crackle, Emboss, Gauze, Mosaic, Oil Painting, Solarize and Watercolor make a new picture file. The original file is left as it was.
+- Advanced... opens the Image Effects window.
+- Pick one of the 31 effects in the Effect list. The up and down arrow keys also move through the list.
+- Set the effect, then click Apply to see it in the preview.
+- You can apply several effects one after another. Undo takes back the last Apply. With a very large photo, Undo may skip some of the older ones, but it always gets back to the picture you started with.
+- Default puts the picked effect's settings back to their defaults.
+- OK gives the object the picture as it is shown. One Edit > Undo (Ctrl+Z) takes that back.
+- Cancel changes nothing.
+- Each effect opens with the settings it had at its last Apply.
+- Oil Painting and Watercolor cannot be used on a picture with see-through parts. The window says so.
+- "Processing image..." shows while an effect works. Cancel stops waiting for it.
+- Drag the bottom right corner of the window to resize it.
+- Red Eye Removal and Eraser are not built yet.
+
 ## Saving your scrapbook
 
 - File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.

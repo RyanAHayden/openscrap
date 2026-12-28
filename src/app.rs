@@ -29,6 +29,7 @@ pub mod effects;
 pub mod file;
 pub mod help;
 pub mod icons;
+pub mod image_effects;
 mod import_pages;
 mod menus;
 pub mod new_scrapbook;
@@ -103,6 +104,8 @@ pub struct App {
     pub publishing: publish_images::Publishing,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
+    /// What the picture effects keep from one use to the next.
+    pub effects: image_effects::Effects,
     /// What each of the system's file windows is made from.
     file_window: rfd::AsyncFileDialog,
 }
@@ -131,6 +134,7 @@ impl App {
             settings: None,
             publishing: publish_images::Publishing::default(),
             autosave: autosave::AutoSave::default(),
+            effects: image_effects::Effects::default(),
             file_window: rfd::AsyncFileDialog::new(),
         }
     }
@@ -147,6 +151,9 @@ impl App {
         self.settings = crate::features::settings_path();
         for problem in preferences::load(self).into_iter().chain(customize::load(self)) {
             eprintln!("{problem}");
+        }
+        if let Some(settings) = &self.settings {
+            self.effects = image_effects::Effects::kept_in(settings.with_file_name("effects"));
         }
         self.recent = recent::Recent::for_user();
         if let Some(file) = self.editor.file() {
