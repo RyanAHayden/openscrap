@@ -79,6 +79,45 @@ fn finds_nothing_in_plain_noise() {
     assert_eq!(cut_out_subject(&picture, &|| false), Ok(None));
 }
 
+/// How much of the picture the mask shows, in percent.
+fn shown(mask: &GrayImage) -> f64 {
+    let shown = mask.pixels().filter(|p| p[0] > 127).count();
+    100.0 * shown as f64 / f64::from(mask.width() * mask.height())
+}
+
+/// A 400 x 300 picture with an orange dot of this radius on plain blue-green.
+fn dot(radius: f64) -> RgbaImage {
+    RgbaImage::from_fn(400, 300, |x, y| {
+        let inside = (f64::from(x) - 200.0).hypot(f64::from(y) - 150.0) < radius;
+        Rgba(if inside { [210, 120, 50, 255] } else { [70, 120, 130, 255] })
+    })
+}
+
+/// The dot is 0.7% of the picture: under 2%, a mask is no use.
+#[test]
+fn finds_nothing_when_almost_nothing_would_show() {
+    let mask = cut_out_subject(&dot(17.0), &|| false).unwrap();
+    assert_eq!(mask.as_ref().map(shown), None);
+}
+
+/// The dot is 3% of the picture, just over the limit.
+#[test]
+fn keeps_a_small_subject() {
+    let mask = cut_out_subject(&dot(34.0), &|| false).unwrap().expect("a subject");
+    let shown = shown(&mask);
+    assert!((2.5..3.5).contains(&shown), "shows {shown}%");
+}
+
+/// A smooth blend of colours: the mask would show about 98% of it.
+#[test]
+fn finds_nothing_when_almost_everything_would_show() {
+    let blend = RgbaImage::from_fn(400, 300, |x, y| {
+        Rgba([(x * 255 / 400) as u8, (y * 255 / 300) as u8, 128, 255])
+    });
+    let mask = cut_out_subject(&blend, &|| false).unwrap();
+    assert_eq!(mask.as_ref().map(shown), None);
+}
+
 #[test]
 fn finds_nothing_in_a_tiny_picture() {
     for (w, h) in [(0, 0), (3, 40), (40, 3)] {
@@ -125,6 +164,7 @@ fn cut_out_the_sample_photos() {
             println!("{name}: no subject");
             continue;
         };
+        println!("{name}: shows {:.1}%", shown(&mask));
         for (p, m) in picture.pixels_mut().zip(mask.pixels()) {
             let shown = u32::from(m[0]);
             for (c, back) in p.0.iter_mut().zip([255, 0, 255, 255]) {

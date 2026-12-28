@@ -28,12 +28,17 @@ pub struct Cancelled;
 /// Asked often while the cut-out runs: true stops it.
 pub type Cancel<'a> = dyn Fn() -> bool + Sync + 'a;
 
+/// The least and the most of a picture, in percent, that a useful mask shows. Below, it is a stray
+/// leaf; above, there is no background left to hide. Good cut-outs of photos show 21 to 68.
+const USEFUL_PERCENT: (usize, usize) = (2, 95);
+
 /// A mask of the picture's subject, as big as the picture: 255 shows a pixel, 0 hides it, and
 /// the outline is one pixel soft. `None` when the picture has no clear subject.
 ///
 /// A heuristic: it works well for a distinct object on a fairly plain or blurred background. A
-/// flat picture or plain noise gives `None`, but a landscape gives a mask of some part of it, so
-/// let the user see the result and undo it.
+/// flat picture or plain noise gives `None`, and so does a mask that would show under 2% or over
+/// 95% of the picture, so a tiny subject is refused. But a landscape gives a mask of some part
+/// of it, so let the user see the result and undo it.
 /// See-through pixels count as mid grey, so the mask can cover them: keep the picture's own
 /// see-through part as well. It can take a second on a big photo, so run it off the UI thread.
 pub fn cut_out_subject(
@@ -42,7 +47,15 @@ pub fn cut_out_subject(
 ) -> Result<Option<GrayImage>, Cancelled> {
     check(cancel)?;
     let mask = subject::select_subject(picture, cancel)?;
+    let mask = mask.filter(|m| is_useful(m));
     Ok(mask.and_then(|m| GrayImage::from_raw(picture.width(), picture.height(), m)))
+}
+
+/// Whether the mask shows neither almost nothing nor almost everything.
+fn is_useful(mask: &[u8]) -> bool {
+    let shown = mask.iter().filter(|v| **v > 127).count() * 100;
+    let (least, most) = USEFUL_PERCENT;
+    (mask.len() * least..=mask.len() * most).contains(&shown)
 }
 
 fn check(cancel: &Cancel) -> Result<(), Cancelled> {
