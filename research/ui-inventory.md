@@ -42,8 +42,8 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
   - [ ] Slideshow... [openscrap leaves this out (C6b)]
   - [ ] Photo CD... [openscrap leaves this out (C6b)]
   - [ ] Slideshow CD... [openscrap leaves this out (C6b)]
-  - [ ] PDF...
-  - [ ] HTML...
+  - [x] PDF... [openscrap F56: built; see research/publishing-pdf-html.md]
+  - [x] HTML... [openscrap F56: built; see research/publishing-pdf-html.md]
   - [ ] Screensaver... [openscrap leaves this out (C6b)]
 - [ ] Print Setup... (section 5) [seen R8]
 - [ ] Print Preview (full-window preview, not a dialog) [seen R8]
@@ -242,8 +242,8 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - Photo CD: one group "Photo CD" with the label "CD writer drive:" and a drop-down (the list of burners; empty here, so its first row shows as a blank highlighted bar); buttons OK, Cancel, Help. No image settings at all (the help's "image settings" is wrong).
   - Slideshow CD: one group "Slideshow CD": "CD writer drive:" drop-down; "Page time:" number box with up/down arrows (default 5) followed by "seconds"; "Background:" colour drop-down (default black); tick boxes "Auto-start slideshow" (ticked) and "Loop slideshow" (ticked); a "Music..." button (with a note icon, bottom left; opens the Music window above); OK, Cancel, Help. The same fields as Publish to Slideshow minus Filename, Preset and Advanced.
   - OK with no drive chosen does nothing (the dialog stays). The burn itself (progress, disc check, the files written) was not seen.
-- [ ] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help.
-- [ ] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help.
+- [x] Publish to PDF [seen R8]: group "PDF": Filename (default `<project>.pdf`) + Browse; radios "Print resolution" (default) / "Screen resolution"; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
+- [x] Publish to HTML [seen R8]: group "HTML": "Output folder:" (default under `Published Files\<project>\HTML`) + Browse; Preset Web/Email; Advanced: JPEG quality 70, Width x Height 650 x 650; OK, Cancel, Help. [openscrap F56: built; see research/publishing-pdf-html.md]
 - [ ] Publish to Screensaver [seen R8]: group "Screensaver": Filename (default `<project>.scr`) + Browse; Page time 5 seconds; Background colour (black); Preset Standard; JPEG quality 80; 1024 x 1024; Music...; OK, Cancel, Help. No Auto-start or Loop boxes.
 - [ ] Order Prints Online: opens a web page; not opened.
 
