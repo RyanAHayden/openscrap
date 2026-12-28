@@ -2022,6 +2022,8 @@ dependencies = [
  "egui_kittest",
  "epaint_default_fonts",
  "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "parley",
  "pollster 0.4.0",
  "rfd",
@@ -2031,6 +2033,8 @@ dependencies = [
  "trash",
  "vello",
  "wayland-client",
+ "windows",
+ "windows-core",
  "zip",
 ]
 

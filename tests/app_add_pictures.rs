@@ -422,6 +422,22 @@ fn a_dropped_picture_asks_what_it_is_and_goes_where_it_was_dropped() {
 }
 
 #[test]
+fn a_picture_stays_where_it_was_let_go_when_the_mouse_moves_on() {
+    let folder = Folder::new();
+    let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+    let mut h = harness(&app);
+    let let_go = app.borrow().editor.to_screen((2.0, 3.0));
+    let next = app.borrow().editor.to_screen((5.0, 6.0));
+    app.borrow().drops.tell(vec![folder.pictures().join("Beach.jpg")], let_go);
+    h.hover_at(next);
+    h.run();
+    press(&mut h, "OK");
+    let (_, name, [x, y, ..]) = seen(&items(&app)[0]);
+    assert_eq!(name, "Beach.jpg");
+    assert!((x - 400.0).abs() < 2.0 && (y - 600.0).abs() < 2.0, "where it was let go: {x}, {y}");
+}
+
+#[test]
 fn a_dropped_file_that_fails_does_not_keep_the_next_one_out() {
     let folder = Folder::new();
     let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));

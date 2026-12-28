@@ -28,6 +28,29 @@ trash = "5.4"
 [target.'cfg(windows)'.dependencies]
 # Asks Windows where the Documents folder is: it can be moved, as OneDrive does.
 dirs = "7"
+# Files dropped on the window: winit does not tell where. The same version as trash's.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_UI_Shell",
+] }
+# The code windows writes for a drop target of our own names it.
+windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Asks macOS where the pointer is when files are dropped: winit does not tell. The same versions as rfd's.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+    "objc2-core-foundation",
+] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 # Files dropped on the window on Wayland, which winit does not tell of. The same versions as winit's.
