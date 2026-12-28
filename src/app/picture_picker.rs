@@ -317,6 +317,8 @@ pub(super) struct Picker {
     follow: bool,
     /// A number of this list's own: each starts at its top.
     list: u64,
+    /// The same for the list of sets, which stays the same one while the window is open.
+    sets_list: u64,
 }
 
 impl Picker {
@@ -331,8 +333,10 @@ impl Picker {
             picked: None,
             follow: false,
             list: 0,
+            sets_list: 0,
         };
         picker.list_files(loader);
+        picker.sets_list = picker.list;
         picker
     }
 
@@ -661,7 +665,7 @@ fn gallery_view(
     ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
         ui.set_clip_rect(inside.intersect(ui.clip_rect()));
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        let area = ScrollArea::vertical().id_salt("sets").auto_shrink(false);
+        let area = ScrollArea::vertical().id_salt(("sets", picker.sets_list)).auto_shrink(false);
         area.show_rows(ui, SET, sets.len(), |ui, shown| {
             for at in shown {
                 let size = vec2(ui.available_width(), SET);
