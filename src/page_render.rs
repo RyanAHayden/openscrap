@@ -42,6 +42,7 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba};
 
 mod atlas;
 mod bend;
+mod copies;
 mod fonts;
 mod frames;
 mod glyphs;
@@ -103,6 +104,16 @@ pub fn scene_with(
     for root in images.roots() {
         text_layouts.add_fonts_for_root(root);
     }
+    copies::fitting_scene(images, |images| draw_page(page, images, text_layouts, pixels_per_inch))
+}
+
+/// The scene of a page, whether or not its pictures fit the atlas together.
+fn draw_page(
+    page: &Page,
+    images: &mut Images,
+    text_layouts: &mut TextLayouts,
+    pixels_per_inch: f64,
+) -> Scene {
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);
@@ -120,7 +131,7 @@ pub fn scene_with(
                 draw_with_look(&mut s, root, pw, ph, &look, images, &tiles);
             } else {
                 let opacity = opacity.clamp(0.0, 1.0) as f32;
-                draw_picture(&mut s, root, (pw, ph), pic.as_ref(), opacity, images.sampling);
+                draw_picture(&mut s, root, (pw, ph), pic.as_ref(), opacity, images);
             }
         }
     }
@@ -162,7 +173,8 @@ pub fn scene_with(
             }
             ItemKind::Text(text) => {
                 let units = text_units(text, w, h, text_layouts);
-                draw_text_shadow(&mut s, p, pixels_per_inch, &item.look.shadow, text, &units);
+                let shadow = &item.look.shadow;
+                draw_text_shadow(&mut s, p, pixels_per_inch, shadow, text, &units, images);
                 draw_text(&mut s, t, p, text, &units, images);
             }
         }

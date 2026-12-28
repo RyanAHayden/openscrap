@@ -11,6 +11,7 @@ use vello::peniko::{
     Mix,
 };
 
+use super::copies::Copies;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
 use crate::gallery;
 use crate::model::{AdjustColour, ItemKind, Mask, Page, Paper, PictureLook, TextFill};
@@ -70,6 +71,8 @@ pub struct Images {
     adjusted: Vec<(String, AdjustColour, Picture)>,
     /// The shadows made, by what they were made from.
     shadows: HashMap<String, ShadowPicture>,
+    /// Scaled-down copies, for pages with too much picture.
+    pub(super) copies: Copies,
     /// Pictures of a project that has no folder yet: each source, and the file it is still in.
     outside: HashMap<String, PathBuf>,
     /// Counts the changes to where pictures are looked for, so a page drawn before one can be
@@ -333,15 +336,15 @@ pub(super) fn draw_picture(
     (w, h): (f64, f64),
     picture: Option<&Picture>,
     opacity: f32,
-    sampling: Sampling,
+    images: &mut Images,
 ) {
     match picture {
         Some(pic) => {
             let fit = Affine::scale_non_uniform(w / pic.width as f64, h / pic.height as f64);
-            let brush = ImageBrush::new(pic.data.clone())
-                .with_quality(sampling.quality())
-                .with_alpha(opacity);
-            s.draw_image(&brush, t * fit);
+            let (image, back) = images.fitted(&pic.data);
+            let brush =
+                ImageBrush::new(image).with_quality(images.sampling.quality()).with_alpha(opacity);
+            s.draw_image(&brush, t * fit * back);
         }
         None => {
             s.fill(Fill::NonZero, t, placeholder(opacity), None, &KRect::new(0.0, 0.0, w, h));
@@ -417,18 +420,19 @@ impl Content<'_> {
         t: Affine,
         (w, h): (f64, f64),
         look: &PictureLook,
-        sampling: Sampling,
+        images: &mut Images,
     ) {
         let opacity = look.opacity.clamp(0.0, 1.0) as f32;
         let frame = KRect::new(0.0, 0.0, w, h);
         match self.picture() {
             Some(pic) => {
                 let extend = if self.tiled() { Extend::Repeat } else { Extend::Pad };
-                let brush = ImageBrush::new(pic.data.clone())
-                    .with_quality(sampling.quality())
+                let (image, back) = images.fitted(&pic.data);
+                let brush = ImageBrush::new(image)
+                    .with_quality(images.sampling.quality())
                     .with_extend(extend)
                     .with_alpha(opacity);
-                let place = self.to_frame(look, w, h, pic);
+                let place = self.to_frame(look, w, h, pic) * back;
                 s.fill(Fill::NonZero, t, &brush, Some(place), &frame);
             }
             None => {
@@ -474,14 +478,15 @@ pub(super) fn draw_with_look(
     if eraser.is_some() {
         s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
     }
-    content.draw(s, t, (w, h), look, images.sampling);
+    content.draw(s, t, (w, h), look, images);
     let eraser = eraser.map(|m| (content.to_frame(look, w, h, &m), m));
     let shape = shape
         .map(|m| (Affine::scale_non_uniform(w / f64::from(m.width), h / f64::from(m.height)), m));
     for (place, mask) in [eraser, shape].into_iter().flatten() {
         s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
-        let brush = ImageBrush::new(mask.data).with_quality(ImageQuality::Medium);
-        s.fill(Fill::NonZero, t, &brush, Some(place), &frame);
+        let (image, back) = images.fitted(&mask.data);
+        let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium);
+        s.fill(Fill::NonZero, t, &brush, Some(place * back), &frame);
         s.pop_layer();
         s.pop_layer();
     }

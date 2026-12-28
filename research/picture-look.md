@@ -142,3 +142,14 @@ Mean difference is out of 255. The second column is the share of pixels more tha
 - The look2 project was not re-saved by the original.
 - Look combinations we save, other than the crop, flip, transparency, shadow and Adjust color project, were not reopened in the original: vertical flip, absolute hue and saturation, global shadow, eraser, shape, paper scraps, and embellishments.
 - Whether the original rounds each letter's advance to whole pixels (B15).
+
+## A page with more picture than the graphics card's atlas holds
+
+This is openscrap's own decision (B29), not a finding about the original.
+
+- Limit: 8192 x 8192 pixels in total for one page's pictures, the atlas size.
+- When a page is over the limit, its biggest pictures are drawn from scaled-down copies.
+- The longest side is cut 5% at a time until all fit.
+- Only for drawing. Saved files and the pictures themselves are never changed.
+- Exports are drawn the same way.
+- Code: `src/page_render/copies.rs`.

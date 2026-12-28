@@ -243,11 +243,12 @@ pub(super) fn draw_text(
         .flatten();
     let image = image.map(|pic| {
         let alpha = f32::from(text.colour.a) / 255.0;
-        let brush = ImageBrush::new(pic.data)
+        let (picture, back) = images.fitted(&pic.data);
+        let brush = ImageBrush::new(picture)
             .with_quality(ImageQuality::Medium)
             .with_extend(Extend::Repeat)
             .with_alpha(alpha);
-        (Brush::from(brush), image_place(text, p, units))
+        (Brush::from(brush), image_place(text, p, units) * back)
     });
     let blended = style.fill == TextFill::Blend && style.colour_two != text.colour;
     let solid = image.is_none() && !blended && text.colour.a == 255;
