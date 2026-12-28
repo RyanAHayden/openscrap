@@ -323,6 +323,9 @@ impl Window {
         for _ in 0..40 {
             self.frame(Vec::new());
         }
+        while self.app.editor.page_loads() {
+            self.frame(Vec::new());
+        }
     }
 
     fn button(&self, at: Pos2, pressed: bool) -> Event {
@@ -482,7 +485,13 @@ fn the_speed_of_a_heavy_page() {
     for _ in 0..OPENINGS.min(frames) {
         window.frame_after(open(&empty), Vec::new());
         window.rest();
+        let began = Instant::now();
         opening.push(window.frame_after(open(&heavy), Vec::new()));
+        // Every frame until the page is whole.
+        while window.app.editor.page_loads() {
+            opening.push(window.frame(Vec::new()));
+        }
+        println!("The page was whole after {:.0} ms", ms(began.elapsed()));
         let editor = &mut window.app.editor;
         assert_eq!(editor.page.len(), OBJECTS);
         assert!(editor.images.missing(&editor.page).is_empty());

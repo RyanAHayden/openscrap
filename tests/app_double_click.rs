@@ -263,6 +263,11 @@ fn a_large_photo_opens_at_once() {
             r.abs_diff(g) > 100
         };
         let at = app.borrow().editor.to_screen((4.0, 3.0));
+        // The page shows the photo a moment later.
+        while app.borrow().editor.page_loads() {
+            std::thread::sleep(Duration::from_millis(2));
+            h.step();
+        }
         first.push(double_click(&mut h, at));
         let until = Instant::now() + Duration::from_secs(60);
         while !shows_photo(&mut h) {
@@ -277,6 +282,40 @@ fn a_large_photo_opens_at_once() {
     }
     is_quick("the first time", &first, most);
     is_quick("the second time", &second, most);
+}
+
+/// A double click on a photo that is still being read does not hold the window up: its Properties
+/// open once it is there.
+#[test]
+fn a_photo_that_is_not_read_yet_opens_when_it_is() {
+    let Some(made) = graphics() else { return };
+    let folder = Folder::new();
+    let file = folder.0.join("unread.jpg");
+    image::RgbImage::from_pixel(3000, 2000, image::Rgb([200, 30, 30])).save(&file).unwrap();
+    let mut page = Page::new(Size::new(8.0, 8.0));
+    let photo = ItemKind::Photo { source: file.to_str().unwrap().to_string() };
+    page.add(photo, Placement::new(1.0, 1.0, 6.0, 4.0));
+    let app = folder.app_on(page);
+    let mut h = harness(&app);
+    let at = app.borrow().editor.to_screen((4.0, 3.0));
+    // Only now can the page be drawn with its photo.
+    app.borrow_mut().editor.attach_gpu(&made).unwrap();
+    h.step();
+    assert!(app.borrow().editor.page_loads());
+    click(&mut h, at);
+    h.step();
+    click(&mut h, at);
+    h.step();
+    let open = |h: &Harness<'_>| h.query_by_role_and_label(Role::Button, "Cancel").is_some();
+    let until = Instant::now() + Duration::from_secs(60);
+    while app.borrow().editor.page_loads() {
+        assert!(!open(&h), "the window waited for the photo");
+        assert!(Instant::now() < until, "the photo never came");
+        std::thread::sleep(Duration::from_millis(2));
+        h.step();
+    }
+    h.step();
+    assert!(open(&h), "Properties did not open");
 }
 
 #[test]

@@ -13,6 +13,7 @@ use vello::peniko::{
 
 use super::copies::Copies;
 use super::halves::Halves;
+use super::loading::{Loading, What};
 use super::recolour::Recolouring;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
 use super::steps::{Step, during};
@@ -84,6 +85,8 @@ pub struct Images {
     pub(super) halves: Halves,
     /// The pictures recoloured beside the window.
     pub(super) recolouring: Recolouring,
+    /// The page being opened, and what is read for it beside the window.
+    pub(super) loading: Loading,
     /// Pictures of a project that has no folder yet: each source, and the file it is still in.
     outside: HashMap<String, PathBuf>,
     /// Counts the changes to where pictures are looked for and the pictures recoloured beside the
@@ -116,6 +119,7 @@ impl Images {
             self.cache.retain(|_, found| found.is_some());
             self.masks.retain(|_, found| found.is_some());
             self.shadows.clear();
+            self.loading.folders_changed();
             self.generation += 1;
         }
     }
@@ -136,6 +140,7 @@ impl Images {
         self.outside.clear();
         self.cache.retain(|_, found| found.is_some());
         self.masks.retain(|_, found| found.is_some());
+        self.loading.folders_changed();
         self.generation += 1;
     }
 
@@ -171,6 +176,9 @@ impl Images {
         if let Some(found) = self.cache.get(source) {
             return found.clone();
         }
+        if self.wait_for(&What::Picture(source.to_string())) {
+            return self.cache.get(source).cloned().flatten();
+        }
         let found =
             during(Step::Read, || self.resolve(source).and_then(|path| read_picture(&path).ok()));
         self.cache.insert(source.to_string(), found.clone());
@@ -205,6 +213,24 @@ impl Images {
         self.adjusted.push((source.to_string(), *adjust, made.clone()));
     }
 
+    /// What was found for this source, when it was looked for.
+    pub(super) fn kept_picture(&self, source: &str) -> Option<Option<Picture>> {
+        self.cache.get(source).cloned()
+    }
+
+    pub(super) fn keep_picture(&mut self, source: String, picture: Option<Picture>) {
+        self.cache.insert(source, picture);
+    }
+
+    /// The same for a mask, by its source and whether it is inverted.
+    pub(super) fn kept_mask(&self, key: &(String, bool)) -> Option<Option<Picture>> {
+        self.masks.get(key).cloned()
+    }
+
+    pub(super) fn keep_mask(&mut self, key: (String, bool), mask: Option<Picture>) {
+        self.masks.insert(key, mask);
+    }
+
     /// A page drawn before now should be drawn again.
     pub(super) fn redraw(&mut self) {
         self.generation += 1;
@@ -226,6 +252,7 @@ impl Images {
         self.masks.retain(|(name, _), _| name != source);
         self.adjusted.retain(|(name, _, _)| name != source);
         self.recolouring.file_changed(source);
+        self.loading.file_changed(source);
         self.shadows.clear();
         self.generation += 1;
     }
@@ -247,8 +274,16 @@ impl Images {
 
     /// Whether any pixel of the picture lets the page through.
     pub(super) fn see_through(&mut self, picture: &ImageData) -> bool {
-        let look = || picture.data.data().as_chunks::<4>().0.iter().any(|px| px[3] < 255);
-        *self.see_through.entry(picture.data.id()).or_insert_with(look)
+        *self.see_through.entry(picture.data.id()).or_insert_with(|| any_see_through(picture))
+    }
+
+    /// The same when that was looked at before.
+    pub(super) fn known_see_through(&self, picture: &ImageData) -> Option<bool> {
+        self.see_through.get(&picture.data.id()).copied()
+    }
+
+    pub(super) fn note_see_through(&mut self, picture: &ImageData, see_through: bool) {
+        self.see_through.insert(picture.data.id(), see_through);
     }
 
     /// A scene is made: of too many shadows, let go of those not drawn for longest.
@@ -271,6 +306,9 @@ impl Images {
         if let Some(found) = self.masks.get(&key) {
             return found.clone();
         }
+        if self.wait_for(&What::Mask(key.0.clone(), key.1)) {
+            return self.masks.get(&key).cloned().flatten();
+        }
         let found = during(Step::Read, || {
             self.resolve(&mask.source).and_then(|path| read_mask(&path, mask.invert).ok())
         });
@@ -288,6 +326,11 @@ impl Images {
         }
         out
     }
+}
+
+/// Whether any pixel of the picture lets the page through.
+pub(super) fn any_see_through(picture: &ImageData) -> bool {
+    picture.data.data().as_chunks::<4>().0.iter().any(|px| px[3] < 255)
 }
 
 /// The picture sources a page names: its background paper's image, turned off or not, then each item's, bottom

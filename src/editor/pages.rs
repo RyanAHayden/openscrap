@@ -215,7 +215,9 @@ impl Editor {
         other.set_preferences(self.preferences);
         other.view = self.view.take();
         other.forget_drawn_page();
-        *self = other;
+        let old = std::mem::replace(self, other);
+        // Giving back the memory of many large photos takes long. Without a thread it is done here.
+        let _ = std::thread::Builder::new().name("closing".into()).spawn(move || drop(old));
     }
 
     /// The project open in the editor, with the shown page's edits in it; `None` on a lone page.
@@ -366,7 +368,8 @@ impl Editor {
     fn take_out_page(&mut self, index: usize) {
         let Some(open) = self.project.as_mut() else { return };
         self.page = open.pages.pages[index].page.clone();
-        self.images.forget_shown_colours();
+        self.images.another_page();
+        self.double_clicked = None;
         let state = std::mem::take(&mut open.kept[index]);
         self.uses = state.uses;
         open.current = index;

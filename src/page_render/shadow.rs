@@ -11,7 +11,7 @@ use vello::kurbo::{
 use vello::peniko::{Blob, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
 use super::item_transform;
-use super::pictures::{Content, Images, Picture};
+use super::pictures::{Content, Images, Picture, any_see_through};
 use super::steps::{Step, during};
 use super::text::{Unit, outline_stroke};
 use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem};
@@ -81,11 +81,25 @@ pub(super) fn draw_shadow(
     let made = match images.kept_shadow(&key) {
         Some(made) => made,
         None => {
-            let made = during(Step::Shadows, || make_shadow(p, ppi, look, content, images, phase));
+            let cuts = Cuts {
+                eraser: look.eraser.as_ref().and_then(|m| images.mask(m)),
+                shape: look.shape.as_ref().and_then(|m| images.mask(m)),
+            };
+            if shadow_beside(&key, (p, ppi, look, content, phase), &cuts, images) {
+                return;
+            }
+            let made = during(Step::Shadows, || {
+                let see_through =
+                    content.picture().is_some_and(|pic| images.see_through(&pic.data));
+                make_shadow(p, ppi, look, content, (&cuts, see_through), phase)
+            });
             images.keep_shadow(key, made.clone());
             made
         }
     };
+    if !images.copy_is_there(&made.image) {
+        return;
+    }
     let (dx, dy) = shadow_offset(&style);
     let (image, back) = images.fitted(&made.image);
     let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
@@ -95,12 +109,44 @@ pub(super) fn draw_shadow(
     s.draw_image(&brush, place * back);
 }
 
+/// The masks that cut a picture, and so its shadow.
+#[derive(Clone)]
+struct Cuts {
+    eraser: Option<Picture>,
+    shape: Option<Picture>,
+}
+
+/// Have [`make_shadow`] done beside the window while the page is opened. False when it must be done
+/// now.
+fn shadow_beside(
+    key: &str,
+    (p, ppi, look, content, phase): (&Placement, f64, &PictureLook, &Content, (f64, f64)),
+    cuts: &Cuts,
+    images: &mut Images,
+) -> bool {
+    let (p, look, cuts) = (*p, look.clone(), cuts.clone());
+    let picture = content.picture().cloned();
+    let known = picture.as_ref().and_then(|pic| images.known_see_through(&pic.data));
+    let dpi = if let Content::Tiled(_, dpi) = content { Some(*dpi) } else { None };
+    images.shadow_beside(key, move || {
+        let see_through =
+            known.unwrap_or_else(|| picture.as_ref().is_some_and(|pic| any_see_through(&pic.data)));
+        let content = match dpi {
+            Some(dpi) => Content::Tiled(picture.as_ref(), dpi),
+            // An empty frame's too: with no picture they are the same.
+            None => Content::Stretched(picture.as_ref()),
+        };
+        make_shadow(&p, ppi, &look, &content, (&cuts, see_through), phase)
+    })
+}
+
+/// The shadow of a picture in its frame. `see_through`: whether any of its own pixels are.
 fn make_shadow(
     p: &Placement,
     ppi: f64,
     look: &PictureLook,
     content: &Content,
-    images: &mut Images,
+    (cuts, see_through): (&Cuts, bool),
     phase: (f64, f64),
 ) -> ShadowPicture {
     let (w, h) = (p.size.width, p.size.height);
@@ -117,9 +163,8 @@ fn make_shadow(
     let (bw, bh) = (left * 2 + 1, top * 2 + 1);
     let centre = (left as f64 + phase.0, top as f64 + phase.1);
 
-    let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
-    let shape = look.shape.as_ref().and_then(|m| images.mask(m));
-    let picture = content.picture().filter(|pic| images.see_through(&pic.data));
+    let Cuts { eraser, shape } = cuts;
+    let picture = content.picture().filter(|_| see_through);
     // From the frame (inches) to each picture's pixels.
     let from_frame = |pic: &Picture| content.to_frame(look, w, h, pic).inverse();
     let samplers = [
@@ -307,14 +352,31 @@ pub(super) fn draw_text_shadow(
         "text|{text:?}|{:?}|{} {pixels_per_inch} {} {:?} {phase:?}",
         p.size, p.rotation, style.blur, style.colour,
     );
-    let made = images.kept_shadow(&key).unwrap_or_else(|| {
-        // The letters with their frame's corner at the phase.
-        let to_phase = (phase.0 - across + dx, phase.1 - down + dy);
-        let place = Affine::translate(to_phase) * Affine::scale(scale) * place;
-        let made = make_text_shadow(place, pixels_per_inch, style, text, units, (scale, radius));
-        images.keep_shadow(key, made.clone());
-        made
-    });
+    let made = match images.kept_shadow(&key) {
+        Some(made) => made,
+        None => {
+            // The letters with their frame's corner at the phase.
+            let to_phase = (phase.0 - across + dx, phase.1 - down + dy);
+            let place = Affine::translate(to_phase) * Affine::scale(scale) * place;
+            let beside = {
+                let (text, units) = (text.clone(), units.to_vec());
+                let make = move || {
+                    make_text_shadow(place, pixels_per_inch, style, &text, &units, (scale, radius))
+                };
+                images.shadow_beside(&key, make)
+            };
+            if beside {
+                return;
+            }
+            let made =
+                make_text_shadow(place, pixels_per_inch, style, text, units, (scale, radius));
+            images.keep_shadow(key, made.clone());
+            made
+        }
+    };
+    if !images.copy_is_there(&made.image) {
+        return;
+    }
     let (image, copied) = images.fitted(&made.image);
     let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
     let back = Affine::scale(1.0 / made.scale)
