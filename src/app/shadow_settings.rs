@@ -87,7 +87,11 @@ pub(super) fn slider(
 }
 
 /// A row with its name at the left. `contents` gets the name's id.
-fn named<T>(ui: &mut Ui, name: &str, contents: impl FnOnce(&mut Ui, egui::Id) -> T) -> T {
+pub(super) fn named<T>(
+    ui: &mut Ui,
+    name: &str,
+    contents: impl FnOnce(&mut Ui, egui::Id) -> T,
+) -> T {
     ui.horizontal(|ui| {
         let size = vec2(NAMES, ui.spacing().interact_size.y);
         let layout = Layout::left_to_right(Align::Center);

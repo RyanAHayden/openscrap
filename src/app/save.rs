@@ -10,6 +10,7 @@ use egui::{
 };
 
 use super::drop::{self, Dropped};
+use super::image_effects::{self, MenuEffect};
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
 use super::page_dialogs::{self, PageDialog};
@@ -70,6 +71,10 @@ pub(super) enum Dialog {
     Pictures(Picker),
     /// The properties of a picture on the page, or of a new one.
     Properties(Box<Properties>),
+    /// Effects > Advanced.
+    ImageEffects(Box<image_effects::Window>),
+    /// An effect picked in the Effects menu is being worked out.
+    Effect(MenuEffect),
     /// What to make of a picture file dropped on the page.
     Dropped(Dropped),
     /// Edit > Preferences.
@@ -486,6 +491,14 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 picture_properties::show(app, ctx, properties, fresh);
                 None
             }
+            Dialog::ImageEffects(window) => {
+                image_effects::show(app, ctx, window, fresh);
+                None
+            }
+            Dialog::Effect(effect) => {
+                image_effects::show_working(app, ctx, effect, fresh);
+                None
+            }
             Dialog::Dropped(dropped) => {
                 drop::show(app, ctx, dropped, fresh);
                 None
@@ -508,6 +521,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::Properties(properties)) => {
                         picture_properties::behind(app, ctx, properties);
                     }
+                    Some(Dialog::ImageEffects(window)) => image_effects::behind(ctx, window),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
                     _ => {}
@@ -550,6 +564,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
         (Dialog::Pictures(_) | Dialog::Properties(_), _) => {}
+        (Dialog::ImageEffects(_) | Dialog::Effect(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

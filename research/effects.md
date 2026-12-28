@@ -242,3 +242,23 @@ Research note. Addresses are in the full 2.0.7.0 exe.
   - Cause: last-digit rounding in sine, cosine and arctangent, where a place lands on a whole pixel. The exact rule was not pinned down. Several rounding models were tried, and the best still missed 34 of the 71 wrong pixels.
   - Not visible.
 - Everything else is identical, including the 32 first-half photo runs and the 13 Sepia runs. Of the second half's photo runs, only Motion Blur Radial differs.
+
+## 8. Decided for openscrap (F52)
+
+- The Effects menu works on the dominant object only: the last one selected.
+- It is greyed for an empty photo frame, a locked object, a text and a paper scrap.
+- See-through means any pixel with an alpha below 255. The original's rule was not checked (section 2).
+- A flip mirrors the crop too, so the same part stays shown. How the original handles a crop with a flip is not known.
+- The preview shows the whole picture with the object's flips and Adjust color. It does not show the object's crop, shape, eraser, shadow or transparency.
+- The preview changes only on Apply.
+- Settings are remembered on Apply, not on OK. They are kept in a file `effects` beside the settings file, one line for each setting that is not at its default, as `Blur: Filter size = 31`. Spin's X Center offset is not remembered.
+- The window opens on Blur.
+- The pictures for Undo are kept until they take 512 MB. Then the oldest go, but never the starting picture: the last Undo always leads back to it.
+- The noise source only moves on when a noisy effect finishes, not when it is cancelled.
+- Random starts from the clock.
+- The new picture file is written only on OK, on a background thread. If the window is cancelled meanwhile, the file is deleted.
+- A scrapbook that is not saved yet keeps the file in the system's temp folder until it is saved.
+- File numbers count from `_1` per name over all the files in the pictures folder. An undone effect's number is not used again.
+- Menu effects show a small "Processing image..." box with Cancel.
+- F1 opens one topic for the whole window, not one per effect. The original opens help for the focused effect.
+- The window layout (list and settings on the left, preview on the right) is ours.
