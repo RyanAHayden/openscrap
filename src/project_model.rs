@@ -27,7 +27,7 @@
 //! - A picture's look ([`crate::model::PictureLook`]): its flips and crop come from its two
 //!   matrices (the original draws by those, and may leave `FlipX`/`FlipY` at 0 beside a mirrored
 //!   one), its transparency, shape, eraser, shadow and colour change from their attributes.
-//!   What changed is written back (a changed shape or eraser is not yet); the rest stays as read.
+//!   What changed is written back; the rest stays as read.
 //! - A text's look ([`crate::model::TextStyle`]): its fill, outline, font style, alignment and
 //!   spacing, a ribbon's smoothness, connected ends and overlap mode; and its shadow, as a
 //!   picture's. What changed is written back. A shown outline has an `<OutlinePipeline>` element
@@ -1181,15 +1181,25 @@ fn write_look(
             }
         }
     }
-    if new.eraser.is_none()
-        && old.eraser.is_some()
-        && let Some(eraser) = &mut image.eraser
-    {
-        eraser.apply = false;
+    if new.eraser != old.eraser {
+        if let Some(mask) = &new.eraser {
+            let none = || Eraser { apply: false, invert: false, file: String::new() };
+            let eraser = image.eraser.get_or_insert_with(none);
+            (eraser.apply, eraser.invert) = (true, mask.invert);
+            if eraser.file != mask.source {
+                eraser.file = mask.source.clone();
+                // The mask has the picture's own size.
+                let (w, h) = source_size(files, &image.file);
+                image.eraser_transforms = Some(Transforms::identity("0000", w, h));
+            }
+        } else if let Some(eraser) = &mut image.eraser {
+            // One that is turned off is still named, as a shape is.
+            eraser.apply = false;
+        }
     }
     // The eraser has a mirror of its own, which the original turns over with the picture's.
     if let (Some(_), Some(t)) = (&new.eraser, &mut image.eraser_transforms)
-        && (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y)
+        && (new.eraser != old.eraser || (new.flip_x, new.flip_y) != (old.flip_x, old.flip_y))
     {
         let (.., crop) = shown_part(t);
         write_shown_part(t, (new.flip_x, new.flip_y, crop));

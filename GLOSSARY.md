@@ -412,3 +412,10 @@ _Said_: caption window, text window
 _On screen_: Caption Properties / Ribbon Text Properties / Journal Text Properties
 _In code_: app::text_properties, editor::TextProperties
 _Avoid_: text dialog, text editor
+
+**Eraser mask**:
+The grey picture kept beside a photo or embellishment that says which parts of it are erased: white keeps, black erases
+_Said_: the eraser
+_On screen_: Eraser
+_In code_: PictureLook::eraser, Mask, app::eraser
+_Avoid_: alpha, cut-out

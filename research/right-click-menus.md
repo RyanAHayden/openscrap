@@ -64,7 +64,7 @@ Greyed rows:
 - Bendable is greyed, because it is not built yet (it waits for F48). Journal Text is not greyed (F47).
 - Properties is greyed with nothing selected, and for a locked object. A photo, embellishment, paper scrap or text opens its window (F45, F47).
 - Other rows are greyed by their own rules, as on the menu bar.
-- Effects is greyed by its own rules, as on the menu bar. F81 built the submenu and F52 built its items, except Red Eye Removal and Eraser, which stay greyed.
+- Effects is greyed by its own rules, as on the menu bar. F81 built the submenu, F52 built its items, and F53 built Eraser, so all Effects items are built.
 
 Closing:
 - A pick runs the command and closes the menu.

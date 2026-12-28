@@ -16,7 +16,7 @@ pub struct Effects {
     pub(super) settings: Settings,
     file: Option<PathBuf>,
     /// Where new pictures wait while the scrapbook has no folder.
-    pub(super) waiting: PathBuf,
+    pub(in crate::app) waiting: PathBuf,
     /// The chance in the effects that have some.
     pub(super) noise: crate::effects::more::NoiseSource,
 }
