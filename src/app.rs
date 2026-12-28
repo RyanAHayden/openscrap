@@ -2,6 +2,9 @@
 //!
 //! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
 //! and what they do are in a file of their own; [`commands`] puts them together.
+//!
+//! This file holds the app's state. `contents` draws it, and `window` opens the system window and
+//! starts the renderer.
 
 use eframe::egui_wgpu::wgpu::rwh::{HasDisplayHandle, HasWindowHandle};
 
@@ -16,6 +19,9 @@ pub mod autosave;
 pub mod clipart_search;
 mod colour_button;
 pub mod commands;
+mod contents;
+pub mod context_menus;
+pub mod customize;
 pub mod drop;
 pub mod edit;
 pub mod effects;
@@ -45,6 +51,9 @@ pub mod thumbnails;
 pub mod toolbars;
 pub mod view;
 pub mod welcome;
+mod window;
+
+pub use window::run;
 
 /// The app's state: what its window shows.
 #[derive(Debug, Clone)]
@@ -77,6 +86,10 @@ pub struct App {
     pub pictures: picture_picker::Pictures,
     /// The picture files dropped on the window.
     pub drops: drop::Drops,
+    /// What the right-click menus keep.
+    pub context_menus: context_menus::ContextMenus,
+    /// What the Customize window keeps.
+    pub customize: customize::Customize,
     /// What is set in Edit > Preferences. Changed through [`App::use_preferences`].
     preferences: preferences::Preferences,
     /// The settings file they are kept in.
@@ -105,6 +118,8 @@ impl App {
             content: Content::default(),
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),
+            context_menus: context_menus::ContextMenus::default(),
+            customize: customize::Customize::default(),
             preferences: preferences::Preferences::default(),
             settings: None,
             autosave: autosave::AutoSave::default(),
@@ -148,97 +163,4 @@ impl App {
     pub fn own_file_windows(&mut self, window: &(impl HasWindowHandle + HasDisplayHandle)) {
         self.file_window = rfd::AsyncFileDialog::new().set_parent(window);
     }
-
-    /// Draw the window's contents into this UI, and run what is picked, pressed and dragged.
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
-        ui.ctx().options_mut(|options| {
-            // Ctrl+0 is Fit All, not egui's own zoom of the whole window.
-            options.zoom_with_keyboard = false;
-            // One notch of the wheel scrolls as far as in the original.
-            options.input_options.line_scroll_speed = 72.0;
-        });
-        // The original has one look, a light one.
-        ui.ctx().set_theme(egui::Theme::Light);
-        ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
-        help::hold_keys(self, ui.ctx());
-        save::watch_close(self, ui.ctx());
-        drop::take(self, ui.ctx());
-        let held = save::hold_keys(self, ui.ctx());
-        crate::editor::keep_tab(ui.ctx());
-        commands::run_app_shortcuts(self, ui.ctx());
-        let picked = ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            let menu = menus::bar(self, ui);
-            menu.or(toolbars::show(self, ui))
-        });
-        if let Some(command) = picked.inner {
-            command.run(self);
-        }
-        self.editor.fit_all_at_first();
-        self.editor.ruler_room = if self.rulers { rulers::WIDTH } else { 0.0 };
-        let mut room = ui.available_rect_before_wrap();
-        let mut foot = None;
-        if self.status_bar {
-            let (above, bar) = room.split_top_bottom_at_y(room.bottom() - status_bar::HEIGHT);
-            room = above;
-            foot = Some(bar);
-        }
-        ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
-            self.editor.ui(ui);
-            if self.rulers {
-                rulers::draw(&self.editor, ui);
-            }
-        });
-        if let Some(why) = self.editor.take_paste_failure() {
-            self.save.notice(&format!("The objects could not be pasted.\n{why}"), None);
-            ui.ctx().request_repaint();
-        }
-        if let Some(frame) = self.editor.take_clicked_frame() {
-            picture_picker::fill(self, frame);
-            ui.ctx().request_repaint();
-        }
-        if let Some(command) = foot.and_then(|bar| status_bar::show(self, ui, bar)) {
-            command.run(self);
-            ui.ctx().request_repaint();
-        }
-        help::show(self, ui.ctx());
-        save::show(self, ui.ctx(), held);
-        autosave::watch(self, ui.ctx());
-    }
-}
-
-/// The text on the system's clipboard, if it can be read.
-fn system_clipboard_text() -> Option<String> {
-    arboard::Clipboard::new().ok()?.get_text().ok()
-}
-
-/// Open the app's window. Returns when it closes.
-pub fn run(mut app: App) -> Result<(), String> {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(crate::NAME)
-            .with_inner_size([1000.0, 720.0]),
-        ..Default::default()
-    };
-    app.editor.read_system_clipboard_with(system_clipboard_text);
-    app.load_user();
-    let mut tried_gpu = false;
-    eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
-        if !tried_gpu {
-            tried_gpu = true;
-            match frame.wgpu_render_state() {
-                Some(rs) => {
-                    if let Err(e) = app.editor.attach_gpu(rs) {
-                        eprintln!("the page renderer cannot start, pictures are not shown: {e}");
-                    }
-                }
-                None => eprintln!("no GPU renderer: pictures are not shown"),
-            }
-            app.no_pictures = !app.editor.on_gpu();
-            app.drops.listen(frame, ui.ctx());
-            app.own_file_windows(frame);
-        }
-        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
-    })
-    .map_err(|e| e.to_string())
 }
