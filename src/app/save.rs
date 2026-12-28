@@ -10,6 +10,7 @@ use egui::{
 };
 
 use super::drop::{self, Dropped};
+use super::eraser;
 use super::image_effects::{self, MenuEffect};
 use super::new_scrapbook::{self, Themes};
 use super::open::{self, Chooser};
@@ -75,6 +76,8 @@ pub(super) enum Dialog {
     ImageEffects(Box<image_effects::Window>),
     /// Effects > Red Eye Removal.
     RedEye(Box<red_eye::Window>),
+    /// Effects > Eraser.
+    Eraser(Box<eraser::Window>),
     /// An effect picked in the Effects menu is being worked out.
     Effect(MenuEffect),
     /// What to make of a picture file dropped on the page.
@@ -501,6 +504,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 red_eye::show(app, ctx, window, fresh);
                 None
             }
+            Dialog::Eraser(window) => {
+                eraser::show(app, ctx, window, fresh);
+                None
+            }
             Dialog::Effect(effect) => {
                 image_effects::show_working(app, ctx, effect, fresh);
                 None
@@ -529,6 +536,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     }
                     Some(Dialog::ImageEffects(window)) => image_effects::behind(ctx, window),
                     Some(Dialog::RedEye(window)) => red_eye::behind(ctx, window),
+                    Some(Dialog::Eraser(window)) => eraser::behind(ctx, window),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
                     Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
                     _ => {}
@@ -571,7 +579,8 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Delete(chooser), _) => app.save.show(Dialog::Open(chooser)),
         (Dialog::Open(_) | Dialog::New(_) | Dialog::Page(_) | Dialog::Welcome, _) => {}
         (Dialog::Pictures(_) | Dialog::Properties(_), _) => {}
-        (Dialog::ImageEffects(_) | Dialog::Effect(_) | Dialog::RedEye(_), _) => {}
+        (Dialog::ImageEffects(_) | Dialog::Effect(_), _) => {}
+        (Dialog::RedEye(_) | Dialog::Eraser(_), _) => {}
         (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),

@@ -111,7 +111,7 @@ Photo and Paper Scrap first open the Select dialog, then that object's Propertie
 ### Effects (greyed out unless a photo or embellishment is selected; effects work only on those two)
 - [x] Red Eye Removal... (section 5) [seen R8] [openscrap F54: built; see research/effects.md section 9]
 - [x] Remove Scratches [openscrap F52: built; makes a new picture file; see research/effects.md]
-- [ ] Eraser (E): opens the Eraser dialog (section 5) [seen R8]. Also the toolbar button.
+- [x] Eraser (E): opens the Eraser dialog (section 5) [seen R8] [openscrap F53: built; see research/effects.md section 10]. Also the toolbar button.
 - [x] Flip Horizontal, Flip Vertical [openscrap F52: built; see research/effects.md]
 - [x] Adjust Color (= Advanced tab of Photo Properties, section 5) [seen R8], Grayscale, Sepia [openscrap F52: built; Grayscale and Sepia are color settings; see research/effects.md]
 - [x] Blur, Sharpen [openscrap F52: built; see research/effects.md]
@@ -156,7 +156,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [x] "Add Ribbon Text to the page" (Ctrl+5) [openscrap F29: works from its button]
 - [x] "Add Journal Text to the page" (Ctrl+6) [openscrap F29: button with this tooltip; greyed until built]
 - [x] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection) [openscrap F29: button with this tooltip. Our own magnifier icon, no hand] [openscrap F45: built for a picture; greyed for a text and a locked object; a text's Properties is not built yet; see research/picture-properties.md]
-- [x] "Erase portions of the selected object's image" (Eraser, E) [openscrap F29: button with this tooltip; greyed until built]
+- [x] "Erase portions of the selected object's image" (Eraser, E) [openscrap F29: button with this tooltip; built in F53, see research/effects.md section 10]
 - [x] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow) [openscrap F29: three buttons, greyed until built; Help is a plain button with the tooltip "Help" and no drop-down arrow yet]
 - [x] Chevron at the end: the overflow menu (below) [openscrap F62: built; the arrow at the end of the row, see Add or Remove Buttons below; rules in research/customize.md]
 
@@ -183,7 +183,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are built (F52) except Eraser; see research/right-click-menus.md]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items are all built (F52, and Eraser in F53); see research/right-click-menus.md]
 - [x] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help] [openscrap F52: built; Effects is in the Object right-click menu; see research/right-click-menus.md]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
@@ -285,7 +285,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
   - Stability: one run, stepping through the list quickly with the Down key, ended with the whole app gone (silent exit, no dialog). A second run with a 1.5 s pause between steps did not. R16 could not reproduce it, but found a Wine hang on Apply (see "R16 findings").
   - Settings stay from the last use, even after a restart, except Spin's X Center offset; Default brings back the defaults. Oil Painting and Watercolor refuse see-through pictures. See `research/effects.md`.
 - [x] Red Eye Removal [seen R8] [openscrap F54: built; see research/effects.md section 9]: group "Selection" (zoomed view of the selection box); group "Settings": "Saturation threshold:" slider, "Color range:" slider, Apply, Default; group "Preview" with the picture and a dotted, draggable selection rectangle; Undo, OK, Cancel, Help.
-- [ ] Eraser (E, also the toolbar button) [seen R8]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
+- [x] Eraser (E, also the toolbar button) [seen R8] [openscrap F53: built; see research/effects.md section 10]: dialog with the picture on a checkerboard. Under it, tool buttons Erase | Un-Erase | Round brush | Square brush (each with a tooltip), a "Preview" checkbox, buttons Save, Load, Reset. Group "Brush": Size 50 px, Softness 40 %, Transparency 0 %, a brush preview box. OK, Cancel, Help. Resizable.
 - [x] Adjust Color [seen R8] [openscrap F52: built; see research/effects.md]: opens Photo Properties on its Advanced tab (Color/Tint: Hue, Saturation, Lightness).
 
 ### Other dialogs

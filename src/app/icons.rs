@@ -491,6 +491,21 @@ pub fn eraser(p: &Pen) {
     p.fill(&[(10.0, 10.0), (14.5, 3.0), (14.5, 6.5), (10.0, 13.5)], ORANGE);
 }
 
+pub fn un_erase(p: &Pen) {
+    eraser(p);
+    // What was erased comes back.
+    p.line(&[(12.0, 9.5), (12.0, 15.5)], 2.2, GREEN);
+    p.line(&[(9.0, 12.5), (15.0, 12.5)], 2.2, GREEN);
+}
+
+pub fn round_brush(p: &Pen) {
+    p.disc(8.0, 8.0, 5.5, DARK);
+}
+
+pub fn square_brush(p: &Pen) {
+    p.boxed(3.0, 3.0, 10.0, 10.0, DARK, DARK);
+}
+
 // The View menu.
 
 pub fn previous_page(p: &Pen) {

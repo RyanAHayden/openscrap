@@ -177,7 +177,6 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - Oil Painting and Watercolor cannot be used on a picture with see-through parts. The window says so.
 - "Processing image..." shows while an effect works. Cancel stops waiting for it.
 - Drag the bottom right corner of the window to resize it.
-- Eraser is not built yet.
 
 ## Red Eye Removal
 
@@ -195,6 +194,30 @@ Red Eye Removal takes away the red that a camera's flash gives eyes, in a photo 
 - If no red is in the selection, the window says so.
 - OK gives the object a new picture file. The original file is left as it was. One Edit > Undo (Ctrl+Z) takes that back.
 - Cancel changes nothing.
+- F1 or the Help button in the window opens this topic.
+- Drag the bottom right corner of the window to resize it.
+
+## Eraser
+
+The Eraser hides parts of a photo or embellishment. The picture file itself is never changed, so erased parts can be brought back later, also after saving.
+
+- Select the photo or embellishment. Then press E, choose Effects > Eraser, or click the Eraser toolbar button.
+- Drag over the picture to erase.
+- The four tool buttons are Erase, Un-Erase (brings back), Round brush and Square brush.
+- Preview ticked: the erased part is gone, and the checkers show through.
+- Preview not ticked: the erased part is shown under red, so you can see what to bring back.
+- Brush group:
+  - Size (1-500 px of the picture, default 50) sets the width of the brush.
+  - Softness (0-100 %, default 40) sets how much of the edge fades.
+  - Transparency (0-100 %, default 0) sets how much of the picture one stroke leaves. A second stroke takes more.
+- Brush settings go back to their defaults each time the window opens.
+- Save writes the eraser to a PNG file.
+- Load takes an eraser from a picture file. White keeps, black erases. It is stretched to the picture's size.
+- Reset brings the whole picture back.
+- OK keeps the eraser. One Edit > Undo (Ctrl+Z) takes that back.
+- Cancel changes nothing.
+- The eraser turns over with Flip Horizontal and Flip Vertical, and it follows a crop.
+- The window shows the picture without its Custom shape. The shape is applied on the page.
 - F1 or the Help button in the window opens this topic.
 - Drag the bottom right corner of the window to resize it.
 

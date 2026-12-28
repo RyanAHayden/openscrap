@@ -2,14 +2,15 @@
 //! colours, and show the new picture file an effect made (`research/effects.md`).
 
 use std::fs;
+use std::hash::{BuildHasher, RandomState};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-use image::{ExtendedColorType, ImageEncoder, RgbaImage, codecs::png::PngEncoder};
+use image::{ExtendedColorType, GrayImage, ImageEncoder, RgbaImage, codecs::png::PngEncoder};
 
 use super::Editor;
 use super::pictures::{PICTURES, safe_name};
-use crate::model::{AdjustColour, ItemId, ItemKind, PictureLook};
+use crate::model::{AdjustColour, ItemId, ItemKind, Mask, PictureLook};
 use crate::page_render::Picture;
 
 /// Effects > Grayscale: the colours the original gives.
@@ -62,13 +63,22 @@ impl EffectFile {
             encoder.write_image(&rgb, width, height, ExtendedColorType::Rgb8)
         };
         encoded.map_err(|e| e.to_string())?;
+        self.put(&bytes)
+    }
+
+    /// Write this eraser's mask. Can take a while.
+    pub fn write_mask(&mut self, mask: &GrayImage) -> Result<(), String> {
+        self.put(&grey_png(mask)?)
+    }
+
+    fn put(&mut self, bytes: &[u8]) -> Result<(), String> {
         let at = |e: std::io::Error| format!("{}: {e}", self.file.display());
         if let Some(folder) = self.file.parent() {
             fs::create_dir_all(folder).map_err(at)?;
         }
         let mut out = fs::File::create_new(&self.file).map_err(at)?;
         self.written = true;
-        out.write_all(&bytes).map_err(at)
+        out.write_all(bytes).map_err(at)
     }
 }
 
@@ -78,6 +88,15 @@ impl Drop for EffectFile {
             let _ = fs::remove_file(&self.file);
         }
     }
+}
+
+/// A PNG file of one grey per pixel, as the original keeps an eraser's mask.
+pub fn grey_png(mask: &GrayImage) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    let encoder = PngEncoder::new(&mut bytes);
+    let encoded = encoder.write_image(mask, mask.width(), mask.height(), ExtendedColorType::L8);
+    encoded.map_err(|e| e.to_string())?;
+    Ok(bytes)
 }
 
 /// Whether a picture has a pixel that is not solid.
@@ -151,6 +170,23 @@ impl Editor {
         let source = source.ok_or("the object is no longer on the page")?;
         let own = source.rsplit(['\\', '/']).next().unwrap_or_default();
         let (stem, _) = safe_name(Path::new(own));
+        let names = (1..).map(|number: u32| format!("{stem}_{number}.png"));
+        self.first_free(names, waiting)
+    }
+
+    /// A new file for an eraser's mask, named as the original does, in the same place.
+    pub fn eraser_file(&self, waiting: &Path) -> Result<EffectFile, String> {
+        // Any number will do: a new state gives another one each time.
+        let number = |_| RandomState::new().hash_one(0) as u32;
+        self.first_free((0..).map(number).map(|n| format!("eraser_{n:08x}.png")), waiting)
+    }
+
+    /// A file with the first of these names that is free.
+    fn first_free(
+        &self,
+        mut names: impl Iterator<Item = String>,
+        waiting: &Path,
+    ) -> Result<EffectFile, String> {
         let resources = self.folder().map(|folder| folder.join("Resources"));
         let outside = resources.is_none();
         let folder =
@@ -163,19 +199,31 @@ impl Editor {
             Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
             Err(e) => return Err(format!("{}: {e}", folder.display())),
         };
-        Ok(self.first_free(&stem, &folder, outside, &there))
-    }
-
-    fn first_free(&self, stem: &str, folder: &Path, outside: bool, there: &[String]) -> EffectFile {
         let source = |name: &str| format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1]);
         let waits = |name: &str| {
             let source = source(name).to_lowercase();
             self.images.outside().keys().any(|other| other.to_lowercase() == source)
         };
-        let names = (1..).map(|number: u32| format!("{stem}_{number}.png"));
-        let mut free = names.filter(|name| !there.contains(&name.to_lowercase()) && !waits(name));
-        let name = free.next().unwrap_or_default();
-        EffectFile { source: source(&name), file: folder.join(&name), outside, written: false }
+        let free = names.find(|name| !there.contains(&name.to_lowercase()) && !waits(name));
+        let name = free.unwrap_or_default();
+        Ok(EffectFile { source: source(&name), file: folder.join(&name), outside, written: false })
+    }
+
+    /// Erase what the mask in this written file says from an item's picture, or nothing. One
+    /// change to undo; the file of the mask it had stays for that.
+    pub fn use_eraser(&mut self, id: ItemId, made: Option<EffectFile>) {
+        self.end_drag();
+        let Some(mut look) = self.page.get(id).map(|item| item.look.clone()) else { return };
+        look.eraser = made.map(|mut made| {
+            made.written = false;
+            let outside = made.outside.then(|| made.file.clone());
+            self.images.file_added(&made.source, outside);
+            Mask { source: made.source.clone(), invert: false }
+        });
+        let before = self.page.clone();
+        // It is there.
+        let _ = self.page.set_look(id, look);
+        self.remember(before);
     }
 
     /// Show the picture in this written file, `picture`, in place of the item's own. How it is shown

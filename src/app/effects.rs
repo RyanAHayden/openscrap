@@ -4,7 +4,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, image_effects, picture_properties, red_eye};
+use super::{App, eraser, icons, image_effects, picture_properties, red_eye};
 use crate::editor::Editor;
 use crate::effects::basic::Blur;
 
@@ -17,7 +17,8 @@ pub static REMOVE_SCRATCHES: Command =
 pub static ERASER: Command =
     Command::new("Eraser", "Erase portions of the selected object's image")
         .key(Modifiers::NONE, Key::E)
-        .icon(icons::eraser);
+        .icon(icons::eraser)
+        .on_app(eraser::open, can_use);
 pub static FLIP_HORIZONTAL: Command =
     Command::new("Flip Horizontal", "Flip the selected image horizontally")
         .on_editor(Editor::flip_horizontal, Editor::can_use_effects);

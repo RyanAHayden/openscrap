@@ -556,7 +556,7 @@ fn wait_for_file(
 }
 
 /// A box with a Cancel button. Returns whether it was picked, by Escape too.
-fn box_with_cancel(
+pub(super) fn box_with_cancel(
     ctx: &egui::Context,
     title: &str,
     fresh: bool,

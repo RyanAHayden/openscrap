@@ -277,3 +277,22 @@ Research note. Addresses are in the full 2.0.7.0 exe.
 - An Apply that changes nothing says so. It is not an Undo step.
 - The new picture file is written on OK only, with the same naming as Image Effects.
 - PhotoCraft's redeye.rs (github.com/storytold/photocraft at 3f0f2be1e4a9a596791a318ee94b9f6b81182415) was read and not copied. It finds a pupil near a click and has Pupil size and Darken amount. The original has a box, Saturation threshold and Color range, so little of it would be left.
+
+## 10. Decided for openscrap: Eraser (F53)
+
+- The look and defaults are from [ui-inventory.md](ui-inventory.md), section 5. The file format is from [project-format.md](project-format.md) (T18, R13) and [picture-look.md](picture-look.md).
+- The rest is ours, as the original's rules are not known.
+- Size counts pixels of the picture, up to 500. Default 50.
+- Softness is the share of the brush's half width that fades. Default 40 %.
+- Transparency is what one stroke leaves. Going over a place twice in one stroke does no more than once. A second stroke takes more. Default 0 %.
+- Preview ticked: the erased part is gone, and the checkers show through. Not ticked: the erased part is shown under red.
+- Save and Load use the system's file window and a grey PNG. A loaded one of another size is stretched, with see-through parts counting as black.
+- Reset clears the mask, not the brush.
+- The window has no Undo (the original's has none). To take back a stroke, use Un-Erase, Reset or Cancel.
+- Brush settings go back to the defaults each time the window opens.
+- OK with nothing done changes nothing. OK with nothing erased takes the eraser off: `ApplyEraser` 0, and the file is still named.
+- Each OK writes a new file `eraser_` + 8 hex digits: an 8-bit grey PNG, the picture's own size, so Undo has the old one.
+- `InvertEraser` is written 0. An inverted one is turned over when opened.
+- An eraser of another size is stretched when opened.
+- `EraserTransforms` get the picture's size and mirror, never its crop.
+- Masks of an unsaved scrapbook wait in the temp folder.

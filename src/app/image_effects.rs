@@ -79,26 +79,31 @@ impl std::fmt::Debug for Shown {
 impl Shown {
     /// `adjust`: the colours the object has, which stay over the effect.
     pub(super) fn new(ctx: &egui::Context, picture: RgbaImage, adjust: &AdjustColour) -> Shown {
-        let long = picture.width().max(picture.height());
-        let side = |own: u32| (u64::from(own) * u64::from(SIDE) / u64::from(long)).max(1) as u32;
-        let small = if long > SIDE {
-            let (width, height) = (side(picture.width()), side(picture.height()));
-            image::imageops::thumbnail(&picture, width, height)
-        } else {
-            picture.clone()
-        };
-        let mut small = picture_from_rgba(small);
-        if adjust.enabled {
-            small = adjust_picture(&small, adjust);
-        }
-        let size = [small.width as usize, small.height as usize];
-        let small = ColorImage::from_rgba_unmultiplied(size, small.data.data.data());
+        let small = small_picture(&picture, adjust);
         Shown {
             see_through: see_through(&picture),
             small: ctx.load_texture("image effects preview", small, TextureOptions::LINEAR),
             picture: Arc::new(picture),
         }
     }
+}
+
+/// This picture no larger than a preview needs, with these colours, which the object has.
+pub(super) fn small_picture(picture: &RgbaImage, adjust: &AdjustColour) -> ColorImage {
+    let long = picture.width().max(picture.height());
+    let side = |own: u32| (u64::from(own) * u64::from(SIDE) / u64::from(long)).max(1) as u32;
+    let small = if long > SIDE {
+        let (width, height) = (side(picture.width()), side(picture.height()));
+        image::imageops::thumbnail(picture, width, height)
+    } else {
+        picture.clone()
+    };
+    let mut small = picture_from_rgba(small);
+    if adjust.enabled {
+        small = adjust_picture(&small, adjust);
+    }
+    let size = [small.width as usize, small.height as usize];
+    ColorImage::from_rgba_unmultiplied(size, small.data.data.data())
 }
 
 /// A new picture file, with its picture as the page draws it.

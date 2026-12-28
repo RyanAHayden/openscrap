@@ -21,6 +21,11 @@ impl PictureView {
         PictureView { at: Rect::from_center_size(room.center(), size * scale), size, flips }
     }
 
+    /// How many points a pixel of the picture takes.
+    pub fn scale(&self) -> f32 {
+        self.at.width() / self.size.x
+    }
+
     fn mirrored(&self, part: Vec2) -> Vec2 {
         let one = |v: f32, flip: bool| if flip { 1.0 - v } else { v };
         vec2(one(part.x, self.flips.0), one(part.y, self.flips.1))
@@ -56,6 +61,7 @@ mod tests {
         let room = Rect::from_min_max(pos2(100.0, 50.0), pos2(300.0, 150.0));
         let plain = PictureView::fit(room, (50, 50), (false, false));
         assert_eq!(plain.on_screen(pos2(0.0, 0.0)), pos2(150.0, 50.0));
+        assert_eq!(plain.scale(), 2.0);
         let view = PictureView::fit(room, (50, 50), (true, false));
         assert_eq!(view.on_screen(pos2(10.0, 10.0)), pos2(230.0, 70.0));
         assert_eq!(view.in_picture(pos2(230.0, 70.0)), pos2(10.0, 10.0));
