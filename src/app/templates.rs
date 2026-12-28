@@ -271,7 +271,7 @@ fn write_template(app: &App, choices: &Choices, file: &Path) -> Result<(), Strin
     }
     fs::create_dir_all(&place.0).map_err(|e| format!("{}: {e}", place.0.display()))?;
     // A copy of the scrapbook has all its pictures in one place, saved or not.
-    let copy = save::save_copy(&app.editor, &place.0.join("Scrapbook"))?;
+    let copy = save::save_copy(&app.editor, &place.0.join("Scrapbook"), app.open.trash)?;
     let read = Document::read(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
     let document = export::prepare(&read, choices);
     document.write(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;

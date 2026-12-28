@@ -69,7 +69,9 @@ Each notice has title "Notice", a warning sign and an OK button. After OK it goe
   - A read-only file is refused.
 - Save As writes a whole hidden folder beside the target, flushes every file in it to disk, then renames it.
   - A replaced scrapbook is moved aside.
-  - It is deleted only once the new one is in place.
+  - Once the new one is in place, the old folder goes to the system's trash with all that is in it, as "<name> (replaced)" (B13a). The original deletes it for good. The question still says "delete", as the original's does.
+  - If the trash refuses, the old scrapbook gets its name back and nothing is saved. A Notice says why.
+  - A folder left aside by a save that was cut off goes to the trash too, before the next one takes its place.
   - If anything fails, the old scrapbook is still there. A Notice says why.
   - If the computer stops between the two renames, the next start gives the old scrapbook its name back.
   - New, Open and Exit then do not go on.

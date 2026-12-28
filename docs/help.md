@@ -83,7 +83,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.
 - File > Save As... makes a copy under a new name, in its own folder inside your Documents folder: openscrap, Projects, then the name.
 - The name cannot be empty or hold these characters: \ / : * ? " < > |
-- If the name is taken, openscrap asks before it replaces that scrapbook.
+- If the name is taken, openscrap asks before it replaces that scrapbook. If you say Yes, the old scrapbook's whole folder goes to the trash as "<name> (replaced)", so you can get it back.
 - New, Open and Exit ask first when there are changes you have not saved. Yes saves and carries on, No drops the changes and carries on, and Cancel stops.
 - A new scrapbook has a name and is saved from the start. Save keeps your changes in its project file.
 
