@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::app::refusal;
 use crate::editor::Editor;
 use crate::model::Page;
 use crate::page_render;
@@ -14,7 +15,7 @@ use crate::project::Document;
 const KEPT: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
 
 /// Puts a file or a folder in the system's trash.
-pub type Trash = fn(&Path) -> Result<(), String>;
+pub type Trash = fn(&Path) -> Result<(), trash::Error>;
 
 /// Save the editor's pages to this project file, in place of what it holds.
 pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
@@ -294,7 +295,9 @@ fn put_in_trash(old: &Path, folder: &Path, trash: Trash) -> Result<(), String> {
         Err(_) if !shown.exists() => Ok(()),
         Err(why) => {
             fs::rename(&shown, old).map_err(|e| at(&shown, e))?;
-            Err(format!("The scrapbook that has this name could not go to the trash.\n{why}"))
+            eprintln!("cannot delete {}: {why}", folder.display());
+            let because = refusal::because(&why);
+            Err(format!("The scrapbook that has this name could not go to the trash {because}"))
         }
         Ok(()) => Ok(()),
     }
