@@ -40,7 +40,9 @@ openscrap now comes with three starter themes, in `assets/Templates`: Warm Craft
 
 ## Checks
 
-Gate: PENDING
+- Gate: passed on Linux with a GPU (all tests, format, clippy).
+- A release build, which carries the themes inside the program, builds. It was not started.
+- Looked at: all 12 pages, and the New Scrapbook window with the three themes in it.
 
 ## Not verified
 
