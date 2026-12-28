@@ -21,6 +21,9 @@ pub(super) const TAB: &str = "Clipart Search";
 const TOP: f32 = 34.0;
 const FOOT: f32 = 28.0;
 
+/// What is said while a busy service is waited for.
+const WAITING: &str = "The online search is busy.\nTrying again for up to a minute...";
+
 /// What is asked of the internet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Task {
@@ -43,6 +46,8 @@ struct State {
     found: Arc<Vec<Found>>,
     more: Option<More>,
     busy: Option<Task>,
+    /// Whether that waits for a service that is busy.
+    waiting: bool,
     failed: Option<(SearchError, Task)>,
     /// The picture that is ready to be put on the page.
     file: Option<PathBuf>,
@@ -93,13 +98,17 @@ impl Clipart {
         self.state().focus = true;
     }
 
-    /// The tab is left: what was clicked is not put on the page any more.
+    /// The tab is left: what was clicked is not put on the page any more, and no search goes on.
     pub(super) fn leave(&self) {
         let mut state = self.state();
         state.file = None;
-        if matches!(state.busy, Some(Task::Add(_))) {
-            state.busy = None;
+        if let Some(stopped) = state.busy.take() {
             state.turn += 1;
+            state.waiting = false;
+            if stopped == Task::Search {
+                // Nothing was found, but not because there is nothing.
+                state.asked.clear();
+            }
         }
     }
 
@@ -139,11 +148,25 @@ impl Clipart {
         state.turn += 1;
         state.failed = None;
         state.busy = Some(task.clone());
+        state.waiting = false;
         let (turn, words) = (state.turn, state.asked.clone());
         drop(state);
         let (all, ctx) = (self.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let part = |from| clipart::search(&all.http, &all.services, &words, from);
+            let wanted = |waiting| {
+                let mut state = all.state();
+                if state.turn != turn {
+                    return false;
+                }
+                if state.waiting != waiting {
+                    state.waiting = waiting;
+                    drop(state);
+                    ctx.request_repaint();
+                }
+                true
+            };
+            let part =
+                |from| clipart::search_while(&all.http, &all.services, &words, from, &wanted);
             // A drawing that cannot be drawn must not leave the window waiting.
             let done = catch_unwind(AssertUnwindSafe(|| match &task {
                 Task::Search => part(None).map(Done::Part),
@@ -157,6 +180,7 @@ impl Clipart {
                 return;
             }
             state.busy = None;
+            state.waiting = false;
             match done {
                 Ok(Done::Part(part)) => {
                     Arc::make_mut(&mut state.found).extend(part.found);
@@ -180,13 +204,14 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
 
     let state = clipart.state();
     let (found, asked, list_number) = (state.found.clone(), state.asked.clone(), state.list);
-    let (busy, failed) = (state.busy.clone(), state.failed.clone());
+    let (busy, failed, waiting) = (state.busy.clone(), state.failed.clone(), state.waiting);
     drop(state);
 
     let inside = white(ui, list);
     let again = |ui: &mut Ui| ui.button("Try Again").clicked();
     if found.is_empty() {
         let says = match (&busy, &failed) {
+            (Some(_), _) if waiting => WAITING.to_string(),
             (Some(_), _) => format!("Searching for \"{asked}\"..."),
             (_, Some((why, _))) => why.to_string(),
             _ if asked.is_empty() => "Type what you are looking for, such as flower or star, \
@@ -213,6 +238,7 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
         }
         let says = match (&busy, &failed) {
             (Some(Task::Add(one)), _) => format!("Adding \"{}\"...", one.title),
+            (Some(_), _) if waiting => WAITING.replace('\n', " "),
             (Some(_), _) => "Loading more...".to_string(),
             (_, Some((why, _))) => why.to_string().replace('\n', " "),
             _ => format!("{} found. Click one to add it to the page.", found.len()),

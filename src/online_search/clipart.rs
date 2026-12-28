@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 
+use super::waiting::Waiting;
 use super::{Found, Http, License, SearchError};
 
 /// How many pictures are asked for at once: the most Openverse gives without an account.
@@ -56,23 +57,70 @@ pub fn search(
     words: &str,
     from: Option<More>,
 ) -> Result<Part, SearchError> {
+    search_while(http, services, words, from, &|_| true)
+}
+
+/// The same, for as long as it is wanted. `wanted` is told whether the search is waiting for a busy
+/// service. Once it says no, that waiting ends, and the answer means nothing.
+pub fn search_while(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    from: Option<More>,
+    wanted: &dyn Fn(bool) -> bool,
+) -> Result<Part, SearchError> {
+    let mut waiting = Waiting::new(http, wanted);
     let mut at = from;
     loop {
         let part = match at {
-            Some(More::Openverse(page)) => openverse(http, services, words, page)?,
-            Some(More::Commons(offset)) => commons(http, services, words, offset)?,
-            None => match commons(http, services, words, 0) {
-                Err(why @ (SearchError::Busy | SearchError::Broken(_))) => {
-                    openverse(http, services, words, 1).map_err(|_| why)?
-                }
-                done => done?,
-            },
+            Some(More::Openverse(page)) => {
+                waiting.ask(&services.openverse, || openverse(http, services, words, page))?
+            }
+            Some(More::Commons(offset)) => {
+                waiting.ask(&services.commons, || commons(http, services, words, offset))?
+            }
+            None => first(http, services, words, &mut waiting)?,
         };
         // A part may hold nothing that is free to use, with more after it.
-        if !part.found.is_empty() || part.more.is_none() || part.more == at {
+        let last = !part.found.is_empty() || part.more.is_none() || part.more == at;
+        if last || waiting.is_over(false) {
             return Ok(part);
         }
         at = part.more;
+    }
+}
+
+/// The first part: from Commons, or from Openverse when Commons does not work or is busy for long.
+/// When both are busy, Commons is waited for, as that is often over in seconds.
+fn first(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    waiting: &mut Waiting<'_>,
+) -> Result<Part, SearchError> {
+    let mut tried = false;
+    loop {
+        let why = match commons(http, services, words, 0) {
+            Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
+            done => return done,
+        };
+        if waiting.is_over(why == SearchError::Busy) {
+            return Err(why);
+        }
+        if why != SearchError::Busy || http.refusals.holds(&services.commons) {
+            // Waiting for Commons is no use.
+            let other = || openverse(http, services, words, 1);
+            return waiting.ask(&services.openverse, other).map_err(|_| why);
+        }
+        if waiting.is_long() && !tried {
+            tried = true;
+            if let Ok(part) = openverse(http, services, words, 1) {
+                return Ok(part);
+            }
+        }
+        if !waiting.pause() {
+            return Err(why);
+        }
     }
 }
 
@@ -85,22 +133,23 @@ pub(super) fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
 }
 
-/// What Commons answers. It says inside its answer that it is busy, so that is asked again here.
+/// What Commons answers. A busy Commons is asked again a few times.
 pub(super) fn commons_answer(
     http: &Http,
     address: &str,
     query: &[(&str, &str)],
 ) -> Result<Value, SearchError> {
-    http.patiently(|| {
-        let answer = read(&http.get_once(address, query, None)?)?;
-        match answer["error"]["code"].as_str() {
-            None => Ok(answer),
-            Some(code) if code.contains("too-busy") || code == "ratelimited" => {
-                Err(SearchError::Busy)
-            }
-            Some(code) => Err(SearchError::Broken(format!("It answered with error {code}."))),
-        }
-    })
+    http.patiently(address, || commons_once(http, address, query))
+}
+
+/// The same, asked once. Commons says inside its answer that it is busy.
+fn commons_once(http: &Http, address: &str, query: &[(&str, &str)]) -> Result<Value, SearchError> {
+    let answer = read(&http.get_once(address, query, None)?)?;
+    match answer["error"]["code"].as_str() {
+        None => Ok(answer),
+        Some(code) if code.contains("too-busy") || code == "ratelimited" => Err(SearchError::Busy),
+        Some(code) => Err(SearchError::Broken(format!("It answered with error {code}."))),
+    }
 }
 
 /// The license of a file in Commons, from its code and short name, if the file is free to use.
@@ -137,7 +186,7 @@ fn commons(
         ("iiextmetadatafilter", "License|LicenseShortName|Artist"),
         ("iiurlwidth", SMALL),
     ];
-    let answer = commons_answer(http, &services.commons, &query)?;
+    let answer = commons_once(http, &services.commons, &query)?;
     let mut pages: Vec<&Value> =
         answer["query"]["pages"].as_array().into_iter().flatten().collect();
     pages.sort_by_key(|page| page["index"].as_i64());
@@ -183,7 +232,7 @@ fn openverse(
         ("page_size", &count),
         ("page", &number),
     ];
-    let answer = read(&http.get(&services.openverse, &query)?)?;
+    let answer = read(&http.get_once(&services.openverse, &query, None)?)?;
     let found = answer["results"].as_array().into_iter().flatten().filter_map(|one| {
         let license = match one["license"].as_str()? {
             "cc0" => License::Cc0,

@@ -18,11 +18,19 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 ## When Commons is busy
 
 - Commons often answers `cirrussearch-too-busy-error` inside a 200 answer.
-- The app asks up to 5 times, 2 s apart.
-- Then it turns to Openverse. This happens for the first part of a search only.
-- It also turns to Openverse when Commons gives an answer the app cannot read.
-- If Openverse fails too, the message is Commons' busy message.
+- Commons is asked 5 times, 2 s apart.
+- If it is still busy, Openverse is asked once. This happens for the first part of a search only.
+- If Openverse is busy or fails too, Commons is asked again after pauses of 4, 6, 8, 10, 12 and 12 s. With the first four that is 60 s of pauses in all.
+- A Commons that itself sends a 429 with a long retry-after is not waited for: Openverse is asked at once.
+- If Commons is still busy, the message is Commons' busy message, with Try Again.
+- Meanwhile the window says "The online search is busy. Trying again for up to a minute...".
+- A new search, closing the window or going to the Gallery tab stops the asking. A stopped search shows the start text again. A stopped Load More keeps what was found.
+- When Commons gives an answer the app cannot read, Openverse is asked at once. It is waited for if busy.
+- Load More waits up to the same 60 s, on its own service only.
 - Load More keeps the service it is on. Commons pages stay on Commons, and Openverse pages stay on Openverse.
+- Measured 2026-12-28 with the app's request: Commons answered `cirrussearch-too-busy-error` on and off for about 16 s, then 28 good answers in a row. Openverse answered 429 with retry-after 49509, because its 10 searches a day were used up.
+- Stock Photo Search skips refused services the same way, but does not wait the long way yet. That is B43b. There it is still 5 times, 2 s apart.
+- Code: `src/online_search/waiting.rs`.
 
 ## Openverse
 
@@ -32,6 +40,8 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
   - 100 requests a minute
   - 1000 requests a day
 - These limits come from its rate-limit headers. Over the limit it answers 429. The app treats 429 as busy.
+- If retry-after is more than 60 s, that address is not asked again until then. This is kept in memory only, until the app is closed. It is per address, so Openverse's small pictures, which have their own limit, still work.
+- A retry-after written as a date is not read. That is treated as plain busy.
 - Filters: `license=cc0,pdm` and `category=illustration`.
 - The code asks 20 at a time and stops at 240 results.
 - The 20 and the 240 are not measured again. The daily searches were used up before that.
