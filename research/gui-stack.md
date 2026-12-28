@@ -157,7 +157,7 @@ software renderer, WARP (10.0.26100.32230).
   checks here are gnu builds.
 - **Decision.** `check_adapter` in `src/page_render/gpu.rs` makes `Gpu::new` return an error for a DirectX 12 software
   adapter unless `dxcompiler.dll` is loaded. The App window then opens with stand-ins, and the status bar says
-  "Pictures cannot be drawn with this computer's graphics". The Windows package should ship DXC (follow-up F82).
+  "Pictures cannot be drawn with this computer's graphics". The Windows download ships DXC (F82), see `docs/SETUP.md`.
   See `journal/2026-12-28-B19-start-without-graphics-card/README.md`.
 - **How to re-check.** In the Windows VM, set `WGPU_BACKEND=dx12` to force WARP. Without it, Mesa's software Vulkan
   driver may be picked, if another task left it registered. Then start the app with and without the DXC files beside it.
