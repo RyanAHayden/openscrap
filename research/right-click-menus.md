@@ -8,6 +8,7 @@ Code: `src/app/context_menus.rs` (the two menus), `src/editor/right_click.rs` (w
 
 - Page menu rows, in order: Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... (`research/ui-inventory.md`, section 4).
 - Object menu rows: Properties, Cut, Copy, Delete, Align, Arrange, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Save As PNG... (same section).
+- Effects (a submenu with the Effects menu's items) comes after Arrange, and Clear image before Restore aspect. Both only for a photo or an embellishment (`research/ui-inventory.md`, sections 2 and 4; F81).
 - Bendable is in the object menu only for text objects (`research/project-format.md`, "Right-click menu entries seen").
 - Paste from the right-click menu puts the object where you right-clicked (User's Guide, noted in `research/ui-inventory.md`, section 6).
 - A locked object is unlocked from its right-click menu (help text, noted under Edit > Lock in `research/ui-inventory.md`, section 2). Not verified in the original.
@@ -15,7 +16,7 @@ Code: `src/app/context_menus.rs` (the two menus), `src/editor/right_click.rs` (w
 ## Openscrap's own decisions (the notes are silent)
 
 Rows and lines:
-- Lines split the object menu into groups: Properties | Cut, Copy, Delete | Align, Arrange | Group, Ungroup | Lock, Pin, Unpin | Restore aspect (and Bendable, for a text) | Save As PNG...
+- Lines split the object menu into groups: Properties | Cut, Copy, Delete | Align, Arrange, Effects | Group, Ungroup | Lock, Pin, Unpin | Clear image, Restore aspect (and Bendable, for a text) | Save As PNG...
 - The page menu has lines after Paste, after Paper Scrap, after Journal Text and before Settings.
 - When a selected object is locked, Unlock takes Lock's place in the same row. It unlocks every selected object and keeps the selection.
 
@@ -48,12 +49,22 @@ Restore aspect:
 - It makes no Undo step when nothing changes (the shape already matches to a hundredth of a page pixel).
 - The original's rule was never measured.
 
+Clear image (F81):
+- It works on every selected photo and embellishment that has a picture and is not locked. Pinned ones count.
+- It is greyed when no selected object qualifies.
+- The object becomes an Empty photo frame in the same place. An embellishment does too, so a double-click can fill it.
+- Its transparency, shadow and (a photo's) shape stay.
+- The crop, flips, eraser and Adjust color go with the picture.
+- An embellishment's shape goes too, since it was never shown.
+- Groups and other kinds are left alone.
+- It is one Undo step.
+
 Greyed rows:
 - Paste is greyed with nothing copied.
 - Journal Text, Save As Image, Save As PNG and Bendable are greyed, because they are not built yet (Save As Image and Save As PNG wait for F55, Bendable for F48).
 - Properties is greyed, because its dialog is not built yet.
 - Other rows are greyed by their own rules, as on the menu bar.
-- Effects and Clear image are not in the menus. The project-format notes list them for objects. Left out for now. Adding them is F81.
+- Effects is greyed by its own rules, as on the menu bar: its items are greyed until each is built (F81 built the submenu, not the items).
 
 Closing:
 - A pick runs the command and closes the menu.

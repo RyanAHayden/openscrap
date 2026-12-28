@@ -12,7 +12,10 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::{App, edit};
 use openscrap::editor::{Editor, bounds, corners};
 use openscrap::features::Extras;
-use openscrap::model::{Crop, ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
+use openscrap::model::{
+    Crop, ItemId, ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, Size, TextItem,
+};
+use openscrap::project::{Eraser, ObjectBody};
 
 const PAGE_MENU: [&str; 9] = [
     "Paste",
@@ -25,18 +28,21 @@ const PAGE_MENU: [&str; 9] = [
     "Save As Image...",
     "Settings...",
 ];
-const OBJECT_MENU: [&str; 13] = [
+/// A photo's menu.
+const OBJECT_MENU: [&str; 15] = [
     "Properties",
     "Cut",
     "Copy",
     "Delete",
     "Align",
     "Arrange",
+    "Effects",
     "Group",
     "Ungroup",
     "Lock",
     "Pin",
     "Unpin",
+    "Clear image",
     "Restore aspect",
     "Save As PNG...",
 ];
@@ -171,7 +177,15 @@ fn an_object_has_its_menu_and_delete_works() {
     right_click(&mut h, &app, (2.0, 2.0));
     assert_eq!(app.borrow().editor.selection(), [ids[0]]);
     assert_eq!(names(&h), OBJECT_MENU);
-    let greyed = ["Properties", "Group", "Ungroup", "Unpin", "Restore aspect", "Save As PNG..."];
+    let greyed = [
+        "Properties",
+        "Group",
+        "Ungroup",
+        "Unpin",
+        "Clear image",
+        "Restore aspect",
+        "Save As PNG...",
+    ];
     assert_eq!(
         lit(&h),
         OBJECT_MENU.into_iter().filter(|n| !greyed.contains(n)).collect::<Vec<_>>()
@@ -251,7 +265,9 @@ fn a_locked_backdrop_is_the_page() {
     let (app, ids) = app(vec![(paper, Placement::new(0.0, 0.0, 8.0, 8.0))]);
     let mut h = harness(&app);
     right_click(&mut h, &app, BARE);
-    assert_eq!(names(&h), OBJECT_MENU);
+    let shown: Vec<_> =
+        OBJECT_MENU.into_iter().filter(|n| !["Effects", "Clear image"].contains(n)).collect();
+    assert_eq!(names(&h), shown, "a paper scrap has neither Effects nor Clear image");
     pick(&mut h, "Lock");
     right_click(&mut h, &app, BARE);
     assert_eq!(names(&h), PAGE_MENU);
@@ -331,6 +347,9 @@ fn only_a_text_has_bendable() {
     let mut h = harness(&app);
     right_click(&mut h, &app, (3.0, 1.5));
     assert!(names(&h).contains(&"Bendable".to_string()));
+    for name in ["Effects", "Clear image"] {
+        assert!(!names(&h).contains(&name.to_string()), "a text has no {name}");
+    }
     for name in ["Bendable", "Restore aspect"] {
         assert!(!lit(&h).contains(&name.to_string()), "{name} is greyed");
     }
@@ -338,6 +357,86 @@ fn only_a_text_has_bendable() {
     h.get_by_role_and_label(Role::MenuItem, "Arrange").hover();
     h.run();
     assert!(names(&h).contains(&"Bring to Front".to_string()));
+}
+
+#[test]
+fn effects_opens_the_effects_menu() {
+    let folder = Folder::new();
+    let (app, _) = app(vec![(folder.photo(), Placement::new(1.0, 1.0, 3.0, 2.0))]);
+    let mut h = harness(&app);
+    right_click(&mut h, &app, (2.0, 2.0));
+    assert!(lit(&h).contains(&"Clear image".to_string()));
+    h.get_by_role_and_label(Role::MenuItem, "Effects").hover();
+    h.run();
+    for name in ["Red Eye Removal...", "Sepia", "Advanced..."] {
+        assert!(names(&h).contains(&name.to_string()), "{name}");
+    }
+}
+
+#[test]
+fn clear_image_leaves_an_empty_photo_frame() {
+    let folder = Folder::new();
+    let ItemKind::Photo { source } = folder.photo() else { unreachable!() };
+    let charm = ItemKind::Embellishment { source };
+    let place = Placement::new(1.0, 1.0, 3.0, 2.0).rotated(10.0);
+    let (app, ids) = app(vec![(folder.photo(), place), (charm.clone(), place), (charm, place)]);
+    let editor = &mut app.borrow_mut().editor;
+    let mut look = editor.page.get(ids[0]).unwrap().look.clone();
+    look.opacity = 0.5;
+    look.shadow.enabled = true;
+    look.shape = Some(Mask { source: "heart.png".to_string(), invert: true });
+    let kept = look.clone();
+    look.crop = Crop { x: 0.0, y: 0.0, width: 0.5, height: 1.0 };
+    look.flip_x = true;
+    look.adjust.enabled = true;
+    look.eraser = Some(Mask { source: "eraser.png".to_string(), invert: false });
+    editor.page.set_look(ids[0], look.clone()).unwrap();
+    editor.page.set_look(ids[1], look).unwrap();
+    editor.page.set_locked(ids[2], true);
+    editor.select(ids.clone());
+    let before = editor.page.clone();
+    editor.clear_image();
+    for id in &ids[..2] {
+        assert_eq!(editor.page.get(*id).unwrap().kind, frame());
+        assert_eq!(editor.page.get(*id).unwrap().placement, place);
+    }
+    assert_eq!(editor.page.get(ids[0]).unwrap().look, kept);
+    // An embellishment's shape was never shown.
+    assert_eq!(editor.page.get(ids[1]).unwrap().look, PictureLook { shape: None, ..kept });
+    assert_eq!(editor.page.get(ids[2]), before.get(ids[2]), "a locked one stays");
+    assert!(!editor.can_clear_image());
+    editor.undo();
+    assert!(editor.page == before);
+}
+
+#[test]
+fn a_cleared_image_is_saved_as_an_empty_frame() {
+    let folder = Folder::new();
+    let ItemKind::Photo { source } = folder.photo() else { unreachable!() };
+    let charm = ItemKind::Embellishment { source };
+    let place = Placement::new(1.0, 1.0, 3.0, 2.0);
+    let (app, _) = app(vec![(charm, place)]);
+    // As a project file has it, cut by a shape and an eraser.
+    let mut document = app.borrow().editor.as_project().save_in(&folder.0).unwrap();
+    let ObjectBody::Picture(picture) = &mut document.pages[0].objects[0].body else { panic!() };
+    picture.image.apply_shape = true;
+    picture.image.shape_file = "heart.png".to_string();
+    picture.image.eraser = Some(Eraser { apply: true, invert: false, file: "e.png".to_string() });
+    let file = folder.0.join("book.sbm");
+    fs::write(&file, document.to_bytes()).unwrap();
+
+    let mut editor = Editor::open(&file, Extras::none()).unwrap();
+    let id = editor.page.ids()[0];
+    let look = &editor.page.get(id).unwrap().look;
+    assert!(look.shape.is_some() && look.eraser.is_some());
+    editor.select(vec![id]);
+    editor.clear_image();
+    let cleared = editor.page.get(id).unwrap().clone();
+    fs::write(&file, editor.as_project().save_in(&folder.0).unwrap().to_bytes()).unwrap();
+    let again = Editor::open(&file, Extras::none()).unwrap();
+    let back = &again.page.items()[0];
+    assert_eq!((&back.kind, &back.look), (&frame(), &cleared.look));
+    assert!(back.look.shape.is_none() && back.look.eraser.is_none());
 }
 
 /// Pictures to look at: `target/tmp/right-click-shots`.

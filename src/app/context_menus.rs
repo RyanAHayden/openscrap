@@ -4,7 +4,7 @@
 use egui::{Align, Id, LayerId, Layout, Order, Popup, PopupCloseBehavior, PopupKind, Pos2};
 
 use super::commands::{Command, Entry};
-use super::{App, align, edit, menus, object, page};
+use super::{App, align, edit, effects, menus, object, page};
 use crate::model::ItemKind;
 
 /// What the right-click menus keep from one frame to the next.
@@ -53,12 +53,16 @@ static PAGE: &[Entry] = &[
     Entry::Command(&page::SETTINGS),
 ];
 
-/// An object's menu. A locked one has Unlock for Lock, and only a text has Bendable.
+/// An object's menu. A locked one has Unlock for Lock, only a photo or an embellishment has Effects
+/// and Clear image, and only a text has Bendable.
 fn object_menu(app: &App) -> Vec<Entry> {
     let editor = &app.editor;
     let lock = if editor.can_unlock() { &object::UNLOCK } else { &edit::LOCK };
     let dominant = editor.selected.and_then(|id| editor.page.get(id));
     let is_text = dominant.is_some_and(|item| matches!(item.kind, ItemKind::Text(_)));
+    let is_picture = dominant.is_some_and(|item| {
+        matches!(item.kind, ItemKind::Photo { .. } | ItemKind::Embellishment { .. })
+    });
     let mut entries = vec![
         Entry::Command(&object::PROPERTIES),
         Entry::Line,
@@ -68,6 +72,11 @@ fn object_menu(app: &App) -> Vec<Entry> {
         Entry::Line,
         Entry::Menu("Align", align::MENU),
         Entry::Menu("Arrange", edit::ARRANGE),
+    ];
+    if is_picture {
+        entries.push(Entry::Menu("Effects", effects::MENU));
+    }
+    entries.extend([
         Entry::Line,
         Entry::Command(&edit::GROUP),
         Entry::Command(&edit::UNGROUP),
@@ -76,8 +85,11 @@ fn object_menu(app: &App) -> Vec<Entry> {
         Entry::Command(&edit::PIN),
         Entry::Command(&edit::UNPIN),
         Entry::Line,
-        Entry::Command(&object::RESTORE_ASPECT),
-    ];
+    ]);
+    if is_picture {
+        entries.push(Entry::Command(&object::CLEAR_IMAGE));
+    }
+    entries.push(Entry::Command(&object::RESTORE_ASPECT));
     if is_text {
         entries.push(Entry::Command(&object::BENDABLE));
     }
