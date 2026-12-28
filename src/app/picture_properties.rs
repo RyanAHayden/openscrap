@@ -88,6 +88,8 @@ pub(super) struct Properties {
     keep_aspect: bool,
     drag: Option<crop::Drag>,
     preview: Preview,
+    /// OK was pressed, and the new picture is still being read.
+    waiting: bool,
     /// The window a new picture was picked in, until that is read: it is back when that fails.
     picked_in: Option<Box<Picker>>,
     /// The Shadow Settings window, when it is open over this one.
@@ -153,6 +155,7 @@ impl Properties {
             keep_aspect: true,
             drag: None,
             preview,
+            waiting: false,
             picked_in: None,
             shadow: None,
         })
@@ -189,6 +192,7 @@ impl Properties {
             keep_aspect: true,
             drag: None,
             preview,
+            waiting: false,
             picked_in: Some(picked_in),
             shadow: None,
         })
@@ -293,7 +297,6 @@ impl Properties {
     fn given(&self) -> PictureProperties {
         let shape = self.shape.as_ref().filter(|shape| self.shaped && shape.own.is_none());
         PictureProperties {
-            picture: self.changed.clone(),
             look: self.look_with(None),
             shape: shape.and_then(|shape| shape.file.clone()),
             shadow_set: self.shadow_set,
@@ -377,14 +380,21 @@ pub(super) fn show(
     if properties.shadow.is_some() {
         return show_shadow(app, ctx, properties, fresh);
     }
-    let answer = window(app, ctx, &mut properties, true, fresh);
-    if answer.is_some() {
+    let answer = if properties.waiting {
+        // As it was at OK. It can still be cancelled.
+        ctx.set_cursor_icon(egui::CursorIcon::Progress);
+        let answer = window(app, ctx, &mut properties.clone(), true, fresh);
+        Some(answer.filter(|answer| *answer == Answer::Cancel).unwrap_or(Answer::Ok))
+    } else {
+        window(app, ctx, &mut properties, true, fresh)
+    };
+    if answer.is_some_and(|answer| answer == Answer::Cancel || !properties.waiting) {
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
     match answer {
         None => app.save.keep(Dialog::Properties(properties)),
-        Some(Answer::Ok) => apply(app, properties),
+        Some(Answer::Ok) => apply(app, ctx, properties),
         Some(Answer::Cancel) => app.save.close(),
         Some(Answer::Help) => {
             app.save.keep(Dialog::Properties(properties));
@@ -432,15 +442,34 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
     app.save.show(Dialog::Properties(properties));
 }
 
-fn apply(app: &mut App, properties: Box<Properties>) {
-    let given = properties.given();
-    let (done, what) = match &properties.of {
-        Of::Item(id) => (app.editor.set_picture_properties(*id, given), "changed"),
-        Of::New(file) => {
-            let added = app.editor.add_picture_with(properties.kind, file, given);
-            (added.map(|_| ()), "added")
-        }
+/// Give the item what is set, once its new picture is read.
+fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
+    let one = &mut *properties;
+    let file = match &one.of {
+        Of::Item(_) => one.changed.as_deref(),
+        Of::New(file) => Some(file.as_path()),
     };
+    // While `picked_in` is there, the next frame is the one to tell how the reading went.
+    let first = one.picked_in.is_some();
+    let whole = |file| {
+        if first { None } else { one.preview.whole(ctx, file, one.waiting, &mut app.editor.images) }
+    };
+    let read = file.map(whole);
+    one.waiting = matches!(read, Some(None));
+    if one.waiting {
+        return app.save.keep(Dialog::Properties(properties));
+    }
+    let given = one.given();
+    let (editor, picture) = (&mut app.editor, read.flatten().transpose());
+    let done = picture.and_then(|picture| match &one.of {
+        Of::Item(id) => editor.set_picture_properties(*id, file.zip(picture), given),
+        Of::New(new) => {
+            let picture = picture.ok_or("the picture was not read")?;
+            editor.add_picture_with(one.kind, new, picture, given).map(|_| ())
+        }
+    });
+    let what = if matches!(one.of, Of::New(_)) { "added" } else { "changed" };
+    ctx.request_repaint();
     match done {
         Ok(()) => app.save.close(),
         Err(why) => {

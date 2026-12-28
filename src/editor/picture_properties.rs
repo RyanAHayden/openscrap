@@ -5,13 +5,12 @@ use std::path::{Path, PathBuf};
 use super::Editor;
 use super::pictures::{Read, read};
 use crate::model::{ItemId, ItemKind, Mask, Paper, PictureLook, Placement, Size};
+use crate::page_render::Picture;
 use crate::project::PictureKind;
 
 /// What Properties gives a picture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PictureProperties {
-    /// Another picture's file, to be copied into the project.
-    pub picture: Option<PathBuf>,
     pub look: PictureLook,
     /// The file of a newly picked shape, to be copied into the project. The look's shape gets it.
     pub shape: Option<PathBuf>,
@@ -31,17 +30,18 @@ impl Editor {
         })
     }
 
-    /// Put this picture file on the page as a new item with these properties. One change to undo.
-    /// When a file cannot be read or copied, nothing changes.
+    /// Put this picture file on the page as a new item with these properties. `picture` is what was
+    /// read from it. One change to undo. When a file cannot be read or copied, nothing changes.
     pub fn add_picture_with(
         &mut self,
         kind: PictureKind,
         file: &Path,
+        picture: Picture,
         mut given: PictureProperties,
     ) -> Result<ItemId, String> {
         self.end_drag();
         self.take_in_shape(&mut given)?;
-        let id = self.add_picture(kind, file, None)?;
+        let id = self.add_read_picture(kind, file, picture.into(), None)?;
         // The step to undo is the page before the item was there.
         self.give(id, given);
         // In the page's corner, as every new one.
@@ -49,11 +49,13 @@ impl Editor {
         Ok(id)
     }
 
-    /// Give a picture these properties. One change to undo. When a file cannot be read or copied,
+    /// Give a picture these properties, and another picture: its file, to be copied into the
+    /// project, and what was read from it. One change to undo. When a file cannot be read or copied,
     /// nothing changes.
     pub fn set_picture_properties(
         &mut self,
         id: ItemId,
+        other: Option<(&Path, Picture)>,
         mut given: PictureProperties,
     ) -> Result<(), String> {
         self.end_drag();
@@ -61,8 +63,7 @@ impl Editor {
             return Err("the object is no longer on the page".to_string());
         };
         let mut kind = item.kind.clone();
-        if let Some(file) = &given.picture {
-            let Read { picture, .. } = read(file)?;
+        if let Some((file, picture)) = other {
             let source = self.take_in(file, picture)?;
             match &mut kind {
                 ItemKind::Photo { source: own }

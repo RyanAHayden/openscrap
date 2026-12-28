@@ -317,6 +317,8 @@ fn find(h: &mut Harness<'_>, words: &str) {
 fn place(h: &mut Harness<'_>) {
     until(h, "its properties", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_some());
     press(h, "OK");
+    // A large one may still be being read.
+    until(h, "it is placed", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_none());
 }
 
 fn enabled(h: &Harness<'_>, button: &str) -> bool {
