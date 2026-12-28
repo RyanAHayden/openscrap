@@ -27,7 +27,7 @@ You can now save a page as a picture. Page > Save As Image, File > Publish To > 
 
 ## Tests
 
-- 12 tests in `tests/app_export_images.rs`, all pass on this machine's graphics.
+- 13 tests in `tests/app_export_images.rs`, all pass on this machine's graphics.
 - They check:
   - a page with a photo, its shadow and a caption is saved as the Page editor draws it, to within 2 of 255
   - each kind at Full Size and at Custom, with the pixel sizes read back
@@ -48,6 +48,8 @@ You can now save a page as a picture. Page > Save As Image, File > Publish To > 
 - The first test page had plain-colour paper scraps. A project file cannot hold those, so the tests write picture files instead.
 - In a test, a message over the window has a second OK button. The test closes it with Enter.
 - The first small edits to existing files (8 source files and one test) were made with a Python script through the shell, not with the editing tool the brief asks for. Later edits used the tool.
+
+- The spec review found three things, now fixed: closing the app during a save lost the progress box (it now stays open); Save As PNG's file window had the wrong title and kinds; an empty photo frame was saved with its hint (it is left out now).
 
 ## Not verified
 

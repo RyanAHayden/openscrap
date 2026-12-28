@@ -362,6 +362,11 @@ pub(super) fn watch_close(app: &mut App, ctx: &egui::Context) {
     if app.save.closing || !ctx.input(|input| input.viewport().close_requested()) {
         return;
     }
+    if publish_images::is_working(app) {
+        // Its box stays, with the way to stop it: closing now would cut the pictures off.
+        ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        return;
+    }
     app.editor.end_drag();
     if app.editor.changed() {
         ctx.send_viewport_cmd(ViewportCommand::CancelClose);

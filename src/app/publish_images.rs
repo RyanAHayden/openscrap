@@ -37,6 +37,8 @@ const QUALITIES: [u8; 10] = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10];
 pub enum Wanted<'a> {
     /// A picture file to write: this one is offered.
     File(&'a Path),
+    /// The same for a PNG file, and no other kind.
+    Png(&'a Path),
     /// A folder to write in: it starts in this one.
     Folder(&'a Path),
 }
@@ -85,13 +87,16 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
         made.map_or(dialog.clone(), |folder| dialog.set_directory(folder))
     };
     match wanted {
-        Wanted::File(file) => {
-            let mut dialog = there(dialog.set_title("Save As Image"), file.parent());
+        Wanted::File(file) | Wanted::Png(file) => {
+            let only_png = matches!(wanted, Wanted::Png(_));
+            let title = if only_png { "Save As PNG" } else { "Save As Image" };
+            let mut dialog = there(dialog.set_title(title), file.parent());
             if let Some(name) = file.file_name() {
                 dialog = dialog.set_file_name(name.to_string_lossy());
             }
             let kind = ImageType::of(file);
             let mut kinds = ImageType::ALL.to_vec();
+            kinds.retain(|(one, _)| !only_png || *one == ImageType::Png);
             // The kind that is set comes first: some systems end the name as that one.
             kinds.sort_by_key(|(one, _)| Some(*one) != kind);
             for (kind, name) in kinds {
@@ -195,6 +200,11 @@ fn pictures_folder(app: &App) -> PathBuf {
     app.publishing.pictures.clone().unwrap_or_default()
 }
 
+/// Whether files are being made now.
+pub(super) fn is_working(app: &App) -> bool {
+    app.publishing.working.is_some()
+}
+
 /// Page > Save As Image.
 pub(super) fn save_page(app: &mut App) {
     if !can_draw(app) {
@@ -240,7 +250,7 @@ pub(super) fn save_png(app: &mut App) {
     };
     let file = pictures_folder(app).join(format!("{} - {name}.png", scrapbook(app)));
     let window = app.file_window.clone();
-    app.publishing.browsing = Some((app.publishing.browse)(window, Wanted::File(&file)));
+    app.publishing.browsing = Some((app.publishing.browse)(window, Wanted::Png(&file)));
     open(app, PublishDialog::PickPng);
 }
 

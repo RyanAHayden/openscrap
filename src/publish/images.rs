@@ -94,12 +94,17 @@ pub fn page_image(
     transparent: bool,
     part: Part,
 ) -> Result<DynamicImage, PublishError> {
-    let bare = transparent.then(|| {
-        let mut page = page.clone();
-        page.background = Paper::Solid(CLEAR);
-        page
-    });
-    let page = bare.as_ref().unwrap_or(page);
+    let mut shown = page.clone();
+    if transparent {
+        shown.background = Paper::Solid(CLEAR);
+    }
+    // A photo frame with no photo yet only asks for one: that is for the person making the page.
+    let empty =
+        |item: &&Item| matches!(&item.kind, ItemKind::Photo { source } if source.is_empty());
+    for id in page.items().iter().filter(empty).map(|item| item.id) {
+        let _ = shown.remove(id);
+    }
+    let page = &shown;
     // At its full size at least: made smaller afterwards, thin lines and small pictures stay smooth.
     let own = full_size(page);
     let larger = f64::from(size.0) / f64::from(own.0);

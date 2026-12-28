@@ -82,7 +82,7 @@ impl Folder {
         app.publishing.pictures = Some(self.0.join("Pictures"));
         app.publishing.browse = |_, wanted| {
             let (tell, answer) = channel();
-            let (Wanted::File(offered) | Wanted::Folder(offered)) = wanted;
+            let (Wanted::File(offered) | Wanted::Png(offered) | Wanted::Folder(offered)) = wanted;
             BROWSER.set(Some((tell, offered.to_path_buf())));
             Browsing::new(answer)
         };
@@ -494,6 +494,14 @@ fn cancel_leaves_no_file() {
     choose(&mut h, "Image type:", "PNG");
     press(&mut h, "OK");
     assert!(shows(&h, "Saving the picture"));
+    // The window is asked to close, with something unsaved: the box stays.
+    app.borrow_mut().editor.add_caption();
+    let viewport = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
+    viewport.events.push(egui::ViewportEvent::Close);
+    h.step();
+    let sent = &h.output().viewport_output[&egui::ViewportId::ROOT].commands;
+    assert!(sent.contains(&egui::ViewportCommand::CancelClose), "{sent:?}");
+    assert!(!shows(&h, "Save changes"));
     press(&mut h, "Cancel");
     wait(&mut h);
     assert!(h.query_by_role_and_label(Role::Button, "OK").is_none(), "nothing more is said");
@@ -565,6 +573,20 @@ fn a_page_drawn_in_parts_is_the_page_drawn_whole() {
     };
     let most = whole.pixels().zip(parts.pixels()).map(apart).max().unwrap();
     assert!(most <= 2, "{most}");
+}
+
+#[test]
+fn an_empty_photo_frame_is_left_out() {
+    let Some(state) = gpu() else { return };
+    let mut gpu = Gpu::new(state.device.clone(), state.queue.clone()).unwrap();
+    let mut page = page_of("Beach", 4.0, 3.0).page;
+    page.add(ItemKind::Photo { source: String::new() }, Placement::new(2.0, 1.0, 2.0, 2.0));
+    let progress = Progress::default();
+    let part = progress.part(0, 1);
+    let size = full_size(&page);
+    let drawn = page_image(&mut gpu, &page, &mut Images::new(), size, false, part).unwrap();
+    is(&drawn, (600, 400), CREAM);
+    is(&drawn, (300, 300), RED);
 }
 
 #[test]

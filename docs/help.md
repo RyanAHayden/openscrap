@@ -179,6 +179,7 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Browse... opens the system's file window, so you can pick a place and a name.
 - Save As Image and Save As PNG start in your Pictures folder.
 - Publish To puts its pictures in openscrap, Published Files, then the scrapbook's name, then Images, in your Documents folder.
+- An empty photo frame is left out of the pictures.
 - Cancel while saving stops the work. Pictures already finished stay. If there are any, openscrap says how many.
 - If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
 

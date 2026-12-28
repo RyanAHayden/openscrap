@@ -59,6 +59,11 @@ Code: `src/publish/images.rs` (drawing and files), `src/publish.rs` (progress an
   - Why: the TIFF library's default. openscrap does not choose it.
 - Transparent leaves out only the page background. Objects stay.
   - Why: a picture made to lay over other work should keep what is on it.
+- An empty photo frame is left out of every picture. Saving one alone as PNG says there is nothing to see in it.
+  - Why: its grey box and "Double-click to select a photo" are for the person making the page.
+- The app does not close while pictures are being saved. The box stays, with Cancel.
+  - Why: closing would cut the pictures off without a word.
+- Save As PNG's file window offers PNG only.
 - Publish To file names are "<scrapbook> - <page>.<ending>". A page with no name is "Page <number>".
 - Characters a file name cannot have (\ / : * ? " < > | and control characters) become _. Spaces and dots at the start
   and end are removed.
