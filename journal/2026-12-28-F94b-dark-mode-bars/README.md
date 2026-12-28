@@ -27,11 +27,12 @@ With Dark Mode on, the menus, toolbars, status bar, rulers and the frames of the
 
 ## Checks made
 
-- `tests/app_dark_mode_bars.rs`, four tests:
+- `tests/app_dark_mode_bars.rs`, five tests:
   - Dark tour: every menu, an own menu, a submenu, a tooltip, a held button, Add or Remove Buttons, the zoom list, menus while Customize is open, a dragged menu, the rulers, the status bar and a plain window's frame. Words are checked at 4.5:1 or more against their face.
   - The same tour in light, with the old colours.
   - Icon inks in dark: each icon has an ink of 3:1 or more on every bar face and on the picked row.
   - Icon inks in light.
+  - The light lines, edges and arrows have their old values.
 - The 24 light pictures were also made with the old menus, toolbars, icons and bars. Compared pixel by pixel: no pixel differs.
 - Screenshots in `target/tmp/dark-mode-bars-shots` (light and dark pairs of each part): looked at by hand.
 

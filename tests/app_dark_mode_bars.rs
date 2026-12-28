@@ -435,3 +435,27 @@ fn icons_have_their_own_colours_when_light() {
         assert!(known.iter().all(|one| seen.contains(one)), "each is used");
     }
 }
+
+/// Lines, edges and arrows too, which have no words on them.
+#[test]
+fn the_light_bars_have_the_colours_they_always_had() {
+    let bars = colours::LIGHT.bars;
+    let greys = [
+        (bars.face, 245),
+        (bars.line, 174),
+        (bars.toolbar_edge, 189),
+        (bars.greyed, 120),
+        (bars.toolbar_arrow, 90),
+        (bars.zoom_arrow, 100),
+        (bars.window_edge, 120),
+        (bars.title_bar, 225),
+        (bars.field_edge, 160),
+    ];
+    for (index, (colour, grey)) in greys.into_iter().enumerate() {
+        assert_eq!(colour, Color32::from_gray(grey), "grey {index}");
+    }
+    assert_eq!((bars.picked, bars.ring), (BLUE, BLUE));
+    assert_eq!(bars.pressed, Color32::from_rgb(222, 238, 254));
+    assert_eq!(bars.open_title, Color32::from_rgb(41, 121, 255));
+    assert_eq!(bars.reach, Color32::from_rgb(239, 213, 226));
+}
