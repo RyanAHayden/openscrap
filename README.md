@@ -55,7 +55,8 @@ Early. So far:
 - Reading project files (`.sbm`) and template pages.
 - The app window opens with all eight menus and the toolbars.
 - Help and About work. The help text is `docs/help.md`.
-- Undo, Redo, Caption, Ribbon Text, Previous Page and Next Page work.
+- Undo, Redo, Caption, Ribbon Text, Journal Text, Previous Page and Next Page work.
+- The Caption, Ribbon Text and Journal Text Properties windows work.
 - Other menu items are greyed until they are built.
 - The page editor can select, move, resize and turn items.
 - Saving is not there yet.

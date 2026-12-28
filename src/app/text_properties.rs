@@ -402,7 +402,10 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
 /// What the preview shows without a graphics card: the letters in their colour, with no outline,
 /// shadow, blend or picture. Its copies share what they drew.
 #[derive(Clone, Default)]
-struct Plain(Arc<Mutex<Option<(PlainOf, Option<TextureHandle>)>>>);
+struct Plain(Arc<Mutex<Option<Drawn>>>);
+
+/// What it was drawn from, and the picture: none when no letter shows.
+type Drawn = (PlainOf, Option<TextureHandle>);
 
 /// What was drawn: the text, its frame's size and place, and the picture's size in pixels.
 type PlainOf = (TextItem, crate::model::Size, (f32, f32), (u32, u32));

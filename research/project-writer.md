@@ -44,6 +44,7 @@ Extends `research/project-format.md` (read it first; this file does not repeat i
 - `Align` is a fraction: 0, 0.5 and 1 appear in the templates. R12's save has 0.5.
 - The meaning of 0.5 and 1 is not checked in the app (left, centre and right are presumed, not seen).
 - `FillStyle="1"` is a pattern fill. The Hints Of Autumn caption has it with `PatternImage` set.
+- A text's new fill picture gets its `SourceWidth` and `SourceHeight`, the picture's pixel size, when it is picked (F47).
 
 ## Groups (type 30)
 
