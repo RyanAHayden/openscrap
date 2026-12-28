@@ -138,6 +138,30 @@ as source; check before choosing it.
   The prototype shows egui draws rotated images correctly, so the editor can start on it without vello and swap the
   renderer behind the page-render module later.
 
+## Windows without a graphics card (B19)
+
+Measured 2026-12-28 in the Windows VM (Windows Server 2025, build 26100), with no graphics card. Windows then uses its
+software renderer, WARP (10.0.26100.32230).
+
+- **Cause.** The Page renderer (vello 0.12.1, wgpu 30.0.2) makes its device on WARP without error. It crashes when it
+  draws, even an empty page: exit 0xC0000005 in `d3d10warp.dll`. This happens with shaders made by the old compiler FXC
+  (`d3dcompiler_47.dll`), which wgpu falls back to. Debug and optimised builds both crash.
+- **The fix: DXC beside the program.** With Microsoft's DXC (`dxcompiler.dll` and `dxil.dll`, release v1.10.2611,
+  x64) next to the program, the same renderer draws on WARP.
+  - 256x256: first picture 1.8 s, then about 0.05 s.
+  - 1024x1024: first picture 2.0 s, then about 0.3 s.
+  - wgpu's default ("Auto") loads `dxcompiler.dll` by itself if found. No setting is needed.
+- **Tried: vello's `use_cpu`.** With FXC it does not crash and the picture is right, but every draw takes about 8 to 11 s,
+  at any size from 64x64 to 1024x1024, also in an optimised build. With DXC present it took about 10 s. Not known why. Unusable.
+- **Not chosen: wgpu's `static-dxc` feature.** It is for msvc builds only and brings a third-party prebuilt library. The
+  checks here are gnu builds.
+- **Decision.** `check_adapter` in `src/page_render/gpu.rs` makes `Gpu::new` return an error for a DirectX 12 software
+  adapter unless `dxcompiler.dll` is loaded. The App window then opens with stand-ins, and the status bar says
+  "Pictures cannot be drawn with this computer's graphics". The Windows package should ship DXC (follow-up F82).
+  See `journal/2026-12-28-B19-start-without-graphics-card/README.md`.
+- **How to re-check.** In the Windows VM, set `WGPU_BACKEND=dx12` to force WARP. Without it, Mesa's software Vulkan
+  driver may be picked, if another task left it registered. Then start the app with and without the DXC files beside it.
+
 ## Not verified
 
 R5's gaps that T4 closed: interaction, egui showing a vello texture, rotated text, PDF/JPEG export,

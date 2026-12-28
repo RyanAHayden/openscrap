@@ -114,7 +114,7 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwawa
 - Flaws filed:
   - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened. Fixed: egui times each click by the frame it arrives in, so a slow frame between two quick clicks made them two single clicks (see the last bullet under "Where openscrap differs").
   - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap. Fixed: see the first bullet under "Where openscrap differs".
-  - B19: openscrap crashes at start with no graphics card. Windows then uses its software renderer (WARP), and the page renderer crashes on it.
+  - B19: fixed. openscrap crashed at start with no graphics card, because the Page renderer crashed on Windows' software renderer (WARP). It now opens, with stand-ins, unless Microsoft's DXC files sit beside the program, which lets the Page renderer draw. See `research/gui-stack.md`, "Windows without a graphics card (B19)".
 - Not tried on Windows:
   - A scrapbook too big for the Recycle Bin. The trash code says it refuses rather than deleting for good.
   - The unchanged build with a real graphics card.
