@@ -80,4 +80,5 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 
 - Menus, toolbars, the status bar, the stage and the windows still have fixed light colours.
 - In dark, the menu titles are black on dark grey, and hard to read.
+- Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
 - F94b to F94f are queued to fix this part by part.

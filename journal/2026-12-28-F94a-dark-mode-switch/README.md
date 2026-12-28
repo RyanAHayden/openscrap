@@ -23,6 +23,7 @@ Dark Mode is an Extra, `dark-mode`, off by default. Turn it on in the settings f
 
 - Menus, toolbars, the status bar, the stage and windows still have fixed light colours.
 - In dark, the menu titles are black on dark grey and hard to read.
+- Words that take egui's own colour are near white in dark, while the windows are still light. Some can be nearly invisible there; the orientation choices in Stock Photo Search are a likely case (found by reading the code, not seen).
 - F94b to F94f fix this part by part.
 
 ## Checks made
@@ -38,5 +39,5 @@ Dark Mode is an Extra, `dark-mode`, off by default. Turn it on in the settings f
 
 ## Not verified
 
-- Pictures exported and pages printed while dark were not made and compared. Their code was searched: it takes nothing from `colours.rs` or the window's look.
+- Pictures exported and pages printed while dark were not made and compared. Read in the code: what draws them is given only the page and its pictures, not the window or its look, so it cannot tell which one is on.
 - The real app window on a desktop was not opened. Only the test harness's window was.
