@@ -3,6 +3,7 @@
 //! Every menu item, toolbar button and shortcut is a [`commands::Command`]. Each menu's commands
 //! and what they do are in a file of their own; [`commands`] puts them together.
 
+use crate::builtin_content::Content;
 use crate::editor::Editor;
 use crate::features::Extras;
 use crate::model::{Page, Size};
@@ -63,6 +64,8 @@ pub struct App {
     pub new: new_scrapbook::New,
     /// The pictures of theme pages and imported pages, until a save copies them into the scrapbook.
     theme_pictures: Option<page_dialogs::ThemePictures>,
+    /// The built-in content and the user's own.
+    pub(crate) content: Content,
     /// Where pictures to add are looked for.
     pub pictures: picture_picker::Pictures,
     /// The picture files dropped on the window.
@@ -85,6 +88,7 @@ impl App {
             new: new_scrapbook::New::default(),
             templates: templates::Templates::default(),
             theme_pictures: None,
+            content: Content::default(),
             pictures: picture_picker::Pictures::default(),
             drops: drop::Drops::default(),
         }
@@ -93,6 +97,17 @@ impl App {
     /// The app on one empty page of the original's default size, 8 by 8 inches.
     pub fn blank(extras: Extras) -> App {
         App::new(Editor::new(Page::new(Size::new(8.0, 8.0)), extras))
+    }
+
+    /// Take the papers, embellishments, fonts and themes from these content folders, beside those
+    /// of an install.
+    pub fn use_content(&mut self, content: Content) {
+        for root in content.roots() {
+            // Its fonts are found through this too.
+            self.editor.images.add_root(root.path.clone());
+        }
+        self.pictures.use_content(&content);
+        self.content = content;
     }
 
     /// Take the original's content from this install: papers, embellishments, fonts, themes, its
@@ -177,6 +192,7 @@ pub fn run(mut app: App) -> Result<(), String> {
     if let Ok(install) = crate::install::find_user_install(None) {
         app.use_install(&install);
     }
+    app.use_content(Content::find());
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
         if !tried_gpu {

@@ -1,0 +1,13 @@
+# Built-in content
+
+What openscrap comes with. Everything here is free to share: made for openscrap, public domain (CC0), or
+under an open licence kept beside it. Nothing from Scrapbook MAX! 2 goes here.
+
+- `Gallery/Images/{Backgrounds,Embellishments,Paper Scraps,Shapes}/<set>/`: PNG and JPEG pictures. A set's
+  `_sbmax.jpg` is its icon.
+- `Templates/`: themes (`.sm2t`).
+- `Fonts/`: fonts (`.ttf`, `.otf`, `.ttc`) and their licences.
+
+A debug build reads this folder in place. A release build carries it inside the program and unpacks it to
+the user's data folder (`~/.local/share/openscrap/content` on Linux). A package can put it in `assets` beside
+the program or in `share/openscrap` beside its `bin`. `src/builtin_content.rs` finds it.

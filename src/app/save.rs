@@ -158,7 +158,7 @@ fn scrapbooks_folder() -> Option<PathBuf> {
 }
 
 /// The user's documents folder; `None` when they have no home.
-pub(super) fn user_documents() -> Option<PathBuf> {
+pub(crate) fn user_documents() -> Option<PathBuf> {
     let (home, dirs) = home_and_dirs();
     documents_or_home(windows_documents(), home.as_deref(), &dirs)
 }

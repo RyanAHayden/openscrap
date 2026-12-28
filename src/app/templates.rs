@@ -15,6 +15,7 @@ use egui::{
 use super::open::Browsing;
 use super::save::{self, Dialog, Sign};
 use super::{App, help, thumbnails};
+use crate::builtin_content::ContentRoot;
 use crate::editor::Editor;
 use crate::features::Extras;
 use crate::project::Document;
@@ -82,9 +83,11 @@ fn own_folder(app: &App, name: &str) -> Option<PathBuf> {
     Some(app.save.folder.as_ref()?.parent()?.join(name))
 }
 
-/// The folders with themes: the install's and the user's own.
+/// The folders with themes: the install's, the built-in one and the user's own.
 pub(super) fn theme_folders(app: &App) -> Vec<PathBuf> {
-    app.new.templates.clone().into_iter().chain(own_folder(app, "Templates")).collect()
+    let builtin = app.content.builtin.as_ref().map(ContentRoot::templates);
+    let folders = app.new.templates.clone().into_iter().chain(builtin);
+    folders.chain(own_folder(app, "Templates")).collect()
 }
 
 fn open(app: &mut App, dialog: TemplateDialog) {

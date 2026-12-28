@@ -21,6 +21,7 @@ use super::picture_loader::Loader;
 use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
 use super::{App, icons};
+use crate::builtin_content::{Content, ContentRoot};
 use crate::gallery::{self, GallerySet, PictureFormat};
 use crate::install::{ContentKind, Install};
 use crate::model::ItemId;
@@ -43,6 +44,8 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 pub struct Pictures {
     /// The `Gallery/Images` folder of the user's install.
     pub gallery: Option<PathBuf>,
+    /// The `Gallery/Images` folders of the built-in content and of the user's own.
+    galleries: Vec<PathBuf>,
     /// The user's own pictures and documents folders.
     pub pictures: Option<PathBuf>,
     pub documents: Option<PathBuf>,
@@ -55,6 +58,7 @@ impl Default for Pictures {
     fn default() -> Pictures {
         Pictures {
             gallery: None,
+            galleries: Vec::new(),
             pictures: save::user_pictures(),
             documents: save::user_documents(),
             last: None,
@@ -68,7 +72,11 @@ impl Pictures {
         self.gallery = Some(install.root.join("Gallery").join("Images"));
     }
 
-    /// The gallery's sets with pictures of this kind, those inside others too.
+    pub(super) fn use_content(&mut self, content: &Content) {
+        self.galleries = content.roots().map(ContentRoot::gallery).collect();
+    }
+
+    /// The galleries' sets with pictures of this kind, those inside others too.
     fn sets(&self, kind: PictureKind) -> Vec<GallerySet> {
         fn flat(sets: Vec<GallerySet>, into: &mut Vec<GallerySet>) {
             for mut set in sets {
@@ -84,10 +92,11 @@ impl Pictures {
             PictureKind::PaperScrap => ContentKind::PaperScraps,
             _ => return Vec::new(),
         };
-        let found = self.gallery.as_deref().and_then(|root| gallery::scan_gallery(root).ok());
-        let categories = found.map(|found| found.categories).unwrap_or_default();
         let mut sets = Vec::new();
-        for category in categories.into_iter().filter(|one| one.kind == content) {
+        for category in gallery::scan_galleries(self.gallery.iter().chain(&self.galleries))
+            .into_iter()
+            .filter(|one| one.kind == content)
+        {
             flat(category.sets, &mut sets);
         }
         sets
@@ -97,10 +106,14 @@ impl Pictures {
     fn shortcuts(&self) -> [(&'static str, icons::Icon, Option<Place>); 4] {
         let folder = |path: Option<PathBuf>| path.filter(|path| path.is_dir()).map(Place::Folder);
         let documents = || folder(self.documents.clone());
+        let gallery = || {
+            let mut all = self.gallery.iter().chain(&self.galleries);
+            all.find_map(|one| folder(Some(one.clone())))
+        };
         let photos = self.gallery.as_ref().map(|gallery| gallery.join("Photos"));
         [
             ("My Pictures", icons::pictures_folder, folder(self.pictures.clone()).or(documents())),
-            ("Gallery", icons::gallery, folder(photos).or(folder(self.gallery.clone()))),
+            ("Gallery", icons::gallery, folder(photos).or_else(gallery)),
             ("My Documents", icons::documents_folder, documents()),
             ("My Computer", icons::computer, Some(Place::Computer)),
         ]

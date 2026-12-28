@@ -220,6 +220,29 @@ pub fn scan_gallery(images_root: &Path) -> Result<Gallery, GalleryError> {
     Ok(Gallery { root: images_root.to_path_buf(), categories })
 }
 
+/// Scans several `Gallery/Images` folders as one gallery: each category has the sets and pictures
+/// of every folder, in the order the folders are given. A folder that is not there, or cannot be
+/// read, is left out.
+pub fn scan_galleries<P: AsRef<Path>>(
+    images_roots: impl IntoIterator<Item = P>,
+) -> Vec<GalleryCategory> {
+    let mut all: Vec<GalleryCategory> = Vec::new();
+    for gallery in images_roots.into_iter().filter_map(|root| scan_gallery(root.as_ref()).ok()) {
+        for category in gallery.categories {
+            match all.iter_mut().find(|one| one.kind == category.kind) {
+                Some(one) => {
+                    one.sets.extend(category.sets);
+                    one.pictures.extend(category.pictures);
+                    one.icon = one.icon.take().or(category.icon);
+                }
+                None => all.push(category),
+            }
+        }
+    }
+    all.sort_by_key(|one| CATEGORIES.iter().position(|kind| *kind == one.kind));
+    all
+}
+
 /// A picture file, read by what is in it: the original's effects write PNG data in `.jpg` files.
 fn reader(path: &Path) -> Result<image::ImageReader<io::BufReader<fs::File>>, GalleryError> {
     image::ImageReader::open(path)

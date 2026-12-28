@@ -321,3 +321,10 @@ _Said_: template, .sm2t file
 _On screen_: Export Template..., Import Template..., Template Files (*.sm2t, *.smt)
 _In code_: src/template.rs, src/template/export.rs, src/app/templates.rs
 _Avoid_: theme file, layout, preset
+
+**Built-in content**:
+The copyright-free pictures, themes and fonts openscrap comes with, used beside the user's own in Documents/openscrap
+_Said_: openscrap's own assets, bundled content
+_On screen_: the sets and themes openscrap comes with
+_In code_: builtin_content::Content, ContentRoot, assets/
+_Avoid_: stock content, default assets
