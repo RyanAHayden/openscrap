@@ -15,6 +15,7 @@ pub mod project_model;
 pub mod publish;
 pub mod sbm;
 pub mod template;
+pub mod terminal;
 pub mod text_metrics;
 
 /// The program's name, as shown to the user.

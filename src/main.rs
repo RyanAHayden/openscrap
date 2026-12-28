@@ -1,8 +1,11 @@
+// A program with windows of its own: otherwise Windows opens a console window beside them.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::path::Path;
 use std::process::ExitCode;
 
 use openscrap::app::{self, App, crash_message};
-use openscrap::{editor::Editor, features};
+use openscrap::{editor::Editor, features, terminal};
 
 const USAGE: &str = "Usage: openscrap [--version | --editor [FILE.sbm]]
 
@@ -12,6 +15,7 @@ const USAGE: &str = "Usage: openscrap [--version | --editor [FILE.sbm]]
   --editor FILE   Open the app window on a project file's first page.";
 
 fn main() -> ExitCode {
+    terminal::connect();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         [] => open_app(|extras| {
