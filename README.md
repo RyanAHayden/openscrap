@@ -28,6 +28,14 @@ cargo build
 cargo test --workspace
 ```
 
+## Make the Windows download
+
+```
+python3 tools/package_windows.py
+```
+
+It writes `target/package/openscrap-VERSION-windows-x64.zip`. Needs and details: [`docs/SETUP.md`](docs/SETUP.md).
+
 ## Open the app
 
 ```
