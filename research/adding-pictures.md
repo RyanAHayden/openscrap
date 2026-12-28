@@ -112,10 +112,33 @@ Measured (kind, picture, page, result):
 
 ## How drops reach openscrap
 
-- winit reports drops on Windows, macOS and X11.
+- winit reports drops on Windows, macOS and X11. On Windows and macOS it gives no position
+  with them (read from its code), so src/app/drop.rs takes the pointer's next move, or its last known place.
 - On Wayland winit reports nothing. src/app/drop/wayland.rs listens itself on the window's connection.
 - Live test on Wayland: headless sway with its own runtime folder, a GTK window as the drag source, and a virtual
   pointer (wlr-virtual-pointer).
   - sway's headless seat has no pointer until such a device exists. `swaymsg seat ... cursor` alone starts no drag.
   - openscrap needs a GPU renderer there.
 - Live test on X11: Xwayland as a window inside that sway, the same drag source with GDK_BACKEND=x11, and xdotool.
+
+## Drops on Windows [seen T42]
+
+Measured on Windows Server 2025 (build 26100), with a real Explorer window beside openscrap and a simulated mouse.
+The page was 1600 x 1600, shown at 36%. The build was unchanged, the debug build. It had no graphics card (B19),
+so it drew on Mesa's software Vulkan driver (lavapipe). Results:
+
+- One png, mouse still after letting go: the Drag and Drop Assistant opened with a preview. OK added Photo at 579,488, exactly the drop point. Also exact with no rest before letting go (303,1315).
+- Drop on the grey Stage beside the page: added there, at -166,764, exactly the drop point.
+- Mouse moving on right after letting go: 40 px and 92 screen px off (landed 1034,957 for 1131,902; and 965,405 for 1131,212). Filed as B24.
+- png, jpg and txt together: asked for the png, then the jpg. The txt was passed over silently. Embellishment and Background (tile) were chosen, and both came out right.
+- txt alone: Notice "notes.txt" is not a picture that can be put on the page.
+- After a drop the keyboard stays with Explorer: Enter opened notes.txt in Notepad. Mouse answers work. Filed as B25.
+- Save wrote all six items and the tiled background. One copy each of a-red.png and b-blue.jpg went to Resources\AutoPlay\Images.
+
+Setup for later Windows checks:
+
+- Put vulkan-1.dll (LunarG runtime 1.4.370.0), vulkan_lvp.dll, lvp_icd.x86_64.json and dxil.dll (Mesa 26.3.3 msvc) beside the exe. Set WGPU_BACKEND=vulkan.
+- The Vulkan loader ignored VK_DRIVER_FILES there, probably because everything ran elevated. The driver was registered in HKLM\SOFTWARE\Khronos\Vulkan\Drivers instead: value name is the json's path, DWORD 0.
+- UAC was off, so Explorer and openscrap had the same rights. Windows blocks drops from Explorer onto a program run as administrator (general knowledge, not tried).
+
+Not verified on Windows: Background (stretched), Paper Scrap and "Don't ask me this anymore" (same code as the tests cover); a real graphics card; a Windows 10 or 11 desktop; a physical mouse; a screen scale other than 100%; two screens. macOS was not run.
