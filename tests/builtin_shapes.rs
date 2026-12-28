@@ -10,8 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use image::{ColorType, GrayImage, Rgba as Px, RgbaImage};
+use openscrap::gallery::ContentKind;
 use openscrap::gallery::{GalleryCategory, PictureFormat, open_picture, scan_gallery};
-use openscrap::install::ContentKind;
 use openscrap::model::{ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, Size};
 use openscrap::page_render::{Gpu, Images, render_page};
 

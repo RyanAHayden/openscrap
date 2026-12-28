@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use image::RgbImage;
+use openscrap::gallery::ContentKind;
 use openscrap::gallery::{Gallery, GalleryCategory, open_picture, scan_gallery};
-use openscrap::install::ContentKind;
 
 fn assets() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/assets"))
