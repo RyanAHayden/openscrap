@@ -137,17 +137,12 @@ pub(super) fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
 }
 
-/// What Commons answers. A busy Commons is asked again a few times.
-pub(super) fn commons_answer(
+/// What Commons answers, asked once. It says inside its answer that it is busy.
+pub(super) fn commons_once(
     http: &Http,
     address: &str,
     query: &[(&str, &str)],
 ) -> Result<Value, SearchError> {
-    http.patiently(address, || commons_once(http, address, query))
-}
-
-/// The same, asked once. Commons says inside its answer that it is busy.
-fn commons_once(http: &Http, address: &str, query: &[(&str, &str)]) -> Result<Value, SearchError> {
     let answer = read(&http.get_once(address, query, None)?)?;
     match answer["error"]["code"].as_str() {
         None => Ok(answer),

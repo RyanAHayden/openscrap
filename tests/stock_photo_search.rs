@@ -21,7 +21,7 @@ use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Placement, Size};
 use openscrap::online_search::photos::{
-    Key, Keys, More, Orientation, Part, Question, Service, Services, download, search,
+    Key, Keys, More, Orientation, Part, Question, Service, Services, download, search, search_while,
 };
 use openscrap::online_search::{Http, License, SearchError};
 
@@ -42,6 +42,10 @@ struct Served {
     asked: Vec<(String, String)>,
     /// What the services in this list say now, in place of an answer.
     refuses: Vec<(&'static str, u16)>,
+    /// How many times Commons still says inside its answer that it is busy.
+    busy: u32,
+    /// How many seconds Openverse says it is to be left alone, when it refuses to answer.
+    openverse_after: Option<u32>,
     /// Whether nothing works.
     down: bool,
     /// Whether Commons has more photos than anyone looks through.
@@ -113,13 +117,23 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
         }
     }
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
-    let (refused, down, slow, last) = {
+    let (refused, busy, after, down, slow, last) = {
         let mut state = state.lock().unwrap();
         state.asked.push((path.clone(), key));
         let refuses = state.refuses.iter();
         let refused = refuses.clone().find(|(service, _)| path[1..].starts_with(service));
+        let refused = refused.map(|(_, status)| *status);
+        let busy = refused.is_none() && path.starts_with("/commons") && state.busy > 0;
+        state.busy -= u32::from(busy);
+        let after = if path.starts_with("/large/original") {
+            Some(600)
+        } else {
+            state.openverse_after.filter(|_| path.starts_with("/openverse"))
+        };
         (
-            refused.map(|(_, status)| *status),
+            refused,
+            busy,
+            after.filter(|_| refused.is_some()),
             state.down,
             state.slow,
             if state.endless { 9999 } else { 130 },
@@ -130,6 +144,9 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
     }
     let body = match path[1..].split(['?', '/']).next().unwrap_or_default() {
         _ if refused.is_some() => Vec::new(),
+        "commons" if busy => {
+            br#"{"error":{"code":"cirrussearch-too-busy-error","info":"Busy."}}"#.to_vec()
+        }
         "commons" => commons(&path, address, last).into_bytes(),
         "openverse" => openverse(&path, address).into_bytes(),
         "pexels" => pexels(&path, address).into_bytes(),
@@ -147,11 +164,10 @@ fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
         }
         _ => b"no photo".to_vec(),
     };
-    let originals = refused.is_some() && path.starts_with("/large/original");
+    let after = after.map(|seconds| format!("Retry-After: {seconds}\r\n")).unwrap_or_default();
     let head = format!(
-        "HTTP/1.1 {} OK\r\n{}Content-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} OK\r\n{after}Content-Length: {}\r\nConnection: close\r\n\r\n",
         refused.unwrap_or(200),
-        if originals { "Retry-After: 600\r\n" } else { "" },
         body.len()
     );
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
@@ -509,6 +525,104 @@ fn a_busy_service_makes_way_for_the_next_one() {
     assert_eq!((titles(&rest)[0], rest.more), ("Dune 2", None));
     internet.set(|served| served.refuses.push(("openverse", 429)));
     assert_eq!(search(&http, &services, &beach(), None), Err(SearchError::Busy));
+}
+
+#[test]
+fn when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let found = |question: &Question, from| search(&http, &services, question, from);
+    internet.set(|served| {
+        served.busy = 8;
+        served.refuses = vec![("openverse", 429)];
+        served.openverse_after = Some(49509);
+    });
+    let part = found(&beach(), None).unwrap();
+    let more = Some(More { service: Service::Commons, from: 20 });
+    assert_eq!((titles(&part)[0], part.more), ("Beach 001", more));
+    assert_eq!(internet.asked("/commons").len(), 9);
+
+    internet.set(|served| served.busy = 8);
+    assert_eq!(found(&beach(), None).unwrap(), part);
+    assert_eq!(internet.asked("/openverse").len(), 1, "once over two searches");
+
+    // Load More waits too. Nothing waits for ever.
+    internet.set(|served| served.busy = 8);
+    assert_eq!(titles(&found(&beach(), part.more).unwrap())[0], "Beach 022");
+    internet.set(|served| served.busy = 1000);
+    assert_eq!(found(&beach(), None), Err(SearchError::Busy));
+}
+
+#[test]
+fn a_shape_is_looked_for_in_openverse_also_after_a_long_wait_for_commons() {
+    let internet = Internet::new();
+    internet.set(|served| {
+        (served.busy, served.endless) = (8, true);
+        served.refuses = vec![("openverse", 503)];
+    });
+    // Openverse is free again by the time that Commons is.
+    let answers = |_| {
+        if internet.asked("/commons").len() == 8 {
+            internet.set(|served| served.refuses.clear());
+        }
+        true
+    };
+    let cliff = asks("cliff", Orientation::Square);
+    let part = search_while(&http(), &internet.services(), &cliff, None, &answers).unwrap();
+    assert_eq!(titles(&part), ["Dune 1", "Photo"]);
+}
+
+#[test]
+fn openverse_is_waited_for_when_commons_does_not_work() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.refuses = vec![("commons", 500), ("openverse", 503)]);
+    let answers = |_| {
+        if internet.asked("/openverse").len() == 8 {
+            internet.set(|served| served.refuses = vec![("commons", 500)]);
+        }
+        true
+    };
+    let part = search_while(&http, &services, &beach(), None, &answers).unwrap();
+    assert_eq!(titles(&part), ["Dune 1", "Photo"]);
+    assert_eq!((internet.asked("/commons").len(), internet.asked("/openverse").len()), (1, 9));
+}
+
+#[test]
+fn photos_of_a_shape_that_are_there_are_not_held_back_for_long() {
+    let internet = Internet::new();
+    let tall = asks("beach", Orientation::Portrait);
+    // Commons is busy once it gave its first part.
+    let busy = |_| {
+        if internet.asked("/commons").len() == 1 {
+            internet.set(|served| served.busy = 1000);
+        }
+        true
+    };
+    let from = Some(More { service: Service::Commons, from: 0 });
+    let part = search_while(&http(), &internet.services(), &tall, from, &busy).unwrap();
+    assert_eq!(titles(&part), ["Beach 004", "Beach 014", "Beach 034", "Beach 044"]);
+    assert_eq!(part.more, Some(More { service: Service::Commons, from: 50 }));
+    assert_eq!(internet.asked("/commons").len(), 6);
+}
+
+#[test]
+fn a_search_that_is_not_wanted_any_more_asks_nothing_else() {
+    let internet = Internet::new();
+    internet.set(|served| served.busy = 1000);
+    let search = |question: &Question, asks: usize| {
+        let before = internet.asked("/commons").len();
+        let wanted = |_| internet.asked("/commons").len() < before + asks;
+        let answer = search_while(&http(), &internet.services(), question, None, &wanted);
+        assert_eq!(internet.asked("/commons").len(), before + asks);
+        answer
+    };
+    assert_eq!(search(&beach(), 2), Err(SearchError::Busy));
+    // Also when it was time for the next service, or for the next part of a shape.
+    assert_eq!(search(&beach(), 5), Err(SearchError::Busy));
+    internet.set(|served| served.busy = 0);
+    let _ = search(&asks("cliff", Orientation::Square), 1);
+    assert!(internet.asked("/openverse").is_empty());
 }
 
 #[test]

@@ -29,7 +29,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Load More waits up to the same 60 s, on its own service only.
 - Load More keeps the service it is on. Commons pages stay on Commons, and Openverse pages stay on Openverse.
 - Measured 2026-12-28 with the app's request: Commons answered `cirrussearch-too-busy-error` on and off for about 16 s, then 28 good answers in a row. Openverse answered 429 with retry-after 49509, because its 10 searches a day were used up.
-- Stock Photo Search skips refused services the same way, but does not wait the long way yet. That is B43b. There it is still 5 times, 2 s apart.
+- Stock Photo Search waits the same way, with one wait of 60 s in all. See "Free photos (F80)" below.
 - Code: `src/online_search/waiting.rs`.
 
 ## Openverse
@@ -101,10 +101,18 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 
 - Pexels, then Unsplash. Each is asked only with the user's own key for it. Without a key, it is skipped.
 - Then Wikimedia Commons, then Openverse. Neither needs a key.
-- The next one is asked when one is busy. For Commons, it is also asked when Commons' answer cannot be read.
-- A refused key is said, not skipped. The message says to check the key in the settings file.
+- The services are asked in turn. A busy one is asked again until the first 8 s are used, then the next one is asked.
+- The 8 s are shared. Once they are used up, each later service is asked once.
+- One search waits 60 s in all, in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s. This is the same as Clipart Search.
+- When all failed, Commons is asked until the 60 s are over, if it was only busy.
+- If Commons is refused for long (429 with a long retry-after) or its answer cannot be read, Openverse is waited for instead. This happens if it was only busy and is not refused for long.
+- Pexels and Unsplash are not waited for beyond their turn.
+- If nothing helps, the message is that of the first service that failed.
+- A refused key is said at once, not skipped. The message says to check the key in the settings file.
 - Offline is said at once. No other service is asked.
-- Load More stays on its service.
+- Load More waits up to the full 60 s, on its own service only. It stays on its service.
+- With a shape wanted, Commons is asked for further parts. Once there are photos to show, a further part is waited for only within the first 8 s. Then what is there is shown, and Load More goes on from there.
+- A search no longer wanted asks nothing more.
 
 ### Free to use
 

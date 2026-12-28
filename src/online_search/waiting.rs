@@ -64,10 +64,30 @@ impl<'a> Waiting<'a> {
         address: &str,
         ask: impl Fn() -> Result<T, SearchError>,
     ) -> Result<T, SearchError> {
+        self.ask_until(PAUSES.len(), address, ask)
+    }
+
+    /// The same, but only until it is time to try another service.
+    pub fn ask_briefly<T>(
+        &mut self,
+        address: &str,
+        ask: impl Fn() -> Result<T, SearchError>,
+    ) -> Result<T, SearchError> {
+        self.ask_until(FIRST_PAUSES, address, ask)
+    }
+
+    /// Ask again while the service is busy and the search has made fewer than `most` pauses.
+    fn ask_until<T>(
+        &mut self,
+        most: usize,
+        address: &str,
+        ask: impl Fn() -> Result<T, SearchError>,
+    ) -> Result<T, SearchError> {
         loop {
             let answer = ask();
             let busy = matches!(answer, Err(SearchError::Busy));
-            if !busy || self.http.refusals.holds(address) || !self.pause() {
+            let enough = self.pauses >= most || self.http.refusals.holds(address);
+            if !busy || enough || !self.pause() {
                 return answer;
             }
         }
