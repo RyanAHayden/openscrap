@@ -1,12 +1,16 @@
 //! The Help window: openscrap's own help (docs/help.md) and every menu's commands, a list of
 //! topics on the left and the picked topic on the right.
 
+use std::borrow::Cow;
+
+use egui::os::OperatingSystem;
 use egui::{Color32, FontId, RichText, ScrollArea, Ui, vec2};
 
 use crate::app::commands::{Action, Command, Entry, MENUS};
 
 /// The help's text. Each `## ` heading starts a topic; under it are `### ` subheadings,
 /// paragraphs and `- ` bullets, each on one line, in plain words with no other markdown.
+/// The key to hold is Ctrl in it, for every system.
 const TEXT: &str = include_str!("../../../docs/help.md");
 
 const TITLE: FontId = FontId::proportional(20.0);
@@ -101,6 +105,7 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
     match topic {
         Topic::Text(lines) => {
             for line in lines {
+                let line = with_keys_of(line, ui.ctx().os());
                 if let Some(subheading) = line.strip_prefix("### ") {
                     ui.add_space(4.0);
                     ui.label(RichText::new(subheading).font(HEADING).color(INK));
@@ -116,7 +121,7 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
                         });
                     }
                     None => {
-                        ui.label(RichText::new(*line).font(BODY).color(INK));
+                        ui.label(RichText::new(line).font(BODY).color(INK));
                     }
                 }
                 ui.add_space(3.0);
@@ -124,6 +129,12 @@ fn topic(ui: &mut Ui, (title, topic): &(String, Topic)) {
         }
         Topic::Menu(entries) => commands(ui, entries),
     }
+}
+
+/// A line of the help's text with the key to hold on this system: it says Ctrl, which is Command on
+/// a Mac, as in the menus' shortcuts.
+fn with_keys_of(line: &str, os: OperatingSystem) -> Cow<'_, str> {
+    if os.is_mac() { line.replace("Ctrl", "Command").into() } else { line.into() }
 }
 
 /// The commands of a menu, each submenu's under its name.

@@ -67,6 +67,7 @@ App window.
     Checked in T50 with a Mac's keys on Linux (tests/app_customize_mac.rs), not on macOS itself.
 - On a Mac, shortcuts are written with "Command+" for "Ctrl+" (B34): in the box, Key assignments, menus,
   ScreenTips and the Help window's command lists. Alt and Shift keep their names.
+  The Help window's own text says Command for Ctrl there too (B38a), changed as it is drawn; docs/help.md is always written with Ctrl.
   Decision: the settings file has "Ctrl+" on every system, so one file works on all of them.
 - Tab can be assigned.
 - Escape leaves the box.
