@@ -10,6 +10,7 @@ use vello::peniko::{Blob, ImageAlphaType, ImageBrush, ImageData, ImageFormat, Im
 
 use super::item_transform;
 use super::pictures::{Content, Images, Picture};
+use super::steps::{Step, during};
 use super::text::{Unit, outline_stroke};
 use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem};
 
@@ -76,7 +77,7 @@ pub(super) fn draw_shadow(
     let made = match images.kept_shadow(&key) {
         Some(made) => made,
         None => {
-            let made = make_shadow(p, ppi, look, content, images, phase);
+            let made = during(Step::Shadows, || make_shadow(p, ppi, look, content, images, phase));
             images.keep_shadow(key, made.clone());
             made
         }

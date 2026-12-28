@@ -54,6 +54,7 @@ mod pictures;
 mod recolour;
 mod ribbon;
 mod shadow;
+mod steps;
 mod text;
 
 pub use fit::{
@@ -67,10 +68,12 @@ pub use pictures::*;
 pub use recolour::screen_scene;
 pub use ribbon::{nearest_on_ribbon, ribbon_path, smooth_ribbon_path};
 pub use shadow::shadow_offset;
+pub use steps::{Step, StepTimes, take_step_times};
 
 use frames::draw_prompt;
 use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
 use shadow::{draw_shadow, draw_text_shadow};
+use steps::during;
 use text::{draw_text, text_units};
 
 /// Points per inch: text sizes are in points.
@@ -111,7 +114,11 @@ pub fn scene_with(
     for root in images.roots() {
         text_layouts.add_fonts_for_root(root);
     }
-    copies::fitting_scene(images, |images| draw_page(page, images, text_layouts, pixels_per_inch))
+    during(Step::Fit, || {
+        copies::fitting_scene(images, |images| {
+            during(Step::Scene, || draw_page(page, images, text_layouts, pixels_per_inch))
+        })
+    })
 }
 
 /// The scene of a page, whether or not its pictures fit the atlas together.
@@ -181,7 +188,9 @@ fn draw_page(
             ItemKind::Text(text) => {
                 let units = text_units(text, w, h, text_layouts);
                 let shadow = &item.look.shadow;
-                draw_text_shadow(&mut s, p, pixels_per_inch, shadow, text, &units, images);
+                during(Step::Shadows, || {
+                    draw_text_shadow(&mut s, p, pixels_per_inch, shadow, text, &units, images);
+                });
                 draw_text(&mut s, t, p, text, &units, images);
             }
         }
