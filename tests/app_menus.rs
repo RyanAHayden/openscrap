@@ -300,7 +300,8 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     let app = app.borrow();
     let lit: Vec<&str> = all().iter().filter(|c| c.enabled(&app)).map(|c| c.name).collect();
     let mut built = vec!["New", "Open...", "Save", "Save As..."];
-    built.extend(["Images...", "PDF...", "HTML..."]);
+    built.extend(["Print...", "Images...", "PDF...", "HTML..."]);
+    built.extend(["Print Setup...", "Print Preview", "Print..."]);
     built.extend(["Export Template...", "Import Template...", "Exit"]);
     built.extend(["Undo", "Redo", "All", "Inverse", "Next Object Below", "Next Object Above"]);
     built.extend(["Unlock All", "Preferences..."]);

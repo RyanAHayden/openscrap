@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for CUPS's lp in tests/app_print.rs. It prints nothing: it keeps what it was told beside
+# the name it was started by, and refuses the printer "Broken".
+here=$(dirname "$0")
+printf '%s\n' "$@" > "$here/told.txt"
+cat > "$here/printed.pdf"
+if [ "$2" = Broken ]; then
+    echo "lp: The printer or class does not exist." >&2
+    exit 1
+fi
