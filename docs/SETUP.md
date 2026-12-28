@@ -76,7 +76,8 @@ What the machine that runs the merge gate needs outside this repo.
   and does not say which one covers what: `LICENSE-LLVM.txt` (NCSA), `LICENCE-MIT.txt` (MIT) and `LICENSE-MS.txt`
   (Microsoft Software License Terms). So all three ship beside the DLLs, with `ThirdPartyNotices.txt`. `LICENSE-MS.txt`
   allows use on Windows only, and passing the files on with an application, under conditions. The list of files it
-  names is not in the zip. Before the first public release, a person should read `LICENSE-MS.txt`.
+  names is not in the zip. The person who owns the project has accepted Microsoft's terms in `LICENSE-MS.txt` for
+  `dxcompiler.dll` and `dxil.dll`.
 - **Keep it fresh:** to move to a newer DXC, change `DXC_VERSION`, both addresses and both SHA-256 values in
   `tools/package_windows.py`. Compare the license files. Then repeat the check.
 - **New file:** a new packaged file goes in `PACKAGED` in `tools/package_windows.py`, and in both lists in
