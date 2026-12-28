@@ -84,7 +84,7 @@ pub(super) enum Dialog {
     Dropped(Dropped),
     /// Edit > Preferences.
     Preferences(Box<preferences::Window>),
-    /// One of the boxes of Save As Image, Publish to Images and Save As PNG.
+    /// One of the boxes of Save As Image, Publish To and Save As PNG.
     Publish(publish_images::PublishDialog),
     /// Something to know. Then the box it came from is back.
     Notice(String, Option<Box<Dialog>>),

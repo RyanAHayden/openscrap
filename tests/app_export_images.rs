@@ -15,7 +15,6 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use image::{DynamicImage, ImageFormat};
 use openscrap::app::open::Browsing;
-use openscrap::app::publish_images::Wanted;
 use openscrap::app::{App, file, object, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
@@ -82,8 +81,7 @@ impl Folder {
         app.publishing.pictures = Some(self.0.join("Pictures"));
         app.publishing.browse = |_, wanted| {
             let (tell, answer) = channel();
-            let (Wanted::File(offered) | Wanted::Png(offered) | Wanted::Folder(offered)) = wanted;
-            BROWSER.set(Some((tell, offered.to_path_buf())));
+            BROWSER.set(Some((tell, wanted.offered().to_path_buf())));
             Browsing::new(answer)
         };
         if let Some(gpu) = gpu {
