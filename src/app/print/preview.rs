@@ -143,7 +143,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut seen: Preview, fresh:
             app.printing.pictures = Pictures::default();
             app.save.close();
             if answer == Some(Answer::Print) {
-                super::print(app);
+                super::print_from(app, seen.first);
             }
         }
         _ => {

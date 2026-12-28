@@ -51,9 +51,11 @@ Code:
   resolution.
   - Why: a printed page should keep its own detail. The numbers are our decision.
 - The sizes offered are the ones openscrap knows that the printer lists (`lpoptions -p <printer> -l`). If the
-  printer lists none it knows, all twelve are offered: Letter, Legal, Tabloid, 12 x 12, 13 x 19, 8 x 10, 5 x 7,
+  printer lists none it knows, all fourteen are offered: Letter, Legal, Executive, Statement, Tabloid, 12 x 12, 13 x 19, 8 x 10, 5 x 7,
   4 x 6, A3, A4, A5 and A6.
-  - Why: a printer's own list is the sizes it takes. The twelve are the ones most printers know.
+  - Why: a printer's own list is the sizes it takes. The fourteen are common ones.
+  - Any size the printer names by its inches, such as `3.5x5`, is known too. Envelopes and other named sizes are
+    left out. If the printer's default is one of those, Letter is used when the printer has it, else its first size.
 - A borderless size is a size whose printer name ends in `.Borderless`. It has no margin.
   - Why: the printer's list says it prints to the edge, so the page needs no margin.
 - Until the person picks a paper, the printer's own default paper is used, or its first one. A picked paper is
@@ -104,7 +106,8 @@ Code:
   - Why: the same folder as Publish. The file must open as a PDF. The same question as Publish To > Images.
 - Preview zoom steps are 1, 1.75, 3 and 5 times the whole sheet. Zoom 1 fits the whole sheet in the window.
   - Why: the steps are our decision. The notes do not give the original's.
-- Print... in the preview closes the preview and opens the Print window.
+- Print... in the preview closes the preview and opens the Print window. Current Page there is the first page the
+  preview showed, not the Page editor's.
   - Why: the preview is for looking first. Printing is the next step.
 - Escape closes the preview. Page Up and Page Down move between pages.
   - Why: the usual keys for these.

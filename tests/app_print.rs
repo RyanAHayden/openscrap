@@ -334,6 +334,9 @@ fn a_page_is_laid_in_the_middle_at_each_scaling() {
     let turned = layout("Letter", true, Scaling::Fit);
     assert_eq!(turned.sheet(), Size::new(11.0, 8.5));
     assert!(close(&turned.place(large), &[1.5, 0.25, 8.0, 8.0]));
+    let odd = Sheet::of("3.5x5").unwrap();
+    assert_eq!((odd.name.as_str(), odd.size), ("3.5 x 5 inches", Size::new(3.5, 5.0)));
+    assert!(Sheet::of("Env10").is_none() && Sheet::of("Custom.WIDTHxHEIGHT").is_none());
     let borderless = layout("4x6.Borderless", true, Scaling::Fit);
     assert_eq!(borderless.paper.name, "4 x 6 inches, borderless");
     assert!(close(&borderless.place(Size::new(6.0, 4.0)), &[0.0, 0.0, 6.0, 4.0]));
@@ -599,7 +602,8 @@ fn page_at(h: &Harness<'_>, page: usize) -> Option<Rect> {
 fn the_preview_goes_through_the_pages() {
     let Some(gpu) = gpu() else { return };
     let folder = Folder::new();
-    let app = folder.app(three_pages(), Some(&gpu), &two_printers());
+    let printers = two_printers();
+    let app = folder.app(three_pages(), Some(&gpu), &printers);
     let mut h = harness(&app);
     let shown =
         |h: &Harness<'_>| (1..=3).filter(|at| page_at(h, *at).is_some()).collect::<Vec<_>>();
@@ -645,8 +649,15 @@ fn the_preview_goes_through_the_pages() {
     open(&mut h, &app, &file::PRINT_PREVIEW);
     let fitted = page_at(&h, 1).unwrap().width();
     assert!((fitted / before - 2.0).abs() < 0.02, "4 inches, then 8: {before} and {fitted}");
+    press(&mut h, "Next Page");
     press(&mut h, "Print...");
     assert!(shown(&h).is_empty() && set(&h, Role::RadioButton, "All"));
+    // The current page is the one that was previewed, not the editor's.
+    radio(&mut h, "Current Page");
+    press(&mut h, "OK");
+    wait(&mut h);
+    let made = sheets(&printers.sent.lock().unwrap()[0].1);
+    assert!(made.len() == 1 && near(made[0].2, BLUE));
 }
 
 #[test]

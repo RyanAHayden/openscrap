@@ -309,7 +309,7 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - Copies is off when you print to a file, because a file has the pages once.
 - File > Print Setup... sets the paper and the layout.
 - Size is the paper. Source is the paper tray, or Automatically Select.
-- Size lists the papers the printer takes that openscrap knows. If the printer does not say, all twelve are listed.
+- Size lists the papers the printer takes that openscrap knows. If the printer does not say, the usual sizes are listed. Envelopes are not listed.
 - Until you pick a paper, the printer's own paper is used.
 - Orientation is Portrait or Landscape. Landscape turns the paper sideways.
 - Page Scaling has three choices:
@@ -322,7 +322,7 @@ The Effects menu works on the selected photo or embellishment. When several are 
   - Next Page and Prev Page move from page to page. Page Down and Page Up do the same.
   - Two Page shows two pages side by side.
   - Zoom In and Zoom Out make the sheets larger or smaller.
-  - Print... opens the Print window. Close, or Escape, closes the preview.
+  - Print... opens the Print window. Current Page is then the page you were looking at. Close, or Escape, closes the preview.
 - The settings you OK in Print or Print Setup are kept until openscrap closes.
 - Printing needs CUPS, the printing system on Linux and macOS.
 - On Windows there are no printers yet. Use Print to file, or File > Publish To > PDF, and print that file.

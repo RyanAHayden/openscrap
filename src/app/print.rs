@@ -168,8 +168,10 @@ impl Setup {
         let there = printer.papers.is_empty() || printer.papers.contains(&self.paper);
         if !self.picked_paper || !there {
             self.picked_paper = false;
-            self.paper =
-                printer.paper.clone().or(printer.papers.first().cloned()).unwrap_or_default();
+            // Its own default can be one that is not known here: Letter then, when it has that.
+            let letter = printer.papers.contains(&Paper::default()).then(Paper::default);
+            let paper = printer.paper.clone().or(letter).or(printer.papers.first().cloned());
+            self.paper = paper.unwrap_or_default();
         }
         if self.source.as_ref().is_some_and(|source| !printer.sources.contains(source)) {
             self.source = None;
@@ -223,6 +225,8 @@ pub(super) struct Form {
     collate: bool,
     /// How many pages there are.
     count: usize,
+    /// The place of the current page, from 0.
+    current: usize,
 }
 
 impl Form {
@@ -247,14 +251,15 @@ impl Form {
             copies: "1".to_string(),
             collate: true,
             count,
+            current: app.editor.page_index(),
         }
     }
 
     /// The places of the pages to print, from 0.
-    fn pages(&self, current: usize) -> Result<std::ops::Range<usize>, String> {
+    fn pages(&self) -> Result<std::ops::Range<usize>, String> {
         match self.range {
             Range::All => Ok(0..self.count),
-            Range::Current => Ok(current..current + 1),
+            Range::Current => Ok(self.current..self.current + 1),
             Range::Pages => {
                 let page = |text: &str| text.trim().parse().ok().filter(|page| *page >= 1);
                 match page(&self.from).zip(page(&self.to)) {
@@ -299,8 +304,14 @@ fn go(app: &mut App, step: Step) {
 
 /// File > Print.
 pub(super) fn print(app: &mut App) {
+    let current = app.editor.page_index();
+    print_from(app, current);
+}
+
+/// Open the Print window with this page, counted from 0, as the current one.
+fn print_from(app: &mut App, current: usize) {
     if can_draw(app) {
-        let form = Form::new(app, true);
+        let form = Form { current, ..Form::new(app, true) };
         go(app, Step::Window(Box::new(form)));
     }
 }
@@ -332,9 +343,13 @@ fn refuse(app: &mut App, form: Box<Form>, wrong: &str) {
 fn accept(app: &mut App, form: Box<Form>) {
     let checked = form.setup.layout().and_then(|_| {
         if form.print {
-            form.pages(app.editor.page_index())?;
+            form.pages()?;
             form.copies()?;
             if !form.to_file && form.setup.printer.is_none() {
+                if app.printing.found.is_none() {
+                    let text = "openscrap is still looking for printers. Try again in a moment.";
+                    return Err(text.to_string());
+                }
                 return Err(
                     "There is no printer. Tick Print to file to make a PDF file.".to_string()
                 );
@@ -359,10 +374,7 @@ fn accept(app: &mut App, form: Box<Form>) {
 
 /// Start printing, to this file or else to the printer.
 fn start(app: &mut App, form: Box<Form>, file: Option<PathBuf>) {
-    let asked = form
-        .setup
-        .layout()
-        .and_then(|layout| Ok((layout, form.pages(app.editor.page_index())?, form.copies()?)));
+    let asked = form.setup.layout().and_then(|layout| Ok((layout, form.pages()?, form.copies()?)));
     let (layout, range, copies) = match asked {
         Ok(asked) => asked,
         Err(wrong) => return refuse(app, form, &wrong),

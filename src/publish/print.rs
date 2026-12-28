@@ -15,9 +15,11 @@ pub mod system;
 const MARGIN: f64 = 0.25;
 
 /// The sheets most printers know: the name here and to the printing system, and inches.
-const PAPERS: [(&str, &str, f64, f64); 12] = [
+const PAPERS: [(&str, &str, f64, f64); 14] = [
     ("Letter", "Letter", 8.5, 11.0),
     ("Legal", "Legal", 8.5, 14.0),
+    ("Executive", "Executive", 7.25, 10.5),
+    ("Statement", "Statement", 5.5, 8.5),
     ("Tabloid", "Tabloid", 11.0, 17.0),
     ("12 x 12 inches", "12x12", 12.0, 12.0),
     ("13 x 19 inches", "13x19", 13.0, 19.0),
@@ -53,10 +55,21 @@ impl Paper {
             Some(plain) => (plain, 0.0),
             None => (media, MARGIN),
         };
-        let (name, _, width, height) = PAPERS.iter().find(|one| one.1 == plain)?;
+        let known = PAPERS.iter().find(|one| one.1 == plain);
+        let (name, width, height) = match known {
+            Some((name, _, width, height)) => (name.to_string(), *width, *height),
+            // Others are named by their inches, such as 3.5x5.
+            None => {
+                let (width, height) = plain.split_once('x')?;
+                let name = format!("{width} x {height} inches");
+                let side =
+                    |text: &str| text.parse().ok().filter(|side| (1.0..=200.0).contains(side));
+                (name, side(width)?, side(height)?)
+            }
+        };
         let borderless = if margin == 0.0 { ", borderless" } else { "" };
         let name = format!("{name}{borderless}");
-        Some(Paper { name, media: media.to_string(), size: Size::new(*width, *height), margin })
+        Some(Paper { name, media: media.to_string(), size: Size::new(width, height), margin })
     }
 }
 

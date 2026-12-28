@@ -643,7 +643,10 @@ pub(super) fn message(
     let top = ctx.memory(|memory| memory.top_modal_layer());
     if let Some(top) = top.filter(|top| *top != layer) {
         ctx.set_sublayer(top, layer);
-        ctx.request_repaint();
+        let place = |one| ctx.memory(|memory| memory.layer_ids().position(|layer| layer == one));
+        if !fresh && place(layer) < place(top) {
+            ctx.request_repaint();
+        }
     }
     boxed(ctx, title, |ui| {
         ui.horizontal(|ui| {
