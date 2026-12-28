@@ -1,0 +1,263 @@
+//! Clipart that is free to use: drawings in Wikimedia Commons, or those Openverse knows when
+//! Commons is too busy. Neither needs an account or a key.
+
+use serde_json::Value;
+
+use super::{Found, Http, License, SearchError};
+
+/// How many pictures are asked for at once: the most Openverse gives without an account.
+const AT_ONCE: u64 = 20;
+/// How far Openverse goes on without an account.
+const OPENVERSE_END: u64 = 240;
+/// How wide the small pictures are. Commons only makes a few sizes.
+const SMALL: &str = "250";
+/// The same in the address of a small picture, and what stands there for one to put on a page.
+const SMALL_PART: &str = "/250px-";
+const LARGE_PART: &str = "/960px-";
+/// Where the files of Commons are, and the pictures it makes of its drawings.
+const ORIGINALS: &str = "https://upload.wikimedia.org/wikipedia/commons/";
+const RENDERINGS: &str = "https://thumb.wikimedia.org/wikipedia/commons/thumb/";
+
+/// Where the services are.
+#[derive(Debug, Clone)]
+pub struct Services {
+    pub commons: String,
+    pub openverse: String,
+}
+
+impl Default for Services {
+    fn default() -> Services {
+        Services {
+            commons: "https://commons.wikimedia.org/w/api.php".to_string(),
+            openverse: "https://api.openverse.org/v1/images/".to_string(),
+        }
+    }
+}
+
+/// Where the next part of a search starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum More {
+    Commons(u64),
+    Openverse(u64),
+}
+
+/// A part of what was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub found: Vec<Found>,
+    /// Where the rest is, if there is more.
+    pub more: Option<More>,
+}
+
+/// Find clipart for these words: the first part, or the one that starts at `from`.
+pub fn search(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    from: Option<More>,
+) -> Result<Part, SearchError> {
+    let mut at = from;
+    loop {
+        let part = match at {
+            Some(More::Openverse(page)) => openverse(http, services, words, page)?,
+            Some(More::Commons(offset)) => commons(http, services, words, offset)?,
+            None => match commons(http, services, words, 0) {
+                Err(why @ (SearchError::Busy | SearchError::Broken(_))) => {
+                    openverse(http, services, words, 1).map_err(|_| why)?
+                }
+                done => done?,
+            },
+        };
+        // A part may hold nothing that is free to use, with more after it.
+        if !part.found.is_empty() || part.more.is_none() || part.more == at {
+            return Ok(part);
+        }
+        at = part.more;
+    }
+}
+
+fn read(answer: &[u8]) -> Result<Value, SearchError> {
+    serde_json::from_slice(answer)
+        .map_err(|why| SearchError::Broken(format!("Its answer cannot be read: {why}")))
+}
+
+fn text(value: &Value) -> Option<String> {
+    value.as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
+}
+
+fn commons(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    offset: u64,
+) -> Result<Part, SearchError> {
+    let wanted = format!("{} filetype:drawing haslicense:unrestricted", plain(words));
+    let (count, offset) = (AT_ONCE.to_string(), offset.to_string());
+    let query = [
+        ("action", "query"),
+        ("format", "json"),
+        ("formatversion", "2"),
+        ("generator", "search"),
+        ("gsrnamespace", "6"),
+        ("gsrsearch", &wanted),
+        ("gsrlimit", &count),
+        ("gsroffset", &offset),
+        ("prop", "imageinfo"),
+        ("iiprop", "url|mime|extmetadata"),
+        ("iiextmetadatafilter", "License|LicenseShortName|Artist"),
+        ("iiurlwidth", SMALL),
+    ];
+    let answer = http.patiently(|| {
+        let answer = read(&http.get_once(&services.commons, &query)?)?;
+        match answer["error"]["code"].as_str() {
+            None => Ok(answer),
+            Some(code) if code.contains("too-busy") || code == "ratelimited" => {
+                Err(SearchError::Busy)
+            }
+            Some(code) => Err(SearchError::Broken(format!("It answered with error {code}."))),
+        }
+    })?;
+    let mut pages: Vec<&Value> =
+        answer["query"]["pages"].as_array().into_iter().flatten().collect();
+    pages.sort_by_key(|page| page["index"].as_i64());
+    let found = pages.into_iter().filter_map(|page| {
+        let info = &page["imageinfo"][0];
+        let about = |name: &str| text(&info["extmetadata"][name]["value"]);
+        // What Commons calls free to use is checked again here.
+        let short = about("LicenseShortName").unwrap_or_default().to_lowercase();
+        let code = about("License").unwrap_or_default().to_lowercase();
+        let license = if code == "cc0" || short == "cc0" {
+            License::Cc0
+        } else if short == "public domain" || short.starts_with("pdm") {
+            License::PublicDomain
+        } else {
+            return None;
+        };
+        let kinds = ["image/svg+xml", "image/png", "image/jpeg", "image/gif"];
+        info["mime"].as_str().filter(|kind| kinds.contains(kind))?;
+        let title = text(&page["title"])?;
+        let title = title.strip_prefix("File:").unwrap_or(&title);
+        let title = title.rsplit_once('.').map_or(title, |(name, _)| name);
+        let original = text(&info["url"])?;
+        let small = text(&info["thumburl"]).unwrap_or_else(|| original.clone());
+        // Commons soon refuses to send more originals, but not the pictures it makes of them.
+        let drawing = info["mime"] == "image/svg+xml" && small.contains(SMALL_PART);
+        let file = if drawing { small.replacen(SMALL_PART, LARGE_PART, 1) } else { original };
+        Some(Found {
+            title: title.to_string(),
+            creator: about("Artist").map(|artist| without_tags(&artist)).filter(|a| !a.is_empty()),
+            license,
+            source: "Wikimedia Commons",
+            small,
+            file,
+        })
+    });
+    let more = answer["continue"]["gsroffset"].as_u64().map(More::Commons);
+    Ok(Part { found: found.collect(), more })
+}
+
+fn openverse(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    page: u64,
+) -> Result<Part, SearchError> {
+    let (count, number) = (AT_ONCE.to_string(), page.to_string());
+    let query = [
+        ("q", words),
+        ("license", "cc0,pdm"),
+        ("category", "illustration"),
+        ("page_size", &count),
+        ("page", &number),
+    ];
+    let answer = read(&http.get(&services.openverse, &query)?)?;
+    let found = answer["results"].as_array().into_iter().flatten().filter_map(|one| {
+        let license = match one["license"].as_str()? {
+            "cc0" => License::Cc0,
+            "pdm" => License::PublicDomain,
+            _ => return None,
+        };
+        let mut file = text(&one["url"])?;
+        // Openverse has no small pictures of drawings, but most are from Commons, which has.
+        let drawing = one["filetype"] == "svg" || file.to_lowercase().ends_with(".svg");
+        let mut small = text(&one["thumbnail"]).filter(|_| !drawing);
+        if let Some(rendering) = rendering(&file).filter(|_| drawing) {
+            file = rendering.replacen(SMALL_PART, LARGE_PART, 1);
+            small = Some(rendering);
+        }
+        Some(Found {
+            title: text(&one["title"]).unwrap_or_else(|| "Clipart".to_string()),
+            creator: text(&one["creator"]),
+            license,
+            source: "Openverse",
+            small: small.unwrap_or_else(|| file.clone()),
+            file,
+        })
+    });
+    let pages = answer["page_count"].as_u64().unwrap_or(0).min(OPENVERSE_END / AT_ONCE);
+    let more = (page < pages).then_some(More::Openverse(page + 1));
+    Ok(Part { found: found.collect(), more })
+}
+
+/// The small picture Commons makes of this drawing of its own.
+fn rendering(original: &str) -> Option<String> {
+    let path = original.strip_prefix(ORIGINALS)?;
+    let name = path.rsplit('/').next()?;
+    Some(format!("{RENDERINGS}{path}{SMALL_PART}{name}.png"))
+}
+
+/// The words without what Commons takes as orders, such as `insource:` or a leading `-`.
+fn plain(words: &str) -> String {
+    let words = words.replace(|one: char| !one.is_alphanumeric() && one != '\'', " ");
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The text of a piece of a web page, in one line. What the page hides is left out.
+fn without_tags(page: &str) -> String {
+    let mut text = String::new();
+    for (at, piece) in page.split('<').enumerate() {
+        let shown = match piece.split_once('>') {
+            Some((tag, _)) if at > 0 && tag.replace(' ', "").contains("display:none") => "",
+            Some((_, after)) if at > 0 => after,
+            _ => piece,
+        };
+        text.push_str(shown);
+    }
+    for (code, letter) in [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&#039;", "'"),
+        ("&nbsp;", " "),
+        ("&amp;", "&"),
+    ] {
+        text = text.replace(code, letter);
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_makers_name_is_read_from_a_web_page() {
+        let hidden = "Unknown<span style=\"display: none;\">Unknown </span>, released";
+        assert_eq!(without_tags(hidden), "Unknown, released");
+        assert_eq!(without_tags("<a href=\"x\">Ann &amp;\n Bo</a>"), "Ann & Bo");
+    }
+
+    #[test]
+    fn a_drawing_in_commons_has_a_small_picture_there() {
+        let small =
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/A.svg/250px-A.svg.png";
+        let original = "https://upload.wikimedia.org/wikipedia/commons/b/b1/A.svg";
+        assert_eq!(rendering(original).as_deref(), Some(small));
+        assert_eq!(rendering("https://example.org/b/b1/A.svg"), None);
+    }
+
+    #[test]
+    fn words_are_no_orders() {
+        assert_eq!(plain("  red -rose incategory:\"x\" o'clock "), "red rose incategory x o'clock");
+    }
+}

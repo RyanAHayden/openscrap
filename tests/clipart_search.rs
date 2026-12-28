@@ -1,0 +1,519 @@
+//! The Clipart Search tab of Object > Embellishment, against a server of the test's own: nothing
+//! here uses the internet. What the services answer is in research/online-search.md.
+
+use std::cell::RefCell;
+use std::fs;
+use std::io::{BufRead, BufReader, Cursor, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use egui::{Key, Modifiers, Role, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use openscrap::app::App;
+use openscrap::app::clipart_search::Clipart;
+use openscrap::editor::Editor;
+use openscrap::features::Extras;
+use openscrap::model::ItemKind;
+use openscrap::online_search::clipart::{More, Services, search};
+use openscrap::online_search::{Http, License, SearchError};
+
+const RED: [u8; 4] = [220, 30, 40, 255];
+
+/// The internet of one test: a server on this computer that knows some clipart.
+struct Internet {
+    address: String,
+    state: Arc<Mutex<Served>>,
+    over: Arc<AtomicBool>,
+}
+
+#[derive(Default)]
+struct Served {
+    /// What was asked for, in turn.
+    asked: Vec<String>,
+    /// How many times Commons still says that it is busy.
+    busy: u32,
+    /// Whether nothing works.
+    down: bool,
+    /// How long a picture for the page takes to come.
+    slow: Duration,
+}
+
+impl Internet {
+    fn new() -> Internet {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (state, over) = (Arc::<Mutex<Served>>::default(), Arc::<AtomicBool>::default());
+        let internet = Internet { address: address.clone(), state: state.clone(), over };
+        let over = internet.over.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                if over.load(Ordering::Relaxed) {
+                    return;
+                }
+                let (state, address) = (state.clone(), address.clone());
+                std::thread::spawn(move || answer(stream, &state, &address));
+            }
+        });
+        internet
+    }
+
+    fn set(&self, change: impl FnOnce(&mut Served)) {
+        change(&mut self.state.lock().unwrap());
+    }
+
+    /// What was asked for that has this in it.
+    fn asked(&self, part: &str) -> Vec<String> {
+        let state = self.state.lock().unwrap();
+        state.asked.iter().filter(|one| one.contains(part)).cloned().collect()
+    }
+
+    fn services(&self) -> Services {
+        let at = |path: &str| format!("{}/{path}", self.address);
+        Services { commons: at("commons"), openverse: at("openverse") }
+    }
+}
+
+impl Drop for Internet {
+    fn drop(&mut self) {
+        self.over.store(true, Ordering::Relaxed);
+        // Wakes it up, to see that.
+        let _ = TcpStream::connect(self.address.trim_start_matches("http://"));
+    }
+}
+
+/// Answer one request, and close.
+fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
+    let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
+    let Some(first) = lines.next() else { return };
+    // The rest is read too: closing before that would cut the answer off.
+    lines.take_while(|line| !line.is_empty()).for_each(drop);
+    let path = first.split(' ').nth(1).unwrap_or_default().to_string();
+    let (busy, down, slow) = {
+        let mut state = state.lock().unwrap();
+        state.asked.push(path.clone());
+        let busy = path.starts_with("/commons") && state.busy > 0;
+        state.busy -= u32::from(busy);
+        (busy, state.down, state.slow)
+    };
+    if down {
+        return;
+    }
+    let body = if path.starts_with("/commons") {
+        if busy {
+            br#"{"error":{"code":"cirrussearch-too-busy-error","info":"Busy."}}"#.to_vec()
+        } else {
+            commons(&path, address).into_bytes()
+        }
+    } else if path.starts_with("/openverse") {
+        openverse(&path, address).into_bytes()
+    } else if path.ends_with(".svg") {
+        SVG.as_bytes().to_vec()
+    } else if path.ends_with(".png") {
+        if path.contains("960px-") {
+            std::thread::sleep(slow);
+        }
+        png()
+    } else {
+        b"no picture".to_vec()
+    };
+    let head =
+        format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+    let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
+}
+
+/// 40 by 20, the left half red and the rest see-through.
+const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
+    <rect width="20" height="20" fill="#dc1e28"/></svg>"##;
+
+fn png() -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    let picture = image::RgbaImage::from_pixel(250, 125, image::Rgba(RED));
+    picture.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+    bytes.into_inner()
+}
+
+/// 23 flowers, 20 at a time; the third may not be used freely. Nothing for other words.
+fn commons(path: &str, address: &str) -> String {
+    if !path.contains("gsrsearch=flower") {
+        return r#"{"batchcomplete":true}"#.to_string();
+    }
+    let from = if path.contains("gsroffset=20") { 21 } else { 1 };
+    let to = if from == 1 { 20 } else { 23 };
+    // The answer's pages are in no order.
+    let pages: Vec<String> = (from..=to)
+        .rev()
+        .map(|n| {
+            let (code, short) = match n {
+                2 => ("pd", "Public domain"),
+                3 => ("cc-by-sa-4.0", "CC BY-SA 4.0"),
+                _ => ("cc0", "CC0"),
+            };
+            let index = n - from + 1;
+            // Commons made a picture of most drawings; the first has none to put on a page.
+            let small = if n == 1 { "" } else { "250px-" };
+            format!(
+                r#"{{"title":"File:Flower {n:02}.svg","index":{index},"imageinfo":[{{
+                "url":"{address}/full/{n}.svg","thumburl":"{address}/small/{small}{n}.png",
+                "mime":"image/svg+xml","extmetadata":{{"License":{{"value":"{code}"}},
+                "LicenseShortName":{{"value":"{short}"}},
+                "Artist":{{"value":"<a href='x'>Ann</a>"}}}}}}]}}"#
+            )
+        })
+        .collect();
+    let more = if from == 1 { r#""continue":{"gsroffset":20},"# } else { "" };
+    format!(r#"{{{more}"query":{{"pages":[{}]}}}}"#, pages.join(","))
+}
+
+fn openverse(path: &str, address: &str) -> String {
+    let page = if path.contains("page=2") { 2 } else { 1 };
+    format!(
+        r#"{{"page_count":2,"results":[
+        {{"title":"Rose {page}","creator":"Bo","license":"pdm","filetype":"svg",
+        "url":"{address}/full/rose.svg","thumbnail":"{address}/no/thumb"}},
+        {{"title":"Tulip {page}","creator":null,"license":"cc0","filetype":"png",
+        "url":"{address}/full/tulip.png","thumbnail":"{address}/small/tulip.png"}},
+        {{"title":"Not free","license":"by","url":"{address}/full/no.png"}}]}}"#
+    )
+}
+
+fn http() -> Http {
+    let mut http = Http::default();
+    http.pause = Duration::from_millis(5);
+    http
+}
+
+/// Services on a port where nothing listens.
+fn nowhere() -> Services {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let at = format!("http://127.0.0.1:{port}/");
+    Services { commons: at.clone(), openverse: at }
+}
+
+/// A folder of the test's own, gone when the test ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Folder {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("openscrap-clipart-test-{}-{made}", std::process::id());
+        let folder = Folder(std::env::temp_dir().join(name));
+        fs::create_dir_all(&folder.0).unwrap();
+        folder
+    }
+
+    /// The app with the built-in gallery, and this for its internet.
+    fn app(&self, services: Services) -> RefCell<App> {
+        let mut app = App::blank(Extras::none());
+        app.save.folder = Some(self.0.join("Projects"));
+        app.recent = openscrap::app::recent::Recent::kept_in(self.0.join("recent"));
+        app.pictures.pictures = None;
+        app.pictures.documents = Some(self.0.clone());
+        app.pictures.clipart = Clipart::new(http(), services, self.0.join("downloads"));
+        let builtin = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        app.use_content(openscrap::builtin_content::Content {
+            builtin: Some(openscrap::builtin_content::ContentRoot::new(builtin)),
+            user: None,
+        });
+        RefCell::new(app)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn window(app: &RefCell<App>) -> Harness<'_> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
+        .build_ui(|ui| app.borrow_mut().ui(ui));
+    h.run();
+    h
+}
+
+/// Draw until this is so: the answers come from other threads.
+fn until(h: &mut Harness<'_>, what: &str, so: impl Fn(&Harness<'_>) -> bool) {
+    let end = Instant::now() + Duration::from_secs(60);
+    loop {
+        h.run();
+        if so(h) {
+            return;
+        }
+        assert!(Instant::now() < end, "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn says(h: &Harness<'_>, text: &str) -> bool {
+    h.query_by_label_contains(text).is_some()
+}
+
+fn press(h: &mut Harness<'_>, button: &str) {
+    h.get_by_role_and_label(Role::Button, button).click();
+    h.run();
+}
+
+/// Open Object > Embellishment on its Clipart Search tab.
+fn open(h: &mut Harness<'_>) {
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    h.run();
+    h.get_by_role_and_label(Role::Tab, "Clipart Search").click();
+    h.run();
+}
+
+/// Type these words, which have the keyboard, and press Enter.
+fn find(h: &mut Harness<'_>, words: &str) {
+    h.get_by_role(Role::TextInput).type_text(words);
+    h.run();
+    h.key_press(Key::Enter);
+    h.run();
+}
+
+fn enabled(h: &Harness<'_>, button: &str) -> bool {
+    !h.get_by_role_and_label(Role::Button, button).accesskit_node().is_disabled()
+}
+
+#[test]
+fn a_search_finds_only_what_is_free_to_use_part_by_part() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let first = search(&http, &services, "flower", None).unwrap();
+    assert_eq!(first.found.len(), 19, "the one that is not free is left out");
+    assert_eq!(first.more, Some(More::Commons(20)));
+    let titles: Vec<&str> = first.found.iter().take(3).map(|one| one.title.as_str()).collect();
+    assert_eq!(titles, ["Flower 01", "Flower 02", "Flower 04"], "the best first");
+    assert_eq!(first.found[0].license, License::Cc0);
+    assert_eq!(first.found[1].license, License::PublicDomain);
+    assert_eq!(first.found[0].creator.as_deref(), Some("Ann"));
+
+    let rest = search(&http, &services, "flower", first.more).unwrap();
+    assert_eq!(rest.found.len(), 3);
+    assert_eq!(rest.found[0].title, "Flower 21");
+    assert_eq!(rest.more, None);
+
+    let none = search(&http, &services, "xyzzy", None).unwrap();
+    assert!(none.found.is_empty() && none.more.is_none());
+}
+
+#[test]
+fn a_busy_service_is_asked_again_and_then_the_other_one() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.busy = 2);
+    let found = search(&http, &services, "flower", None).unwrap();
+    assert_eq!(found.more, Some(More::Commons(20)));
+    assert!(internet.asked("/openverse").is_empty());
+
+    internet.set(|served| served.busy = 1000);
+    let found = search(&http, &services, "flower", None).unwrap();
+    let titles: Vec<&str> = found.found.iter().map(|one| one.title.as_str()).collect();
+    assert_eq!(titles, ["Rose 1", "Tulip 1"], "only what is free to use");
+    assert!(found.found[0].small.ends_with("rose.svg"), "it has no small one of a drawing");
+    assert!(found.found[1].small.ends_with("small/tulip.png"));
+    let rest = search(&http, &services, "flower", found.more).unwrap();
+    assert_eq!((rest.found[0].title.as_str(), rest.more), ("Rose 2", None));
+}
+
+#[test]
+fn small_pictures_are_made_from_pictures_and_drawings() {
+    let internet = Internet::new();
+    let at = |path: &str| format!("{}/{path}", internet.address);
+    let small = http().small(&at("small/1.png"), 96).unwrap();
+    assert_eq!((small.dimensions(), small.get_pixel(0, 0).0), ((96, 48), RED));
+    let small = http().small(&at("full/1.svg"), 96).unwrap();
+    assert_eq!((small.dimensions(), small.get_pixel(20, 20).0), ((96, 48), RED));
+    assert_eq!(small.get_pixel(70, 20).0[3], 0, "the rest is see-through");
+    assert!(matches!(http().small(&at("other"), 96), Err(SearchError::Broken(_))));
+}
+
+#[test]
+fn without_the_internet_the_search_says_so() {
+    assert_eq!(search(&http(), &nowhere(), "flower", None), Err(SearchError::Offline));
+    let folder = Folder::new();
+    let app = folder.app(nowhere());
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "flower");
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    press(&mut h, "Try Again");
+    until(&mut h, "it says so again", |h| says(h, "Check the internet connection"));
+    press(&mut h, "Cancel");
+    assert!(app.borrow().editor.page.items().is_empty());
+}
+
+#[test]
+fn clicked_clipart_is_put_on_the_page_and_in_the_scrapbook() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "xyzzy");
+    until(&mut h, "nothing", |h| says(h, "Nothing was found for \"xyzzy\""));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    find(&mut h, "flower");
+    until(&mut h, "the first part", |h| says(h, "19 found"));
+    until(&mut h, "small pictures", |_| !internet.asked("/small/1.png").is_empty());
+    assert!(h.query_by_role_and_label(Role::Button, "Flower 02, PD").is_some());
+    press(&mut h, "Load More");
+    until(&mut h, "the rest", |h| says(h, "22 found"));
+    assert!(!enabled(&h, "Load More"), "there is no more");
+
+    press(&mut h, "Flower 01, CC0");
+    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
+    let source = match &app.borrow().editor.page.items()[0].kind {
+        ItemKind::Embellishment { source } => source.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(source, "AutoPlay\\Images\\Flower 01.png");
+    // The first save gives the project its folder; what is added later goes there at once.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::S);
+    h.run();
+    press(&mut h, "OK");
+    let file = app.borrow().editor.file().unwrap().to_path_buf();
+    let kept = |name: &str| file.parent().unwrap().join("Resources/AutoPlay/Images").join(name);
+    open(&mut h);
+    press(&mut h, "Flower 02, PD");
+    until(&mut h, "both are on the page", |_| app.borrow().editor.page.items().len() == 2);
+    assert!(kept("Flower 02.png").is_file());
+    assert_eq!(internet.asked("/full/"), ["/full/1.svg"], "only what Commons has no picture of");
+    assert_eq!(internet.asked("/960px-").len(), 1);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::S);
+    h.run();
+    drop(h);
+
+    // Without the internet and the downloads, the scrapbook still has them.
+    drop(internet);
+    fs::remove_dir_all(folder.0.join("downloads")).unwrap();
+    let picture = image::open(kept("Flower 01.png")).unwrap().into_rgba8();
+    assert_eq!((picture.dimensions(), picture.get_pixel(9, 9).0), ((1024, 512), RED));
+    assert_eq!(picture.get_pixel(1000, 9).0[3], 0);
+    let mut again = Editor::open(&file, Extras::none()).unwrap();
+    let page = again.page.clone();
+    assert_eq!(page.items().len(), 2);
+    assert_eq!(again.images.missing(&page), Vec::<String>::new());
+}
+
+#[test]
+fn a_download_that_fails_can_be_tried_again_and_one_that_is_left_is_not_added() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "flower");
+    until(&mut h, "found", |h| says(h, "19 found"));
+    internet.set(|served| served.down = true);
+    press(&mut h, "Flower 01, CC0");
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    assert!(h.query_by_role_and_label(Role::Button, "Flower 04, CC0").is_some(), "all still there");
+    internet.set(|served| served.down = false);
+    press(&mut h, "Try Again");
+    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+
+    // What was found is there again. Cancel stops what is on its way.
+    internet.set(|served| served.slow = Duration::from_millis(300));
+    open(&mut h);
+    // The first is there already; this one is not.
+    press(&mut h, "Flower 02, PD");
+    assert!(says(&h, "Adding \"Flower 02\"..."));
+    press(&mut h, "Cancel");
+    std::thread::sleep(Duration::from_millis(600));
+    open(&mut h);
+    assert!(says(&h, "19 found"));
+    assert_eq!(app.borrow().editor.page.items().len(), 1);
+}
+
+#[test]
+fn only_embellishments_have_the_tabs() {
+    let folder = Folder::new();
+    let app = folder.app(nowhere());
+    let mut h = window(&app);
+    for key in [Key::Num1, Key::Num3] {
+        h.key_press_modifiers(Modifiers::COMMAND, key);
+        h.run();
+        assert!(h.query_by_role(Role::Tab).is_none());
+        press(&mut h, "Cancel");
+    }
+    open(&mut h);
+    // The words take the keys that the lists use.
+    h.get_by_role(Role::TextInput).type_text("rosy");
+    h.run();
+    h.key_press(Key::Backspace);
+    h.run();
+    assert_eq!(h.get_by_role(Role::TextInput).value().as_deref(), Some("ros"));
+    h.get_by_role_and_label(Role::Tab, "Gallery").click();
+    h.run();
+    let sets = h.query_all_by_role(Role::ListBoxOption);
+    assert!(sets.count() > 1, "the gallery is back");
+    h.key_press(Key::Escape);
+    h.run();
+    assert!(h.query_by_role(Role::Tab).is_none());
+}
+
+/// Pictures to look at: `target/tmp/clipart-search-shots`. Skipped without a graphics card.
+#[test]
+fn the_tab_is_drawn() {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    let Ok(made) = made else {
+        assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no graphics card");
+        return;
+    };
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    app.borrow_mut().editor.attach_gpu(&made).unwrap();
+    let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clipart-search-shots");
+    fs::create_dir_all(&shots).unwrap();
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+        .build_ui(|ui| app.borrow_mut().ui(ui));
+    h.run();
+    // Draws until this many pixels are red: small pictures come when they are read.
+    let shot = |h: &mut Harness<'_>, name: &str, least: usize| {
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            h.run();
+            let picture = h.render().unwrap();
+            picture.save(shots.join(format!("{name}.png"))).unwrap();
+            let red = |p: &&image::Rgba<u8>| (0..3).all(|i| p.0[i].abs_diff(RED[i]) < 12);
+            if picture.pixels().filter(red).count() >= least {
+                return;
+            }
+            assert!(Instant::now() < end, "{name} is not drawn");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    shot(&mut h, "gallery", 0);
+    h.get_by_role_and_label(Role::Tab, "Clipart Search").click();
+    shot(&mut h, "empty", 0);
+    find(&mut h, "flower");
+    until(&mut h, "found", |h| says(h, "19 found"));
+    shot(&mut h, "found", 8 * 90 * 40);
+    internet.set(|served| served.down = true);
+    find(&mut h, " pot");
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    shot(&mut h, "offline", 0);
+    internet.set(|served| served.down = false);
+    press(&mut h, "Try Again");
+    until(&mut h, "found", |h| says(h, "19 found"));
+    press(&mut h, "Flower 01, CC0");
+    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    shot(&mut h, "page", 5000);
+}

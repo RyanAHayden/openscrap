@@ -342,3 +342,10 @@ _Said_: preferences, settings, options
 _On screen_: Preferences...
 _In code_: app::preferences, app::settings
 _Avoid_: options window, config
+
+**Clipart Search**:
+The tab of Select Embellishment that finds free clipart (CC0 or public domain) on the internet by a word; a click on one puts it on the page.
+_Said_: online clipart search, search online
+_On screen_: Clipart Search
+_In code_: app::clipart_search::Clipart, online_search::clipart
+_Avoid_: web search, online gallery

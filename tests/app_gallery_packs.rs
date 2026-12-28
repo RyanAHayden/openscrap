@@ -242,3 +242,26 @@ fn the_gallery_shortcut_reaches_both_galleries_without_photos() {
     }
     assert_eq!(app.borrow().editor.page.items().len(), 2, "one from each");
 }
+
+#[test]
+fn up_from_a_gallery_goes_back_to_both() {
+    let folder = Folder::new();
+    fs::create_dir_all(folder.own().join("Gallery/Images/Embellishments")).unwrap();
+    let app = folder.app();
+    let mut h = window(&app);
+    ctrl(&mut h, Key::Num1);
+    press(&mut h, "Gallery");
+    for gallery in ["Built-in Gallery", "My Gallery"] {
+        pick(&mut h, gallery);
+        press(&mut h, "OK");
+        assert!(h.query_by_label(&format!("Look in: {gallery}")).is_some());
+        pick(&mut h, "Embellishments");
+        press(&mut h, "OK");
+        assert!(h.query_by_label("Look in: Embellishments").is_some());
+        press(&mut h, "Up One Level");
+        assert!(h.query_by_label(&format!("Look in: {gallery}")).is_some());
+        press(&mut h, "Up One Level");
+        assert!(h.query_by_label("Look in: Gallery").is_some());
+        assert_eq!(listed(&h), ["Built-in Gallery", "My Gallery"]);
+    }
+}

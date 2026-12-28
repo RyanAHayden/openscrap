@@ -8,6 +8,7 @@ pub mod effects;
 pub mod features;
 pub mod gallery;
 pub mod model;
+pub mod online_search;
 pub mod page_render;
 pub mod project;
 pub mod project_model;
