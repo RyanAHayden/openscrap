@@ -51,6 +51,7 @@ MS_TERMS = f"{LICENCE_FOLDER}/LICENSE-MS.txt"
 # Every file in the package. A new one also goes in tools/windows_installer.nsi, in both its lists.
 PACKAGED = [
     "openscrap.exe",
+    "LICENSE.txt",
     *DXC_DLLS,
     *(f"{LICENCE_FOLDER}/{name}" for name in [*DXC_LICENCES, "ThirdPartyNotices.txt", "README.txt"]),
 ]
@@ -140,6 +141,8 @@ def main():
             files[f"{LICENCE_FOLDER}/{name}"] = dxc.read(inside[name])
     files[f"{LICENCE_FOLDER}/ThirdPartyNotices.txt"] = download(DXC_NOTICES)
     files[f"{LICENCE_FOLDER}/README.txt"] = ABOUT_DXC.encode()
+    # openscrap's own licence, with Windows' line ends.
+    files["LICENSE.txt"] = (ROOT / "LICENSE").read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8-sig")
     files["openscrap.exe"] = build()
     if sorted(files) != sorted(PACKAGED):
         raise SystemExit(f"PACKAGED does not name the packaged files: {sorted(set(files) ^ set(PACKAGED))}")
