@@ -209,7 +209,7 @@ pub enum Entry {
     Line,
     /// A menu that opens beside this one.
     Menu(&'static str, &'static [Entry]),
-    /// The recent projects, a command for each, and a line under them; nothing when there are none.
+    /// The recent projects, a command for each; nothing when there are none.
     Recent(&'static [Command]),
     /// The person's own toolbars, a ticked or unticked command for each.
     OwnToolbars(&'static [Command]),
