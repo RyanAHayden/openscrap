@@ -1,14 +1,26 @@
 //! The Help menu: the Help window and its topics, and the About box.
 
 use std::cell::RefCell;
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
 
-use egui::{Key, Modifiers, Role, vec2};
+use egui::{Key, Modifiers, PointerButton, Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use openscrap::app::commands::{Entry, MENUS, all};
-use openscrap::app::{App, help};
+use openscrap::app::commands::{Command, Entry, MENUS, all};
+use openscrap::app::open::Browsing;
+use openscrap::app::recent::Recent;
+use openscrap::app::{
+    App, customize, edit, effects, file, help, object, page, toolbars, view, welcome,
+};
+use openscrap::editor::Editor;
 use openscrap::features::Extras;
+use openscrap::model::{ItemKind, Page, Placement, Size};
+use openscrap::project::PictureKind;
 
 const WINDOW: egui::Vec2 = vec2(900.0, 640.0);
 
@@ -181,6 +193,356 @@ fn the_help_menu_has_no_users_guide() {
     assert!(h.query_all_by_label_contains("User's Guide").next().is_none());
 }
 
+/// The help's topic that is shown, by its title.
+fn shown(app: &RefCell<App>) -> Option<&'static str> {
+    let at = app.borrow().help.page?;
+    let text: &'static str = include_str!("../docs/help.md");
+    let mut titles = text.lines().filter_map(|line| line.strip_prefix("## "));
+    Some(titles.nth(at).expect("a topic of docs/help.md"))
+}
+
+/// A folder of the test's own, gone when the test ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    /// With a picture, an English dictionary and a place for scrapbooks.
+    fn new() -> Folder {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("openscrap-help-{}-{made}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        fs::create_dir_all(path.join("pictures")).unwrap();
+        fs::create_dir_all(path.join("hunspell")).unwrap();
+        fs::create_dir_all(path.join("scrapbooks")).unwrap();
+        let folder = Folder(path.canonicalize().unwrap());
+        image::RgbImage::from_pixel(40, 30, image::Rgb([200, 30, 30]))
+            .save(folder.picture())
+            .unwrap();
+        fs::write(folder.0.join("hunspell/en_US.dic"), "1\nwe\n").unwrap();
+        fs::write(folder.0.join("hunspell/en_US.aff"), "SET UTF-8\n").unwrap();
+        folder
+    }
+
+    fn picture(&self) -> PathBuf {
+        self.0.join("pictures/beach.png")
+    }
+
+    /// The app with nothing changed on its page.
+    fn untouched(&self) -> RefCell<App> {
+        let mut app = App::blank(Extras::none());
+        app.save.folder = Some(self.0.join("scrapbooks"));
+        app.recent = Recent::kept_in(self.0.join("config/recent"));
+        RefCell::new(app)
+    }
+
+    /// The app on a page with a photo, selected, and an empty photo frame.
+    fn app(&self) -> RefCell<App> {
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        let frame = Placement::new(4.0, 4.0, 3.0, 3.0);
+        page.add(ItemKind::Photo { source: String::new() }, frame);
+        let mut app = App::new(Editor::new(page, Extras::none()));
+        app.save.folder = Some(self.0.join("scrapbooks"));
+        app.recent = Recent::kept_in(self.0.join("config/recent"));
+        app.settings = Some(self.0.join("config/settings"));
+        app.pictures.pictures = Some(self.0.join("pictures"));
+        app.pictures.documents = Some(self.0.join("pictures"));
+        app.spelling.folders = vec![self.0.join("hunspell")];
+        app.spelling.language = Some("en-US".to_string());
+        let photo =
+            app.editor.add_picture(PictureKind::Photo, &self.picture(), Some((0.0, 0.0))).unwrap();
+        app.editor.select(vec![photo]);
+        RefCell::new(app)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A window of the app, run a few frames at a time: some keep themselves drawn.
+fn window_harness(app: &RefCell<App>) -> Harness<'_> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_step_dt(1.0 / 60.0)
+        .build_ui(|ui| app.borrow_mut().ui(ui));
+    h.run_steps(4);
+    h
+}
+
+fn run(h: &mut Harness<'_>, app: &RefCell<App>, command: &Command) {
+    assert!(command.run(&mut app.borrow_mut()), "{} is greyed", command.name);
+    h.run_steps(4);
+}
+
+/// Press the button that is on top: a box is drawn after the window it is over.
+fn click(h: &mut Harness<'_>, role: Role, name: &str) {
+    let named = h.query_all_by_role_and_label(role, name).last();
+    named.unwrap_or_else(|| panic!("no {name}")).click();
+    h.run_steps(4);
+}
+
+#[track_caller]
+fn f1_opens(h: &mut Harness<'_>, app: &RefCell<App>, title: &str) {
+    h.key_press(Key::F1);
+    h.run_steps(4);
+    assert_eq!(shown(app), Some(title), "by F1");
+    assert!(says(h, title), "{title} is drawn");
+}
+
+/// The window's own Help button, with the Help window closed first.
+fn help_button_opens(h: &mut Harness<'_>, app: &RefCell<App>, title: &str) {
+    app.borrow_mut().help.page = None;
+    h.run_steps(4);
+    click(h, Role::Button, "Help");
+    assert_eq!(shown(app), Some(title), "by the Help button");
+}
+
+/// Each command's window, on a fresh app: F1 there, and its Help button if it has one.
+#[test]
+fn f1_and_help_open_each_windows_topic() {
+    let folder = Folder::new();
+    let windows: &[(&Command, &str, bool)] = &[
+        // With changes, New asks about them first.
+        (&file::NEW, "Saving your scrapbook", false),
+        (&file::SAVE_AS, "Saving your scrapbook", false),
+        (&file::EXPORT_TEMPLATE, "Templates", true),
+        (&edit::PREFERENCES, "Preferences", true),
+        (&object::EMBELLISHMENT, "Adding pictures", false),
+        (&object::PAPER_SCRAP, "Adding pictures", false),
+        (&object::PROPERTIES, "Picture Properties", true),
+        (&object::CAPTION, "Text Properties", true),
+        (&effects::ADVANCED, "Image Effects", true),
+        (&effects::RED_EYE, "Red Eye Removal", true),
+        (&effects::ERASER, "Eraser", true),
+        (&page::ADD, "Pages", false),
+        (&page::RENAME, "Pages", false),
+        (&page::ORGANIZE, "Pages", true),
+        (&page::IMPORT, "Pages", false),
+        (&page::SETTINGS, "Page Settings", true),
+        (&file::PRINT_SETUP, "Printing", true),
+        (&toolbars::CUSTOMIZE, "Customize window", false),
+    ];
+    for &(command, title, button) in windows {
+        let app = folder.app();
+        let mut h = window_harness(&app);
+        run(&mut h, &app, command);
+        f1_opens(&mut h, &app, title);
+        if button {
+            help_button_opens(&mut h, &app, title);
+        }
+    }
+    for (command, title) in [(&file::NEW, "New scrapbook"), (&file::OPEN, "Opening a scrapbook")] {
+        let app = folder.untouched();
+        let mut h = window_harness(&app);
+        run(&mut h, &app, command);
+        f1_opens(&mut h, &app, title);
+    }
+}
+
+/// Publish and Print Preview draw the pages: only where there is a GPU. Set
+/// `OPENSCRAP_REQUIRE_GPU=1` to make that a failure.
+#[test]
+fn f1_and_help_open_the_publish_windows_topics() {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    let rs = match made {
+        Ok(rs) => rs,
+        Err(e) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_some() => {
+            std::panic::resume_unwind(e)
+        }
+        Err(_) => {
+            eprintln!("skipped: no wgpu adapter on this machine");
+            return;
+        }
+    };
+    let folder = Folder::new();
+    let pdf_html = "A PDF or web pages of your scrapbook";
+    let windows: &[(&Command, &str, bool)] = &[
+        (&file::IMAGES, "Pictures of your pages", true),
+        (&page::SAVE_AS_IMAGE, "Pictures of your pages", true),
+        (&file::PDF, pdf_html, true),
+        (&file::HTML, pdf_html, true),
+        (&file::PRINT, "Printing", false),
+        (&file::PRINT_PREVIEW, "Printing", false),
+    ];
+    for &(command, title, button) in windows {
+        let app = folder.app();
+        app.borrow_mut().editor.attach_gpu(&rs).unwrap();
+        let mut h = window_harness(&app);
+        run(&mut h, &app, command);
+        f1_opens(&mut h, &app, title);
+        if button {
+            help_button_opens(&mut h, &app, title);
+        }
+    }
+
+    // What is said once the pages are printed, here to a file.
+    let app = folder.app();
+    app.borrow_mut().editor.attach_gpu(&rs).unwrap();
+    app.borrow_mut().publishing.browse = |_, wanted| {
+        let (tell, answer) = channel();
+        tell.send(Some(wanted.offered().to_path_buf())).unwrap();
+        Browsing::new(answer)
+    };
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &file::PRINT);
+    let until = Instant::now() + Duration::from_secs(120);
+    let wait = |h: &mut Harness<'_>, what: &dyn Fn(&Harness<'_>) -> bool| {
+        while !what(h) {
+            assert!(Instant::now() < until, "never done");
+            std::thread::sleep(Duration::from_millis(20));
+            h.run_steps(2);
+        }
+    };
+    wait(&mut h, &|h| h.query_by_label_contains("Looking for printers").is_none());
+    click(&mut h, Role::CheckBox, "Print to file");
+    click(&mut h, Role::Button, "OK");
+    wait(&mut h, &|h| h.query_by_label_contains("printed to the file").is_some());
+    f1_opens(&mut h, &app, "Printing");
+}
+
+/// Windows over other windows, and those no command opens.
+#[test]
+fn f1_and_help_follow_the_window_on_top() {
+    let folder = Folder::new();
+
+    // Welcome, and the question its close button leads to.
+    let app = folder.app();
+    welcome::start(&mut app.borrow_mut());
+    let mut h = window_harness(&app);
+    f1_opens(&mut h, &app, "Getting started");
+    drop(h);
+
+    // Shadow Settings over Picture Properties, and Select Shape.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &object::PROPERTIES);
+    click(&mut h, Role::Button, "Settings...");
+    f1_opens(&mut h, &app, "Shadow Settings");
+    help_button_opens(&mut h, &app, "Shadow Settings");
+    app.borrow_mut().help.page = None;
+    click(&mut h, Role::Button, "Cancel");
+    f1_opens(&mut h, &app, "Picture Properties");
+    app.borrow_mut().help.page = None;
+    click(&mut h, Role::Button, "Select...");
+    f1_opens(&mut h, &app, "Picture Properties");
+    drop(h);
+
+    // Spelling and Shadow Settings over Text Properties.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &object::CAPTION);
+    h.event(egui::Event::Text("sumer".to_string()));
+    h.run_steps(4);
+    click(&mut h, Role::Button, "Spelling");
+    f1_opens(&mut h, &app, "Spelling window");
+    app.borrow_mut().help.page = None;
+    click(&mut h, Role::Button, "Close");
+    click(&mut h, Role::CheckBox, "Shadow");
+    click(&mut h, Role::Button, "Settings...");
+    f1_opens(&mut h, &app, "Shadow Settings");
+    help_button_opens(&mut h, &app, "Shadow Settings");
+    drop(h);
+
+    // Adjust to Fit, after a photo is picked for the empty frame.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    let at = app.borrow().editor.to_screen((5.5, 5.5));
+    for pressed in [true, false, true, false] {
+        let (button, modifiers) = (PointerButton::Primary, Modifiers::NONE);
+        h.event(egui::Event::PointerMoved(at));
+        h.event(egui::Event::PointerButton { pos: at, button, pressed, modifiers });
+        h.step();
+    }
+    h.run_steps(4);
+    f1_opens(&mut h, &app, "Adding pictures");
+    app.borrow_mut().help.page = None;
+    h.run_steps(4);
+    click(&mut h, Role::ListBoxOption, "beach.png");
+    click(&mut h, Role::Button, "OK");
+    f1_opens(&mut h, &app, "Adjust to Fit");
+    drop(h);
+
+    // The Drag and Drop Assistant.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    h.input_mut().dropped_files.push(Arc::new(Dropped(folder.picture())));
+    h.step();
+    h.hover_at(app.borrow().editor.to_screen((2.0, 2.0)));
+    h.run_steps(4);
+    f1_opens(&mut h, &app, "Drag and Drop Assistant");
+    drop(h);
+
+    // A box over the Customize window.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &toolbars::CUSTOMIZE);
+    click(&mut h, Role::Button, "New...");
+    f1_opens(&mut h, &app, "Customize window");
+    drop(h);
+
+    // A box about the menus, asked with the Customize window closed.
+    let app = folder.app();
+    fs::create_dir_all(folder.0.join("config")).unwrap();
+    fs::write(folder.0.join("config/settings"), "menu Publish To = Object > Caption\n").unwrap();
+    assert_eq!(customize::load(&mut app.borrow_mut()), Vec::<String>::new());
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &view::RESET_MENU);
+    f1_opens(&mut h, &app, "Changing the menus");
+    drop(h);
+
+    // The About box gives way to its topic.
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    h.key_press(Key::F12);
+    h.run_steps(4);
+    f1_opens(&mut h, &app, "About box");
+    assert!(!app.borrow().help.about);
+}
+
+/// The Help window is over the window it is about, and works there.
+#[test]
+fn the_help_window_works_over_a_window() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = window_harness(&app);
+    // Open before the window is.
+    f1_opens(&mut h, &app, "Getting started");
+    run(&mut h, &app, &edit::PREFERENCES);
+    f1_opens(&mut h, &app, "Preferences");
+    let row = h.query_all_by_label("Printing").next().expect("the topic's row");
+    row.scroll_to_me();
+    h.run_steps(4);
+    h.query_all_by_label("Printing").next().unwrap().click();
+    h.run_steps(4);
+    assert_eq!(shown(&app), Some("Printing"), "a topic is picked over the window");
+    h.get_by_label("Close window").click();
+    h.run_steps(4);
+    assert_eq!(shown(&app), None);
+    // The window under it is still there.
+    f1_opens(&mut h, &app, "Preferences");
+}
+
+/// A file as the window system gives a dropped one.
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        fs::read(&self.0).map_err(|e| e.to_string())
+    }
+}
+
 /// Pictures to look at: `target/tmp/help-shots`.
 #[test]
 fn help_and_about_are_drawn() {
@@ -224,4 +586,10 @@ fn help_and_about_are_drawn() {
     app.borrow_mut().help.page = None;
     press(&mut h, Key::F12);
     assert_ne!(shot(&mut h, "about"), start);
+    press(&mut h, Key::Escape);
+    assert!(edit::PREFERENCES.run(&mut app.borrow_mut()));
+    h.run();
+    let window = shot(&mut h, "preferences");
+    press(&mut h, Key::F1);
+    assert_ne!(shot(&mut h, "help-over-preferences"), window);
 }

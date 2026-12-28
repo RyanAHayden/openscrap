@@ -311,7 +311,7 @@ pub(super) fn show(
         Some(Answer::Help) | None => {
             app.save.keep(Dialog::Page(PageDialog::Settings(settings)));
             if answer.is_some() {
-                help::open_topic(app, "Pages");
+                help::open_topic(app, "Page Settings");
             }
         }
     }

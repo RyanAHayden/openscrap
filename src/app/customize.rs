@@ -221,6 +221,12 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
         Some(window) => show_window(app, ctx, window, held),
         None => ctx.input_mut(|input| input.events.extend(held)),
     }
+    // A box about a menu has its own topic, with the window open or not.
+    if app.customize.menu_ask.is_some() {
+        super::help::key_in_window(app, ctx, "Changing the menus");
+    } else if app.customize.is_open() {
+        super::help::key_in_window(app, ctx, "Customize window");
+    }
     menu_asks::show(app, ctx);
 }
 

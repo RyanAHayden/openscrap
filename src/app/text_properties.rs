@@ -160,6 +160,17 @@ impl Properties {
         Ok(())
     }
 
+    /// The help's topic for the window on top: this one, or one over it.
+    pub(super) fn help_topic(&self) -> &'static str {
+        if self.shadow_window.is_some() {
+            "Shadow Settings"
+        } else if self.spelling.check.is_some() {
+            "Spelling window"
+        } else {
+            "Text Properties"
+        }
+    }
+
     fn has_image(&self) -> bool {
         self.image.is_some() || !self.text.style.fill_image.is_empty()
     }
@@ -315,7 +326,7 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
         Some(shadow_settings::Answer::Help) | None => {
             app.save.keep(Dialog::Text(properties));
             if answer.is_some() {
-                help::open_topic(app, "Picture Properties");
+                help::open_topic(app, "Shadow Settings");
             }
             return;
         }
