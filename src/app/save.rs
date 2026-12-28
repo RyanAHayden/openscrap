@@ -423,7 +423,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 None
             }
             Dialog::Quit => {
-                welcome::behind(app, ctx);
+                welcome::behind(ctx);
                 let text = "Do you really want to close this program?";
                 message(ctx, crate::NAME, Sign::Question, text, &["Yes", "No"], fresh)
                     .map(|picked| (dialog, picked))
@@ -433,7 +433,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 None
             }
             Dialog::Replace(ref themes) => {
-                new_scrapbook::behind(app, ctx, themes);
+                new_scrapbook::behind(ctx, themes);
                 let text = format!(
                     "A scrapbook called \"{}\" already exists. Creating a new scrapbook with the \
                      same name will delete the existing project.\n\nDo you want to overwrite the \
@@ -444,7 +444,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     .map(|picked| (dialog, picked))
             }
             Dialog::DeleteTheme(ref themes) => {
-                new_scrapbook::behind(app, ctx, themes);
+                new_scrapbook::behind(ctx, themes);
                 let text = themes.delete_question();
                 let buttons = ["OK", "Cancel"];
                 message(ctx, "Confirm Delete", Sign::Question, &text, &buttons, fresh)
@@ -469,8 +469,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
             Dialog::Notice(ref text, ref back) => {
                 match back.as_deref() {
                     Some(Dialog::Open(chooser)) => open::behind(ctx, chooser),
-                    Some(Dialog::New(themes)) => new_scrapbook::behind(app, ctx, themes),
-                    Some(Dialog::Welcome) => welcome::behind(app, ctx),
+                    Some(Dialog::New(themes)) => new_scrapbook::behind(ctx, themes),
+                    Some(Dialog::Welcome) => welcome::behind(ctx),
                     Some(Dialog::Page(page)) => page_dialogs::behind(app, ctx, page),
                     Some(Dialog::Pictures(picker)) => picture_picker::behind(app, ctx, picker),
                     _ => {}

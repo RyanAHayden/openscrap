@@ -86,25 +86,15 @@ After that, the original shows the "Register Scrapbook MAX!" box.
   - An empty name leaves the theme as it was.
   - A click elsewhere takes the typed name.
   - The trash is the system's Trash (Recycle Bin on Windows).
-  - A read-only install gives a Notice with the reason, for both, and nothing changes.
+  - A read-only theme file gives a Notice with the reason, for both, and nothing changes.
 - Double-click on a theme makes the scrapbook.
 - The scrapbook goes in openscrap's scrapbooks folder.
 - It is written to a hidden folder first, then renamed in place.
   - If a step fails, the old scrapbook is left.
 - The `Images\Resized` copy is not written.
 - A template file whose name leads outside its folder is refused.
-- Without an install:
-  - Only Blank Scrapbook is listed.
-  - Both screens say "Scrapbook MAX! 2 was not found on this computer..." with a Find It... button.
-  - Find It... opens the system's folder window.
-  - The folder can be the install folder, a Wine prefix or a drive.
-  - It is used at once.
-  - It is kept as `install = <folder>` in `~/.config/openscrap/settings`.
-  - Other lines in that file stay.
-  - Everything after `=` is the path.
-- Search order: `OPENSCRAP_INSTALL`, then the settings file, then the search.
-- A kept folder that is gone is passed over and the usual places are searched. The app asks again only when they have no copy either.
-- A wrong `OPENSCRAP_INSTALL` gives way to the kept folder.
+- No install is looked for (C6a). New lists the built-in themes and the user's own Templates folder, the one beside their scrapbooks folder.
+- Built-in themes cannot be renamed or deleted, as Blank Scrapbook cannot. The user's own can.
 
 ## Not checked
 

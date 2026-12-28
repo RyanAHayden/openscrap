@@ -3,8 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use image::ColorType;
+use openscrap::gallery::ContentKind;
 use openscrap::gallery::{GalleryCategory, PictureFormat, scan_gallery};
-use openscrap::install::ContentKind;
 
 fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")

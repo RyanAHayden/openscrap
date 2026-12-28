@@ -70,7 +70,7 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
   - It uses the system's own file window.
 - The list shows openscrap's own scrapbooks folder and the original's.
   - The original's folder is the user's Documents folder.
-  - On Linux, it is the documents folder of each user of the Windows drive the install is on.
+  - openscrap no longer searches the documents folders of the Windows drive's users, or any Wine prefix (C6a).
   - The same folder reached by a link is listed once.
 - Hidden folders, `Resources` and `Pages` are not searched.
 - Hovering over a thumbnail shows its full path.

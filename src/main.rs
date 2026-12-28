@@ -2,16 +2,13 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use openscrap::app::{self, App};
-use openscrap::{editor::Editor, features, install};
+use openscrap::{editor::Editor, features};
 
-const USAGE: &str = "Usage: openscrap [--version | --find-install | --editor [FILE.sbm]]
+const USAGE: &str = "Usage: openscrap [--version | --editor [FILE.sbm]]
 
   (no arguments)  Open the app window on the welcome screen.
   --version       Show the version.
-  --find-install  Show where Scrapbook MAX! 2 is installed and what content it has
-                  (OPENSCRAP_INSTALL or the settings file names it, else the usual places
-                  are searched).
-  --editor        Open the app window on a sample page.
+  --editor       Open the app window on a sample page.
   --editor FILE   Open the app window on a project file's first page.";
 
 fn main() -> ExitCode {
@@ -26,7 +23,6 @@ fn main() -> ExitCode {
             println!("{}", openscrap::version_line());
             ExitCode::SUCCESS
         }
-        ["--find-install"] => find_install(),
         ["--editor"] => open_app(|extras| Ok(App::new(Editor::sample(extras)))),
         ["--editor", file] => {
             open_app(|extras| Editor::open(Path::new(file), extras).map(App::new))
@@ -34,20 +30,6 @@ fn main() -> ExitCode {
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
-        }
-    }
-}
-
-/// Prints the install's report, or why none was found and where the search looked.
-fn find_install() -> ExitCode {
-    match install::find_user_install(None) {
-        Ok(found) => {
-            print!("{}", found.report());
-            ExitCode::SUCCESS
-        }
-        Err(err) => {
-            eprintln!("{err}");
-            ExitCode::FAILURE
         }
     }
 }

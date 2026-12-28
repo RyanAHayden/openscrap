@@ -21,13 +21,6 @@ detail. (Format after mattpocock/skills domain-modeling, MIT.)
 
 ## Language
 
-**Original install**:
-The folder where the user's own copy of Scrapbook MAX! 2 is installed, from which openscrap reads papers, embellishments, shapes, music and templates
-_Said_: the user's install of the original
-_On screen_: Scrapbook MAX! 2 found at …
-_In code_: install::Install, find_install, OPENSCRAP_INSTALL
-_Avoid_: game folder, data dir
-
 **Gallery set**:
 One folder of pictures in a gallery category (Backgrounds, Embellishments, Paper Scraps, Shapes); its name is the folder's name
 _Said_: set, theme
@@ -253,7 +246,7 @@ _In code_: model::OverlapMode, TextStyle.prevent_overlapping
 _Avoid_: collision mode
 
 **Theme**:
-A ready-made set of pages with pictures and fonts that a new scrapbook starts from; the original install brings some, and Blank Scrapbook is one empty page
+A ready-made set of pages with pictures and fonts that a new scrapbook starts from; openscrap comes with some and the person can add their own, and Blank Scrapbook is one empty page
 _Said_: theme, template
 _On screen_: Select a Theme
 _In code_: template::Theme, themes, new_scrapbook::Themes

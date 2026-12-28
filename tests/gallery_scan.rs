@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use openscrap::gallery::*;
-use openscrap::install::{ContentKind, Found, Install};
 
 /// A fresh, empty folder under the system temp dir, removed when dropped.
 struct TempDir(PathBuf);
@@ -167,17 +166,6 @@ fn no_gallery_folder_is_an_error() {
     assert!(matches!(scan_gallery(&dir.0.join("Gallery/Images")), Err(GalleryError::NoGallery(_))));
 }
 
-#[test]
-fn from_install_reads_gallery_images() {
-    let dir = TempDir::new("install");
-    write(&dir.0.join("Scrapbook MAX!.exe"), b"MZ");
-    fs::create_dir_all(dir.0.join("Templates")).unwrap();
-    fixture(&dir.0.join("Gallery/Images"));
-    let install = Install::open(&dir.0, Found::Configured).unwrap();
-    let gallery = Gallery::from_install(&install).unwrap();
-    assert_eq!(gallery.categories.len(), 5);
-}
-
 #[cfg(unix)]
 #[test]
 fn linked_folder_loop_is_not_followed() {
@@ -191,14 +179,12 @@ fn linked_folder_loop_is_not_followed() {
     assert_eq!(set.picture_count(), 1);
 }
 
-/// Runs against a real install when `OPENSCRAP_REAL_INSTALL` names its folder
+/// Runs against a real gallery when `OPENSCRAP_REAL_GALLERY` names a `Gallery/Images` folder
 /// (e.g. the one in context/wine-full); does nothing otherwise.
 #[test]
 fn real_gallery_when_given() {
-    let Some(path) = std::env::var_os("OPENSCRAP_REAL_INSTALL") else { return };
-    let install =
-        openscrap::install::find_install(Some(Path::new(&path)), &Default::default()).unwrap();
-    let gallery = Gallery::from_install(&install).unwrap();
+    let Some(path) = std::env::var_os("OPENSCRAP_REAL_GALLERY") else { return };
+    let gallery = scan_gallery(Path::new(&path)).unwrap();
     println!("{}", gallery.report());
     for cat in &gallery.categories {
         for set in &cat.sets {

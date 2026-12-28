@@ -88,7 +88,6 @@ pub(super) fn add(app: &mut App) {
     if app.editor.is_full() {
         return full(app, "Cannot Add Page");
     }
-    app.new.stop_finding();
     let name = app.editor.new_page_name();
     let themes = Themes::of_pages(&super::templates::theme_folders(app), name);
     open(app, PageDialog::Add(themes));
@@ -187,7 +186,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PageDialog, fresh
 pub(super) fn behind(app: &App, ctx: &egui::Context, dialog: &PageDialog) {
     match dialog {
         PageDialog::Add(themes) => {
-            new_scrapbook::window(&app.new, ctx, &mut themes.clone(), false, false);
+            new_scrapbook::window(ctx, &mut themes.clone(), false, false);
         }
         PageDialog::Import(import) => import_pages::behind(app, ctx, import),
         _ => {}
@@ -197,20 +196,12 @@ pub(super) fn behind(app: &App, ctx: &egui::Context, dialog: &PageDialog) {
 /// Add Page. Returns whether something was answered.
 fn show_add(app: &mut App, ctx: &egui::Context, mut themes: Themes, fresh: bool) -> bool {
     let kept = |themes: &Themes| Dialog::Page(PageDialog::Add(themes.clone()));
-    if new_scrapbook::find_answered(app, ctx, &kept(&themes)) {
-        return true;
-    }
-    let answer = new_scrapbook::window(&app.new, ctx, &mut themes, true, fresh);
+    let answer = new_scrapbook::window(ctx, &mut themes, true, fresh);
     match answer {
         Some(Answer::Ok) => add_picked(app, themes),
         Some(Answer::Cancel) => {
-            app.new.stop_finding();
             app.save.close();
             return true;
-        }
-        Some(Answer::Find) => {
-            app.new.find();
-            app.save.keep(kept(&themes));
         }
         // Only a theme can be changed, not a page of one.
         Some(Answer::Theme(_)) | None => {

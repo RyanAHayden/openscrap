@@ -12,9 +12,9 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::recent::Recent;
 use openscrap::app::{App, page};
+use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::{Editor, MAX_PAGES};
 use openscrap::features::Extras;
-use openscrap::install::{Found, Install};
 use openscrap::model::{Page, Paper, Rgba, Size};
 use openscrap::project::Document;
 use openscrap::project_model::{LoadedPage, ProjectPages};
@@ -34,13 +34,12 @@ impl Folder {
         Folder(path)
     }
 
-    /// An install with the theme Garden, whose list names its one page.
-    fn install(&self) -> Install {
-        let root = self.0.join("prefix/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
-        fs::create_dir_all(root.join("Gallery")).unwrap();
-        fs::create_dir_all(root.join("Templates")).unwrap();
+    /// Put in the user's own themes the theme Garden, whose list names its one page.
+    fn add_themes(&self) {
+        let templates = self.0.join("Templates");
+        fs::create_dir_all(&templates).unwrap();
         let theme = |name: &str, files: &[(&str, &[u8])]| {
-            fs::write(root.join("Templates").join(name), zipped(files)).unwrap();
+            fs::write(templates.join(name), zipped(files)).unwrap();
         };
         theme("Blank Scrapbook.sm2t", &[("_sbm_template.sbm", &fixture("blank.sbm"))]);
         let map = "<FileMap><PageTemplate TemplateName=\"Garden Page 1\" \
@@ -55,10 +54,10 @@ impl Folder {
                 ("_sbm_template.sbm", &fixture("template.sbm")),
             ],
         );
-        Install::open(&root, Found::Configured).unwrap()
     }
 
-    /// A saved scrapbook of these pages, open in the app with the themes of [`Folder::install`].
+    /// A saved scrapbook of these pages, open in the app with the themes of
+    /// [`Folder::add_themes`].
     fn app(&self, pages: &[(&str, f64, f64)]) -> RefCell<App> {
         let mut project = ProjectPages::load(&Document::parse(&fixture("blank.sbm")).unwrap());
         project.pages = pages
@@ -74,8 +73,7 @@ impl Folder {
         let mut app = App::new(Editor::open(&file, Extras::none()).unwrap());
         app.save.folder = Some(self.0.join("scrapbooks"));
         app.recent = Recent::kept_in(self.0.join("config/recent"));
-        app.new.settings = Some(self.0.join("config/settings"));
-        app.use_install(&self.install());
+        self.add_themes();
         RefCell::new(app)
     }
 }
@@ -500,19 +498,18 @@ fn the_page_a_new_scrapbook_starts_with_can_be_added_to_and_undone() {
     assert!(app.borrow().editor.page.is_empty() && !app.borrow().editor.changed());
 }
 
-/// The shipped themes' pages, when this machine has the original (`OPENSCRAP_INSTALL`, or the
-/// shared `context/`); otherwise passes. The scrapbook made is left in `target/tmp/shipped-pages`,
-/// to open in the original.
+/// The original's themes' pages, when the shared `context/` has them; otherwise passes. The
+/// scrapbook made is left in `target/tmp/shipped-pages`.
 #[test]
 fn the_shipped_themes_pages_are_offered_and_added_whole() {
-    let root = std::env::var_os("OPENSCRAP_INSTALL").map(PathBuf::from).unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0")
-    });
-    let Some(install) = Install::open(&root, Found::Configured) else { return };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("context/wine-full/drive_c/Program Files (x86)/Scrapbook MAX! 2.0");
+    if !root.join("Templates").is_dir() {
+        return;
+    }
     let folder = Folder::new();
     let app = folder.app(&THREE);
-    app.borrow_mut().use_install(&install);
+    app.borrow_mut().use_content(Content { builtin: Some(ContentRoot::new(root)), user: None });
     app.borrow_mut().save.folder = Some(Path::new(env!("CARGO_TARGET_TMPDIR")).to_path_buf());
     let mut h = harness(&app);
     for (at, one) in ["Crafty Charm Page 3", "Hints of Autumn Page 2"].into_iter().enumerate() {
