@@ -439,6 +439,53 @@ fn width_height_units_and_resolution_are_saved_as_the_original_does() {
     let page = saved(&mut h, &app, &folder).pages[0].clone();
     assert_eq!((page.width, page.height, page.size.resolution), (1200.0, 1050.0, 300.0));
     assert_eq!(shown(&app).size, Size::new(4.0, 3.5));
+    if let Some(picture) = drawn(&app) {
+        assert_eq!(picture.dimensions(), (100, 88));
+    }
+}
+
+#[test]
+fn a_tile_is_as_many_page_pixels_as_its_file_has() {
+    let folder = Folder::new();
+    // Larger than a picture is kept in memory: left half red, right half green.
+    let wide =
+        image::RgbImage::from_fn(6000, 10, |x, _| image::Rgb(if x < 3000 { RED } else { GREEN }));
+    wide.save(folder.pictures().join("wide.png")).unwrap();
+    let app = folder.app(Page::new(Size::new(40.0, 8.0)));
+    app.borrow_mut()
+        .editor
+        .set_background_picture(&folder.pictures().join("wide.png"), true)
+        .unwrap();
+    let mut h = harness(&app);
+    let halves = |half: u32| {
+        let Some(picture) = drawn(&app) else { return };
+        for (at, colour) in [(half / 2, RED), (half * 3 / 2, GREEN), (half * 5 / 2, RED)] {
+            assert_colour(&picture, (at, 100), colour);
+        }
+    };
+    halves(375);
+    // At twice the resolution a tile is half as large.
+    size_tab(&mut h, &app);
+    enter(&mut h, "Resolution:", "400");
+    press(&mut h, "OK");
+    halves(187);
+}
+
+#[test]
+fn a_page_over_the_limits_can_still_get_a_picture() {
+    let folder = Folder::new();
+    let page = Page::new(Size::new(200.0, 8.0));
+    let app = folder.app(page.clone());
+    let mut h = harness(&app);
+    settings(&mut h, &app);
+    press(&mut h, "Select...");
+    h.get_by_role_and_label(Role::ListBoxOption, "plain").click();
+    h.run();
+    press(&mut h, "OK");
+    press(&mut h, "OK");
+    assert!(!is_open(&h));
+    assert_eq!(shown(&app).size, page.size);
+    assert!(matches!(shown(&app).background, Paper::Image(_)));
 }
 
 #[test]

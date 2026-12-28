@@ -29,6 +29,8 @@ const KEPT_ADJUSTED: usize = 32;
 pub struct Picture {
     pub width: u32,
     pub height: u32,
+    /// The file's own width and height, which are more when it was scaled down to [`MAX_SIDE`].
+    pub own_size: (u32, u32),
     /// Straight (not premultiplied) RGBA, row by row.
     pub data: ImageData,
 }
@@ -243,12 +245,13 @@ fn named_sources(page: &Page) -> Vec<String> {
 /// Read a picture file, scaled down to at most [`MAX_SIDE`] on its longest side.
 pub fn read_picture(path: &Path) -> Result<Picture, String> {
     let img = gallery::open_picture(path).map_err(|e| e.to_string())?;
+    let own_size = (img.width(), img.height());
     let img = if img.width().max(img.height()) > MAX_SIDE {
         img.resize(MAX_SIDE, MAX_SIDE, image::imageops::FilterType::Triangle)
     } else {
         img
     };
-    Ok(picture_from_rgba(img.to_rgba8()))
+    Ok(Picture { own_size, ..picture_from_rgba(img.to_rgba8()) })
 }
 
 /// Read a mask file (grey or colour) as an opaque grey picture: each pixel's
@@ -282,7 +285,7 @@ pub fn picture_from_rgba(img: image::RgbaImage) -> Picture {
         width,
         height,
     };
-    Picture { width, height, data }
+    Picture { width, height, own_size: (width, height), data }
 }
 
 /// The placeholder's colour, this see-through.
@@ -363,7 +366,7 @@ impl Content<'_> {
         let crop = &look.crop;
         if let Content::Tiled(_, dpi) = self {
             let tile = self.picture().unwrap_or(image);
-            let size = (f64::from(tile.width), f64::from(tile.height));
+            let size = (f64::from(tile.own_size.0), f64::from(tile.own_size.1));
             return Affine::translate((crop.x * w, crop.y * h))
                 * Affine::scale_non_uniform(size.0 / dpi, size.1 / dpi)
                 * flip

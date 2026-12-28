@@ -81,6 +81,8 @@ pub(super) struct Settings {
     /// The transparency the page had, and how solid that is to the last bit.
     had: (u8, f64),
     size: SizeFields,
+    /// The size the page had: it may stay, even one that could not be given.
+    had_size: SizeFields,
 }
 
 /// The Size tab's fields, as typed.
@@ -102,7 +104,7 @@ fn number(text: &str) -> Option<f64> {
 impl SizeFields {
     fn resolution(&self) -> Option<Resolution> {
         let resolution = Resolution { pixels: number(&self.resolution)?, per_cm: self.per_cm };
-        (1.0..=MOST_DPI).contains(&resolution.dpi()).then_some(resolution)
+        (resolution.dpi() > 0.0).then_some(resolution)
     }
 
     /// The width and height in pixels, whole ones.
@@ -110,18 +112,20 @@ impl SizeFields {
         let per_unit = self.unit.pixels(self.resolution()?);
         let side = |text: &str| {
             let pixels = (number(text)? * per_unit).round();
-            (1.0..=MOST_PIXELS).contains(&pixels).then_some(pixels)
+            (pixels >= 1.0).then_some(pixels)
         };
         Some((side(&self.width)?, side(&self.height)?))
     }
 
     /// What is wrong with what was typed, if anything.
     fn wrong(&self) -> Option<String> {
-        if self.resolution().is_none() {
+        let fine = |one: Resolution| (1.0..=MOST_DPI).contains(&one.dpi());
+        if !self.resolution().is_some_and(fine) {
             return Some(format!("Enter a resolution of 1 to {MOST_DPI} pixels per inch."));
         }
         let text = format!("Enter a width and a height of 1 to {MOST_PIXELS} pixels.");
-        self.pixels().is_none().then_some(text)
+        let small = |(width, height): (f64, f64)| width.max(height) <= MOST_PIXELS;
+        (!self.pixels().is_some_and(small)).then_some(text)
     }
 
     /// Give the same size in this unit.
@@ -175,6 +179,13 @@ impl Settings {
         let found = own.as_ref().and_then(|source| app.editor.images.resolve(source));
         let (width, height) = app.editor.page_pixels();
         let per_unit = page.size_unit.pixels(page.resolution);
+        let size = SizeFields {
+            width: stated_length(width, per_unit).to_string(),
+            height: stated_length(height, per_unit).to_string(),
+            unit: page.size_unit,
+            resolution: page.resolution.pixels.to_string(),
+            per_cm: page.resolution.per_cm,
+        };
         let transparency = ((1.0 - look.opacity.clamp(0.0, 1.0)) * 100.0).round() as u8;
         Settings {
             tab: Tab::Background,
@@ -185,13 +196,8 @@ impl Settings {
             tiled: page.background_tiled,
             transparency,
             had: (transparency, look.opacity),
-            size: SizeFields {
-                width: stated_length(width, per_unit).to_string(),
-                height: stated_length(height, per_unit).to_string(),
-                unit: page.size_unit,
-                resolution: page.resolution.pixels.to_string(),
-                per_cm: page.resolution.per_cm,
-            },
+            had_size: size.clone(),
+            size,
         }
     }
 
@@ -265,7 +271,8 @@ pub(super) fn show(
     let answer = window(app, ctx, &mut settings, true, fresh);
     match answer {
         Some(Answer::Ok) => {
-            if let Some(wrong) = settings.size.wrong() {
+            let changed = settings.size != settings.had_size;
+            if let Some(wrong) = settings.size.wrong().filter(|_| changed) {
                 settings.tab = Tab::Size;
                 let back = Some(PageDialog::Settings(settings));
                 page_dialogs::tell(app, crate::NAME, Sign::Warning, &wrong, back);

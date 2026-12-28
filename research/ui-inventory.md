@@ -95,7 +95,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [ ] Duplicate (Ctrl+Shift+D)
 - [ ] Organize...: list of pages with Move Up / Move Down. [help] Dialog in section 5. [seen R8]
 - [ ] Save As Image...: current page to JPG/PNG/TIF. [help] Dialog in section 5. [seen R8]
-- [ ] Settings...
+- [x] Settings...: Page Settings window (section 5). [openscrap F43: built, see research/page-settings.md]
 
 ### Object
 - [x] Photo (Ctrl+1) [openscrap F42: built; opens the Picture picker, then adds the item; see research/adding-pictures.md]
@@ -223,7 +223,7 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Import Template...: Wine-style file Open dialog (back/forward/up, folder tree, file list, "File name:", "Files of type:" drop-down: "Template Files (*.sm2t, *.smt)" / "Gallery Packs (*.smb)" / "All files (*.*)"; Open, Cancel). The importer window ("Details" button lists where files went) [help].
 
 ### Page and project
-- [ ] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm).
+- [x] Page Settings [seen]: tabs Background and Size. Background: preview, background color, Background image (checkbox) + Select..., Tile image, Transparency. Size: Presets, Width, Height, Size units (Pixels, Inches, Centimeters), Resolution, Resolution units (pixels/inch, pixels/cm). [openscrap F43: built, see research/page-settings.md]
 - [ ] Add Page [seen R8]: artwork dialog "Select a Theme:" with a scrolling thumbnail grid, 4 per row: Blank Page, Crafty Charm Page 1..5, Hints of Autumn Page 1..5 (11 entries); "Give Your Page A Name:" box, default "Page N" (the next number); OK, Cancel.
 - [ ] Rename Page [seen R8]: small dialog "Please enter your new page name:" with an edit box (current name selected); OK, Cancel.
 - [x] Import Page [seen R8]: artwork dialog "Select Page(s)": left scrolling list of the user's scrapbooks (thumbnail + name); right pane with the selected scrapbook's pages (thumbnail + name); OK, Cancel. [openscrap F41: built; rules in research/import-pages.md]
