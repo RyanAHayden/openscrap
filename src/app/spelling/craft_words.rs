@@ -27,7 +27,7 @@ const NOUNS: [&str; 15] = [
 ];
 
 /// The others: right only as they are here.
-const OTHERS: [&str; 22] = [
+const OTHERS: [&str; 21] = [
     "cardmaking",
     "chipboards",
     "clipart",
@@ -39,7 +39,6 @@ const OTHERS: [&str; 22] = [
     "glassine",
     "handlettered",
     "handlettering",
-    "journaled",
     "kraft",
     "papercrafting",
     "papermaking",
@@ -52,8 +51,17 @@ const OTHERS: [&str; 22] = [
     "washi",
 ];
 
-/// Whether this is an English dictionary, by its name: `en`, `en_GB`, `en_US-large`.
-fn is_english(file: &Path) -> bool {
+/// Words that only an English dictionary has all of.
+const ENGLISH: [&str; 5] = ["because", "should", "their", "through", "which"];
+
+/// Whether this is an English dictionary: by its name, or by its words when it is called
+/// something else, such as `english.dic`.
+fn is_english(dictionary: &Dictionary, file: &Path) -> bool {
+    has_english_name(file) || ENGLISH.iter().all(|word| dictionary.check(word))
+}
+
+/// Whether it is called `en`, `en_GB`, `en_US-large` or so.
+fn has_english_name(file: &Path) -> bool {
     let name = dictionaries::name(file);
     name.split(['_', '-']).next().is_some_and(|language| language.eq_ignore_ascii_case("en"))
 }
@@ -66,7 +74,7 @@ fn all() -> impl Iterator<Item = String> {
 
 /// Add those that this dictionary lacks, when it is an English one.
 pub(super) fn add_to(dictionary: &mut Dictionary, file: &Path) {
-    if !is_english(file) {
+    if !is_english(dictionary, file) {
         return;
     }
     for word in all() {
@@ -84,10 +92,22 @@ mod tests {
     #[test]
     fn english_by_name() {
         for name in ["en", "en_US", "en-GB", "EN_us", "en_US-large"] {
-            assert!(is_english(Path::new(&format!("/d/{name}.dic"))), "{name}");
+            assert!(has_english_name(Path::new(&format!("/d/{name}.dic"))), "{name}");
         }
         for name in ["de_DE", "eno", "fr", "hyph_en_US", ""] {
-            assert!(!is_english(Path::new(&format!("/d/{name}.dic"))), "{name}");
+            assert!(!has_english_name(Path::new(&format!("/d/{name}.dic"))), "{name}");
+        }
+    }
+
+    #[test]
+    fn english_by_its_words() {
+        let file = Path::new("/d/words.dic");
+        for (words, english) in
+            [("5\nbecause\nshould\ntheir\nthrough\nwhich\n", true), ("1\nbecause\n", false)]
+        {
+            let mut dictionary = Dictionary::new("SET UTF-8\n", words).unwrap();
+            add_to(&mut dictionary, file);
+            assert_eq!(dictionary.check("scrapbooking"), english, "{words}");
         }
     }
 
