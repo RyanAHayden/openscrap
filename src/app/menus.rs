@@ -166,6 +166,11 @@ pub(super) fn plain_row(ui: &mut Ui, name: &str) -> Response {
     row(ui, name, "", None, true, false)
 }
 
+/// A greyed row, which cannot be picked.
+pub(super) fn greyed_row(ui: &mut Ui, name: &str) -> Response {
+    row(ui, name, "", None, false, false)
+}
+
 /// A row that opens a menu beside this one.
 pub(super) fn opening_row(ui: &mut Ui, name: &str) -> Response {
     row(ui, name, "", None, true, true)

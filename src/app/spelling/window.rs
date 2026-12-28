@@ -12,7 +12,7 @@ use egui::{
 use super::super::App;
 use super::super::page_settings::words as label;
 use super::super::plain_window::{EDGE, window as plain_window};
-use super::as_you_type::InText;
+use super::as_you_type::{InText, Picked};
 use super::{add_word, no_dictionary, prepare, words};
 
 const WINDOW: egui::Vec2 = vec2(440.0, 330.0);
@@ -73,6 +73,22 @@ pub(in crate::app) fn start(app: &mut App, text: &str, state: &mut InText) -> Op
 
 fn complete() -> String {
     "The spelling check is complete.".to_string()
+}
+
+/// Do what was picked in the right-click menu of the box. Returns what to say.
+pub(in crate::app) fn picked(
+    app: &mut App,
+    text: &str,
+    state: &mut InText,
+    picked: Picked,
+) -> Option<String> {
+    state.look_again();
+    match picked {
+        Picked::IgnoreAll(word) => app.spelling.ignored.push(super::plain(&word)),
+        Picked::Add(word) => return add_word(app, &word).err().map(|why| not_added(&why)),
+        Picked::CheckSpelling => return start(app, text, state),
+    }
+    None
 }
 
 fn not_added(why: &str) -> String {

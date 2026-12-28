@@ -1,5 +1,5 @@
-//! The spell checker driven in the app's window: the Spelling window, checking as you type,
-//! and the Spell Checker page in Preferences. The rules are in
+//! The spell checker driven in the app's window: the Spelling window, checking as you type, the
+//! right-click menu, and the Spell Checker page in Preferences. The rules are in
 //! research/spelling.md.
 
 use std::cell::RefCell;
@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
 
 use egui::accesskit::Toggled;
-use egui::{Color32, Key, Modifiers, Role, Shape, vec2};
+use egui::{Color32, Key, Modifiers, PointerButton, Pos2, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::open::Browsing;
@@ -164,6 +164,35 @@ fn write(h: &mut Harness<'_>, text: &str) {
     }
 }
 
+fn right_click(h: &mut Harness<'_>, at: Pos2) {
+    h.hover_at(at);
+    h.run();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton {
+            pos: at,
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+        h.run();
+    }
+}
+
+/// The rows of the open menu, top to bottom.
+fn rows(h: &Harness<'_>) -> Vec<String> {
+    let rows = h.query_all_by_role(Role::MenuItem);
+    let mut rows: Vec<_> = rows
+        .map(|row| (row.rect().top(), row.accesskit_node().label().unwrap_or_default().to_string()))
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.into_iter().map(|(_, name)| name).collect()
+}
+
+fn pick(h: &mut Harness<'_>, row: &str) {
+    h.get_by_role_and_label(Role::MenuItem, row).click();
+    h.run();
+}
+
 /// How many words have a wave under them.
 fn waves(h: &Harness<'_>) -> usize {
     fn count(shape: &Shape) -> usize {
@@ -293,6 +322,79 @@ fn wrong_words_are_marked_while_typing() {
     assert_eq!(waves(&h), 2);
     write(&mut h, "don\u{2019}t days-photos \"lakes\" ");
     assert_eq!(waves(&h), 2);
+}
+
+#[test]
+fn the_right_click_menu_changes_a_word() {
+    let folder = Folder::new();
+    let app = folder.start();
+    let mut h = harness(&app);
+    new_text(&mut h, &app, &object::CAPTION);
+    write(&mut h, "laek Rycroft sumer ");
+    assert_eq!(waves(&h), 3);
+    let own = ["Ignore All", "Add to Dictionary", "Check Spelling..."];
+    // On the first letters of the box.
+    let field = h.get_by_role_and_label(Role::TextInput, "Text").rect();
+    let at = field.left_center() + vec2(12.0, 0.0);
+    right_click(&mut h, at);
+    let shown = rows(&h);
+    assert!(shown.len() <= 5 + own.len(), "{shown:?}");
+    assert!(shown.contains(&"lake".to_string()), "{shown:?}");
+    assert_eq!(shown[shown.len() - own.len()..], own);
+    // Escape closes the menu, not the window.
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(rows(&h).is_empty());
+    assert_eq!(words(&h), "laek Rycroft sumer ");
+
+    // With the menu open on another word, a right-click moves it to this one.
+    right_click(&mut h, at + vec2(40.0, 0.0));
+    assert!(!rows(&h).is_empty() && !rows(&h).contains(&"lake".to_string()), "{:?}", rows(&h));
+    right_click(&mut h, at);
+    pick(&mut h, "lake");
+    assert!(rows(&h).is_empty(), "a pick closes the menu");
+    assert_eq!(words(&h), "lake Rycroft sumer ");
+    assert_eq!(waves(&h), 2);
+    // The caret is after the word, and undo takes the change back.
+    write(&mut h, "s");
+    assert_eq!(words(&h), "lakes Rycroft sumer ");
+    key(&mut h, Modifiers::NONE, Key::Backspace);
+    right_click(&mut h, at);
+    assert!(rows(&h).is_empty(), "a right word has no menu");
+    right_click(&mut h, at + vec2(300.0, 0.0));
+    assert!(rows(&h).is_empty(), "nor has the empty part of the box");
+    key(&mut h, Modifiers::COMMAND, Key::A);
+    write(&mut h, "laek ");
+    right_click(&mut h, at);
+    pick(&mut h, "lake");
+    assert_eq!(words(&h), "lake ");
+    key(&mut h, Modifiers::COMMAND, Key::Z);
+    assert_eq!(words(&h), "laek ");
+
+    for (word, picked) in [("Rycroft", "Add to Dictionary"), ("sumer", "Ignore All")] {
+        key(&mut h, Modifiers::COMMAND, Key::A);
+        write(&mut h, &format!("{word} "));
+        assert_eq!(waves(&h), 1);
+        right_click(&mut h, at);
+        pick(&mut h, picked);
+        assert_eq!(waves(&h), 0, "{picked}");
+        assert_eq!(words(&h), format!("{word} "));
+    }
+    assert_eq!(fs::read_to_string(folder.custom()).unwrap(), "Rycroft\n");
+
+    // The last one opens the Spelling window. A word with nothing near it has no suggestions.
+    key(&mut h, Modifiers::COMMAND, Key::A);
+    write(&mut h, "zzyzxqqj ");
+    right_click(&mut h, at);
+    assert_eq!(rows(&h)[0], "(no suggestions)");
+    // Typing on while the menu is open changes the word: the menu goes.
+    write(&mut h, "k");
+    assert!(rows(&h).is_empty());
+    right_click(&mut h, at);
+    pick(&mut h, "Check Spelling...");
+    assert!(says(&h, "Not in dictionary:"));
+    press(&mut h, "Close");
+    press(&mut h, "Cancel");
+    assert!(app.borrow().editor.page.ids().is_empty());
 }
 
 #[test]
@@ -554,6 +656,11 @@ fn the_windows_are_drawn() {
     let before = shot(&mut h, "right");
     write(&mut h, " at the laek\nand our sumer photoes ");
     assert!(shot(&mut h, "marked") > before + 20, "a red wave under each wrong word");
+    let at = h.get_by_role_and_label(Role::TextInput, "Text").rect();
+    right_click(&mut h, at.left_top() + vec2(135.0, 10.0));
+    assert!(has(&h, Role::MenuItem, "Add to Dictionary"));
+    shot(&mut h, "menu");
+    key(&mut h, Modifiers::NONE, Key::Escape);
     press(&mut h, "Spelling");
     shot(&mut h, "window");
     press(&mut h, "Close");
