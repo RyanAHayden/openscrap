@@ -106,6 +106,8 @@ Measured (kind, picture, page, result):
 - The Gallery shortcut (F71) shows two folders, Built-in Gallery and My Gallery (the user's own), and then the
   folders and pictures in the Photos folder of each. With only one gallery there it opens that one's Photos folder, else the
   gallery itself.
+- Look in shows a gallery by its name, not its folder's (B27). With both galleries there, Up One Level from one goes to
+  the view of both, however it was reached. With only one it goes to the folder on disk.
 - "Don't ask me this anymore" is kept in the settings file, so it lasts across starts. Edit > Preferences,
   Environment, has it as "Automatically create object (don't ask)" to untick.
 - A new project that is not saved yet copies its pictures when it is saved.

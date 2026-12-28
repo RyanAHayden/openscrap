@@ -11,6 +11,7 @@ use crate::model::{Page, Size};
 pub mod align;
 mod artwork;
 pub mod autosave;
+pub mod clipart_search;
 mod colour_button;
 pub mod commands;
 pub mod drop;
