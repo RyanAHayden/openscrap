@@ -93,11 +93,9 @@ impl StarterTheme {
         let document = self.document(assets);
         let mut images = images(assets);
         let mut pictures = Vec::new();
+        let mut gpu = Gpu::headless()?;
         for page in &ProjectPages::load(&document).pages {
             let per_inch = f64::from(SIDE * FINER) / PAGE_SIDE;
-            // A renderer of its own: one that drew other pages still holds their pictures, and leaves
-            // out those of this page that no longer fit beside them.
-            let mut gpu = Gpu::headless()?;
             let drawn = render_page(&mut gpu, &page.page, &mut images, per_inch)?;
             let small = imageops::resize(&drawn, SIDE, SIDE, FilterType::Triangle);
             let small = image::DynamicImage::ImageRgba8(small).into_rgb8();

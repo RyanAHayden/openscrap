@@ -4,6 +4,8 @@ use vello::peniko::Color;
 use vello::wgpu;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
+use super::atlas::{Atlas, pictures};
+
 /// An error when a device with these limits is too small for vello's shaders, naming what is
 /// missing. OpenGL devices are: egui asks for no storage buffers and no compute shaders there.
 fn check_limits(limits: &wgpu::Limits) -> Result<(), String> {
@@ -27,6 +29,15 @@ pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     renderer: Renderer,
+    /// Which pictures the renderer still holds.
+    atlas: Atlas,
+}
+
+/// A new vello renderer, holding no pictures.
+fn new_renderer(device: &wgpu::Device) -> Result<Renderer, String> {
+    let options =
+        RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
+    Renderer::new(device, options).map_err(|e| e.to_string())
 }
 
 impl std::fmt::Debug for Gpu {
@@ -40,10 +51,8 @@ impl Gpu {
     /// when the device is too small for vello, as one with only OpenGL is.
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Result<Gpu, String> {
         check_limits(&device.limits())?;
-        let options =
-            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
-        let renderer = Renderer::new(&device, options).map_err(|e| e.to_string())?;
-        Ok(Gpu { device, queue, renderer })
+        let renderer = new_renderer(&device)?;
+        Ok(Gpu { device, queue, renderer, atlas: Atlas::default() })
     }
 
     /// A device of its own, with no window: for export and tests. An error when this machine has
@@ -79,8 +88,15 @@ impl Gpu {
         })
     }
 
-    /// Render a scene into a texture made by [`Gpu::texture`], over white.
+    /// Render a scene into a texture made by [`Gpu::texture`], over white. Starts a new renderer
+    /// first when this one would leave pictures out for those of the scenes before.
     pub fn render(&mut self, scene: &Scene, texture: &wgpu::Texture) -> Result<(), String> {
+        let pictures = pictures(scene);
+        if !self.atlas.draw(&pictures) {
+            self.renderer = new_renderer(&self.device)?;
+            self.atlas = Atlas::default();
+            self.atlas.draw(&pictures);
+        }
         let view = texture.create_view(&Default::default());
         let size = texture.size();
         let params = RenderParams {
