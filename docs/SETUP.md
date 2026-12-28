@@ -106,6 +106,7 @@ What the machine that runs the merge gate needs outside this repo.
 
   - The workflow must be on `main` before it can be started.
   - After that, add `--ref BRANCH` to run a pushed branch's version of it.
+  - If `gh` refuses because the active account is not the repo owner's, prefix that one command with GH_TOKEN from `gh auth token --user OWNER`. Do not switch accounts.
 - **Find and wait for the run:**
 
   ```
@@ -135,4 +136,4 @@ What the machine that runs the merge gate needs outside this repo.
   - Write a function, and add a line to `CHECKS` in `tools/mac_check.py`.
   - Add its name to `options` in the workflow.
 - **Never run it on a Mac someone is using:** `tools/mac_check.py` moves the pointer and types.
-- **Not run on a Mac yet:** as of 2026-12-28. T56 does the first run.
+- **First run:** 2026-12-28 (T56) on `macos-26-arm64`. Clicks are allowed, and the real app ran. It took about 3.5 minutes, plus the wait for a runner.
