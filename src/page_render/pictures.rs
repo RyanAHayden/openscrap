@@ -12,6 +12,7 @@ use vello::peniko::{
 };
 
 use super::copies::Copies;
+use super::halves::Halves;
 use super::recolour::Recolouring;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
 use super::steps::{Step, during};
@@ -72,9 +73,15 @@ pub struct Images {
     /// Each source with changed colours, and the change made to it.
     adjusted: Vec<(String, AdjustColour, Picture)>,
     /// The shadows made, by what they were made from.
-    shadows: HashMap<String, ShadowPicture>,
+    shadows: HashMap<String, (u64, ShadowPicture)>,
+    /// Whether a picture has see-through pixels, by the id of its pixels: looking takes long.
+    see_through: HashMap<u64, bool>,
+    /// Counts the scenes made; each shadow has the number of the last one it was in.
+    scenes: u64,
     /// Scaled-down copies, for pages with too much picture.
     pub(super) copies: Copies,
+    /// Smaller pictures for the screen.
+    pub(super) halves: Halves,
     /// The pictures recoloured beside the window.
     pub(super) recolouring: Recolouring,
     /// Pictures of a project that has no folder yet: each source, and the file it is still in.
@@ -228,15 +235,32 @@ impl Images {
         &self.outside
     }
 
-    pub(super) fn kept_shadow(&self, key: &str) -> Option<ShadowPicture> {
-        self.shadows.get(key).cloned()
+    pub(super) fn kept_shadow(&mut self, key: &str) -> Option<ShadowPicture> {
+        let (scene, shadow) = self.shadows.get_mut(key)?;
+        *scene = self.scenes;
+        Some(shadow.clone())
     }
 
     pub(super) fn keep_shadow(&mut self, key: String, shadow: ShadowPicture) {
-        if self.shadows.len() >= KEPT_SHADOWS {
-            self.shadows.clear();
+        self.shadows.insert(key, (self.scenes, shadow));
+    }
+
+    /// Whether any pixel of the picture lets the page through.
+    pub(super) fn see_through(&mut self, picture: &ImageData) -> bool {
+        let look = || picture.data.data().as_chunks::<4>().0.iter().any(|px| px[3] < 255);
+        *self.see_through.entry(picture.data.id()).or_insert_with(look)
+    }
+
+    /// A scene is made: of too many shadows, let go of those not drawn for longest.
+    pub(super) fn end_scene(&mut self) {
+        let mut old: Vec<u64> = self.shadows.values().map(|(scene, _)| *scene).collect();
+        if let Some(more) = old.len().checked_sub(KEPT_SHADOWS).filter(|more| *more > 0) {
+            old.sort_unstable();
+            // Never one of this scene.
+            let last = old[more - 1].min(self.scenes.saturating_sub(1));
+            self.shadows.retain(|_, (scene, _)| *scene > last || *scene == self.scenes);
         }
-        self.shadows.insert(key, shadow);
+        self.scenes += 1;
     }
 
     /// A shape's or eraser's mask as a grey picture, read on first use: each pixel's brightness
@@ -362,7 +386,7 @@ pub(super) fn draw_picture(
     match picture {
         Some(pic) => {
             let fit = Affine::scale_non_uniform(w / pic.width as f64, h / pic.height as f64);
-            let (image, back) = images.fitted(&pic.data);
+            let (image, back) = images.sized(&pic.data, t * fit);
             let brush =
                 ImageBrush::new(image).with_quality(images.sampling.quality()).with_alpha(opacity);
             s.draw_image(&brush, t * fit * back);
@@ -450,13 +474,13 @@ impl Content<'_> {
         match self.picture() {
             Some(pic) => {
                 let extend = if self.tiled() { Extend::Repeat } else { Extend::Pad };
-                let (image, back) = images.fitted(&pic.data);
+                let place = self.to_frame(look, w, h, pic);
+                let (image, back) = images.sized(&pic.data, t * place);
                 let brush = ImageBrush::new(image)
                     .with_quality(images.sampling.quality())
                     .with_extend(extend)
                     .with_alpha(opacity);
-                let place = self.to_frame(look, w, h, pic) * back;
-                s.fill(Fill::NonZero, t, &brush, Some(place), &frame);
+                s.fill(Fill::NonZero, t, &brush, Some(place * back), &frame);
             }
             None => {
                 let colour = match self {
@@ -507,7 +531,7 @@ pub(super) fn draw_with_look(
         .map(|m| (Affine::scale_non_uniform(w / f64::from(m.width), h / f64::from(m.height)), m));
     for (place, mask) in [eraser, shape].into_iter().flatten() {
         s.push_luminance_mask_layer(Fill::NonZero, 1.0, t, &frame);
-        let (image, back) = images.fitted(&mask.data);
+        let (image, back) = images.sized(&mask.data, t * place);
         let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium);
         s.fill(Fill::NonZero, t, &brush, Some(place * back), &frame);
         s.pop_layer();

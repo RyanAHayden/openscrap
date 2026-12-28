@@ -1,9 +1,10 @@
-# How fast a heavy page draws (B44a)
+# How fast a heavy page draws (B44a, B44c)
 
-- Short run: 5 frames per action, not 200. Times are from a busy machine.
-- The slowest steps are opening the page, dragging, zooming and Properties.
-- Fast enough already: nothing happening, scrolling at 100 %, selecting.
-- No fix is made here. B44b, B44c, B44d and B46 are to fix them. B44a1 does the full run.
+- Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine.
+- Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
+- Still slow: opening the page, and zoom. B44d and B46 are to fix them.
+- Still hitching: resizing or turning a photo with a shadow at Fit All, and zoomed-in pages with many large photos. Filed as B51 and F96.
+- B44b and B44c are done. B44a1 does the full run.
 
 ## What is measured
 
@@ -26,6 +27,14 @@
   cargo test --release --test speed -- --ignored --nocapture
   ```
 
+- The drag check, which fails when a frame takes 16 ms or more:
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture dragging
+  ```
+
+  - The test is `dragging_on_a_heavy_page_is_smooth`.
+  - It counts the press and the first moves too: 205 frames.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
 
@@ -49,11 +58,12 @@
 - Release build.
 - AMD Radeon 8060S graphics, driver RADV, 130477976 kB of memory.
 - Processor: AMD Ryzen AI Max+ 395, 16 cores, 32 threads. Linux.
-- Other work kept the machine busy. The load before the run was 60.70, 53.90 and 49.13 (over 1, 5 and 15 minutes) on 32 threads.
+- Before B44c (B44a): the load before the run was 60.70, 53.90 and 49.13 (over 1, 5 and 15 minutes) on 32 threads.
+- After B44c: the load before the run was 74.37, 61.22 and 56.60.
 - So the times are too high by an unknown amount.
 - No debug build was measured yet. `Cargo.toml` still sets no build profile.
 
-## The table
+## The table before B44c (B44a)
 
 | what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
 |---|---|---|---|---|---|---|---|---|---|
@@ -84,36 +94,78 @@
 
 - All times are in milliseconds.
 - The Select row ran 6 frames. Every other action ran 5.
+- This is the table before B44b and B44c. The drag rows are the ones B44c fixes.
+
+## The table after B44c
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 5 | middle | 36476.0 | 2.7 | 443.4 | 34546.9 | 1436.3 | 40.9 | 5.8 |
+| Open the page | 5 | slowest | 37233.0 | 4.9 | 459.2 | 35109.9 | 1614.4 | 40.2 | 4.4 |
+| Nothing happens | 200 | middle | 2.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.4 | 0.6 |
+| Nothing happens | 200 | slowest | 4.3 | 0.0 | 0.0 | 0.0 | 0.0 | 1.6 | 2.7 |
+| Drag one object | 200 | middle | 6.9 | 0.7 | 0.1 | 0.0 | 0.1 | 4.8 | 1.2 |
+| Drag one object | 200 | slowest | 14.7 | 0.7 | 0.1 | 0.0 | 0.1 | 5.3 | 8.5 |
+| Drag ten objects | 200 | middle | 7.0 | 0.7 | 0.1 | 0.0 | 0.1 | 4.2 | 1.9 |
+| Drag ten objects | 200 | slowest | 16.5 | 1.7 | 0.1 | 0.0 | 0.1 | 13.0 | 1.7 |
+| Resize one object | 200 | middle | 7.0 | 0.7 | 0.1 | 0.0 | 0.1 | 5.0 | 1.1 |
+| Resize one object | 200 | slowest | 12.1 | 0.7 | 0.1 | 0.0 | 0.1 | 9.6 | 1.6 |
+| Turn one object | 200 | middle | 7.0 | 0.6 | 0.1 | 0.0 | 0.1 | 5.1 | 1.0 |
+| Turn one object | 200 | slowest | 11.3 | 0.6 | 0.1 | 0.0 | 0.1 | 9.3 | 1.2 |
+| Resize a photo with a shadow | 200 | middle | 14.3 | 0.7 | 7.2 | 0.0 | 0.1 | 5.0 | 1.2 |
+| Resize a photo with a shadow | 200 | slowest | 60.0 | 0.8 | 11.6 | 0.0 | 0.1 | 44.2 | 3.4 |
+| Turn a photo with a shadow | 200 | middle | 12.2 | 0.7 | 5.1 | 0.0 | 0.1 | 5.0 | 1.2 |
+| Turn a photo with a shadow | 200 | slowest | 45.6 | 0.7 | 4.6 | 0.0 | 0.1 | 36.2 | 3.8 |
+| Zoom | 200 | middle | 510.1 | 1.4 | 497.3 | 0.0 | 0.1 | 9.9 | 1.5 |
+| Zoom | 200 | slowest | 1997.6 | 2.2 | 856.2 | 0.0 | 1059.9 | 71.6 | 7.7 |
+| Scroll at 100% | 200 | middle | 9.8 | 0.0 | 0.0 | 0.0 | 0.0 | 8.5 | 1.3 |
+| Scroll at 100% | 200 | slowest | 11.9 | 0.0 | 0.0 | 0.0 | 0.0 | 8.3 | 3.6 |
+| Select | 200 | middle | 2.3 | 0.0 | 0.0 | 0.0 | 0.0 | 1.3 | 1.0 |
+| Select | 200 | slowest | 9.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 9.3 |
+| Double-click to Properties | 20 | middle | 4.0 | 0.0 | 0.0 | 0.0 | 0.0 | 2.4 | 1.5 |
+| Double-click to Properties | 20 | slowest | 10.0 | 0.0 | 0.0 | 0.0 | 0.0 | 3.3 | 6.7 |
+
+- All times are in milliseconds.
+- Open the page ran 5 frames and Double-click to Properties 20. Every other action ran 200.
+- The full run took 318 s, and the test ran with load 74 at its start.
+- The full run was not repeated after the last small changes. Only the drag check was.
+
+## Drag check, before and after B44c
+
+- Before, on main's code, 10 frames, load about 55:
+  - Drag one object: middle 2940.2 ms, slowest 3065.9 ms.
+  - Drag ten objects: slowest 2986.0 ms.
+- After, load about 50, five runs of the final or nearly final code:
+  - Drag one object: middle about 7.0 ms, slowest 10.5 to 13.4 ms.
+  - Drag ten objects: middle about 7.0 ms, slowest 10.3 to 13.0 ms.
+- In the full-table run (load 74, before the last small changes), drag ten objects had one frame of 16.5 ms. The check fails at 16 ms or more, so that run would have failed it.
 
 ## Slowest steps, first to last
 
-1. **Opening the page, about 38 s.**
-   - About 32 s goes to reading and shrinking 40 photos, one after another.
-   - About 5.5 s goes to making copies.
+1. **Opening the page, about 37 s.**
+   - About 35 s goes to reading and shrinking 40 photos, one after another.
+   - About 1.4 s goes to making the halves. Was 5.5 s before B44c.
    - About 0.4 s goes to shadows.
    - For B44d.
-2. **Every frame of a drag, resize, turn or zoom, about 2.7 to 3.2 s.** Once 5.9 s. Nearly all of it is fitting.
-   - Cause, seen with temporary log lines in `fitting_scene` in `src/page_render/copies.rs`:
-     - The pictures do not fit whole. So copies are made with a longest side of 1130 pixels.
-     - Those do not all fit either. So 1073 is used.
-     - At the end, only the copies of the last size are kept, plus 8 at most of that same size that are unused.
-     - So the next frame makes the 1130 set again. The 1073 set is reused.
-   - The 5.9 s frame: a further size was likely tried too, not checked. A frame with sizes 1190, 1130 and 1073 was seen in the logged run.
-   - For B44c.
-3. **Zoom also makes all 16 shadows again at each notch of the wheel**, about 0.4 to 0.5 s.
-   - It has its own task: B46.
-4. **Double-click to Properties.** 66 ms in the middle. 174 ms at the slowest.
-   - About 60 ms is in the window column. No timer splits it further.
-   - Opening Properties also copies and shrinks the picture (`smaller()` in `src/app/picture_properties/preview.rs`).
-     That has no timer, so it is in the window column too. Drawing a menu frame takes 1 to 2 ms, so the copy is the likely
-     cause. This is not proven: B44b should time it.
-   - The slowest one also read a mask file and made a shadow for the preview.
-   - For B44b.
+2. **Zoom, slowest 2.0 s, middle 510 ms.**
+   - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They are made again at each notch of the wheel.
+     For B46.
+   - At the slowest frame, fitting takes 1.06 s. Pictures are copied again for the zoomed-in page.
+     For F96.
+3. **Resize or turn of a photo with a shadow at Fit All, slowest 60.0 ms and 45.6 ms.**
+   - Middle frames are 14.3 and 12.2 ms. The slow frames are mostly the card.
+   - Cause not proven. The page renderer may start anew when the shadows of earlier frames fill the graphics card's room.
+   - At 300 % (a temporary measurement, 60 frames): a resize has middle 166 ms, slowest 1518 ms, once, when a new copy size is first needed.
+   - For B51.
 
-## Fast enough already
+## Fast enough now
 
-- Under 16 ms: nothing happening, scrolling at 100 %, selecting.
-- The graphics card needs under 10 ms in the drags too.
+- Under 16 ms: nothing happening, scrolling at 100 %, selecting, and double-click to Properties (10 ms slowest, 20 frames).
+- At Fit All, an object without a shadow: drag, resize and turn.
+  - Middle frame about 7 ms.
+  - Slowest 10 to 15 ms, in the table run and the drag check.
+  - One frame of 16.5 ms once, ten objects dragged, in the table run.
+- The graphics card takes about 5 ms of a middle frame in these moves.
 
 ## Timers
 

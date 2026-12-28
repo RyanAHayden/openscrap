@@ -29,6 +29,7 @@
 //! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
+//! [`halves`] (smaller pictures for the screen),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -49,6 +50,7 @@ mod fonts;
 mod frames;
 mod glyphs;
 mod gpu;
+mod halves;
 mod ink;
 mod pictures;
 mod recolour;
@@ -114,11 +116,13 @@ pub fn scene_with(
     for root in images.roots() {
         text_layouts.add_fonts_for_root(root);
     }
-    during(Step::Fit, || {
+    let scene = during(Step::Fit, || {
         copies::fitting_scene(images, |images| {
             during(Step::Scene, || draw_page(page, images, text_layouts, pixels_per_inch))
         })
-    })
+    });
+    images.end_scene();
+    scene
 }
 
 /// The scene of a page, whether or not its pictures fit the atlas together.

@@ -7,8 +7,10 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use vello::Scene;
+use vello::peniko::ImageData;
 
 use super::copies::Copy;
+use super::halves::all_halves;
 use super::pictures::{Images, Picture, adjust_picture};
 use crate::model::{AdjustColour, ItemId, Page};
 
@@ -32,13 +34,21 @@ struct Coloured {
 /// Recolours a picture for a page that draws none with a longer side than this.
 type Work = Box<dyn FnOnce(Option<u32>) + Send>;
 
+/// A recoloured picture, and what the page may draw it from: its halves, and copies of these when
+/// the page has too much picture.
+struct Made {
+    picture: Picture,
+    halves: Vec<ImageData>,
+    copies: Vec<Copy>,
+}
+
 /// A picture that is being recoloured.
 struct Job {
     source: String,
     adjust: AdjustColour,
     /// The item it was first asked for; `None` once another page is shown.
     item: Option<ItemId>,
-    made: Receiver<(Picture, Option<Copy>)>,
+    made: Receiver<Made>,
 }
 
 /// What [`Images`] keeps of the pictures recoloured beside the window.
@@ -88,10 +98,12 @@ impl Recolouring {
         let (plain, colours) = (plain.clone(), *adjust);
         self.to_start.push(Box::new(move |limit| {
             let picture = adjust_picture(&plain, &colours);
-            // On a page with too much picture it is drawn from a copy, which takes long too.
-            let copy = Copy::of(&picture.data, limit);
+            // These take long too.
+            let halves = all_halves(&picture.data);
+            let sizes = std::iter::once(&picture.data).chain(&halves);
+            let copies = sizes.filter_map(|size| Copy::of(size, limit)).collect();
             // Nobody waits for it when the file changed or the scrapbook was closed.
-            if done.send((picture, copy)).is_ok() {
+            if done.send(Made { picture, halves, copies }).is_ok() {
                 wake();
             }
         }));
@@ -121,7 +133,9 @@ pub fn screen_scene(
     wake: impl Fn() + Send + Sync + 'static,
 ) -> Scene {
     images.recolouring.wake = Some(Arc::new(wake));
+    images.halves.start_screen();
     let scene = super::scene(page, images, pixels_per_inch);
+    images.halves.end_screen();
     images.recolouring.wake = None;
     let limit = images.copies.last_limit();
     images.recolouring.start(limit);
@@ -136,10 +150,9 @@ impl Images {
         let mut waiting = Vec::new();
         for job in std::mem::take(&mut self.recolouring.jobs) {
             match job.made.try_recv() {
-                Ok((picture, copy)) => {
-                    if let Some(copy) = copy {
-                        self.copies.add(copy);
-                    }
+                Ok(Made { picture, halves, copies }) => {
+                    self.halves.add(&picture.data, halves);
+                    copies.into_iter().for_each(|copy| self.copies.add(copy));
                     self.keep_adjusted(&job.source, &job.adjust, &picture);
                     if let Some(item) = job.item {
                         let shown = Coloured { source: job.source, adjust: job.adjust, picture };
@@ -220,12 +233,14 @@ mod tests {
             let kind = ItemKind::Photo { source: at.to_string() };
             last = Some(page.add(kind, Placement::new(f64::from(at % 3), 0.0, 1.0, 1.0)));
         }
-        screen_scene(&page, &mut images, 20.0, || {});
+        // So large that no smaller half will do.
+        let large = f64::from(MAX_SIDE);
+        screen_scene(&page, &mut images, large, || {});
         let adjust = AdjustColour { enabled: true, hue: 0.5, ..AdjustColour::default() };
         let look = PictureLook { adjust, ..PictureLook::default() };
         page.set_look(last.unwrap(), look).unwrap();
         let (tell, told) = channel();
-        screen_scene(&page, &mut images, 20.0, move || tell.send(()).unwrap());
+        screen_scene(&page, &mut images, large, move || tell.send(()).unwrap());
         told.recv_timeout(Duration::from_secs(120)).unwrap();
         images.take_recoloured();
         let made = images.kept_adjusted("5", &adjust).unwrap().data.clone();

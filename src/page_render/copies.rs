@@ -16,6 +16,8 @@ use super::steps::{Step, during};
 const MADE_AT_ONCE: usize = 4;
 /// How many copies that the page no longer has are kept, for an Undo or a switch back.
 const KEPT_UNUSED: usize = 8;
+/// For how many longest sides the copies of the page's pictures are kept.
+const KEPT_SIDES: usize = 3;
 
 /// The scaled-down copies [`Images`] keeps, so a page drawn again uses the same ones.
 #[derive(Debug, Clone, Default)]
@@ -28,7 +30,16 @@ pub(super) struct Copies {
     used: HashSet<(u64, u32)>,
     /// The longest side in the last scene made; `None` when its pictures all fitted.
     last_limit: Option<u32>,
+    /// The longest side found for the last scene whose pictures did not all fit, and their sizes.
+    /// Another scene with pictures of these sizes gets the same, without trying the larger ones.
+    found: Option<(Vec<Shape>, u32)>,
+    /// The longest sides tried last, the newest at the end. A shadow that grows and shrinks in a
+    /// resize can have the page go to and fro between two.
+    tried: Vec<u32>,
 }
+
+/// A picture's width and height, and which picture of its scene first had the same pixels.
+type Shape = (u32, u32, usize);
 
 /// A picture's scaled-down copy, made apart from the scene that will use it.
 pub(super) struct Copy {
@@ -58,9 +69,16 @@ pub(super) fn fitting_scene(
         images.copies.last_limit = None;
         return scene;
     }
+    let shapes = shapes(&whole);
+    let mut known =
+        images.copies.found.as_ref().filter(|(was, _)| *was == shapes).map(|(_, limit)| *limit);
     // The copies may be placed a little otherwise than foreseen: then the next smaller size.
-    while let Some(limit) = atlas::side_that_fits(&whole, images.copies.limit) {
+    while let Some(limit) =
+        known.take().or_else(|| atlas::side_that_fits(&whole, images.copies.limit))
+    {
         images.copies.limit = Some(limit);
+        images.copies.tried.retain(|side| *side != limit);
+        images.copies.tried.push(limit);
         images.copies.used.clear();
         images.copies.make(&whole, limit);
         scene = draw(images);
@@ -68,17 +86,28 @@ pub(super) fn fitting_scene(
             break;
         }
     }
-    let Copies { limit, made, used, last_limit } = &mut images.copies;
+    let Copies { limit, made, used, last_limit, found, tried } = &mut images.copies;
     *last_limit = limit.take();
+    *found = last_limit.map(|limit| (shapes, limit));
+    tried.drain(..tried.len().saturating_sub(KEPT_SIDES));
+    let shown: HashSet<u64> = used.iter().map(|(id, _)| *id).collect();
     let mut spare = KEPT_UNUSED;
     made.retain(|key, _| {
-        used.contains(key) || {
+        (shown.contains(&key.0) && tried.contains(&key.1)) || {
             let keep = Some(key.1) == *last_limit && spare > 0;
             spare -= usize::from(keep);
             keep
         }
     });
     scene
+}
+
+fn shapes(pictures: &[ImageData]) -> Vec<Shape> {
+    let mut first = HashMap::new();
+    let shape = |(at, picture): (usize, &ImageData)| {
+        (picture.width, picture.height, *first.entry(picture.data.id()).or_insert(at))
+    };
+    pictures.iter().enumerate().map(shape).collect()
 }
 
 impl Copies {
@@ -184,5 +213,42 @@ fn scaled_down(image: &ImageData, limit: u32) -> ImageData {
         alpha_type: ImageAlphaType::AlphaPremultiplied,
         width,
         height,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::page_render::picture_from_rgba;
+
+    /// The longest side found for a page with too much picture is used again while its pictures
+    /// have the same sizes, without trying larger ones (which made their copies anew every frame).
+    #[test]
+    fn a_page_drawn_again_goes_straight_to_the_side_that_was_found() {
+        let picture = || picture_from_rgba(image::RgbaImage::new(4096, 4096)).data;
+        let mut pictures: Vec<ImageData> = (0..5).map(|_| picture()).collect();
+        let mut images = Images::new();
+        let draw = |images: &mut Images, pictures: &[ImageData]| {
+            fitting_scene(images, |images| {
+                let mut scene = Scene::new();
+                for picture in pictures {
+                    let (image, back) = images.fitted(picture);
+                    scene.draw_image(&image, back);
+                }
+                scene
+            });
+            images.copies.last_limit
+        };
+        let first = draw(&mut images, &pictures).unwrap();
+        // Not one it would find by itself.
+        images.copies.found.as_mut().unwrap().1 = 100;
+        assert_eq!(draw(&mut images, &pictures), Some(100));
+        // Those made before are kept for when it goes back.
+        let sides: HashSet<u32> = images.copies.made.keys().map(|(_, side)| *side).collect();
+        assert!(sides.contains(&100) && sides.contains(&first));
+        // Another set of sizes is looked at anew.
+        pictures.push(picture_from_rgba(image::RgbaImage::new(8, 8)).data);
+        assert!(draw(&mut images, &pictures).unwrap() > 100);
+        assert!(first > 100);
     }
 }

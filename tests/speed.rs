@@ -4,7 +4,8 @@
 //! mouse, and prints how long the frames took and what the time went to. The numbers and what they
 //! say are in research/performance.md.
 //!
-//! It checks no speed and needs a graphics card, so it only runs when asked to:
+//! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
+//! `dragging_on_a_heavy_page_is_smooth`; add that name to run it alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -341,14 +342,19 @@ impl Window {
 
     /// Press the button here, time each frame of a drag round a circle, and let go.
     fn drag(&mut self, from: Pos2, frames: usize) -> Vec<Timed> {
+        self.drag_from_start(from, frames).1
+    }
+
+    /// [`Window::drag`], and before it the frames of the press and of the first moves.
+    fn drag_from_start(&mut self, from: Pos2, frames: usize) -> (Vec<Timed>, Vec<Timed>) {
         let was = self.app.editor.page.clone();
         self.frame(vec![Event::PointerMoved(from)]);
-        self.frame(vec![self.button(from, true)]);
+        let mut start = vec![self.frame(vec![self.button(from, true)])];
         let mut at = from;
         // Past the distance a click may shake.
         for _ in 0..4 {
             at += vec2(6.0, 4.0);
-            self.frame(vec![Event::PointerMoved(at)]);
+            start.push(self.frame(vec![Event::PointerMoved(at)]));
         }
         let centre = at + vec2(80.0, 0.0);
         let timed = (1..=frames).map(|i| {
@@ -366,7 +372,7 @@ impl Window {
         self.app.editor.undo();
         assert!(self.app.editor.page == was);
         self.rest();
-        timed
+        (start, timed)
     }
 
     fn wheel(&mut self, at: Pos2, unit: MouseWheelUnit, delta: Vec2) -> Timed {
@@ -600,4 +606,39 @@ fn the_speed_of_a_heavy_page() {
 
     let build = if cfg!(debug_assertions) { "debug" } else { "release" };
     fs::write(folder.join(format!("{build}.md")), report).unwrap();
+}
+
+/// Dragging one object, and ten together, keeps every frame shorter than a screen's own at 60 a
+/// second.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn dragging_on_a_heavy_page_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Dragged.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    let items = window.app.editor.page.items().iter();
+    let photos: Vec<ItemId> = items
+        .filter(|item| matches!(item.kind, ItemKind::Photo { .. }))
+        .map(|item| item.id)
+        .collect();
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let mut slow = Vec::new();
+    let drags =
+        [("Drag one object", &photos[20..21], 20), ("Drag ten objects", &photos[14..24], 23)];
+    for (what, items, by) in drags {
+        window.app.editor.select(items.to_vec());
+        window.rest();
+        let at = window.spot(photos[by]);
+        let (mut timed, moves) = window.drag_from_start(at, frames_wanted());
+        timed.extend(moves);
+        let slowest = ms(timed.iter().map(|frame| frame.whole).max().unwrap());
+        row(&mut String::new(), what, timed);
+        if slowest >= 16.0 {
+            slow.push(format!("{what}: {slowest:.1} ms"));
+        }
+    }
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
 }
