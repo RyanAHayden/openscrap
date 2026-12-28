@@ -1,0 +1,28 @@
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -153,2 +153,19 @@
+     pub fn ui(&mut self, ui: &mut egui::Ui) {
++        ui.ctx().input(|i| {
++            let buttons: Vec<_> = i
++                .events
++                .iter()
++                .filter_map(|e| match e {
++                    egui::Event::PointerButton { pressed, .. } => Some(*pressed),
++                    _ => None,
++                })
++                .collect();
++            eprintln!(
++                "B22PROBE t={:.3} dt={:.3} events={} buttons={buttons:?} double={} file={:?}",
++                i.time,
++                i.unstable_dt,
++                i.events.len(),
++                i.pointer.button_double_clicked(egui::PointerButton::Primary),
++                self.editor.file()
++            );
++        });
+         ui.ctx().options_mut(|options| {
+@@ -228,3 +245,3 @@
+             tried_gpu = true;
+-            match frame.wgpu_render_state() {
++            match frame.wgpu_render_state().filter(|_| std::env::var_os("B22_NO_PAGES").is_none()) {
+                 Some(rs) => {

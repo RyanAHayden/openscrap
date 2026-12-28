@@ -267,6 +267,75 @@ fn the_window_works_with_the_keyboard_and_a_double_click() {
     assert_eq!(opened(&app), Some(beach));
 }
 
+/// Two clicks on Beach: the first in a frame of its own, then a frame at each of these times after
+/// it, in seconds, with the second click in the last one. Gives back what opened.
+fn click_twice(frames: impl IntoIterator<Item = f64>) -> (Option<PathBuf>, [PathBuf; 2]) {
+    let folder = Folder::new();
+    let both = folder.two();
+    let app = folder.app();
+    let mut h = open_window(&app);
+    let pos = h.get_by_role_and_label(Role::ListBoxOption, "Beach").rect().center();
+    let click = |h: &mut Harness<'_>| {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        h.input_mut().events.extend([egui::Event::PointerMoved(pos), button(true), button(false)]);
+    };
+    let first = h.ctx.input(|input| input.time) + 1.0;
+    h.input_mut().time = Some(first);
+    click(&mut h);
+    h.step();
+    assert_eq!(picked(&h).as_deref(), Some("Beach"));
+    let mut frames = frames.into_iter().peekable();
+    while let Some(after) = frames.next() {
+        h.input_mut().time = Some(first + after);
+        if frames.peek().is_none() {
+            click(&mut h);
+        }
+        h.step();
+    }
+    // The clock runs by itself again.
+    h.input_mut().time = None;
+    h.run();
+    (opened(&app), both)
+}
+
+#[test]
+fn a_double_click_with_a_slow_frame_between_its_clicks_opens() {
+    // The second click waited for the first one's frame to be drawn.
+    let (opened, [beach, _]) = click_twice([0.4]);
+    assert_eq!(opened, Some(beach));
+    // It waited for a later frame.
+    let (opened, [beach, _]) = click_twice([0.05, 0.1, 0.6]);
+    assert_eq!(opened, Some(beach));
+}
+
+#[test]
+fn space_twice_on_a_scrapbook_only_picks_it() {
+    let folder = Folder::new();
+    folder.two();
+    let app = folder.app();
+    let mut h = open_window(&app);
+    h.get_by_role_and_label(Role::ListBoxOption, "Wedding").focus();
+    h.run();
+    for _ in 0..2 {
+        h.key_press(Key::Space);
+        h.step();
+    }
+    h.run();
+    assert_eq!(picked(&h).as_deref(), Some("Wedding"));
+    assert_eq!(opened(&app), None);
+}
+
+#[test]
+fn two_slow_clicks_on_a_scrapbook_only_pick_it() {
+    let (opened, _) = click_twice((1..=30).map(|frame| f64::from(frame) / 60.0));
+    assert_eq!(opened, None);
+}
+
 #[test]
 fn scrapbooks_are_found_in_every_folder_by_their_files_name() {
     let folder = Folder::new();

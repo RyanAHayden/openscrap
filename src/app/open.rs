@@ -485,7 +485,7 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
     if response.clicked() || response.secondary_clicked() {
         chooser.picked = Some(at);
     }
-    let mut answer = response.double_clicked().then_some(Answer::Ok);
+    let mut answer = double_clicked(&response).then_some(Answer::Ok);
     Popup::context_menu(&response).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
         ui.set_width(84.0);
         if menus::plain_row(ui, "Delete").clicked() {
@@ -496,6 +496,32 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
     // Two scrapbooks can have the same name.
     response.on_hover_text(one.file.display().to_string());
     answer
+}
+
+/// Whether this was double-clicked, on a machine that draws slowly too. egui gives a click the time
+/// of the frame it arrives in, so a slow frame between two quick clicks makes them two single ones.
+/// The second click came in after the frame before this one began, so that frame's time counts.
+fn double_clicked(response: &egui::Response) -> bool {
+    let ctx = &response.ctx;
+    let id = egui::Id::unique("first click on a thumbnail");
+    let most = ctx.options(|options| options.input_options.max_double_click_delay);
+    let (now, frame) = ctx.input(|input| (input.time, f64::from(input.unstable_dt)));
+    let first = ctx.data(|data| data.get_temp::<(egui::Id, f64)>(id));
+    let first = first.filter(|(on, _)| *on == response.id).map(|(_, at)| at);
+    // Space clicks a thumbnail too, but only the mouse double-clicks.
+    let clicked = response.clicked_by(egui::PointerButton::Primary);
+    let double = response.double_clicked()
+        || clicked && first.is_some_and(|first| now - frame - first < most);
+    if double {
+        ctx.data_mut(|data| data.remove::<(egui::Id, f64)>(id));
+    } else if clicked {
+        ctx.data_mut(|data| data.insert_temp(id, (response.id, now)));
+        ctx.request_repaint();
+    } else if first.is_some_and(|first| now - first < most) {
+        // With no rest between frames, a long one is a slow one.
+        ctx.request_repaint();
+    }
+    double
 }
 
 /// Where a thumbnail's name is changed, over the name.

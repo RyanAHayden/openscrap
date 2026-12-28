@@ -92,6 +92,7 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
   - Two project files in one folder would share it. So it is not written there, and both show the blank sheet.
 - Browse's file window belongs to openscrap's window. On Windows, openscrap waits for it (B20, fixed).
 - A refused delete says why in plain words (B21, fixed).
+- A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks more than 0.3 s and one frame apart are two single clicks (B22, fixed).
 
 ## Browse and the Recycle Bin on Windows [seen T39]
 
@@ -111,7 +112,7 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with a throwawa
 - Documents moved to a network share: its scrapbooks are listed. Windows keeps a Recycle Bin there, and Delete uses it.
 - A share with no Recycle Bin: Delete is refused with a Notice, and the scrapbook stays.
 - Flaws filed:
-  - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened.
+  - B22: a quick double-click in the list (about 120 ms) only selected, three times of three. One of about 200 ms opened. Fixed: egui times each click by the frame it arrives in, so a slow frame between two quick clicks made them two single clicks (see the last bullet under "Where openscrap differs").
   - B20: Cancel in the Select A Scrapbook window leaves the Browse file window open, behind openscrap. Fixed: see the first bullet under "Where openscrap differs".
   - B19: openscrap crashes at start with no graphics card. Windows then uses its software renderer (WARP), and the page renderer crashes on it.
 - Not tried on Windows:
