@@ -30,9 +30,10 @@ Stock Photo Search no longer gives up after a short try when the services are bu
 
 ## Checked
 
-- All 17 tests in `tests/stock_photo_search.rs`.
+- All 18 tests in `tests/stock_photo_search.rs`.
 - All 14 tests in `tests/clipart_search.rs`.
-- Three more new tests:
+- Four more new tests:
+  - A shape Commons has none of is looked for in Openverse, also after the long wait. The spec review found that this was missed.
   - Openverse is waited for when Commons is broken.
   - Photos of a shape are not held back.
   - A stopped search asks nothing more.

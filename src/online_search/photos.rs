@@ -220,27 +220,9 @@ fn first(
 ) -> Result<Part, SearchError> {
     let mut first = None;
     let mut busy = Vec::new();
-    // What Commons gave when it had none of the shape wanted yet.
-    let mut none_yet = None;
     for service in services.in_turn() {
         let answer = ask(http, services, question, start(service), waiting, false);
-        if let Some(part) = none_yet.take() {
-            // Openverse can look for shapes. Without its help, Load More goes on in Commons.
-            return Ok(answer.ok().filter(|other| !other.photos.is_empty()).unwrap_or(part));
-        }
         let why = match answer {
-            Ok(part)
-                if service == Service::Commons
-                    && question.orientation != Orientation::All
-                    && part.photos.is_empty()
-                    && part.more.is_some() =>
-            {
-                if waiting.is_over(false) {
-                    return Ok(part);
-                }
-                none_yet = Some(part);
-                continue;
-            }
             // Another service cannot be reached either, and one that refuses the key says so.
             Err(why @ SearchError::Broken(_))
                 if matches!(service, Service::Pexels | Service::Unsplash) =>
@@ -248,7 +230,8 @@ fn first(
                 return Err(why);
             }
             Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
-            done => return done,
+            Err(why) => return Err(why),
+            Ok(part) => return Ok(of_the_shape(http, services, question, part, waiting)),
         };
         let is_busy = why == SearchError::Busy;
         if waiting.is_over(is_busy) {
@@ -268,10 +251,30 @@ fn first(
         }
         match ask(http, services, question, start(service), waiting, true) {
             Err(SearchError::Busy | SearchError::Broken(_)) => {}
-            done => return done,
+            Err(why) => return Err(why),
+            Ok(part) => return Ok(of_the_shape(http, services, question, part, waiting)),
         }
     }
     Err(first.unwrap_or(SearchError::Busy))
+}
+
+/// This first part, or that of Openverse when Commons has none of the shape wanted yet: Openverse
+/// can look for shapes. Without its help, Load More goes on in Commons.
+fn of_the_shape(
+    http: &Http,
+    services: &Services,
+    question: &Question,
+    part: Part,
+    waiting: &mut Waiting<'_>,
+) -> Part {
+    let none_yet = question.orientation != Orientation::All
+        && part.photos.is_empty()
+        && part.more.is_some_and(|more| more.service == Service::Commons);
+    if !none_yet || waiting.is_over(false) {
+        return part;
+    }
+    let other = ask(http, services, question, start(Service::Openverse), waiting, false);
+    other.ok().filter(|other| !other.photos.is_empty()).unwrap_or(part)
 }
 
 /// Where the first part of this service is.

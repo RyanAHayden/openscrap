@@ -554,6 +554,25 @@ fn when_all_are_busy_commons_is_waited_for_and_a_used_up_openverse_is_left_alone
 }
 
 #[test]
+fn a_shape_is_looked_for_in_openverse_also_after_a_long_wait_for_commons() {
+    let internet = Internet::new();
+    internet.set(|served| {
+        (served.busy, served.endless) = (8, true);
+        served.refuses = vec![("openverse", 503)];
+    });
+    // Openverse is free again by the time that Commons is.
+    let answers = |_| {
+        if internet.asked("/commons").len() == 8 {
+            internet.set(|served| served.refuses.clear());
+        }
+        true
+    };
+    let cliff = asks("cliff", Orientation::Square);
+    let part = search_while(&http(), &internet.services(), &cliff, None, &answers).unwrap();
+    assert_eq!(titles(&part), ["Dune 1", "Photo"]);
+}
+
+#[test]
 fn openverse_is_waited_for_when_commons_does_not_work() {
     let internet = Internet::new();
     let (http, services) = (http(), internet.services());
