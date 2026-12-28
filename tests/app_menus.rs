@@ -431,8 +431,8 @@ fn a_command_on_the_app_runs_only_while_it_is_lit() {
     assert!(TWICE.run(&mut app) && !TWICE.run(&mut app));
     assert_eq!(app.editor.page.items().len(), 2);
     assert!(edit::UNDO.run(&mut app) && object::CAPTION.run(&mut app));
-    let not_built = &view::RESET_MENU;
-    assert!(matches!(not_built.action, Action::NotBuilt) && !not_built.run(&mut app));
+    static NOT_BUILT: Command = Command::new("Nothing", "Do nothing");
+    assert!(matches!(NOT_BUILT.action, Action::NotBuilt) && !NOT_BUILT.run(&mut app));
 }
 
 /// Runs `ui` with a renderer of its own, or `None` when this machine has no GPU. Set

@@ -1,11 +1,13 @@
-//! The toolbars and shortcuts in the user's settings file: a line `name = value` for each thing
+//! The toolbars, menus and shortcuts in the user's settings file: a line `name = value` for each thing
 //! that was changed. The file's other lines are left as they are.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use super::kept_menus;
 use super::shortcuts::{self, Shortcuts, listed};
+use crate::app::menus::layout::Menus;
 use crate::app::save::replace_file;
 use crate::app::toolbars::Tool;
 use crate::app::toolbars::bars::{BUILT_IN, MOST_OWN, Placed, Toolbars};
@@ -16,14 +18,14 @@ const BAR: &str = "toolbar ";
 /// Then the command: its shortcuts.
 const SHORTCUT: &str = "shortcut ";
 /// Before a button that is on its toolbar, but hidden.
-const HIDDEN: &str = "hidden ";
+pub(super) const HIDDEN: &str = "hidden ";
 const LARGE: &str = "large toolbar icons";
 // Not "toolbar tips": that is a toolbar called "tips".
 const TIPS: &str = "show toolbar tips";
 const KEYS_IN_TIPS: &str = "shortcuts in toolbar tips";
 
 /// The lines that say what was changed.
-fn lines(toolbars: &Toolbars, keys: &Shortcuts) -> Vec<String> {
+fn lines(toolbars: &Toolbars, keys: &Shortcuts, menus: &Menus) -> Vec<String> {
     let first = Toolbars::default();
     let mut lines = Vec::new();
     for (at, bar) in toolbars.bars.iter().enumerate() {
@@ -57,6 +59,7 @@ fn lines(toolbars: &Toolbars, keys: &Shortcuts) -> Vec<String> {
             lines.push(format!("{name} = {}", if now { "yes" } else { "no" }));
         }
     }
+    lines.extend(kept_menus::lines(menus));
     for (one, keys) in keys.changed() {
         let keys: Vec<_> = keys.iter().map(shortcuts::to_text).collect();
         lines.push(format!("{SHORTCUT}{} = {}", one.path, keys.join(", ")));
@@ -65,25 +68,25 @@ fn lines(toolbars: &Toolbars, keys: &Shortcuts) -> Vec<String> {
 }
 
 /// A line's name and value, without a comment after them.
-fn parts(line: &str) -> Option<(&str, &str)> {
+pub(super) fn parts(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split('#').next()?.split_once('=')?;
     Some((name.trim(), value.trim()))
 }
 
 /// What this name starts with, whatever its letters' size, taken off it.
-fn after<'a>(name: &'a str, start: &str) -> Option<&'a str> {
+pub(super) fn after<'a>(name: &'a str, start: &str) -> Option<&'a str> {
     let (first, rest) = name.split_at_checked(start.len())?;
     first.eq_ignore_ascii_case(start).then_some(rest.trim())
 }
 
-/// Whether a line with this name is one of these.
+/// Whether a line with this name is about the toolbars or shortcuts.
 fn is_ours(name: &str) -> bool {
     [SHOWN, LARGE, TIPS, KEYS_IN_TIPS].iter().any(|one| one.eq_ignore_ascii_case(name))
         || [BAR, SHORTCUT].iter().any(|start| after(name, start).is_some())
 }
 
 /// The things between the commas.
-fn list(value: &str) -> impl Iterator<Item = &str> {
+pub(super) fn list(value: &str) -> impl Iterator<Item = &str> {
     value.split(',').map(str::trim).filter(|one| !one.is_empty())
 }
 
@@ -185,15 +188,18 @@ pub fn from_text(text: &str) -> (Toolbars, Shortcuts, Vec<String>) {
     (toolbars, keys, problems)
 }
 
-/// This text with these toolbars and shortcuts in it in place of those it had.
-pub fn with(text: &str, toolbars: &Toolbars, keys: &Shortcuts) -> String {
-    let new = lines(toolbars, keys);
+/// This text with these toolbars, menus and shortcuts in it in place of those it had.
+pub fn with(text: &str, toolbars: &Toolbars, keys: &Shortcuts, menus: &Menus) -> String {
+    let new = lines(toolbars, keys, menus);
     // A command this version does not have may be a later one's: its line stays.
     let known = |name: &str| {
         after(name, SHORTCUT)
             .is_none_or(|path| listed().iter().any(|one| one.path.eq_ignore_ascii_case(path)))
     };
-    let ours = |line: &&str| parts(line).is_some_and(|(name, _)| is_ours(name) && known(name));
+    let ours = |line: &&str| {
+        parts(line)
+            .is_some_and(|(name, _)| (is_ours(name) && known(name)) || kept_menus::is_ours(name))
+    };
     if text.lines().filter(ours).eq(new.iter().map(String::as_str)) {
         return text.to_string();
     }
@@ -201,15 +207,20 @@ pub fn with(text: &str, toolbars: &Toolbars, keys: &Shortcuts) -> String {
     others.chain(new.iter().map(String::as_str)).map(|line| format!("{line}\n")).collect()
 }
 
-/// Keep these toolbars and shortcuts in this settings file.
-pub(super) fn write(file: &Path, toolbars: &Toolbars, keys: &Shortcuts) -> Result<(), String> {
+/// Keep these toolbars, menus and shortcuts in this settings file.
+pub(super) fn write(
+    file: &Path,
+    toolbars: &Toolbars,
+    keys: &Shortcuts,
+    menus: &Menus,
+) -> Result<(), String> {
     let at = |e: std::io::Error| format!("{}: {e}", file.display());
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
         Err(e) => return Err(at(e)),
     };
-    let new = with(&text, toolbars, keys);
+    let new = with(&text, toolbars, keys, menus);
     if new == text {
         return Ok(());
     }
@@ -243,12 +254,18 @@ mod tests {
         keys.set(&edit::REDO, Vec::new());
 
         let start = "# mine\nextras = a\nundo levels = 20\n";
-        let text = with(start, &toolbars, &keys);
+        let mut menus = Menus::default();
+        menus.make("File", 0, "Mine");
+        let text = with(start, &toolbars, &keys, &menus);
         assert!(text.starts_with(start), "{text}");
         let read = from_text(&text);
         assert_eq!(read, (toolbars.clone(), keys.clone(), Vec::new()), "{text}");
-        assert_eq!(with(&text, &toolbars, &keys), text);
-        assert_eq!(with(&text, &Toolbars::default(), &Shortcuts::default()), start);
+        assert_eq!(kept_menus::from_text(&text), (menus.clone(), Vec::new()), "{text}");
+        assert_eq!(with(&text, &toolbars, &keys, &menus), text);
+        assert_eq!(
+            with(&text, &Toolbars::default(), &Shortcuts::default(), &Menus::default()),
+            start
+        );
     }
 
     #[test]
@@ -263,7 +280,7 @@ mod tests {
         assert!(toolbars.align && !toolbars.standard && toolbars.tips);
         let undo = KeyboardShortcut::new(Modifiers::COMMAND, Key::U);
         assert_eq!(keys.of(&edit::UNDO), [undo]);
-        let kept = with(text, &Toolbars::default(), &Shortcuts::default());
+        let kept = with(text, &Toolbars::default(), &Shortcuts::default(), &Menus::default());
         assert_eq!(kept, "shortcut Edit > Nothing = Ctrl+J\n", "a later version's may be");
     }
 }
