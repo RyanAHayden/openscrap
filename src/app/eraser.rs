@@ -9,8 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use egui::{
-    Button, Color32, ColorImage, CornerRadius, CursorIcon, Key, Modifiers, Rect, Role, Sense,
-    Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Button, Color32, ColorImage, CornerRadius, CursorIcon, Key, Modifiers, PointerButton, Rect,
+    Role, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, UiBuilder, Vec2,
+    WidgetInfo, pos2, vec2,
 };
 use image::GrayImage;
 use image::imageops::FilterType;
@@ -142,7 +143,8 @@ pub(super) struct Window {
     sample: Option<(Brush, Drawn)>,
     /// Whether the erased part is not shown at all; else it is shown under red.
     preview: bool,
-    stroke: Option<brush::Stroke>,
+    /// Shared, as the mask is: the open window is copied for every frame.
+    stroke: Option<Arc<brush::Stroke>>,
     /// Whether anything was done to the mask.
     changed: bool,
     doing: Option<Doing>,
@@ -287,6 +289,9 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut window: Box<Window>, 
         ctx.request_repaint();
         return;
     }
+    // The copy that is kept goes first: a mask that two hold is copied whole for every move of the
+    // brush, which is slow on a large picture.
+    app.save.close();
     let answer = draw(ctx, &mut window, true, fresh);
     if answer.is_some() {
         ctx.request_repaint();
@@ -476,18 +481,22 @@ fn canvas(ui: &mut Ui, at: Rect, window: &mut Window) {
     let ready = window.doing.is_none();
     if let Some(canvas) = &mut window.canvas {
         let view = PictureView::fit(at.shrink(8.0), canvas.size, window.flips);
-        let down = response.is_pointer_button_down_on() && ready;
-        // Where the button went down: the pointer may have gone on since.
-        let from = ui.input(|input| input.pointer.press_origin());
-        if let (true, Some(from), Some(to)) = (down, from, response.interact_pointer_pos()) {
+        let down = response.is_pointer_button_down_on();
+        // The button may go up in the frame of the last move, or in the one it went down in.
+        let up = response.drag_stopped() || response.clicked_by(PointerButton::Primary);
+        if let (true, Some(to)) = ((down || up) && ready, response.interact_pointer_pos()) {
+            // Where the button went down: the pointer may have gone on since.
+            let from = ui.input(|input| input.pointer.press_origin()).unwrap_or(to);
             let stroke = window.stroke.get_or_insert_with(|| {
                 let from = view.in_picture(from);
-                brush::Stroke::new(&canvas.mask, window.brush, window.erase, from)
+                Arc::new(brush::Stroke::new(&canvas.mask, window.brush, window.erase, from))
             });
-            let part = stroke.go_to(Arc::make_mut(&mut canvas.mask), view.in_picture(to));
+            let part =
+                Arc::make_mut(stroke).go_to(Arc::make_mut(&mut canvas.mask), view.in_picture(to));
             canvas.draw_part(part, window.preview);
             window.changed = true;
-        } else {
+        }
+        if !down {
             window.stroke = None;
         }
         view.draw(ui.painter(), canvas.drawn.0.id());

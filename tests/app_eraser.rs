@@ -285,6 +285,38 @@ fn a_stroke_is_erased_and_partly_brought_back_and_kept_in_the_scrapbook() {
 }
 
 #[test]
+fn a_quick_stroke_goes_to_its_end_and_a_quick_click_erases() {
+    let folder = Folder::new();
+    let app = folder.app(PictureLook::default());
+    let mut h = harness(&app);
+    open(&mut h, &app);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    // The last move and the button going up come in one frame.
+    let (from, half, to) =
+        (spot(&h, (50.0, 50.0)), spot(&h, (120.0, 50.0)), spot(&h, (250.0, 50.0)));
+    h.drag_at(from);
+    h.run();
+    h.hover_at(half);
+    h.run();
+    h.input_mut().events.extend([egui::Event::PointerMoved(to), button(to, false)]);
+    h.run();
+    // The button goes down and up in one frame.
+    let click = spot(&h, (150.0, 150.0));
+    let moved = egui::Event::PointerMoved(click);
+    h.input_mut().events.extend([moved, button(click, true), button(click, false)]);
+    h.run();
+    press(&mut h, "OK");
+    let made = mask(&app);
+    assert_eq!([at(&made, 100, 50), at(&made, 190, 50), at(&made, 250, 50)], [0; 3]);
+    assert_eq!([at(&made, 150, 150), at(&made, 200, 100)], [0, 255], "a stroke of its own");
+}
+
+#[test]
 fn a_mirrored_and_cropped_photo_is_erased_where_it_is_shown() {
     let folder = Folder::new();
     let crop = Crop { x: 0.1, y: 0.2, width: 0.5, height: 0.5 };
