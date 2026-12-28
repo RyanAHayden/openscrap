@@ -77,6 +77,8 @@ pub enum Pointer {
     Resize(egui::CursorIcon),
     /// Just outside a corner of the selected item: a drag turns it (the editor draws this one).
     Rotate,
+    /// Over a control dot, or a bendable caption's line: a drag bends the text.
+    Bend,
 }
 
 /// One outline the editor draws around an item.
@@ -111,6 +113,7 @@ pub enum OutlineKind {
 mod add;
 mod align;
 mod arrange;
+mod bend;
 mod clipboard;
 mod geometry;
 mod groups;
@@ -134,6 +137,7 @@ pub use add::{
 };
 pub use align::{Direction, Edge, Same};
 pub use arrange::ARROW_STEPS;
+pub use bend::{BendLine, ControlDot, DOT_RADIUS, DOT_REACH};
 use clipboard::Clipboard;
 pub use clipboard::PASTE_SHIFT;
 use geometry::handle_point;
@@ -332,7 +336,7 @@ impl Editor {
     /// The object of the topmost item whose turned frame holds this page point (inches). A locked
     /// object lets it through.
     pub fn hit_test(&self, point: (f64, f64)) -> Option<ItemId> {
-        let hit = self.page.items().iter().rev().filter(|it| contains(&it.placement, point));
+        let hit = self.page.items().iter().rev().filter(|it| bend::holds(it, point));
         hit.filter_map(|it| self.page.object_of(it.id)).find(|id| !self.page.is_locked(*id))
     }
 
@@ -362,7 +366,8 @@ impl Editor {
     }
 
     /// The eight resize handles, on the dominant selected item or on the box round several while
-    /// Shift is held, and where each is drawn, in screen points (as drawn last frame). Empty when
+    /// Shift is held, and where each is drawn, in screen points (as drawn last frame). Text that
+    /// shows its control dots has them there once Shift is held. Empty when
     /// nothing is selected or the dominant one is pinned. The rotate zone has no handle drawn.
     pub fn handles(&self) -> Vec<(Handle, Pos2)> {
         let Some(frame) = self.handle_frame() else { return Vec::new() };
@@ -391,6 +396,9 @@ impl Editor {
     /// The pointer to show at this screen point (as drawn last frame), when no drag is going on.
     pub fn pointer_at(&self, screen: Pos2) -> Pointer {
         let turn = self.handle_frame().map_or(0.0, |frame| frame.rotation);
+        if self.bend_grab(screen).is_some() {
+            return Pointer::Bend;
+        }
         match self.handle_at(screen) {
             Some(Handle::Rotate) => Pointer::Rotate,
             Some(h) => resize_cursor(h, turn).map_or(Pointer::Arrow, Pointer::Resize),
@@ -404,6 +412,7 @@ impl Editor {
         match self.gesture.as_ref()? {
             Gesture::Move { .. } => Some(Pointer::Move),
             Gesture::Rectangle { .. } => Some(Pointer::Arrow),
+            Gesture::Bend { .. } => Some(Pointer::Bend),
             Gesture::Handle { handle: Handle::Rotate, .. }
             | Gesture::Together { handle: Handle::Rotate, .. } => Some(Pointer::Rotate),
             Gesture::Together { handle, frame, .. } => {
@@ -648,6 +657,11 @@ impl Editor {
             let pts: Vec<Pos2> = outline.corners.iter().map(|c| self.to_screen(*c)).collect();
             match outline.kind {
                 OutlineKind::Selected | OutlineKind::AlsoSelected | OutlineKind::SelectionBox => {
+                    if outline.kind == OutlineKind::Selected
+                        && self.draw_bends(&painter, colour(outline.colour))
+                    {
+                        continue;
+                    }
                     let stroke = Stroke::new(SELECTED_WIDTH, colour(outline.colour));
                     // An upright item's outline and handles go on pixel centres, so the
                     // one-pixel line is crisp, as the original's is; a turned one keeps its
@@ -701,6 +715,10 @@ impl Editor {
             Some((_, Pointer::Arrow)) | None => {}
             Some((_, Pointer::Move)) => ui.ctx().set_cursor_icon(egui::CursorIcon::Move),
             Some((_, Pointer::Resize(icon))) => ui.ctx().set_cursor_icon(icon),
+            Some((_, Pointer::Bend)) => ui.ctx().set_cursor_icon(match self.gesture {
+                Some(_) => egui::CursorIcon::Grabbing,
+                None => egui::CursorIcon::Grab,
+            }),
             Some((at, Pointer::Rotate)) => {
                 // No system pointer is a curved arrow: hide it and draw one.
                 ui.ctx().set_cursor_icon(egui::CursorIcon::None);

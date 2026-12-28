@@ -344,10 +344,10 @@ fn only_a_text_has_bendable() {
     for name in ["Effects", "Clear image"] {
         assert!(!names(&h).contains(&name.to_string()), "a text has no {name}");
     }
-    for name in ["Bendable", "Restore aspect"] {
-        assert!(!lit(&h).contains(&name.to_string()), "{name} is greyed");
+    assert!(!lit(&h).contains(&"Restore aspect".to_string()));
+    for name in ["Bendable", "Properties"] {
+        assert!(lit(&h).contains(&name.to_string()), "{name} is lit");
     }
-    assert!(lit(&h).contains(&"Properties".to_string()));
     // Its two menus beside it open.
     h.get_by_role_and_label(Role::MenuItem, "Arrange").hover();
     h.run();

@@ -3,6 +3,7 @@
 
 use egui::{FocusDirection, Key, Modifiers, Pos2};
 
+use super::bend::Grab;
 use super::geometry::{keeps_shift, shape_when_shift_let_go};
 use super::snap::{SNAP_REACH, Snapping};
 use super::{
@@ -42,6 +43,8 @@ pub(super) enum Gesture {
     Move { items: Vec<ItemId>, last: (f64, f64), line: Option<Line>, snapping: Snapping },
     /// Dragging a rectangle to select what it touches, between these page points.
     Rectangle { from: (f64, f64), to: (f64, f64) },
+    /// Bending text by a control dot or a caption's line, grabbed at this page point.
+    Bend { item: ItemId, grab: Grab, from: (f64, f64) },
     /// Resizing or turning several items by a handle: the frame it is on, and where the items
     /// were placed and the handle grabbed at the start.
     Together {
@@ -117,6 +120,9 @@ impl Editor {
             }
             Some(Gesture::Rectangle { from, .. }) => {
                 self.gesture = Some(Gesture::Rectangle { from, to: point });
+            }
+            Some(Gesture::Bend { item, grab, from }) => {
+                self.bend_by(item, grab, (point.0 - from.0, point.1 - from.1));
             }
             Some(Gesture::Together { items, starts, handle, frame, from, .. }) => {
                 let placed = if point == from {
@@ -199,6 +205,9 @@ impl Editor {
     /// Start the drag of a button pressed at this screen point with these keys held.
     fn press(&mut self, at: Pos2, held: Modifiers) -> Option<Gesture> {
         let from = self.to_page(at);
+        if let Some((grab, item)) = self.bend_grab(at).zip(self.selected) {
+            return Some(Gesture::Bend { item, grab, from });
+        }
         if let Some((handle, item)) = self.handle_at(at).zip(self.selected) {
             if !self.several() {
                 let start = self.page.placement(item)?;

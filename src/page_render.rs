@@ -65,7 +65,7 @@ pub use gpu::*;
 pub use ink::text_ink;
 pub use pictures::*;
 pub use recolour::screen_scene;
-pub use ribbon::{ribbon_path, smooth_ribbon_path};
+pub use ribbon::{nearest_on_ribbon, ribbon_path, smooth_ribbon_path};
 pub use shadow::shadow_offset;
 
 use frames::draw_prompt;

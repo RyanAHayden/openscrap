@@ -125,7 +125,7 @@ Driver: `journal/2026-12-26-T38-resize-snapping-on-windows/drv.py`. It runs in t
   - Decided, not measured: the other sides of journal text, and a photo's sides, do the same. So do embellishments and papers. A caption's side, with Shift pressed only after the button, goes back to the height at the start.
 - Differences from the original:
   - With Shift on one ribbon text or caption, the box is round its frame, not its letters.
-  - Ribbon text and bendable captions still show the eight handles without Shift. A drag on them moves the object. The control dots are F48.
+  - Was a difference until F48: ribbon text and bendable captions showed the eight handles without Shift. They now show control dots, as in the original (see research/bending.md). A drag on a dot bends the text.
 
 ## Data and tools
 
