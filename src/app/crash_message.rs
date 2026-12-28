@@ -74,18 +74,17 @@ impl Crash {
 
     /// Write the error to the user's file and tell the person, in a window and in the terminal.
     pub fn tell(&self) {
-        let file = error_file().filter(|file| match self.write(file) {
-            Ok(()) => true,
-            Err(why) => {
-                eprintln!("the error could not be written to a file: {why}");
-                false
-            }
-        });
-        eprintln!("{}", text(file.as_deref(), &AutoSave::default()));
+        let file = error_file().ok_or("there is no home folder".to_string());
+        let file = file.and_then(|file| self.write(&file).map(|()| file));
         // A program of its own: the system lets one program open its window only once, and what
         // is left of this one is not to be trusted.
         let window = std::env::current_exe()
-            .and_then(|program| Command::new(program).arg(OPTION).args(file).spawn());
+            .and_then(|program| Command::new(program).arg(OPTION).args(file.as_ref().ok()).spawn());
+        // The window first: printing to a terminal that is gone fails.
+        eprintln!("{}", text(file.as_deref().ok(), &AutoSave::default()));
+        if let Err(why) = file {
+            eprintln!("the error could not be written to a file: {why}");
+        }
         if let Err(why) = window {
             eprintln!("the crash message cannot be shown in a window: {why}");
         }

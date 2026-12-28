@@ -40,6 +40,9 @@ newest auto-saved copy and the file the error was written to. The error goes to 
   - The terminal had the same text.
   - The screenshot was looked at.
 
+- The spec review found that printing to a closed terminal could stop the message window from opening. The window is
+  now started before anything is printed.
+
 ## Noticed
 
 - The crash message is a second process. Whether it also opens a console window on Windows, as B49 found for other
