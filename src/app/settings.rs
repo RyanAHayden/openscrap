@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::drop::AddAs;
 use super::preferences::{BlankPage, MOST_KEPT, MOST_MINUTES, MOST_UNDO_LEVELS, Preferences};
@@ -35,6 +35,12 @@ const SAMPLINGS: [(Sampling, &str); 3] = [
 ];
 const YES_NO: [(bool, &str); 2] = [(true, "yes"), (false, "no")];
 
+/// The letters a path cannot have in a line, and what stands for them.
+const PATH_CODES: [(char, &str); 4] = [('#', "%23"), ('|', "%7C"), ('\n', "%0A"), ('\r', "%0D")];
+/// What the main dictionaries are when none are picked, and when all were taken out.
+const USUAL: &str = "system";
+const NONE: &str = "none";
+
 /// The word for this value.
 fn word<T: PartialEq>(words: &[(T, &'static str)], value: &T) -> String {
     let found = words.iter().find(|(one, _)| one == value);
@@ -57,6 +63,24 @@ fn read_colour(text: &str) -> Option<[u8; 4]> {
     Some([r, g, b, 255])
 }
 
+/// A file's path in a line of the settings file: without the letters that mean something there.
+fn path_text(path: &Path) -> String {
+    let mut text = path.to_string_lossy().replace('%', "%25");
+    for (letter, code) in PATH_CODES {
+        text = text.replace(letter, code);
+    }
+    text
+}
+
+fn read_path(text: &str) -> Option<PathBuf> {
+    let mut text = text.trim().to_string();
+    for (letter, code) in PATH_CODES {
+        text = text.replace(code, &letter.to_string());
+    }
+    let path = PathBuf::from(text.replace("%25", "%"));
+    path.is_absolute().then_some(path)
+}
+
 /// Every preference as its line's name and value.
 fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
     let Preferences {
@@ -66,6 +90,7 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         content,
         template_safe_fonts,
         blank_page,
+        spelling,
         photo_keys,
     } = set;
     let yes = |on: bool| word(&YES_NO, &on);
@@ -90,9 +115,28 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         ("quality zoomed out", word(&SAMPLINGS, &editor.zoomed_out)),
         ("quality zoomed in", word(&SAMPLINGS, &editor.zoomed_in)),
         ("quality temporary", word(&SAMPLINGS, &editor.temporary)),
+        ("check spelling as you type", yes(spelling.as_you_type)),
+        ("auto-correct as you type", yes(spelling.auto_correct)),
+        ("always suggest corrections", yes(spelling.always_suggest)),
+        ("ignore words in uppercase", yes(spelling.ignore_uppercase)),
+        ("ignore words with numbers", yes(spelling.ignore_numbers)),
+        ("ignore addresses", yes(spelling.ignore_addresses)),
+        ("correct two initial capitals", yes(spelling.two_capitals)),
+        ("suggest from main dictionaries only", yes(spelling.main_only)),
+        ("capitalize sentences", yes(spelling.capitalize_sentences)),
+        ("custom dictionary", spelling.custom.as_deref().map_or(USUAL.into(), path_text)),
+        ("main dictionaries", main_text(spelling.main.as_deref())),
         ("pexels key", key(&photo_keys.pexels)),
         ("unsplash key", key(&photo_keys.unsplash)),
     ]
+}
+
+fn main_text(files: Option<&[PathBuf]>) -> String {
+    match files {
+        None => USUAL.to_string(),
+        Some([]) => NONE.to_string(),
+        Some(files) => files.iter().map(|file| path_text(file)).collect::<Vec<_>>().join(" | "),
+    }
 }
 
 /// Set the preference this line is about. `None` when it cannot have that value.
@@ -104,6 +148,7 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         content,
         template_safe_fonts,
         blank_page,
+        spelling,
         photo_keys,
     } = set;
     let yes = || value(&YES_NO, text);
@@ -132,6 +177,25 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         "quality zoomed out" => editor.zoomed_out = sampling()?,
         "quality zoomed in" => editor.zoomed_in = sampling()?,
         "quality temporary" => editor.temporary = sampling()?,
+        "check spelling as you type" => spelling.as_you_type = yes()?,
+        "auto-correct as you type" => spelling.auto_correct = yes()?,
+        "always suggest corrections" => spelling.always_suggest = yes()?,
+        "ignore words in uppercase" => spelling.ignore_uppercase = yes()?,
+        "ignore words with numbers" => spelling.ignore_numbers = yes()?,
+        "ignore addresses" => spelling.ignore_addresses = yes()?,
+        "correct two initial capitals" => spelling.two_capitals = yes()?,
+        "suggest from main dictionaries only" => spelling.main_only = yes()?,
+        "capitalize sentences" => spelling.capitalize_sentences = yes()?,
+        "custom dictionary" => {
+            spelling.custom = if text == USUAL { None } else { Some(read_path(text)?) };
+        }
+        "main dictionaries" => {
+            spelling.main = match text {
+                USUAL => None,
+                NONE => Some(Vec::new()),
+                files => Some(files.split('|').map(read_path).collect::<Option<_>>()?),
+            };
+        }
         "pexels key" => photo_keys.pexels = key(),
         "unsplash key" => photo_keys.unsplash = key(),
         // Another part of the app's, or a later version's.

@@ -30,6 +30,11 @@ serde_json = "1"
 resvg = "0.51"
 # Publish To > PDF: the parts of a PDF file.
 pdf-writer = "0.16"
+# The spell checker: looks words up in Hunspell dictionaries, many of which are not in UTF-8. The system's
+# language says which one.
+spellbook = "0.4"
+encoding_rs = "0.8"
+sys-locale = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 # Asks Windows where the Documents folder is: it can be moved, as OneDrive does.

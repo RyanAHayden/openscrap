@@ -337,7 +337,7 @@ fn every_field_of_a_caption() {
     // It has no size and no lines to space or align.
     run(&mut h, &app, &object::PROPERTIES);
     assert!(!has(&h, Role::SpinButton, "Size:") && !has(&h, Role::Button, "Align text left"));
-    assert!(greyed(&h, Role::Button, "Spelling"));
+    assert!(!greyed(&h, Role::Button, "Spelling"));
     press(&mut h, "Cancel");
     let before = shown(&app);
     for leave in ["Cancel", "OK"] {
