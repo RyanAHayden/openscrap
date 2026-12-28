@@ -116,6 +116,7 @@ mod groups;
 mod input;
 mod page_settings;
 mod pages;
+mod picture_properties;
 mod pictures;
 mod preferences;
 mod render;
@@ -142,6 +143,7 @@ pub(crate) use input::keep_tab;
 pub use page_settings::{BackgroundPicture, PageSettings};
 pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
+pub use picture_properties::PictureProperties;
 pub use pictures::{fitting_crop, new_picture_size};
 pub use preferences::EditorPreferences;
 use preferences::handle_edge;
@@ -224,8 +226,8 @@ pub struct Editor {
     was_active: bool,
     /// Why the last Paste could not be done, until the app asks for it.
     paste_failure: Option<String>,
-    /// The empty photo frame that was double-clicked, until the app asks for it.
-    clicked_frame: Option<ItemId>,
+    /// The item that was double-clicked, until the app asks for it.
+    double_clicked: Option<ItemId>,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
@@ -270,7 +272,7 @@ impl Editor {
             objects_wait: false,
             was_active: false,
             paste_failure: None,
-            clicked_frame: None,
+            double_clicked: None,
             origin: Pos2::ZERO,
             project: None,
             images: Images::new(),

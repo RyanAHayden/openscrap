@@ -98,13 +98,13 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Settings...: Page Settings window (section 5). [openscrap F43: built, see research/page-settings.md]
 
 ### Object
-- [x] Photo (Ctrl+1) [openscrap F42: built; opens the Picture picker, then adds the item; see research/adding-pictures.md]
+- [x] Photo (Ctrl+1) [openscrap F42: built; opens the Picture picker, then the Properties window; OK adds the item; see research/adding-pictures.md and research/picture-properties.md]
 - [x] Embellishment (Ctrl+2) [openscrap F42: built; as Photo; see research/adding-pictures.md]
 - [x] Paper Scrap (Ctrl+3) [openscrap F42: built; as Photo; see research/adding-pictures.md]
 - [x] Caption (Ctrl+4) [openscrap F18: adds it with the defaults; no Properties dialog yet]
 - [x] Ribbon Text (Ctrl+5) [openscrap F18: same]
 - [ ] Journal Text (Ctrl+6)
-- [ ] Properties (Ctrl+Enter): greyed out with no selection. [seen R8]
+- [x] Properties (Ctrl+Enter): greyed out with no selection. [seen R8] [openscrap F45: built for a photo, embellishment or paper scrap; greyed for a text and a locked object; a text's Properties is not built yet; see research/picture-properties.md]
 
 Photo and Paper Scrap first open the Select dialog, then that object's Properties dialog (section 5). [seen R8] Embellishment did the same in the help; the Select Embellishment dialog itself was not opened by R8.
 
@@ -155,7 +155,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 - [x] "Add a Caption to the page" (Ctrl+4) [openscrap F29: works from its button]
 - [x] "Add Ribbon Text to the page" (Ctrl+5) [openscrap F29: works from its button]
 - [x] "Add Journal Text to the page" (Ctrl+6) [openscrap F29: button with this tooltip; greyed until built]
-- [x] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection) [openscrap F29: button with this tooltip; greyed until built. Our own magnifier icon, no hand]
+- [x] "View the selected object's properties" (Properties, Ctrl+Enter; magnifier/hand icon, greyed with no selection) [openscrap F29: button with this tooltip. Our own magnifier icon, no hand] [openscrap F45: built for a picture; greyed for a text and a locked object; a text's Properties is not built yet; see research/picture-properties.md]
 - [x] "Erase portions of the selected object's image" (Eraser, E) [openscrap F29: button with this tooltip; greyed until built]
 - [x] Add Page (Ins), Remove Page (Ctrl+Del), Page Settings (no shortcut), Help (F1; blue ? with a drop-down arrow) [openscrap F29: three buttons, greyed until built; Help is a plain button with the tooltip "Help" and no drop-down arrow yet]
 - [x] Chevron at the end: the overflow menu (below) [openscrap F62: built; the arrow at the end of the row, see Add or Remove Buttons below; rules in research/customize.md]
@@ -183,7 +183,7 @@ Tooltip texts are as shown on screen. Shortcuts come from the overflow lists (se
 ## 4. Context menus [seen]
 
 - [x] Page (right-click empty area): Paste, Photo..., Embellishment..., Paper Scrap..., Caption..., Ribbon Text..., Journal Text, Save As Image..., Settings... [openscrap F34: built; see research/right-click-menus.md. Greyed: Journal Text; Paste with nothing copied. Save As Image: built in F55, see research/publishing-images.md]
-- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties (dialog not built), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
+- [x] Object (right-click a selected object): Properties, Cut, Copy, Delete, Align >, Arrange >, Group, Ungroup, Lock, Pin, Unpin, Restore aspect, Bendable, Save As PNG... (trial exe says PNG saving is unavailable in the trial; unlock status of this install unknown). [openscrap F34: built; see research/right-click-menus.md. Greyed: Properties for a text or a locked object (built for pictures, F45; see research/picture-properties.md), Bendable on a text (F48). Save As PNG: built in F55, see research/publishing-images.md] [openscrap F81: built Effects > (on a photo or embellishment) and Clear image; Effects' items stay greyed until built; see research/right-click-menus.md]
 - [ ] Right-click an object also reaches Image Effects (Effects > Advanced) per the help. [help]
 - [ ] Select dialogs: Photo, Embellishment, Paper Scrap, Shape, Image/Pattern, each with a Browse variant and shortcut folders (My Pictures, Gallery, My Documents, My Computer). [help; the Photo, Paper Scrap and Shape dialogs seen by R8 are in section 5] [openscrap F42: Photo, Embellishment and Paper Scrap built; Shape and Image/Pattern not; see research/adding-pictures.md]
 
@@ -197,16 +197,16 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [ ] Caption Properties [seen]. Settings: Preview (checkerboard), Text box, Spelling button, Font drop-down with Bold/Italic/Underline/Strikethrough toggles, Options (Shadow + Settings..., Bendable), Fill (Style: Solid Color / Color Blend / Image/Pattern; two color pickers; Select Image...; Transparency slider + number). Advanced [seen]: Outline (Show outline, Color, Thickness 5.0, Transparency), Spacing (Character 1.0), Character Set (Script: Default), Curve Settings (Bendable, Smoothness 1.00).
 - [ ] Ribbon Text Properties [seen R8]. Settings: Preview (wide strip); group "Text": single-line box + Spelling; Font group with a font drop-down that previews each font in its own face, B/I/U/S toggles, Size 60; Options: Shadow (ticked in the Crafty Charm sample) + Settings...; Fill as Journal Text. Advanced: Outline as Journal Text; Spacing: Character 1.0 only; Character Set: Script; group "Curve Settings": "Smoothness:" slider + 1.00, "Connect endpoints", "Prevent overlapping characters" (enables "Mode:" drop-down: Between adjacent characters (Default) / Within each word / Between adjacent words / Throughout entire text).
 - [ ] Journal Text Properties [seen R8]. Settings: Preview (checkerboard); group "Text": multi-line box + three alignment toggle buttons (left, centre, right) + Spelling button; group "Font": font drop-down (empty in the sample), toggle buttons Bold / Italic / Underline / Strikethrough, "Size:" 25; group "Options": Shadow + Settings...; group "Fill": "Style:" drop-down (Solid Color), colour drop-down, second colour drop-down (greyed), "Select Image..." (greyed), "Transparency:" slider + number 0. Advanced: group Outline: "Show outline", Color, Thickness 5.0, Transparency 0 (greyed until ticked); group Spacing: Character 1.0, Line 1.2; group "Character Set": "Script:" Default. No curve settings.
-- [ ] Photo Properties [seen R8]. Settings: Preview; "Crop" toggle button (tooltip "Crop the image"; when on, Transparency is greyed and a "Keep aspect" checkbox, ticked, appears; the box can be dragged in the preview); "Change Picture..."; group Transparency: slider + number 0; group Options: "Custom shape" + "Select...", "Invert shape" (needs Custom shape), "Shadow" + "Settings...". Advanced: Preview; group "Color/Tint": "Adjust color" checkbox, then Hue (slider, number 0, "Relative" ticked), Saturation (same), Lightness (slider, number 0).
-- [ ] Embellishment Properties [seen R8]: as Photo Properties (with the Crop button), but Options has only Shadow + Settings... (no Custom shape or Invert shape).
-- [ ] Paper Scrap Properties [seen R8]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
-- [ ] Shadow Settings [seen R8] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
+- [x] Photo Properties [seen R8] [openscrap F45: built; see research/picture-properties.md]. Settings: Preview; "Crop" toggle button (tooltip "Crop the image"; when on, Transparency is greyed and a "Keep aspect" checkbox, ticked, appears; the box can be dragged in the preview); "Change Picture..."; group Transparency: slider + number 0; group Options: "Custom shape" + "Select...", "Invert shape" (needs Custom shape), "Shadow" + "Settings...". Advanced: Preview; group "Color/Tint": "Adjust color" checkbox, then Hue (slider, number 0, "Relative" ticked), Saturation (same), Lightness (slider, number 0).
+- [x] Embellishment Properties [seen R8] [openscrap F45: built; see research/picture-properties.md]: as Photo Properties (with the Crop button), but Options has only Shadow + Settings... (no Custom shape or Invert shape).
+- [x] Paper Scrap Properties [seen R8] [openscrap F45: built; see research/picture-properties.md]: as Photo Properties but with no Crop button (only "Change Picture..."); keeps Custom shape, Invert shape and Shadow.
+- [x] Shadow Settings [seen R8] [openscrap F45: built; see research/picture-properties.md] (from "Settings..."): "Angle:" dial + number 315; "Color:" drop-down (black); "Distance:" slider + 10 px; "Transparency:" slider + 25 %; "Blur:" slider + 8; "Global" checkbox; OK, Cancel, Help.
 - [ ] Select dialogs [seen R8]:
   - [x] Paper Scrap: plain Windows style, not an artwork frame; left "Category" list with a thumbnail per category (Brick, Canvas, Cloth, ...); right "Files" grid (name under each thumbnail); button "Browse..." bottom left; OK, Cancel, Help. [openscrap F42: built; see research/adding-pictures.md]
-  - [ ] Shape (Custom shape > Select...): same layout; categories Fancy and Objects; files "photoshape-NNNN".
+  - [x] Shape (Custom shape > Select...) [openscrap F45: built, as the picture picker; see research/picture-properties.md]: same layout; categories Fancy and Objects; files "photoshape-NNNN".
   - [x] Photo: file picker with a left shortcut bar (My Pictures, Gallery, My Documents, My Computer), "Look in:" combo, back/up/view buttons, thumbnail list, OK, Cancel, Help. Gallery goes to the install's gallery Photos folder. [openscrap F42: built; goes straight to the file picker; the Views and Help buttons are left out; see research/adding-pictures.md]
   - [x] Embellishment: seen by F42, plain Windows style, as Paper Scrap. [openscrap F42: built; see research/adding-pictures.md]
-- [ ] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8]
+- [x] Crop mode in the preview: Ctrl + wheel grows/shrinks the box; Ctrl + drag moves it. [help; the crop box behaviour itself not seen by R8] [openscrap F45: built; see research/picture-properties.md]
 - [ ] Preview pattern/image: Alt + drag rotates, Ctrl + drag moves, Ctrl + wheel zooms (paper scrap and image-pattern fills). [help]
 - [ ] The sample template's full-page background is a locked 2400 x 2400 px object: selecting it greys out Object > Properties and the Effects items. [seen R8]
 
@@ -340,7 +340,7 @@ The left tree lists all eight pages. OK, Cancel and Help sit at the left under t
 ## 6. Mouse and keyboard behaviour (beyond menu shortcuts)
 
 - [x] Click selects; Shift-click or Ctrl-click adds to the selection; drag a rectangle to select several. [help] [openscrap F31: built; the facts are in "Selecting several objects" below]
-- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is not built (F45).]
+- [ ] Double-click an object opens its Properties; double-click the page's file/image placeholder picks a file. [help, exe "Double-click to select a new file"] [openscrap F42: the empty-frame part is built: double-click an Empty photo frame picks a photo and fills it with a centred crop; see research/adding-pictures.md. The Properties part is built for pictures (F45; see research/picture-properties.md); a text's Properties is not built yet.]
 - [x] Arrow keys move the selected object; Tab / Shift+Tab pick the next/previous object (also reaches objects hidden under others). [help] [openscrap F31 built Tab and Shift+Tab; F32 the arrow keys]
 - [x] Del deletes the selection. [openscrap F32: built; see "Cut, Copy, Paste, Delete, Arrange and the arrow keys" below]
 - [x] Corner handles resize photos keeping aspect; side handles do not. Shift flips this. Captions/journal text do not keep aspect by default; Shift keeps it. Ribbon text, bendable captions and multi-selections resize only with Shift held. [help] [openscrap F31: the multi-selection part is built, as one box; see "Selecting several objects" below] [openscrap F36: built; see snapping.md]

@@ -276,6 +276,12 @@ fn find(h: &mut Harness<'_>, words: &str) {
     h.run();
 }
 
+/// The picture came, and its properties are shown: put it on the page as it is.
+fn place(h: &mut Harness<'_>) {
+    until(h, "its properties", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_some());
+    press(h, "OK");
+}
+
 fn enabled(h: &Harness<'_>, button: &str) -> bool {
     !h.get_by_role_and_label(Role::Button, button).accesskit_node().is_disabled()
 }
@@ -367,7 +373,8 @@ fn clicked_clipart_is_put_on_the_page_and_in_the_scrapbook() {
     assert!(!enabled(&h, "Load More"), "there is no more");
 
     press(&mut h, "Flower 01, CC0");
-    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    place(&mut h);
+    assert_eq!(app.borrow().editor.page.items().len(), 1);
     assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
     let source = match &app.borrow().editor.page.items()[0].kind {
         ItemKind::Embellishment { source } => source.clone(),
@@ -382,7 +389,8 @@ fn clicked_clipart_is_put_on_the_page_and_in_the_scrapbook() {
     let kept = |name: &str| file.parent().unwrap().join("Resources/AutoPlay/Images").join(name);
     open(&mut h);
     press(&mut h, "Flower 02, PD");
-    until(&mut h, "both are on the page", |_| app.borrow().editor.page.items().len() == 2);
+    place(&mut h);
+    assert_eq!(app.borrow().editor.page.items().len(), 2);
     assert!(kept("Flower 02.png").is_file());
     assert_eq!(internet.asked("/full/"), ["/full/1.svg"], "only what Commons has no picture of");
     assert_eq!(internet.asked("/960px-").len(), 1);
@@ -417,7 +425,8 @@ fn a_download_that_fails_can_be_tried_again_and_one_that_is_left_is_not_added() 
     assert!(h.query_by_role_and_label(Role::Button, "Flower 04, CC0").is_some(), "all still there");
     internet.set(|served| served.down = false);
     press(&mut h, "Try Again");
-    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    place(&mut h);
+    assert_eq!(app.borrow().editor.page.items().len(), 1);
 
     // What was found is there again. Cancel stops what is on its way.
     internet.set(|served| served.slow = Duration::from_millis(300));
@@ -516,6 +525,6 @@ fn the_tab_is_drawn() {
     press(&mut h, "Try Again");
     until(&mut h, "found", |h| says(h, "19 found"));
     press(&mut h, "Flower 01, CC0");
-    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    place(&mut h);
     shot(&mut h, "page", 5000);
 }

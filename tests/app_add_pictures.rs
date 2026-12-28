@@ -274,6 +274,8 @@ fn one_of_each_is_added_saved_and_there_again() {
     assert_eq!(picked(&h), ["Buttons"], "the first set, and no file");
     pick(&mut h, "button-1");
     press(&mut h, "OK");
+    assert_eq!(items(&app).len(), 0, "its properties come first");
+    press(&mut h, "OK");
     assert_eq!(items(&app).len(), 1);
 
     ctrl(&mut h, Key::Num3);
@@ -281,12 +283,14 @@ fn one_of_each_is_added_saved_and_there_again() {
     assert_eq!(listed(&h), ["Brick", "Cloth", "cloth-aqua"]);
     pick(&mut h, "cloth-aqua");
     press(&mut h, "OK");
+    press(&mut h, "OK");
 
     ctrl(&mut h, Key::Num1);
     let there = ["trip", "Beach.jpg", "big.jpg", "broken.png", "old.gif", "paint.bmp", "scan.tif"];
     assert_eq!(listed(&h), there, "folders first; no hidden files and no texts");
     press(&mut h, "Gallery");
     pick(&mut h, "bunny.jpg");
+    press(&mut h, "OK");
     press(&mut h, "OK");
 
     let added: Vec<_> = items(&app).iter().map(seen).collect();
@@ -361,9 +365,12 @@ fn a_double_click_on_an_empty_frame_fills_it() {
     let back = again.page.items()[0].look.crop;
     assert!((back.x - crop.x).abs() < 1e-9 && (back.width - crop.width).abs() < 1e-9);
 
-    // A filled frame, and the empty page, ask for nothing.
+    // A filled frame shows its properties, and the empty page asks for nothing.
     double_click(&mut h, at);
     assert!(listed(&h).is_empty());
+    assert!(shows(&h, "Change Picture..."), "Photo Properties is open");
+    press(&mut h, "Cancel");
+    assert!(!shows(&h, "Change Picture..."));
     let empty = app.borrow().editor.to_screen((6.0, 6.0));
     double_click(&mut h, empty);
     assert!(listed(&h).is_empty());
@@ -606,6 +613,7 @@ fn the_picker_goes_through_folders_and_remembers_the_last() {
     assert_eq!(listed(&h), ["tall.png"]);
     key(&mut h, Key::ArrowDown);
     key(&mut h, Key::Enter);
+    key(&mut h, Key::Enter);
     let added = seen(&items(&app)[0]);
     assert_eq!(added, ("paper", "tall.png".into(), [0.0, 0.0, 200.0, 800.0]));
 
@@ -629,6 +637,7 @@ fn without_a_gallery_pictures_come_from_folders() {
     let mut h = harness(&app);
     ctrl(&mut h, Key::Num2);
     pick(&mut h, "Beach.jpg");
+    press(&mut h, "OK");
     press(&mut h, "OK");
     assert_eq!(seen(&items(&app)[0]).0, "embellishment");
 }

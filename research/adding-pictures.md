@@ -31,7 +31,7 @@ Terms are in GLOSSARY.md: Picture picker, Drag and Drop Assistant, Empty photo f
 ## After choosing
 
 - The original then opens the new object's Properties window. Its OK adds the item.
-- Its Properties window is task F45. openscrap adds the item at once, with no Properties window.
+- openscrap opens the same Properties window first. OK adds the item; Cancel adds nothing. See `research/picture-properties.md`.
 
 ## Where the new item goes and how big it is (menu)
 
@@ -96,7 +96,7 @@ Measured (kind, picture, page, result):
 
 ## Where openscrap differs, on purpose
 
-- Adds the item at once. No Properties window (F45 is that window).
+- The Properties window follows the picker as in the original, with its own differences. See `research/picture-properties.md`.
 - Fills an Empty photo frame at once, with the centred crop. Undo takes it back.
 - Paper Scraps keep their exact aspect, from the menu too.
 - Dropped items keep their own kind's name, not "PhotoN".

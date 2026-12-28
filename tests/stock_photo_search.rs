@@ -564,7 +564,9 @@ fn a_clicked_photo_is_put_on_the_page_and_in_the_scrapbook() {
     let more = h.get_by_role_and_label(Role::Button, "Load More");
     assert!(more.accesskit_node().is_disabled(), "there is no more");
     press(&mut h, "Beach 004, CC0");
-    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    until(&mut h, "its properties", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_some());
+    press(&mut h, "OK");
+    assert_eq!(app.borrow().editor.page.items().len(), 1);
     assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
     assert_eq!(source(&app, 0), "AutoPlay\\Images\\Beach 004.jpg");
 

@@ -177,7 +177,7 @@ fn an_object_has_its_menu_and_delete_works() {
     right_click(&mut h, &app, (2.0, 2.0));
     assert_eq!(app.borrow().editor.selection(), [ids[0]]);
     assert_eq!(names(&h), OBJECT_MENU);
-    let greyed = ["Properties", "Group", "Ungroup", "Unpin", "Clear image", "Restore aspect"];
+    let greyed = ["Group", "Ungroup", "Unpin", "Clear image", "Restore aspect"];
     assert_eq!(
         lit(&h),
         OBJECT_MENU.into_iter().filter(|n| !greyed.contains(n)).collect::<Vec<_>>()

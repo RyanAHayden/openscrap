@@ -113,12 +113,13 @@ impl Editor {
         Ok(())
     }
 
-    /// The empty photo frame that was double-clicked since this was last asked.
-    pub(crate) fn take_clicked_frame(&mut self) -> Option<ItemId> {
-        self.clicked_frame.take()
+    /// The item that was double-clicked since this was last asked.
+    pub(crate) fn take_double_clicked(&mut self) -> Option<ItemId> {
+        self.double_clicked.take()
     }
 
-    /// Keep the empty photo frame a double click was on, for the app to ask which photo goes there.
+    /// Keep the item a double click was on, for the app to ask which photo goes in an empty frame, or
+    /// to show its properties.
     pub(super) fn note_double_click(&mut self, response: &egui::Response) {
         let held = response.ctx.input(|input| input.modifiers);
         if !response.double_clicked() || held.command || held.shift {
@@ -126,14 +127,9 @@ impl Editor {
         }
         // The first click selected it.
         let clicked = response.interact_pointer_pos().map(|at| self.to_page(at));
-        self.clicked_frame = self.selected.filter(|id| {
-            let on = |item: &&crate::model::Item| {
-                clicked.is_some_and(|at| super::contains(&item.placement, at))
-            };
-            let item = self.page.get(*id).filter(on);
-            item.is_some_and(
-                |item| matches!(&item.kind, ItemKind::Photo { source } if source.is_empty()),
-            )
+        self.double_clicked = self.selected.filter(|id| {
+            let item = self.page.get(*id).zip(clicked);
+            item.is_some_and(|(item, at)| super::contains(&item.placement, at))
         });
     }
 

@@ -402,7 +402,7 @@ pub(super) fn words(text: &str) -> RichText {
     RichText::new(text).size(12.0).color(Color32::BLACK)
 }
 
-fn tab_button(ui: &mut Ui, name: &str, shown: bool) -> Response {
+pub(super) fn tab_button(ui: &mut Ui, name: &str, shown: bool) -> Response {
     let button = egui::Button::selectable(shown, words(name)).min_size(vec2(84.0, 22.0));
     let response = ui.add(button);
     response.widget_info(|| WidgetInfo::selected(Role::Tab, true, shown, name));

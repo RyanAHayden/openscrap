@@ -477,6 +477,12 @@ pub fn properties(p: &Pen) {
     p.arc(6.5, 6.5, 2.4, (180.0, 270.0), 1.0, WHITE);
 }
 
+pub fn crop(p: &Pen) {
+    // Two corner pieces that cross.
+    p.line(&[(4.5, 1.0), (4.5, 11.5), (15.0, 11.5)], 2.0, DARK);
+    p.line(&[(1.0, 4.5), (11.5, 4.5), (11.5, 15.0)], 2.0, BLUE);
+}
+
 // The Effects menu.
 
 pub fn eraser(p: &Pen) {

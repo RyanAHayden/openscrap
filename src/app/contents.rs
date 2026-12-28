@@ -2,8 +2,8 @@
 //! open over them.
 
 use super::{
-    App, autosave, commands, context_menus, customize, drop, help, menus, picture_picker, rulers,
-    save, status_bar, toolbars,
+    App, autosave, commands, context_menus, customize, drop, help, menus, picture_properties,
+    rulers, save, status_bar, toolbars,
 };
 
 impl App {
@@ -54,8 +54,8 @@ impl App {
             self.save.notice(&format!("The objects could not be pasted.\n{why}"), None);
             ui.ctx().request_repaint();
         }
-        if let Some(frame) = self.editor.take_clicked_frame() {
-            picture_picker::fill(self, frame);
+        if let Some(id) = self.editor.take_double_clicked() {
+            picture_properties::double_clicked(self, id);
             ui.ctx().request_repaint();
         }
         if let Some(command) = foot.and_then(|bar| status_bar::show(self, ui, bar)) {
