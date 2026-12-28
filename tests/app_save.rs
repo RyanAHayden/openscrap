@@ -20,6 +20,18 @@ use openscrap::model::{ItemKind, Page, Placement};
 thread_local! {
     /// The file the test picks in the system's file window.
     static BROWSED: Cell<Option<PathBuf>> = const { Cell::new(None) };
+
+    /// Where this test's trash is.
+    static TRASH: RefCell<PathBuf> = const { RefCell::new(PathBuf::new()) };
+}
+
+/// Put this in the test's trash. One of the same name there stays, as in the system's.
+fn to_trash(path: &Path) -> Result<(), String> {
+    let mut to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
+    while to.exists() {
+        to.as_mut_os_string().push(" again");
+    }
+    fs::rename(path, to).map_err(|e| e.to_string())
 }
 
 /// A folder of the test's own, gone when the test ends.
@@ -34,7 +46,8 @@ impl Folder {
             MADE.fetch_add(1, Ordering::Relaxed)
         );
         let path = std::env::temp_dir().join(name);
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(path.join("trash")).unwrap();
+        TRASH.set(path.join("trash"));
         Folder(path)
     }
 
@@ -56,6 +69,16 @@ impl Folder {
         self.0.join("scrapbooks")
     }
 
+    /// A scrapbook "Zoo" with another scrapbook and a photo of the person's own in its folder.
+    fn zoo(&self) -> PathBuf {
+        let zoo = self.scrapbooks().join("Zoo");
+        fs::create_dir_all(zoo.join("mine")).unwrap();
+        fs::write(zoo.join("Zoo.sbm"), b"another scrapbook").unwrap();
+        fs::write(zoo.join("Farm.sbm"), b"a second scrapbook").unwrap();
+        fs::write(zoo.join("mine/cow.jpg"), b"the only copy").unwrap();
+        zoo
+    }
+
     /// The app on this project file, or on an empty page.
     fn app(&self, file: Option<&Path>) -> RefCell<App> {
         let mut app = match file {
@@ -68,6 +91,7 @@ impl Folder {
             tell.send(BROWSED.take()).unwrap();
             Browsing::new(answer)
         };
+        app.open.trash = to_trash;
         RefCell::new(app)
     }
 }
@@ -415,6 +439,75 @@ fn a_name_that_is_taken_is_replaced_only_after_yes() {
     press(&mut h, "OK");
     assert!(shows(&h, "already the name and save location"));
     open(&taken.join("Zoo.sbm"));
+}
+
+/// Answer Save As with "Zoo", which is taken, and the question with Yes.
+fn save_over_zoo(h: &mut Harness<'_>) {
+    save_as(h);
+    write(h, "Zoo");
+    press(h, "OK");
+    press(h, "Yes");
+}
+
+/// All that [`Folder::zoo`] made is in this folder.
+fn assert_whole_zoo(zoo: &Path) {
+    assert_eq!(names(zoo), ["Farm.sbm", "Zoo.sbm", "mine"]);
+    assert_eq!(fs::read(zoo.join("Zoo.sbm")).unwrap(), b"another scrapbook");
+    assert_eq!(fs::read(zoo.join("Farm.sbm")).unwrap(), b"a second scrapbook");
+    assert_eq!(fs::read(zoo.join("mine/cow.jpg")).unwrap(), b"the only copy");
+}
+
+#[test]
+fn what_else_a_replaced_folder_held_is_in_the_trash() {
+    let folder = Folder::new();
+    let zoo = folder.zoo();
+    let app = folder.app(Some(&folder.trip()));
+    let mut h = harness(&app);
+    save_over_zoo(&mut h);
+    assert_eq!(app.borrow().editor.file(), Some(zoo.join("Zoo.sbm").as_path()));
+    assert_eq!(names(&zoo), ["Resources", "Zoo.sbm", "thumbnail.dat"]);
+    assert_eq!(names(&folder.scrapbooks()), ["Zoo"]);
+    // Under a name that is not hidden, and can be put back beside the new scrapbook.
+    assert_eq!(names(&folder.0.join("trash")), ["Zoo (replaced)"]);
+    assert_whole_zoo(&folder.0.join("trash/Zoo (replaced)"));
+}
+
+#[test]
+fn a_folder_the_trash_refuses_is_not_replaced() {
+    let folder = Folder::new();
+    let zoo = folder.zoo();
+    let trip = folder.trip();
+    let app = folder.app(Some(&trip));
+    app.borrow_mut().open.trash = |_| Err("the trash is full".to_string());
+    let mut h = harness(&app);
+    save_over_zoo(&mut h);
+    assert!(shows(&h, "The scrapbook could not be saved."));
+    assert!(shows(&h, "the trash is full"));
+    assert_eq!(names(&folder.scrapbooks()), ["Zoo"], "nothing else is left there");
+    assert_whole_zoo(&zoo);
+    assert_eq!(app.borrow().editor.file(), Some(trip.as_path()));
+    press(&mut h, "OK");
+    assert_eq!(field(&h), "Zoo", "another name can be given");
+}
+
+#[test]
+fn a_folder_left_aside_by_a_cut_off_save_goes_to_the_trash_too() {
+    let folder = Folder::new();
+    let zoo = folder.zoo();
+    let at = |name: &str| folder.scrapbooks().join(name);
+    fs::rename(&zoo, at(".Zoo.old")).unwrap();
+    fs::create_dir_all(&zoo).unwrap();
+    fs::write(zoo.join("Zoo.sbm"), b"newer").unwrap();
+    // The person's own: the name is not free.
+    fs::create_dir_all(at("Zoo (replaced)")).unwrap();
+    let app = folder.app(Some(&folder.trip()));
+    let mut h = harness(&app);
+    save_over_zoo(&mut h);
+    assert_eq!(names(&folder.scrapbooks()), ["Zoo", "Zoo (replaced)"]);
+    let trash = folder.0.join("trash");
+    assert_eq!(names(&trash), ["Zoo (replaced 2)", "Zoo (replaced 2) again"]);
+    assert_whole_zoo(&trash.join("Zoo (replaced 2)"));
+    assert_eq!(fs::read(trash.join("Zoo (replaced 2) again/Zoo.sbm")).unwrap(), b"newer");
 }
 
 #[test]

@@ -13,6 +13,9 @@ use crate::project::Document;
 /// What a project's folder keeps beside its project file.
 const KEPT: [&str; 3] = ["Resources", "Pages", "thumbnail.dat"];
 
+/// Puts a file or a folder in the system's trash.
+pub type Trash = fn(&Path) -> Result<(), String>;
+
 /// Save the editor's pages to this project file, in place of what it holds.
 pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
     let folder = file.parent().unwrap_or(Path::new(""));
@@ -23,16 +26,17 @@ pub fn save(editor: &Editor, file: &Path) -> Result<(), String> {
 }
 
 /// Save the editor's pages as a new scrapbook: the folder `folder`, named as its project file,
-/// with the pictures and other files of the project open now. A folder of that name is replaced.
-/// Gives back the new project file.
-pub fn save_copy(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
-    make(folder, |new, file| write_copy(editor, new, file, copy_all))
+/// with the pictures and other files of the project open now. A folder of that name goes to the
+/// trash with all that is in it. Gives back the new project file.
+pub fn save_copy(editor: &Editor, folder: &Path, trash: Trash) -> Result<PathBuf, String> {
+    let away = |old: &Path| put_in_trash(old, folder, trash);
+    make(folder, away, |new, file| write_copy(editor, new, file, copy_all))
 }
 
-/// The same, sharing with the open project the files it has already where the disk can do that, so
+/// The same, but a folder of that name is deleted, and sharing with the open project the files it has already where the disk can do that, so
 /// that a copy made every few minutes takes no room for the pictures.
 pub fn save_backup(editor: &Editor, folder: &Path) -> Result<PathBuf, String> {
-    make(folder, |new, file| write_copy(editor, new, file, link_all))
+    make(folder, delete, |new, file| write_copy(editor, new, file, link_all))
 }
 
 /// Make a scrapbook of this project file and what `fill` puts beside it, in the folder `folder`,
@@ -42,7 +46,7 @@ pub fn create(
     folder: &Path,
     fill: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
-    make(folder, |new, file| {
+    make(folder, delete, |new, file| {
         clear(new)?;
         fs::create_dir_all(new.join("Resources")).map_err(|e| at(new, e))?;
         fill(new)?;
@@ -52,17 +56,16 @@ pub fn create(
 }
 
 /// Have a scrapbook's folder written under another name, given with its project file's name, and
-/// put it in place once it is whole.
+/// put it in place once it is whole. `away` takes a folder that was there out of the way.
 fn make(
     folder: &Path,
+    away: impl Fn(&Path) -> Result<(), String>,
     write: impl FnOnce(&Path, &str) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let new = beside(folder, "saving");
     let written = write(&new, &format!("{name}.sbm"));
-    let placed = written.and_then(|()| {
-        put_in_place(&new, folder).map_err(|e| format!("{}: {e}", folder.display()))
-    });
+    let placed = written.and_then(|()| put_in_place(&new, folder, away));
     if let Err(why) = placed {
         // The half-written copy is of no use. What stopped the save is what to tell.
         let _ = fs::remove_dir_all(&new);
@@ -161,7 +164,7 @@ fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
         if let Some(folder) = to.parent() {
             fs::create_dir_all(folder)?;
         }
-        // On the disk before the scrapbook this one replaces is deleted.
+        // On the disk before the scrapbook this one replaces is out of the way.
         let mut out = fs::File::create(to)?;
         io::copy(&mut fs::File::open(from)?, &mut out)?;
         return out.sync_all();
@@ -240,28 +243,74 @@ pub fn restore_moved_aside(scrapbooks: &Path) {
 }
 
 /// Rename the folder `new` to `folder`. One that is there already goes away only once the new one
-/// has its name.
-fn put_in_place(new: &Path, folder: &Path) -> io::Result<()> {
+/// has its name, and gets it back if `away` fails.
+fn put_in_place(
+    new: &Path,
+    folder: &Path,
+    away: impl Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let parent = folder.parent().unwrap_or(Path::new(""));
+    let rename = |from: &Path, to: &Path| fs::rename(from, to).map_err(|e| at(folder, e));
     sync_folder(new);
     if !folder.exists() {
-        fs::rename(new, folder)?;
+        rename(new, folder)?;
         sync_folder(parent);
         return Ok(());
     }
     let old = beside(folder, "old");
     if old.exists() {
-        fs::remove_dir_all(&old)?;
+        // Left by a save that was cut off: it may hold the only copy of something.
+        away(&old)?;
     }
-    fs::rename(folder, &old)?;
-    if let Err(why) = fs::rename(new, folder) {
-        fs::rename(&old, folder)?;
+    rename(folder, &old)?;
+    if let Err(why) = rename(new, folder) {
+        rename(&old, folder)?;
         return Err(why);
     }
     sync_folder(parent);
-    // The save is done; an old folder that cannot be removed does not undo it.
-    let _ = fs::remove_dir_all(&old);
+    if let Err(why) = away(&old) {
+        rename(folder, new)?;
+        rename(&old, folder)?;
+        sync_folder(parent);
+        return Err(why);
+    }
     Ok(())
+}
+
+/// Delete a replaced folder for good. The save is done: one that cannot be deleted does not undo
+/// it.
+fn delete(old: &Path) -> Result<(), String> {
+    let _ = fs::remove_dir_all(old);
+    Ok(())
+}
+
+/// Put `old`, the replaced folder that was called `folder`, in the trash. If that fails, it is
+/// still at `old`.
+fn put_in_trash(old: &Path, folder: &Path, trash: Trash) -> Result<(), String> {
+    let shown = replaced_name(folder);
+    fs::rename(old, &shown).map_err(|e| at(folder, e))?;
+    match trash(&shown) {
+        // Gone all the same: there is nothing to put back.
+        Err(_) if !shown.exists() => Ok(()),
+        Err(why) => {
+            fs::rename(&shown, old).map_err(|e| at(&shown, e))?;
+            Err(format!("The scrapbook that has this name could not go to the trash.\n{why}"))
+        }
+        Ok(()) => Ok(()),
+    }
+}
+
+/// The name a replaced folder has in the trash: not hidden, and free, so that it can be put back
+/// beside the new one.
+fn replaced_name(folder: &Path) -> PathBuf {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    let mut free = folder.with_file_name(format!("{name} (replaced)"));
+    let mut number = 2;
+    while free.exists() {
+        free = folder.with_file_name(format!("{name} (replaced {number})"));
+        number += 1;
+    }
+    free
 }
 
 /// A hidden name beside this path, for what is written before it takes its place.

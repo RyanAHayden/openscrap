@@ -342,7 +342,7 @@ fn save_named(app: &mut App, text: String, overwrite: bool) {
             return app.save.show(Dialog::Overwrite(text));
         }
     }
-    match files::save_copy(&app.editor, &folder) {
+    match files::save_copy(&app.editor, &folder, app.open.trash) {
         Ok(file) => saved(app, &file),
         Err(why) => failed(app, &why, Some(back)),
     }
