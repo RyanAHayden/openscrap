@@ -486,8 +486,7 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
         chooser.picked = Some(at);
     }
     let mut answer = double_clicked(&response).then_some(Answer::Ok);
-    Popup::context_menu(&response).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
-        ui.set_width(84.0);
+    right_click_menu(&response, |ui| {
         if menus::plain_row(ui, "Delete").clicked() {
             answer = Some(Answer::Delete);
             ui.close();
@@ -496,6 +495,21 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
     // Two scrapbooks can have the same name.
     response.on_hover_text(one.file.display().to_string());
     answer
+}
+
+/// The right-click menu of a thumbnail, with these rows.
+pub(super) fn right_click_menu(response: &egui::Response, rows: impl FnOnce(&mut Ui)) {
+    let look = menus::menu_look as fn(&mut egui::Style);
+    let shown = Popup::context_menu(response).style(look).show(|ui| {
+        ui.set_width(84.0);
+        rows(ui);
+    });
+    if let Some(shown) = shown
+        && response.secondary_clicked()
+    {
+        // The click brought the window to the front, over a menu that was open already.
+        response.ctx.move_to_top(shown.response.layer_id);
+    }
 }
 
 /// Whether this was double-clicked, on a machine that draws slowly too. egui gives a click the time

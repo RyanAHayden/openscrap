@@ -487,8 +487,7 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize) -> Option<Answer> {
 /// A theme's right-click menu.
 fn theme_menu(theme: &egui::Response) -> Option<Change> {
     let mut picked = None;
-    Popup::context_menu(theme).style(menus::menu_look as fn(&mut egui::Style)).show(|ui| {
-        ui.set_width(84.0);
+    open::right_click_menu(theme, |ui| {
         for (row, change) in [("Rename", Change::Rename), ("Delete", Change::Delete)] {
             if menus::plain_row(ui, row).clicked() {
                 picked = Some(change);

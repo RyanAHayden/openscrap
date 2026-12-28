@@ -726,3 +726,30 @@ fn two_scrapbooks_in_one_folder_do_not_show_each_others_thumbnail() {
     let second = folder.project("Beach/Second.sbm", "blank.sbm");
     assert!(thumbnails::read(&beach).is_none() && thumbnails::read(&second).is_none());
 }
+
+/// The second click brings the window to the front, over the menu that is open already.
+#[test]
+fn a_second_right_click_beside_the_open_menu_leaves_it_in_front() {
+    let folder = Folder::new();
+    folder.two();
+    let app = folder.app();
+    let mut h = open_window(&app);
+    let beach = h.get_by_role_and_label(Role::ListBoxOption, "Beach").rect();
+    // The menu opens right and down of the first click, so the second one is not on it.
+    for at in [beach.center(), beach.center() - vec2(30.0, 30.0)] {
+        h.hover_at(at);
+        h.run();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+            h.run();
+        }
+    }
+    h.get_by_role_and_label(Role::MenuItem, "Delete").click();
+    h.run();
+    assert!(shows(&h, "Send project \"Beach\" to the"));
+}
