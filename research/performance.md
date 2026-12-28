@@ -1,10 +1,11 @@
-# How fast a heavy page draws (B44a, B44c)
+# How fast a heavy page draws (B44a, B44c, B44d)
 
 - Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine.
+- Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
 - Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
-- Still slow: opening the page, and zoom. B44d and B46 are to fix them.
+- Still slow: zoom (B46).
 - Still hitching: resizing or turning a photo with a shadow at Fit All, and zoomed-in pages with many large photos. Filed as B51 and F96.
-- B44b and B44c are done. B44a1 does the full run.
+- B44b and B44c are done. B44d: opening is done. B44a1 does the full run.
 
 ## What is measured
 
@@ -14,6 +15,7 @@
   - A window of 3840 x 2160 pixels.
 - It drags, resizes, turns, zooms, scrolls, selects, opens the page and opens Properties, as a person does with the mouse.
 - It prints how long each frame took and what the time went to.
+- The "Open the page" row of tests/speed.rs now times every frame until the page is whole. The older tables timed one frame that did it all.
 - The page is at Fit All, except in the scroll row.
 - The files were in the system's file cache when opened.
 - Nothing is shown on a real screen. The frames are drawn into a texture.
@@ -37,6 +39,20 @@
   - It counts the press and the first moves too: 205 frames.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
+
+## How to run the opening check
+
+- Editor check for photos that load while a page opens:
+
+  ```text
+  cargo test --release --test editor_picture_loading -- --ignored --nocapture
+  ```
+
+  - The test is `no_frame_is_long_while_big_photos_load`. It fails when a frame takes 16 ms or more.
+  - It is ignored by default and needs a graphics card.
+  - It draws the editor, not the app's menus and toolbars.
+  - It uses 20 photos of 6000 x 4000: 7 with a shadow, 5 cut by a shape. The window is 3840 x 2160.
+  - Coming back at 300 % is printed, not checked.
 
 ## What the columns mean
 
@@ -130,6 +146,21 @@
 - The full run took 318 s, and the test ran with load 74 at its start.
 - The full run was not repeated after the last small changes. Only the drag check was.
 
+## Opening a page, before and after B44d
+
+| what | before B44d (main) | after B44d |
+|---|---|---|
+| Whole page, 60 objects, 40 photos | 38.2 s and 42.6 s | 6.7 to 7.5 s |
+| Frames | 1 per opening, the whole opening | about 12700, over 5 openings |
+| Middle frame | 38.2 s and 42.6 s | 2.2 ms |
+| Slowest frame | 38.2 s and 42.6 s, the same frame | 129.0 ms (card 86.6, window 38.9) |
+
+- Run with `OPENSCRAP_SPEED_FRAMES=20`. The machine was busy, load 46 to 80.
+- Before, each opening was timed as one frame.
+- Single hitches remain after B44d. The freeze is gone.
+- Opening a scrapbook over one with 20 big photos: freeing the old photos' memory took 132 ms on the window's thread. Now 3 to 5 ms.
+- Zoom did not change much: 568 to 603 ms middle on main, 533 to 566 ms after, 20 frames.
+
 ## Drag check, before and after B44c
 
 - Before, on main's code, 10 frames, load about 55:
@@ -142,11 +173,10 @@
 
 ## Slowest steps, first to last
 
-1. **Opening the page, about 37 s.**
-   - About 35 s goes to reading and shrinking 40 photos, one after another.
-   - About 1.4 s goes to making the halves. Was 5.5 s before B44c.
-   - About 0.4 s goes to shadows.
-   - For B44d.
+1. **Opening the page: done in B44d. What is left:**
+   - Single hitches. The 60-object run had a slowest frame of 129.0 ms, 86.6 ms of it on the card. An earlier run had one of 633 ms.
+   - The 60-object page is not under 16 ms a frame. For B44d1.
+   - In the editor check, photos are still coming in for 2.3 to 2.6 s after the page opens.
 2. **Zoom, slowest 2.0 s, middle 510 ms.**
    - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They are made again at each notch of the wheel.
      For B46.
