@@ -24,8 +24,6 @@ mod words;
 
 /// The custom dictionary's name, beside the settings file.
 const CUSTOM: &str = "Custom.dic";
-/// The folder beside the settings file where the user can put dictionaries.
-const OWN: &str = "Dictionaries";
 /// The most suggestions from the main dictionaries, and from the custom one.
 const MOST: usize = 8;
 const MOST_OWN: usize = 3;
@@ -130,10 +128,9 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted, folder: Option<&Path
     Browsing::wait_for(dialog.pick_file())
 }
 
-/// Look for dictionaries where this system and this user keep them.
+/// Look for dictionaries where this system keeps them.
 pub(super) fn use_system(app: &mut App) {
-    let own = app.settings.as_ref().map(|settings| settings.with_file_name(OWN));
-    app.spelling.folders = dictionaries::folders(own);
+    app.spelling.folders = dictionaries::folders();
     app.spelling.language = sys_locale::get_locale();
 }
 

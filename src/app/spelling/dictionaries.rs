@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 
 use spellbook::Dictionary;
 
-/// The folders where systems, LibreOffice and the user keep dictionaries. `own` is openscrap's.
-pub(super) fn folders(own: Option<PathBuf>) -> Vec<PathBuf> {
+/// The folders where systems and LibreOffice keep dictionaries.
+pub(super) fn folders() -> Vec<PathBuf> {
     let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-    let mut all: Vec<PathBuf> = own.into_iter().collect();
+    let mut all: Vec<PathBuf> = Vec::new();
     // Hunspell's own.
     if let Some(paths) = var("DICPATH") {
         all.extend(std::env::split_paths(&paths));

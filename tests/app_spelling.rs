@@ -1,5 +1,5 @@
-//! The spell checker driven in the app's window: the Spelling window, checking as you type, the
-//! right-click menu, and the Spell Checker page in Preferences. The rules are in
+//! The spell checker driven in the app's window: the Spelling window, checking as you type,
+//! and the Spell Checker page in Preferences. The rules are in
 //! research/spelling.md.
 
 use std::cell::RefCell;
@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
 
 use egui::accesskit::Toggled;
-use egui::{Color32, Key, Modifiers, PointerButton, Role, Shape, vec2};
+use egui::{Color32, Key, Modifiers, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::open::Browsing;
@@ -164,19 +164,6 @@ fn write(h: &mut Harness<'_>, text: &str) {
     }
 }
 
-fn right_click(h: &mut Harness<'_>, at: egui::Pos2) {
-    h.hover_at(at);
-    for pressed in [true, false] {
-        h.event(egui::Event::PointerButton {
-            pos: at,
-            button: PointerButton::Secondary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        });
-    }
-    h.run();
-}
-
 /// How many words have a wave under them.
 fn waves(h: &Harness<'_>) -> usize {
     fn count(shape: &Shape) -> usize {
@@ -309,40 +296,6 @@ fn wrong_words_are_marked_while_typing() {
 }
 
 #[test]
-fn the_right_click_menu_changes_a_word() {
-    let folder = Folder::new();
-    let app = folder.start();
-    let mut h = harness(&app);
-    new_text(&mut h, &app, &object::CAPTION);
-    write(&mut h, "laek Rycroft sumer ");
-    assert_eq!(waves(&h), 3);
-    // On the first letters of the box.
-    let right_click = |h: &mut Harness<'_>| {
-        let at = h.get_by_role_and_label(Role::TextInput, "Text").rect();
-        right_click(h, at.left_center() + vec2(12.0, 0.0));
-    };
-    right_click(&mut h);
-    press(&mut h, "lake");
-    assert_eq!(words(&h), "lake Rycroft sumer ");
-    assert_eq!(waves(&h), 2);
-    // A right word has only the Spelling button's command.
-    right_click(&mut h);
-    assert!(!has(&h, Role::Button, "Add to Dictionary"));
-    press(&mut h, "Check Spelling...");
-    assert!(says(&h, "Not in dictionary:"));
-    press(&mut h, "Close");
-    for (word, pick) in [("Rycroft", "Add to Dictionary"), ("sumer", "Ignore All")] {
-        key(&mut h, Modifiers::COMMAND, Key::A);
-        write(&mut h, &format!("{word} "));
-        assert_eq!(waves(&h), 1);
-        right_click(&mut h);
-        press(&mut h, pick);
-        assert_eq!(waves(&h), 0, "{pick}");
-    }
-    assert_eq!(fs::read_to_string(folder.custom()).unwrap(), "Rycroft\n");
-}
-
-#[test]
 fn slips_are_put_right_and_undo_takes_that_back() {
     let folder = Folder::new();
     let app = folder.start();
@@ -406,8 +359,8 @@ fn each_option_does_what_it_says() {
     set(&|all| all.spelling.ignore_addresses = false);
     assert_eq!(marked("sumer.com "), is("sumer.com ", 2));
     set(&|all| all.spelling.capitalize_sentences = true);
-    let typed = "we swam. a day at the lake! \"the photos\" and\nour days... and ";
-    let right = "We swam. A day at the lake! \"The photos\" and\nOur days... and ";
+    let typed = "we swam. a day at the lake! \"the photos\" and\nour days... and\n\nour ";
+    let right = "We swam. A day at the lake! \"The photos\" and\nour days... and\n\nOur ";
     assert_eq!(marked(typed), is(right, 0));
 
     // Suggestions only when asked, and none from the custom dictionary.
@@ -601,11 +554,6 @@ fn the_windows_are_drawn() {
     let before = shot(&mut h, "right");
     write(&mut h, " at the laek\nand our sumer photoes ");
     assert!(shot(&mut h, "marked") > before + 20, "a red wave under each wrong word");
-    let at = h.get_by_role_and_label(Role::TextInput, "Text").rect();
-    right_click(&mut h, at.left_top() + vec2(135.0, 10.0));
-    assert!(has(&h, Role::Button, "Add to Dictionary"));
-    shot(&mut h, "menu");
-    key(&mut h, Modifiers::NONE, Key::Escape);
     press(&mut h, "Spelling");
     shot(&mut h, "window");
     press(&mut h, "Close");

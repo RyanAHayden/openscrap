@@ -1,47 +1,27 @@
-//! The spell checker in the box the words are typed in: wrong words get a red wave under them, a
-//! right-click offers what may have been meant, and slips are put right once the word is typed.
+//! The spell checker in the box the words are typed in: wrong words get a red wave under them, and
+//! slips are put right once the word is typed.
 
 use std::ops::Range;
 
 use egui::text::{CCursor, CCursorRange};
 use egui::text_edit::TextEditOutput;
-use egui::{Button, Color32, Event, Key, Pos2, Shape, Stroke, Ui, pos2};
+use egui::{Color32, Event, Key, Pos2, Shape, Stroke, Ui, pos2};
 
 use super::super::App;
 use super::corrections;
 use super::window::Check;
 
 const WAVE: Color32 = Color32::from_rgb(214, 30, 30);
-/// The most suggestions in the right-click menu.
-const OFFERED: usize = 5;
 
 /// What the spell checker keeps of a text window.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(in crate::app) struct InText {
     /// The text that was looked up last, and where its wrong words are, in bytes.
     marks: Option<(String, Vec<Range<usize>>)>,
-    /// The wrong word that was right-clicked.
-    menu: Option<Menu>,
-    /// What was picked in the right-click menu for the whole app.
-    pub picked: Option<Picked>,
     /// The Spelling window, when it is open over the text's.
     pub check: Option<Check>,
     /// The keyboard goes back to the box, at the end of its text.
     pub go_back: bool,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-struct Menu {
-    at: Range<usize>,
-    word: String,
-    suggestions: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::app) enum Picked {
-    IgnoreAll(String),
-    Add(String),
-    CheckSpelling,
 }
 
 impl InText {
@@ -99,56 +79,6 @@ pub(in crate::app) fn check(
             underline(ui, shown, letters(text, word.start)..letters(text, word.end));
         }
     }
-    if shown.response.secondary_clicked()
-        && let Some(at) = shown.response.interact_pointer_pos()
-    {
-        let at = shown.galley.cursor_from_pos(at - shown.galley_pos);
-        let at = bytes(text, at.index.0);
-        let word = wrong.iter().find(|word| (word.start..=word.end).contains(&at));
-        state.menu = word.map(|at| {
-            let word = text[at.clone()].to_string();
-            let mut suggestions = app.spelling.suggestions(&word, options);
-            suggestions.truncate(OFFERED);
-            Menu { at: at.clone(), word, suggestions }
-        });
-    }
-    let mut changed = None;
-    shown.response.context_menu(|ui| changed = menu(ui, state));
-    if let Some((at, word)) = changed
-        && text.get(at.clone()).is_some()
-    {
-        text.replace_range(at.clone(), &word);
-        put_caret(ui, shown, letters(text, at.start + word.len()));
-        shown.response.request_focus();
-        ui.ctx().request_repaint();
-    }
-}
-
-/// The right-click menu. Returns the word to change, and to what.
-fn menu(ui: &mut Ui, state: &mut InText) -> Option<(Range<usize>, String)> {
-    let mut changed = None;
-    if let Some(menu) = &state.menu {
-        for suggestion in &menu.suggestions {
-            if ui.button(suggestion).clicked() {
-                changed = Some((menu.at.clone(), suggestion.clone()));
-            }
-        }
-        if menu.suggestions.is_empty() {
-            ui.add_enabled(false, Button::new("(no suggestions)"));
-        }
-        ui.separator();
-        if ui.button("Ignore All").clicked() {
-            state.picked = Some(Picked::IgnoreAll(menu.word.clone()));
-        }
-        if ui.button("Add to Dictionary").clicked() {
-            state.picked = Some(Picked::Add(menu.word.clone()));
-        }
-        ui.separator();
-    }
-    if ui.button("Check Spelling...").clicked() {
-        state.picked = Some(Picked::CheckSpelling);
-    }
-    changed
 }
 
 /// Draw a wave under these letters.

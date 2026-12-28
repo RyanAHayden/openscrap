@@ -242,12 +242,6 @@ pub(super) fn show(
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
-    if let Some(picked) = properties.spelling.picked.take() {
-        ctx.request_repaint();
-        let Properties { text, spelling, .. } = &mut *properties;
-        let say = spelling::window::picked(app, &text.text, spelling, picked);
-        return after_spelling(app, properties, say);
-    }
     match answer {
         None => app.save.keep(Dialog::Text(properties)),
         Some(Answer::Spelling) => {

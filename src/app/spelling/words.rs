@@ -4,11 +4,12 @@ use std::ops::Range;
 
 use super::SpellingOptions;
 
-/// Endings that make a word with a dot in it an Internet or a file address.
-const ENDINGS: [&str; 36] = [
-    "com", "org", "net", "edu", "gov", "info", "biz", "io", "eu", "uk", "us", "ca", "au", "de",
-    "fr", "es", "it", "nl", "jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff", "pdf", "doc",
-    "docx", "txt", "sbm", "zip", "exe", "html", "htm", "mp3", "mp4",
+/// Endings that make a word with a dot in it an Internet or a file address. None that is a word
+/// too, as `it` and `us`: a space may be missing after the dot.
+const ENDINGS: [&str; 28] = [
+    "com", "org", "net", "edu", "gov", "info", "biz", "io", "eu", "uk", "ca", "fr", "nl", "jpg",
+    "jpeg", "png", "gif", "bmp", "tif", "tiff", "pdf", "docx", "txt", "sbm", "zip", "html", "mp3",
+    "mp4",
 ];
 
 /// Where the words of this text that are looked up are, in bytes.
@@ -103,6 +104,11 @@ fn is_address(part: &str) -> bool {
     if small.starts_with('/') && small[1..].contains('/') {
         return true;
     }
+    // A capital after the dot starts a sentence.
+    let last = part.rsplit('.').next().unwrap_or("");
+    if last.starts_with(char::is_uppercase) && last.contains(char::is_lowercase) {
+        return false;
+    }
     let host = small.split('/').next().unwrap_or("");
     let ends = |name: &str| {
         name.rsplit_once('.').is_some_and(|(name, end)| !name.is_empty() && ENDINGS.contains(&end))
@@ -128,6 +134,8 @@ mod tests {
             ("\u{5bb6}\u{65cf} \u{e23}\u{e31}\u{e01}", &[]),
             ("https://a.org/x (www.site.example), me@home.example.", &[]),
             ("beach.jpg C:\\Photos\\sea /home/me/sea site.com/pictures", &[]),
+            ("lake.it was the lake.Net", &["lake", "it", "was", "the", "lake", "Net"]),
+            ("BEACH.JPG site.com", &[]),
             ("the end.Then and/or", &["the", "end", "Then", "and", "or"]),
             ("", &[]),
         ] {

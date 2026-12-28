@@ -4,10 +4,12 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use egui::{Button, Color32, CornerRadius, Id, ScrollArea, Sense, Stroke, StrokeKind, TextEdit};
-use egui::{Checkbox, Ui, UiBuilder, vec2};
+use egui::{Checkbox, Rect, Role, Ui, UiBuilder, WidgetInfo, vec2};
+use egui::{Color32, CornerRadius, Id, ScrollArea, Sense, Stroke, StrokeKind, TextEdit};
 
 use super::super::App;
+use super::super::fill_picker::icon_button;
+use super::super::icons;
 use super::super::open::Browsing;
 use super::super::page_settings::{group, words};
 use super::super::plain_window::EDGE;
@@ -159,7 +161,7 @@ fn main_dictionaries(ui: &mut Ui, page: &mut Page) {
     let (at, count) = (page.picked, page.main.len());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.menu_button("Add", |ui| {
+        let add = ui.menu_button("      Add", |ui| {
             let new: Vec<PathBuf> =
                 page.found.iter().filter(|one| !page.main.contains(one)).cloned().collect();
             ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
@@ -175,14 +177,19 @@ fn main_dictionaries(ui: &mut Ui, page: &mut Page) {
                 page.wanted = Some(Wanted::Main);
             }
         });
-        if ui.add_enabled(count > 0, Button::new("Delete")).clicked() {
+        let add = add.response;
+        add.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Add"));
+        let left = add.rect.left_center() + vec2(5.0, -icons::SIZE / 2.0);
+        let left = Rect::from_min_size(left, vec2(icons::SIZE, icons::SIZE));
+        icons::draw(ui.painter(), left, icons::new, true);
+        if icon_button(ui, count > 0, "Delete", icons::delete) {
             page.main.remove(at);
         }
-        if ui.add_enabled(at > 0, Button::new("Move Up")).clicked() {
+        if icon_button(ui, at > 0, "Move Up", icons::next_above) {
             page.main.swap(at, at - 1);
             page.picked = at - 1;
         }
-        if ui.add_enabled(at + 1 < count, Button::new("Move Down")).clicked() {
+        if icon_button(ui, at + 1 < count, "Move Down", icons::next_below) {
             page.main.swap(at, at + 1);
             page.picked = at + 1;
         }

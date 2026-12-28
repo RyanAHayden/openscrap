@@ -138,7 +138,8 @@ fn starts_sentence(before: &str) -> bool {
     let quotes = |one: char| "\"'\u{201c}\u{201d}\u{2018}\u{2019}()".contains(one);
     let said = before.trim_end_matches(quotes);
     let ended = said.trim_end();
-    let new_line = said[ended.len()..].contains('\n');
+    // An empty line starts a new paragraph. One new line may only be where the person broke the line.
+    let new_line = said[ended.len()..].matches('\n').count() > 1;
     let ended = ended.trim_end_matches(quotes);
     ended.is_empty()
         || new_line
