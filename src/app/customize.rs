@@ -1,5 +1,5 @@
-//! The Customize window: which toolbars there are and what is on them, and which keys run which
-//! command. A change is in force at once, and kept in the settings file ([`kept`]).
+//! The Customize window: which toolbars there are, what is on them and in the menus, and which keys
+//! run which command. A change is in force at once, and kept in the settings file ([`kept`]).
 //!
 //! What the original does, and where this differs, is in `research/customize.md`.
 
@@ -13,6 +13,8 @@ use egui::{
 
 use super::commands::{Command, MENUS, shortcut_text};
 use super::icons::{self, Icon};
+use super::menus::changing::{Carried, Changing};
+use super::menus::layout::Menus;
 use super::page_settings::{group, words};
 use super::plain_window::EDGE;
 use super::save::{self, Sign};
@@ -21,8 +23,11 @@ use super::toolbars::{MENU_BUTTONS, PUBLISH, Tool};
 use super::{App, preferences};
 
 pub mod kept;
+pub mod kept_menus;
+mod menu_asks;
 pub mod shortcuts;
 
+pub(super) use menu_asks::{MenuAsk, ask as ask_about_menus};
 use shortcuts::{Listed, Shortcuts, listed, plain_name, same};
 
 const SIZE: egui::Vec2 = vec2(440.0, 370.0);
@@ -30,6 +35,7 @@ const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 const ROW: f32 = 22.0;
 const ALL: &str = "All Commands";
 const MENUS_AS_BUTTONS: &str = "Built-in Menus";
+const NEW_MENU: &str = "New Menu";
 
 /// What the Customize window keeps while the app runs, and the shortcuts in force.
 #[derive(Debug, Clone, Default)]
@@ -37,9 +43,15 @@ pub struct Customize {
     window: Option<Window>,
     /// The button being dragged to, from or along a toolbar.
     pub(super) dragged: Option<Dragged>,
+    /// The menu bar and its menus as they are set.
+    pub menus: Menus,
+    /// The menus that are open while the window is, and what is dragged from them.
+    pub(super) changing: Changing,
+    /// What is asked about the menus, and whether it was not drawn yet.
+    menu_ask: Option<(MenuAsk, bool)>,
     shortcuts: Arc<Shortcuts>,
     /// What the settings file has.
-    kept: (Toolbars, Arc<Shortcuts>),
+    kept: (Toolbars, Arc<Shortcuts>, Menus),
     /// The keys pressed this frame, kept from the rest of the app while the window is open.
     held: Vec<Event>,
 }
@@ -113,6 +125,11 @@ impl Customize {
         self.window.is_some()
     }
 
+    /// Whether something is asked over the window.
+    pub(super) fn is_asking(&self) -> bool {
+        self.menu_ask.is_some() || self.window.as_ref().is_some_and(|w| w.ask.is_some())
+    }
+
     /// The shortcuts in force.
     pub fn shortcuts(&self) -> &Shortcuts {
         &self.shortcuts
@@ -125,33 +142,42 @@ pub(super) fn open(app: &mut App) {
     app.customize.window.get_or_insert_default();
 }
 
-/// Take up the toolbars and shortcuts in the settings file. Gives back what in it could not be
+/// Take up the toolbars, menus and shortcuts in the settings file. Gives back what in it could not be
 /// used.
 pub fn load(app: &mut App) -> Vec<String> {
     // With no file yet, all is as at first. One that cannot be read is told of with the extras.
     let Some(Ok(text)) = app.settings.as_ref().map(std::fs::read_to_string) else {
         return Vec::new();
     };
-    let (toolbars, shortcuts, problems) = kept::from_text(&text);
+    let (toolbars, shortcuts, mut problems) = kept::from_text(&text);
+    let (menus, wrong) = kept_menus::from_text(&text);
+    problems.extend(wrong);
+    app.customize.menus = menus;
     app.toolbars = toolbars;
     app.customize.shortcuts = Arc::new(shortcuts);
-    app.customize.kept = (app.toolbars.clone(), app.customize.shortcuts.clone());
+    app.customize.kept = now(app);
     problems
 }
 
-/// Keep the toolbars and shortcuts for the next start, when they changed.
+/// The toolbars, shortcuts and menus as they are now.
+fn now(app: &App) -> (Toolbars, Arc<Shortcuts>, Menus) {
+    (app.toolbars.clone(), app.customize.shortcuts.clone(), app.customize.menus.clone())
+}
+
+/// Keep the toolbars, menus and shortcuts for the next start, when they changed.
 pub(super) fn keep(app: &mut App) {
     let Some(file) = &app.settings else { return };
     let kept = &app.customize.kept;
-    if kept.0 == app.toolbars && kept.1 == app.customize.shortcuts {
+    let Customize { shortcuts, menus, .. } = &app.customize;
+    if kept.0 == app.toolbars && kept.1 == *shortcuts && kept.2 == *menus {
         return;
     }
-    let written = kept::write(file, &app.toolbars, &app.customize.shortcuts);
+    let written = kept::write(file, &app.toolbars, shortcuts, menus);
     // One that failed is not tried again until the next change.
-    app.customize.kept = (app.toolbars.clone(), app.customize.shortcuts.clone());
+    app.customize.kept = now(app);
     if let Err(why) = written {
         if app.save.is_open() {
-            eprintln!("cannot keep the toolbars and shortcuts: {why}");
+            eprintln!("cannot keep the toolbars, menus and shortcuts: {why}");
         } else {
             app.save.notice(&preferences::not_kept(&why), None);
         }
@@ -166,7 +192,8 @@ pub(super) fn use_shortcuts(app: &App, ctx: &egui::Context) {
 /// While the window is open, the rest of the app gets no keys: they are kept for the window.
 pub(super) fn hold_keys(app: &mut App, ctx: &egui::Context) {
     // A box over it has them to itself.
-    if !app.customize.is_open() || app.save.is_open() {
+    let is_open = app.customize.is_open() || app.customize.menu_ask.is_some();
+    if !is_open || app.save.is_open() {
         return;
     }
     app.customize.held = ctx.input_mut(|input| {
@@ -187,12 +214,19 @@ pub(super) fn hold_keys(app: &mut App, ctx: &egui::Context) {
     });
 }
 
-/// Show the Customize window, if it is open.
+/// Show the Customize window, if it is open, and what is asked about the menus.
 pub(super) fn show(app: &mut App, ctx: &egui::Context) {
-    let Some(mut window) = app.customize.window.take() else { return };
     let held = std::mem::take(&mut app.customize.held);
+    match app.customize.window.take() {
+        Some(window) => show_window(app, ctx, window, held),
+        None => ctx.input_mut(|input| input.events.extend(held)),
+    }
+    menu_asks::show(app, ctx);
+}
+
+fn show_window(app: &mut App, ctx: &egui::Context, mut window: Window, held: Vec<Event>) {
     let mut left = false;
-    if window.listening {
+    if window.listening && app.customize.menu_ask.is_none() {
         for event in &held {
             if matches!(event, Event::Key { key: Key::Escape, pressed: true, .. }) {
                 left = true;
@@ -204,7 +238,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
         ctx.input_mut(|input| input.events.extend(held));
     }
 
-    let asking = window.ask.is_some();
+    let asking = window.ask.is_some() || app.customize.menu_ask.is_some();
     // Escape closes a list first, and is a box's own.
     let escape = !asking
         && !app.save.is_open()
@@ -231,6 +265,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
         app.customize.window = Some(window);
     } else {
         app.customize.dragged = None;
+        app.customize.changing = Changing::default();
         ctx.request_repaint();
     }
 }
@@ -437,10 +472,12 @@ fn toolbars_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
         {
             window.ask(Ask::Delete(bar));
         }
-        if button(ui, "Reset...", built_in.is_some())
-            && let Some(bar) = built_in
-        {
-            window.ask(Ask::ResetBar(bar));
+        // The menu bar is picked when no toolbar is.
+        if button(ui, "Reset...", built_in.is_some() || window.bar.is_none()) {
+            match built_in {
+                Some(bar) => window.ask(Ask::ResetBar(bar)),
+                None => ask_about_menus(app, MenuAsk::Reset),
+            }
         }
     });
 }
@@ -459,12 +496,16 @@ fn commands_of(category: usize) -> Vec<&'static Listed> {
     }
 }
 
-/// The commands, to be dragged to a toolbar.
+/// The commands, to be dragged to a toolbar or a menu.
 fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
-    ui.label(words(
-        "To add a command to a toolbar: select a category and drag the command out of this dialog \
-         box to a toolbar. To remove a button, drag it off its toolbar.",
-    ));
+    let is_new_menu = window.category == MENUS.len() + 2;
+    ui.label(words(if is_new_menu {
+        "To make a menu of your own: drag New Menu out of this dialog box to the menu bar or into \
+         a menu. Right-click it there to rename or delete it."
+    } else {
+        "To add a command: select a category and drag the command out of this dialog box to a \
+         toolbar or a menu. To remove one, drag it off its toolbar or menu."
+    }));
     ui.add_space(4.0);
     let all = ui.available_rect_before_wrap();
     let (left, right) = all.split_left_right_at_x(all.left() + 150.0);
@@ -476,7 +517,7 @@ fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
     };
     let at = under(ui, left, "Categories:");
     list(ui, at, "categories", |ui| {
-        let names = MENUS.iter().map(|menu| menu.name).chain([ALL, MENUS_AS_BUTTONS]);
+        let names = MENUS.iter().map(|menu| menu.name).chain([ALL, MENUS_AS_BUTTONS, NEW_MENU]);
         for (index, name) in names.enumerate() {
             if row(ui, name, None, window.category == index, false).clicked() {
                 window.category = index;
@@ -484,6 +525,18 @@ fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
         }
     });
     let at = under(ui, right.with_min_x(right.left() + 10.0), "Commands:");
+    if is_new_menu {
+        list(ui, at, "new menu", |ui| {
+            let response = row(ui, NEW_MENU, Some(None), false, true);
+            if response.drag_started() {
+                app.customize.changing.carried = Some(Carried::NEW_MENU);
+            }
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+        });
+        return;
+    }
     let tools: Vec<Tool> = if window.category > MENUS.len() {
         MENU_BUTTONS.to_vec()
     } else {

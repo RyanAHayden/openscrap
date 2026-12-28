@@ -459,3 +459,10 @@ _Said_: CUPS, the printer
 _On screen_: Printer (Name, Status, Type, Where, Comment)
 _In code_: publish::print::system, PrintSystem, Cups, NoPrinting
 _Avoid_: print driver, spooler
+
+**Own menu**:
+A menu the person made by dragging New Menu out of the Customize window to the menu bar or into another menu. It holds commands and menus, and can be renamed and deleted.
+_Said_: menus I made, new menu
+_On screen_: New Menu
+_In code_: menus::layout::Menus, Item, changing
+_Avoid_: custom menu, user menu
