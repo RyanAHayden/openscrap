@@ -119,6 +119,7 @@ mod pages;
 mod pictures;
 mod preferences;
 mod render;
+mod right_click;
 mod scroll;
 mod selection;
 mod snap;
