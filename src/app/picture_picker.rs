@@ -4,8 +4,9 @@
 //! Embellishments, paper scraps and backgrounds are chosen from the galleries: their sets at
 //! the left, the pictures of the one picked at the right. Photos, and pictures from anywhere else
 //! (Browse), are chosen from folders, with shortcuts to the usual ones at the left. Embellishments
-//! can also be searched for on the internet, in a tab of their own ([`clipart_search`]). What the
-//! original does, and where this differs, is in `research/adding-pictures.md`.
+//! can also be searched for on the internet, in a tab of their own ([`clipart_search`]), and so can
+//! photos ([`stock_photo_search`]). What the original does, and where this differs, is in
+//! `research/adding-pictures.md`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,6 +24,7 @@ use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
 use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
+use super::stock_photo_search::{self, StockPhotos};
 use super::{App, icons};
 use crate::builtin_content::{Content, ContentRoot};
 use crate::gallery::{self, ContentKind, GallerySet, PictureFormat};
@@ -57,6 +59,8 @@ pub struct Pictures {
     pub(super) loader: Loader,
     /// The search for clipart on the internet.
     pub clipart: Clipart,
+    /// The search for photos on the internet.
+    pub photos: StockPhotos,
 }
 
 impl Default for Pictures {
@@ -68,6 +72,7 @@ impl Default for Pictures {
             last: None,
             loader: Loader::default(),
             clipart: Clipart::default(),
+            photos: StockPhotos::default(),
         }
     }
 }
@@ -298,6 +303,19 @@ enum View {
     Folders { place: Place, before: Vec<Place> },
     /// The search for clipart on the internet.
     Clipart,
+    /// The search for photos there.
+    StockPhotos,
+}
+
+impl View {
+    /// The name of the tab this is, when it is a search on the internet.
+    fn online(&self) -> Option<&'static str> {
+        match self {
+            View::Gallery { .. } | View::Folders { .. } => None,
+            View::Clipart => Some(clipart_search::TAB),
+            View::StockPhotos => Some(stock_photo_search::TAB),
+        }
+    }
 }
 
 /// The window: what is shown and picked in it.
@@ -359,7 +377,7 @@ impl Picker {
                     .collect())
             }
             View::Folders { place, .. } => place.entries(),
-            View::Clipart => Ok(Vec::new()),
+            View::Clipart | View::StockPhotos => Ok(Vec::new()),
         };
         self.unread = files.as_ref().err().cloned();
         self.files = Arc::new(files.unwrap_or_default());
@@ -398,7 +416,11 @@ impl Picker {
 pub(super) fn add(app: &mut App, kind: PictureKind) {
     app.editor.end_drag();
     let mut picker = from_gallery(app, Wanted::New(kind));
-    picker.other = (kind == PictureKind::Embellishment).then_some(View::Clipart);
+    picker.other = match kind {
+        PictureKind::Embellishment => Some(View::Clipart),
+        PictureKind::Photo => Some(View::StockPhotos),
+        _ => None,
+    };
     app.save.show(Dialog::Pictures(picker));
 }
 
@@ -423,7 +445,8 @@ fn from_gallery(app: &App, wanted: Wanted) -> Picker {
 pub(super) fn fill(app: &mut App, frame: ItemId) {
     app.editor.end_drag();
     let view = View::Folders { place: app.pictures.start(), before: Vec::new() };
-    let picker = Picker::new(Wanted::Frame(frame), view, &app.pictures.loader);
+    let mut picker = Picker::new(Wanted::Frame(frame), view, &app.pictures.loader);
+    picker.other = Some(View::StockPhotos);
     app.save.show(Dialog::Pictures(picker));
 }
 
@@ -435,7 +458,8 @@ enum Answer {
     Set(usize),
     /// The other tab.
     Tab,
-    MoreClipart,
+    /// More of what the search found.
+    More,
     Go(Place),
     Back,
 }
@@ -447,7 +471,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
-    if let Some(file) = app.pictures.clipart.take_file() {
+    let downloaded = app.pictures.clipart.take_file();
+    if let Some(file) = downloaded.or_else(|| app.pictures.photos.take_file()) {
         ctx.request_repaint();
         return use_file(app, picker, &file);
     }
@@ -456,6 +481,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         None => {}
         Some(Answer::Cancel) => {
             app.pictures.clipart.leave();
+            app.pictures.photos.leave();
             return match picker.settings {
                 Some(settings) => page_settings::back_to(app, settings),
                 None => app.save.leave(),
@@ -484,14 +510,19 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut picker: Picker, fresh
         Some(Answer::Tab) => {
             if let Some(other) = &mut picker.other {
                 std::mem::swap(&mut picker.view, other);
-                match picker.view {
-                    View::Clipart => app.pictures.clipart.open(),
+                match (&picker.view, &*other) {
+                    (View::Clipart, _) => app.pictures.clipart.open(),
+                    (View::StockPhotos, _) => app.pictures.photos.open(),
+                    (_, View::StockPhotos) => app.pictures.photos.leave(),
                     _ => app.pictures.clipart.leave(),
                 }
                 picker.list_files(loader);
             }
         }
-        Some(Answer::MoreClipart) => app.pictures.clipart.load_more(ctx),
+        Some(Answer::More) if picker.view == View::StockPhotos => {
+            app.pictures.photos.load_more(ctx);
+        }
+        Some(Answer::More) => app.pictures.clipart.load_more(ctx),
         Some(Answer::Go(place)) => picker.go(place, loader),
         Some(Answer::Back) => picker.back(loader),
     }
@@ -535,8 +566,8 @@ fn window(
     let keys = live && !fresh && !egui::Popup::is_any_open(ctx);
     let consume = |key| ctx.input_mut(|input| input.consume_key(Modifiers::NONE, key));
     let escape = keys && consume(Key::Escape);
-    // The clipart search types its words with the other keys.
-    let keys = keys && picker.view != View::Clipart;
+    // A search types its words with the other keys.
+    let keys = keys && picker.view.online().is_none();
     let pressed = |key| keys && consume(key);
     let steps = [Key::ArrowLeft, Key::ArrowRight, Key::ArrowUp, Key::ArrowDown].map(pressed);
     let up = pressed(Key::Backspace);
@@ -567,24 +598,33 @@ fn window(
                     clipart_search::view(ui, &pictures.clipart);
                     None
                 }
+                View::StockPhotos => {
+                    let frame = matches!(picker.wanted, Wanted::Frame(_));
+                    stock_photo_search::view(ui, &pictures.photos, frame);
+                    None
+                }
             });
-        let clipart = picker.view == View::Clipart;
+        let online = picker.view.online().is_some();
         let place = Rect::from_min_size(foot.min, vec2(84.0, 26.0));
-        if clipart {
+        if online {
+            let there = match picker.view {
+                View::StockPhotos => pictures.photos.more(),
+                _ => pictures.clipart.more(),
+            };
             let more = Button::new("Load More");
             ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
                 let more = more.min_size(place.size());
-                if ui.add_enabled(pictures.clipart.more(), more).clicked() {
-                    button = Some(Answer::MoreClipart);
+                if ui.add_enabled(there, more).clicked() {
+                    button = Some(Answer::More);
                 }
             });
         } else if !folders && ui.put(place, Button::new("Browse...")).clicked() {
             button = Some(Answer::Browse);
         }
-        // A click on clipart adds it: there is nothing to say OK to.
-        let names: &[&str] = if clipart { &["Cancel"] } else { &["OK", "Cancel"] };
+        // A click on what was found adds it: there is nothing to say OK to.
+        let names: &[&str] = if online { &["Cancel"] } else { &["OK", "Cancel"] };
         match buttons(ui, foot, names) {
-            Some(0) if !clipart => button = Some(Answer::Ok),
+            Some(0) if !online => button = Some(Answer::Ok),
             Some(_) => button = Some(Answer::Cancel),
             None => {}
         }
@@ -602,18 +642,16 @@ fn window(
     button.or(picked).or(escape.then_some(Answer::Cancel)).or(up).or(enter.then_some(Answer::Ok))
 }
 
-/// The two tabs: the pictures of this computer, and the clipart search. Whether the one that is
+/// The two tabs: the pictures of this computer, and the search on the internet. Whether the one that is
 /// not shown was clicked.
 fn tabs(ui: &mut Ui, row: Rect, shown: &View, other: &View) -> bool {
-    let own = match if *shown == View::Clipart { other } else { shown } {
-        View::Folders { .. } => "Folders",
-        _ => "Gallery",
-    };
+    let (own, online) = if shown.online().is_some() { (other, shown) } else { (shown, other) };
+    let own = if matches!(own, View::Folders { .. }) { "Folders" } else { "Gallery" };
     let mut clicked = false;
     let line = row.bottom() - 9.0;
     ui.painter().hline(row.x_range(), line, Stroke::new(1.0, EDGE));
-    for (at, name) in [own, clipart_search::TAB].into_iter().enumerate() {
-        let here = (at == 1) == (*shown == View::Clipart);
+    for (at, name) in [own, online.online().unwrap_or_default()].into_iter().enumerate() {
+        let here = (at == 1) == shown.online().is_some();
         let left = row.left() + 114.0 * at as f32;
         let place = Rect::from_min_max(pos2(left, row.top()), pos2(left + 110.0, line));
         let response = ui.interact(place, ui.scope_id().with(name), Sense::click());

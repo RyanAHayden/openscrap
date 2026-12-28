@@ -15,6 +15,7 @@ use super::save::Dialog;
 use super::{App, colour_button, help, settings};
 use crate::editor::EditorPreferences;
 use crate::model::{Resolution, SizeUnit};
+use crate::online_search::photos::Keys;
 use crate::page_render::Sampling;
 use crate::project::PictureKind;
 
@@ -39,6 +40,8 @@ pub struct Preferences {
     pub drop_as: Option<AddAs>,
     pub content: OriginalContent,
     pub blank_page: BlankPage,
+    /// The user's own keys for the stock photo search. Only in the settings file, not the window.
+    pub photo_keys: Keys,
 }
 
 /// When copies of a changed scrapbook are made, and how many are kept.
@@ -126,6 +129,7 @@ impl App {
     pub fn use_preferences(&mut self, preferences: Preferences) {
         self.editor.set_preferences(preferences.editor);
         self.drops.always = preferences.drop_as;
+        self.pictures.photos.services.keys = preferences.photo_keys.clone();
         self.preferences = preferences;
     }
 }

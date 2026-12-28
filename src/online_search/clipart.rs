@@ -76,13 +76,43 @@ pub fn search(
     }
 }
 
-fn read(answer: &[u8]) -> Result<Value, SearchError> {
+pub(super) fn read(answer: &[u8]) -> Result<Value, SearchError> {
     serde_json::from_slice(answer)
         .map_err(|why| SearchError::Broken(format!("Its answer cannot be read: {why}")))
 }
 
-fn text(value: &Value) -> Option<String> {
+pub(super) fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
+}
+
+/// What Commons answers. It says inside its answer that it is busy, so that is asked again here.
+pub(super) fn commons_answer(
+    http: &Http,
+    address: &str,
+    query: &[(&str, &str)],
+) -> Result<Value, SearchError> {
+    http.patiently(|| {
+        let answer = read(&http.get_once(address, query, None)?)?;
+        match answer["error"]["code"].as_str() {
+            None => Ok(answer),
+            Some(code) if code.contains("too-busy") || code == "ratelimited" => {
+                Err(SearchError::Busy)
+            }
+            Some(code) => Err(SearchError::Broken(format!("It answered with error {code}."))),
+        }
+    })
+}
+
+/// The license of a file in Commons, from its code and short name, if the file is free to use.
+pub(super) fn commons_license(code: Option<String>, short: Option<String>) -> Option<License> {
+    let [code, short] = [code, short].map(|one| one.unwrap_or_default().to_lowercase());
+    if code == "cc0" || short == "cc0" {
+        Some(License::Cc0)
+    } else if short == "public domain" || short.starts_with("pdm") {
+        Some(License::PublicDomain)
+    } else {
+        None
+    }
 }
 
 fn commons(
@@ -107,16 +137,7 @@ fn commons(
         ("iiextmetadatafilter", "License|LicenseShortName|Artist"),
         ("iiurlwidth", SMALL),
     ];
-    let answer = http.patiently(|| {
-        let answer = read(&http.get_once(&services.commons, &query)?)?;
-        match answer["error"]["code"].as_str() {
-            None => Ok(answer),
-            Some(code) if code.contains("too-busy") || code == "ratelimited" => {
-                Err(SearchError::Busy)
-            }
-            Some(code) => Err(SearchError::Broken(format!("It answered with error {code}."))),
-        }
-    })?;
+    let answer = commons_answer(http, &services.commons, &query)?;
     let mut pages: Vec<&Value> =
         answer["query"]["pages"].as_array().into_iter().flatten().collect();
     pages.sort_by_key(|page| page["index"].as_i64());
@@ -124,15 +145,7 @@ fn commons(
         let info = &page["imageinfo"][0];
         let about = |name: &str| text(&info["extmetadata"][name]["value"]);
         // What Commons calls free to use is checked again here.
-        let short = about("LicenseShortName").unwrap_or_default().to_lowercase();
-        let code = about("License").unwrap_or_default().to_lowercase();
-        let license = if code == "cc0" || short == "cc0" {
-            License::Cc0
-        } else if short == "public domain" || short.starts_with("pdm") {
-            License::PublicDomain
-        } else {
-            return None;
-        };
+        let license = commons_license(about("License"), about("LicenseShortName"))?;
         let kinds = ["image/svg+xml", "image/png", "image/jpeg", "image/gif"];
         info["mime"].as_str().filter(|kind| kinds.contains(kind))?;
         let title = text(&page["title"])?;
@@ -207,13 +220,13 @@ fn rendering(original: &str) -> Option<String> {
 }
 
 /// The words without what Commons takes as orders, such as `insource:` or a leading `-`.
-fn plain(words: &str) -> String {
+pub(super) fn plain(words: &str) -> String {
     let words = words.replace(|one: char| !one.is_alphanumeric() && one != '\'', " ");
     words.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The text of a piece of a web page, in one line. What the page hides is left out.
-fn without_tags(page: &str) -> String {
+pub(super) fn without_tags(page: &str) -> String {
     let mut text = String::new();
     for (at, piece) in page.split('<').enumerate() {
         let shown = match piece.split_once('>') {
