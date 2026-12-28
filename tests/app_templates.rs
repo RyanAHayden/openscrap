@@ -77,7 +77,7 @@ impl Folder {
         app.save.folder = Some(self.documents().join("Projects"));
         app.open.originals.clear();
         app.help.open_file = |_| Ok(());
-        app.templates.browse = |_| {
+        app.templates.browse = |_, _| {
             let (tell, answer) = channel();
             BROWSER.set(Some(tell));
             Browsing::new(answer)

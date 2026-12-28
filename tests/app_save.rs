@@ -63,7 +63,7 @@ impl Folder {
             None => App::blank(Extras::none()),
         };
         app.save.folder = Some(self.scrapbooks());
-        app.open.browse = |_| {
+        app.open.browse = |_, _| {
             let (tell, answer) = channel();
             tell.send(BROWSED.take()).unwrap();
             Browsing::new(answer)

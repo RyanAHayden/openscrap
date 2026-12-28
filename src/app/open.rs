@@ -17,7 +17,7 @@ use egui::{
 
 use super::artwork::{self, Lean};
 use super::save::{self, Dialog, Next};
-use super::{App, menus, thumbnails};
+use super::{App, menus, refusal, thumbnails};
 use crate::editor::Editor;
 
 /// Where deleted scrapbooks go, by the name this system gives it.
@@ -45,17 +45,22 @@ pub struct Scrapbook {
 pub struct Open {
     /// The original's own scrapbooks folders. Its scrapbooks are listed with openscrap's.
     pub originals: Vec<PathBuf>,
-    /// Asks for a project file somewhere else, starting in this folder.
-    pub browse: fn(Option<&Path>) -> Browsing,
+    /// Asks for a project file somewhere else, with this file window, starting in this folder.
+    pub browse: fn(rfd::AsyncFileDialog, Option<&Path>) -> Browsing,
     /// Puts a file or a folder in the system's trash.
-    pub trash: fn(&Path) -> Result<(), String>,
+    pub trash: fn(&Path) -> Result<(), trash::Error>,
     /// The Browse window's answer, while it is open.
     browsing: Option<Browsing>,
 }
 
 impl Default for Open {
     fn default() -> Open {
-        Open { originals: Vec::new(), browse: ask_system, trash: to_trash, browsing: None }
+        Open {
+            originals: Vec::new(),
+            browse: ask_system,
+            trash: |path| trash::delete(path),
+            browsing: None,
+        }
     }
 }
 
@@ -93,8 +98,8 @@ impl Browsing {
     }
 }
 
-fn ask_system(folder: Option<&Path>) -> Browsing {
-    let mut dialog = rfd::AsyncFileDialog::new()
+fn ask_system(dialog: rfd::AsyncFileDialog, folder: Option<&Path>) -> Browsing {
+    let mut dialog = dialog
         .set_title("Open Scrapbook")
         .add_filter("Scrapbooks (*.sbm)", &["sbm", "SBM"])
         .add_filter("All files (*.*)", &["*"]);
@@ -103,10 +108,6 @@ fn ask_system(folder: Option<&Path>) -> Browsing {
     }
     // Made here, as macOS wants it.
     Browsing::wait_for(dialog.pick_file())
-}
-
-fn to_trash(path: &Path) -> Result<(), String> {
-    trash::delete(path).map_err(|e| e.to_string())
 }
 
 /// The original's scrapbooks folder in the user's documents, if it exists.
@@ -292,6 +293,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut chooser: Chooser, fre
         app.open.browsing = None;
         if let Some(file) = answer {
             app.save.close();
+            // What it leads to is drawn next, without waiting for the pointer.
+            ctx.request_repaint();
             return save::ask(app, Next::Open(file));
         }
     }
@@ -315,7 +318,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut chooser: Chooser, fre
             None => notice(app, "Please select a scrapbook.", chooser),
         },
         Some(Answer::Browse) => {
-            app.open.browsing = Some((app.open.browse)(app.save.folder.as_deref()));
+            app.open.browsing =
+                Some((app.open.browse)(app.file_window.clone(), app.save.folder.as_deref()));
             app.save.keep(Dialog::Open(chooser));
         }
         Some(Answer::Delete) => app.save.show(Dialog::Delete(chooser)),
@@ -340,7 +344,10 @@ pub(super) fn delete(app: &mut App, chooser: Chooser) {
         return notice(app, text, chooser);
     }
     if let Err(why) = goes.iter().try_for_each(|path| (app.open.trash)(path)) {
-        return notice(app, &format!("The scrapbook could not be deleted.\n{why}"), chooser);
+        eprintln!("cannot delete {}: {why}", file.display());
+        let because = refusal::because(&why);
+        let text = format!("The scrapbook could not be sent to the {BIN} {because}");
+        return notice(app, &text, chooser);
     }
     app.recent.remove(&file);
     // None is picked now: Enter held down does not open the next one.
