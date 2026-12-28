@@ -20,9 +20,12 @@ What the machine that runs the merge gate needs outside this repo.
 
 ## The Windows download
 
-- **What:** `python3 tools/package_windows.py` writes `target/package/openscrap-VERSION-windows-x64.zip`. It holds
-  `openscrap.exe`, `dxcompiler.dll`, `dxil.dll` and `licenses/DirectX Shader Compiler/`. It publishes nothing. There is
-  no release workflow yet.
+- **What:** `python3 tools/package_windows.py` writes two files in `target/package/`, with the same files in both:
+  - `openscrap-VERSION-windows-x64.zip`, to unpack by hand. It holds `openscrap.exe`, `dxcompiler.dll`, `dxil.dll` and
+    `licenses/DirectX Shader Compiler/`.
+  - `openscrap-VERSION-windows-x64-setup.exe`, the installer made by `tools/windows_installer.nsi`.
+
+  It publishes nothing. There is no release workflow yet.
 - **Needs:**
   - Python 3.11 or newer.
   - Internet, the first time.
@@ -33,11 +36,38 @@ What the machine that runs the merge gate needs outside this repo.
     ~/.cargo/bin/rustup target add x86_64-pc-windows-gnu
     ```
 
+  - NSIS 3, for `makensis`. Put it on PATH, or set `MAKENSIS` to its path. On Debian, Ubuntu and in CI:
+
+    ```
+    sudo apt-get install nsis
+    ```
+
+  - Where there is no package, or no admin rights (as on the gate's machine): Debian's `nsis` (amd64) and
+    `nsis-common` packages, both 3.11-1, from https://deb.debian.org/debian/pool/main/n/nsis/. Check each SHA-256 first:
+    - `nsis_3.11-1_amd64.deb`: `e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690`
+    - `nsis-common_3.11-1_all.deb`: `103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047`
+    - Unpack the data archive inside each `.deb` (`ar x`, then `tar -xf`) into `~/.local/opt/nsis-3.11`.
+    - Make `~/.local/bin/makensis`. It sets `NSISDIR` to `~/.local/opt/nsis-3.11/usr/share/nsis` and runs
+      `~/.local/opt/nsis-3.11/usr/bin/makensis "$@"`.
+    - **Edit outside the repo:** the NSIS folder and `~/.local/bin/makensis`, on the gate's machine.
+      - **Why:** that machine has no admin rights to install the package.
+      - **Without it:** the script stops at once, before the build, and makes neither file. The merge gate does not
+        need it.
   - The script uses `~/.cargo/bin/cargo` if it is there, else `cargo`. Set `CARGO` to choose another.
 - **Why:** without a graphics card, Windows' software renderer crashes on shaders made by the old compiler. So openscrap
   refuses it and shows stand-ins, with the status bar message "Pictures cannot be drawn with this computer's graphics".
   With the two DLLs beside `openscrap.exe`, wgpu finds them by itself and pages are drawn. Details:
   `research/gui-stack.md`. Keep the files together when unpacking.
+- **Installer:** the setup.exe installs for the current user only, so it needs no admin rights.
+  - It goes in `%LOCALAPPDATA%\Programs\openscrap`. It adds a Start menu entry and an entry in Windows' app list.
+  - It installs over an older version, in the same folder.
+  - If openscrap is open, it stops with a message and changes nothing. A silent install exits with code 2 and changes
+    nothing.
+  - When Microsoft's DLLs are in the package, it shows `LICENSE-MS.txt` to accept first. `/S` installs silently and
+    skips showing the terms.
+  - Uninstall, from the app list or `uninstall.exe`, removes only the files the installer put there. The openscrap
+    folder in Documents, the settings and the built-in content unpacked in `%LOCALAPPDATA%\openscrap` stay.
+  - The installer is not signed, so Windows SmartScreen is expected to warn.
 - **DXC:** Microsoft's DirectX Shader Compiler, version v1.10.2611, x64, from
   https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611. The zip's SHA-256 is
   `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`, and the script checks it. The download is kept in
@@ -49,7 +79,13 @@ What the machine that runs the merge gate needs outside this repo.
   names is not in the zip. Before the first public release, a person should read `LICENSE-MS.txt`.
 - **Keep it fresh:** to move to a newer DXC, change `DXC_VERSION`, both addresses and both SHA-256 values in
   `tools/package_windows.py`. Compare the license files. Then repeat the check.
+- **New file:** a new packaged file goes in `PACKAGED` in `tools/package_windows.py`, and in both lists in
+  `tools/windows_installer.nsi`. `tests/windows_installer.rs` checks them. A file that a later version drops stays in
+  the uninstall list.
 - **Check it:** on a Windows PC or VM with no graphics card, unpack the zip and start `openscrap.exe --editor` with
   `WGPU_BACKEND=dx12` set. The status bar must say "Press F1 for Help".
-- **Without it:** there is no Windows zip. Without the two DLLs, a PC with no graphics card shows stand-ins instead of
-  pages.
+  - For the installer, on the same kind of machine: run the setup.exe with `/S`. Then `openscrap.exe --version` in
+    `%LOCALAPPDATA%\Programs\openscrap` must print the version. Uninstall from the app list. The documents folder and
+    the settings must stay.
+- **Without it:** there are no Windows files, neither the zip nor the setup.exe. Without NSIS the script stops before
+  the build. Without the two DLLs, a PC with no graphics card shows stand-ins instead of pages.
