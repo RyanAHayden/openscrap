@@ -505,6 +505,9 @@ fn global_shadows_share_their_settings() {
     let dial = h.get_by_role_and_label(Role::Slider, "Angle dial").rect();
     drag(&mut h, dial.center(), dial.left_center() + vec2(3.0, 0.0), Modifiers::NONE);
     press(&mut h, "OK");
+    // Opened again before the OK of Properties, it still has them.
+    press(&mut h, "Settings...");
+    press(&mut h, "OK");
     press(&mut h, "OK");
     let now = shown(&app);
     let style = now.global_shadow;

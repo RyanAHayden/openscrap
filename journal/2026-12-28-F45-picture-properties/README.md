@@ -40,6 +40,12 @@ The Properties window of a photo, an embellishment and a paper scrap, and its Sh
 
 - Headless pictures were written to `target/tmp/picture-properties-shots`. They were compared with the R8 pictures: `photo_settings.png`, `photo_advanced.png` and `shadow_settings.png`.
 - The dial's mark was on the shadow's side. It was moved to the light's side, to match R8 at angle 315.
+- R4 has no picture of these windows, only of Caption Properties and Page Settings. They have the same layout: tabs, preview on checkers, groups, and OK, Cancel, Help at the bottom right.
+
+## Spec review
+
+- It found one bug: with Global ticked, Shadow Settings opened a second time before the OK of Properties showed the page's old values, and its OK lost the first changes. Fixed, and tested in `global_shadows_share_their_settings`.
+- Moving, turning and zooming a paper scrap's pattern in the preview is not built. Filed as F84.
 
 ## Tests changed
 

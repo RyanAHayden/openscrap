@@ -344,9 +344,11 @@ pub(super) fn show(
         }
         Some(Answer::SelectShape) => picture_picker::shape(app, properties),
         Some(Answer::ShadowSettings) => {
-            let page = &app.editor.page;
-            let settings =
-                ShadowSettings::new(properties.look.shadow, page.global_shadow, page.dpi());
+            let shadow = properties.look.shadow;
+            // What was answered there before is not on the page yet.
+            let set = properties.shadow_set && shadow.global;
+            let shared = if set { shadow.style } else { properties.shared };
+            let settings = ShadowSettings::new(shadow, shared, app.editor.page.dpi());
             properties.shadow = Some(settings);
             app.save.show(Dialog::Properties(properties));
         }
