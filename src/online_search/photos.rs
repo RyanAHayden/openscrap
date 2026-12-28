@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::clipart::{
-    commons_answer, commons_license, copy_of_original, largest_copy, plain, read, text,
-    without_tags,
+    commons_license, commons_once, copy_of_original, largest_copy, plain, read, text, without_tags,
 };
+use super::waiting::Waiting;
 use super::{Found, Http, License, SearchError};
 
 /// How many photos are asked for at once: the most Openverse gives without an account.
@@ -77,6 +77,15 @@ impl Services {
         ];
         let keyed = keyed.into_iter().filter(|(_, has_key)| *has_key).map(|(one, _)| one);
         keyed.chain([Service::Commons, Service::Openverse]).collect()
+    }
+
+    fn address(&self, service: Service) -> &str {
+        match service {
+            Service::Pexels => &self.pexels,
+            Service::Unsplash => &self.unsplash,
+            Service::Commons => &self.commons,
+            Service::Openverse => &self.openverse,
+        }
     }
 }
 
@@ -182,15 +191,39 @@ pub fn search(
     question: &Question,
     from: Option<More>,
 ) -> Result<Part, SearchError> {
-    if let Some(More { service, from }) = from {
-        return ask(http, services, question, service, from);
+    search_while(http, services, question, from, &|_| true)
+}
+
+/// The same, for as long as it is wanted. `wanted` is told whether the search is waiting for a busy
+/// service. Once it says no, that waiting ends, and the answer means nothing.
+pub fn search_while(
+    http: &Http,
+    services: &Services,
+    question: &Question,
+    from: Option<More>,
+    wanted: &dyn Fn(bool) -> bool,
+) -> Result<Part, SearchError> {
+    let mut waiting = Waiting::new(http, wanted);
+    match from {
+        Some(at) => ask(http, services, question, at, &mut waiting, true),
+        None => first(http, services, question, &mut waiting),
     }
+}
+
+/// The first part, from the first service that has it. When none has, one that is only busy is
+/// waited for: Commons, as that is often over in seconds, or else Openverse.
+fn first(
+    http: &Http,
+    services: &Services,
+    question: &Question,
+    waiting: &mut Waiting<'_>,
+) -> Result<Part, SearchError> {
     let mut first = None;
+    let mut busy = Vec::new();
     // What Commons gave when it had none of the shape wanted yet.
     let mut none_yet = None;
     for service in services.in_turn() {
-        let start = if service == Service::Commons { 0 } else { 1 };
-        let answer = ask(http, services, question, service, start);
+        let answer = ask(http, services, question, start(service), waiting, false);
         if let Some(part) = none_yet.take() {
             // Openverse can look for shapes. Without its help, Load More goes on in Commons.
             return Ok(answer.ok().filter(|other| !other.photos.is_empty()).unwrap_or(part));
@@ -202,6 +235,9 @@ pub fn search(
                     && part.photos.is_empty()
                     && part.more.is_some() =>
             {
+                if waiting.is_over(false) {
+                    return Ok(part);
+                }
                 none_yet = Some(part);
                 continue;
             }
@@ -214,35 +250,72 @@ pub fn search(
             Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
             done => return done,
         };
+        let is_busy = why == SearchError::Busy;
+        if waiting.is_over(is_busy) {
+            return Err(why);
+        }
+        if is_busy {
+            busy.push(service);
+        }
         first.get_or_insert(why);
+    }
+    for service in [Service::Commons, Service::Openverse] {
+        if !busy.contains(&service) || http.refusals.holds(services.address(service)) {
+            continue;
+        }
+        if !waiting.pause() {
+            break;
+        }
+        match ask(http, services, question, start(service), waiting, true) {
+            Err(SearchError::Busy | SearchError::Broken(_)) => {}
+            done => return done,
+        }
     }
     Err(first.unwrap_or(SearchError::Busy))
 }
 
+/// Where the first part of this service is.
+fn start(service: Service) -> More {
+    More { service, from: if service == Service::Commons { 0 } else { 1 } }
+}
+
 /// Ask this service. A part may hold nothing that is free to use or of the shape wanted, with more
-/// after it: then the next is asked for too, a few times.
+/// after it: then the next is asked for too, a few times. `long`: a busy service is waited for as
+/// long as a search may take, and not only until it is time to try another one.
 fn ask(
     http: &Http,
     services: &Services,
     question: &Question,
-    service: Service,
-    from: u64,
+    at: More,
+    waiting: &mut Waiting<'_>,
+    long: bool,
 ) -> Result<Part, SearchError> {
-    let one = |from| match service {
-        Service::Pexels => pexels(http, services, question, from),
-        Service::Unsplash => unsplash(http, services, question, from),
-        Service::Commons => commons(http, services, question, from),
-        Service::Openverse => openverse(http, services, question, from),
+    let service = at.service;
+    let address = services.address(service);
+    let mut one = |from, long| {
+        let once = || match service {
+            Service::Pexels => pexels(http, services, question, from),
+            Service::Unsplash => unsplash(http, services, question, from),
+            Service::Commons => commons(http, services, question, from),
+            Service::Openverse => openverse(http, services, question, from),
+        };
+        let part =
+            if long { waiting.ask(address, once) } else { waiting.ask_briefly(address, once) };
+        // Whether to go on asking: not when nobody wants the answer any more.
+        part.map(|part| (part, !waiting.is_over(false)))
     };
     let choosing = service == Service::Commons && question.orientation != Orientation::All;
     let enough = if choosing { ENOUGH } else { 1 };
-    let mut part = one(from)?;
+    let (mut part, mut goes_on) = one(at.from, long)?;
     for _ in 1..ASKS {
-        let Some(more) = part.more.filter(|_| part.photos.len() < enough) else { break };
-        match one(more.from) {
-            Ok(next) => {
+        let more = part.more.filter(|_| goes_on && part.photos.len() < enough);
+        let Some(more) = more else { break };
+        // Photos that are there already are not held back for long.
+        match one(more.from, long && part.photos.is_empty()) {
+            Ok((next, wanted)) => {
                 part.photos.extend(next.photos);
                 part.more = next.more;
+                goes_on = wanted;
             }
             Err(why) if part.photos.is_empty() => return Err(why),
             // What there is already is shown; Load More asks for this again.
@@ -290,7 +363,7 @@ fn commons(
         ("iiextmetadatafilter", "License|LicenseShortName|Artist"),
         ("iiurlwidth", SMALL),
     ];
-    let answer = commons_answer(http, &services.commons, &query)?;
+    let answer = commons_once(http, &services.commons, &query)?;
     let mut pages: Vec<&Value> =
         answer["query"]["pages"].as_array().into_iter().flatten().collect();
     pages.sort_by_key(|page| page["index"].as_i64());
@@ -342,7 +415,7 @@ fn openverse(
     ];
     let shape = question.orientation.word(["wide", "tall", "square"]);
     query.extend(shape.map(|shape| ("aspect_ratio", shape)));
-    let answer = read(&http.get(&services.openverse, &query)?)?;
+    let answer = read(&http.get_once(&services.openverse, &query, None)?)?;
     let photos = answer["results"].as_array().into_iter().flatten().filter_map(|one| {
         let license = match one["license"].as_str()? {
             "cc0" => License::Cc0,
@@ -433,8 +506,7 @@ fn keyed(
     let (count, page) = (AT_ONCE.to_string(), page.to_string());
     let mut query = vec![("query", question.words.as_str()), ("per_page", &count), ("page", &page)];
     query.extend(shape.map(|shape| ("orientation", shape)));
-    let answer = http.patiently(address, || http.get_once(address, &query, Some(key)));
-    let answer = answer.map_err(|why| match why {
+    let answer = http.get_once(address, &query, Some(key)).map_err(|why| match why {
         SearchError::Broken(why) => SearchError::Broken(format!(
             "{}: {why} Check its key in the settings file.",
             service.name()
