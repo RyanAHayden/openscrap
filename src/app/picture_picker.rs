@@ -574,10 +574,8 @@ fn window(
                     button = Some(Answer::MoreClipart);
                 }
             });
-        } else if !folders {
-            if ui.put(place, Button::new("Browse...")).clicked() {
-                button = Some(Answer::Browse);
-            }
+        } else if !folders && ui.put(place, Button::new("Browse...")).clicked() {
+            button = Some(Answer::Browse);
         }
         // A click on clipart adds it: there is nothing to say OK to.
         let names: &[&str] = if clipart { &["Cancel"] } else { &["OK", "Cancel"] };
