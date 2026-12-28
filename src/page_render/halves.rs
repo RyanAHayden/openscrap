@@ -106,7 +106,8 @@ fn halvings(picture: &ImageData, to_page: Affine) -> usize {
     times.min(most as usize)
 }
 
-/// A copy of half the width and height, each pixel the mean of four, mixed by how solid they are.
+/// A copy of half the width and height, rounded up, each pixel the mean of what it covers, mixed by
+/// how solid that is.
 fn halved(picture: &ImageData) -> ImageData {
     let (width, height) = (picture.width as usize, picture.height as usize);
     let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
@@ -114,13 +115,36 @@ fn halved(picture: &ImageData) -> ImageData {
     let straight =
         picture.alpha_type == ImageAlphaType::Alpha && pixels.iter().any(|px| px[3] < 255);
     let mut out = vec![0u8; half_width * half_height * 4];
-    for (y, row) in out.chunks_exact_mut((half_width * 4).max(1)).enumerate() {
-        let line = |y: usize| pixels[y.min(height - 1) * width..][..width].chunks(2);
-        let fours = line(y * 2).zip(line(y * 2 + 1));
-        for (out, (above, below)) in row.as_chunks_mut::<4>().0.iter_mut().zip(fours) {
-            let last = above.len() - 1;
-            let four = [above[0], above[last], below[0], below[last]];
-            *out = if straight { mean_by_alpha(four) } else { mean(four) };
+    let rows = out.chunks_exact_mut((half_width * 4).max(1)).map(|row| row.as_chunks_mut::<4>().0);
+    if width.is_multiple_of(2) && height.is_multiple_of(2) {
+        for (row, two) in rows.zip(pixels.chunks_exact((width * 2).max(1))) {
+            let (above, below) = two.split_at(width);
+            let fours = above.as_chunks::<2>().0.iter().zip(below.as_chunks::<2>().0);
+            for (out, ([a, b], [c, d])) in row.iter_mut().zip(fours) {
+                let four = [*a, *b, *c, *d];
+                *out = if straight { mean_by_alpha(four) } else { mean(four) };
+            }
+        }
+    } else {
+        // Each covers a little less than two pixels each way, so that the edges stay in place.
+        let (across, down) = (covered(width, half_width), covered(height, half_height));
+        for (row, (top, tall)) in rows.zip(&down) {
+            for (out, (left, wide)) in row.iter_mut().zip(&across) {
+                let mut sum = [0u32; 4];
+                for (y, tall) in tall.iter().enumerate().filter(|(_, part)| **part > 0) {
+                    let line = &pixels[(top + y) * width..][..width];
+                    for (x, wide) in wide.iter().enumerate().filter(|(_, part)| **part > 0) {
+                        let px = line[left + x];
+                        let solid = if straight { u32::from(px[3]) } else { 255 };
+                        for c in 0..3 {
+                            sum[c] += tall * wide * solid * u32::from(px[c]);
+                        }
+                        sum[3] += tall * wide * 255 * u32::from(px[3]);
+                    }
+                }
+                let whole = PARTS * PARTS * 255;
+                *out = sum.map(|sum| ((sum + whole / 2) / whole) as u8);
+            }
         }
     }
     ImageData {
@@ -130,6 +154,28 @@ fn halved(picture: &ImageData) -> ImageData {
         width: half_width as u32,
         height: half_height as u32,
     }
+}
+
+/// What the parts of one pixel add up to, along one side.
+const PARTS: u32 = 256;
+
+/// For each pixel of a side that is made shorter, at most to its half: the first pixel it covers,
+/// and how large a part of it that one and the next two are.
+fn covered(from: usize, to: usize) -> Vec<(usize, [u32; 3])> {
+    let each = from as f64 / to as f64;
+    let cover = |i: usize| {
+        let (start, end) = (i as f64 * each, (i + 1) as f64 * each);
+        // The same number may come out a hair less.
+        let first = ((start + 1e-9) as usize).min(from - 1);
+        let part = |at: usize| {
+            let (left, right) = (at as f64, at as f64 + 1.0);
+            let part = (end.min(right) - start.max(left)).max(0.0) / each;
+            if at < from { (part * f64::from(PARTS)).round() as u32 } else { 0 }
+        };
+        let (second, third) = (part(first + 1), part(first + 2));
+        (first, [PARTS - second - third, second, third])
+    };
+    (0..to).map(cover).collect()
 }
 
 fn mean(four: [[u8; 4]; 4]) -> [u8; 4] {
@@ -175,6 +221,28 @@ mod tests {
         let sizes: Vec<_> = halves.iter().map(|half| (half.width, half.height)).collect();
         assert_eq!(sizes, [(4, 2), (2, 1), (1, 1)]);
         assert!(halves.iter().all(|h| h.data.data().chunks(4).all(|px| px == [200, 100, 50, 255])));
+    }
+
+    /// Dark to the left and light to the right of its middle, 101 pixels wide: so are its halves.
+    #[test]
+    fn halves_of_an_odd_side_stay_in_place() {
+        let grey = |x: u32| {
+            if x < 50 {
+                0
+            } else if x == 50 {
+                128
+            } else {
+                255
+            }
+        };
+        let drawn =
+            image::RgbaImage::from_fn(101, 4, |x, _| image::Rgba([grey(x), grey(x), grey(x), 255]));
+        for half in all_halves(&picture_from_rgba(drawn).data).iter().take(5) {
+            let row: Vec<f64> = half.data.data().chunks(4).map(|px| f64::from(px[0])).collect();
+            let row = &row[..half.width as usize];
+            let dark = row.iter().map(|v| 1.0 - v / 255.0).sum::<f64>() / f64::from(half.width);
+            assert!((dark - 0.5).abs() < 0.01, "{} wide: {dark}", half.width);
+        }
     }
 
     #[test]

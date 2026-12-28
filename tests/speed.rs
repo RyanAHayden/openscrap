@@ -4,7 +4,8 @@
 //! mouse, and prints how long the frames took and what the time went to. The numbers and what they
 //! say are in research/performance.md.
 //!
-//! It checks no speed and needs a graphics card, so it only runs when asked to:
+//! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
+//! `dragging_on_a_heavy_page_is_smooth`; add that name to run it alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -341,14 +342,19 @@ impl Window {
 
     /// Press the button here, time each frame of a drag round a circle, and let go.
     fn drag(&mut self, from: Pos2, frames: usize) -> Vec<Timed> {
+        self.drag_from_start(from, frames).1
+    }
+
+    /// [`Window::drag`], and before it the frames of the press and of the first moves.
+    fn drag_from_start(&mut self, from: Pos2, frames: usize) -> (Vec<Timed>, Vec<Timed>) {
         let was = self.app.editor.page.clone();
         self.frame(vec![Event::PointerMoved(from)]);
-        self.frame(vec![self.button(from, true)]);
+        let mut start = vec![self.frame(vec![self.button(from, true)])];
         let mut at = from;
         // Past the distance a click may shake.
         for _ in 0..4 {
             at += vec2(6.0, 4.0);
-            self.frame(vec![Event::PointerMoved(at)]);
+            start.push(self.frame(vec![Event::PointerMoved(at)]));
         }
         let centre = at + vec2(80.0, 0.0);
         let timed = (1..=frames).map(|i| {
@@ -366,7 +372,7 @@ impl Window {
         self.app.editor.undo();
         assert!(self.app.editor.page == was);
         self.rest();
-        timed
+        (start, timed)
     }
 
     fn wheel(&mut self, at: Pos2, unit: MouseWheelUnit, delta: Vec2) -> Timed {
@@ -625,7 +631,8 @@ fn dragging_on_a_heavy_page_is_smooth() {
         window.app.editor.select(items.to_vec());
         window.rest();
         let at = window.spot(photos[by]);
-        let timed = window.drag(at, frames_wanted());
+        let (mut timed, moves) = window.drag_from_start(at, frames_wanted());
+        timed.extend(moves);
         let slowest = ms(timed.iter().map(|frame| frame.whole).max().unwrap());
         row(&mut String::new(), what, timed);
         if slowest >= 16.0 {

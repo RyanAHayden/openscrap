@@ -79,7 +79,10 @@ fn page(name: &str) -> (Page, ItemId) {
     photo(&mut page, under, Placement::new(1.0, 1.0, 3.0, 3.0).rotated(12.0), look);
     let dragged = picture(&folder, "dragged.png", 1100, [40, 140, 60]);
     let shape = Some(Mask { source: disc(&folder), invert: false });
-    let look = PictureLook { shape, shadow: shadow(), opacity: 0.7, ..PictureLook::default() };
+    // So far away that it is seen beyond the outline.
+    let mut far = shadow();
+    far.style.distance = 0.5;
+    let look = PictureLook { shape, shadow: far, opacity: 0.7, ..PictureLook::default() };
     let dragged = photo(&mut page, dragged, Placement::new(2.5, 2.0, 2.5, 2.5), look);
     let over = picture(&folder, "over.png", 900, [60, 50, 180]);
     let look = PictureLook { opacity: 0.5, shadow: shadow(), ..PictureLook::default() };
