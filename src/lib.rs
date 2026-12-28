@@ -14,6 +14,7 @@ pub mod project;
 pub mod project_model;
 pub mod publish;
 pub mod sbm;
+pub mod system_fonts;
 pub mod template;
 pub mod terminal;
 pub mod text_metrics;

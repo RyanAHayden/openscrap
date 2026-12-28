@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use vello::peniko::Blob;
 
-use parley::fontique::FontInfoOverride;
+use parley::fontique::{FontInfoOverride, SourceCache};
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight,
     GenericFamily, Layout, LayoutContext, LineHeight, StyleProperty,
@@ -119,7 +119,10 @@ impl TextLayouts {
     /// Find the fonts on this machine (the system's font folders).
     pub fn new() -> TextLayouts {
         TextLayouts {
-            fonts: FontContext::new(),
+            fonts: FontContext {
+                collection: crate::system_fonts::collection(),
+                source_cache: SourceCache::default(),
+            },
             layouts: LayoutContext::new(),
             folders: Vec::new(),
             roots: Vec::new(),

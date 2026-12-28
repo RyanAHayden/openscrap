@@ -17,8 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use parley::fontique::{
-    Blob, Collection, CollectionOptions, FontInfoOverride, FontStyle, FontWeight, FontWidth,
-    SourceCache,
+    Blob, Collection, FontInfoOverride, FontStyle, FontWeight, FontWidth, SourceCache,
 };
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
@@ -84,6 +83,20 @@ pub fn add_fonts_for_root(root: &Path) {
     }
 }
 
+/// Find the system's fonts and those that go with these folders ([`add_fonts_for_root`]), and read
+/// the default one, on a thread of their own: together they take long enough to be seen as a stop.
+/// Whoever measures text before that is done waits for it.
+pub fn prepare_beside(roots: Vec<PathBuf>) {
+    let prepare = move || {
+        for root in roots {
+            add_fonts_for_root(&root);
+        }
+        measure(HEIGHT_SAMPLE, "", 700.0);
+    };
+    // Without a thread they are found when text is first measured.
+    let _ = std::thread::Builder::new().name("fonts".to_string()).spawn(prepare);
+}
+
 /// Whether this machine has a font to take a glyph from that the text's own font lacks: one of
 /// the system's or an added folder's, or the Tahoma of the Wine on the `PATH`. Without one, such
 /// a glyph measures as the font's missing-glyph box, unlike the original.
@@ -102,7 +115,7 @@ struct Fonts {
 impl Fonts {
     fn new() -> Fonts {
         Fonts {
-            collection: Collection::new(CollectionOptions { shared: false, system_fonts: true }),
+            collection: crate::system_fonts::collection(),
             cache: SourceCache::default(),
             folders: Vec::new(),
         }
