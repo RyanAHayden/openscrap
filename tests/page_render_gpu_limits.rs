@@ -52,11 +52,16 @@ fn a_device_with_one_storage_buffer_too_few_is_an_error() {
 /// drawing it could end the whole program (B19), which no test on another system can show.
 #[test]
 fn a_page_is_drawn_or_refused_without_a_graphics_card() {
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let mut wanted = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    if cfg!(windows) {
+        // Windows' own, which every Windows has, not another one that is installed.
+        wanted.backends = wgpu::Backends::DX12;
+    }
+    let instance = wgpu::Instance::new(wanted);
     let software =
         wgpu::RequestAdapterOptions { force_fallback_adapter: true, ..Default::default() };
     let Ok(adapter) = pollster::block_on(instance.request_adapter(&software)) else {
+        assert!(!cfg!(windows), "Windows has a software renderer");
         eprintln!("skipped: no software renderer");
         return;
     };

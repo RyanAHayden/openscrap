@@ -44,6 +44,7 @@ The new test FAILED on main's code, in the Windows VM.
   - The app shows the sample page drawn by the Page renderer, with "Press F1 for Help" in the status bar.
   - The sample page's photo files do not exist, so it shows named stand-ins there too.
   - A real picture was drawn only by a throwaway probe program. It is not in git.
+- After the spec review, the new test was pinned to Windows' own renderer (DirectX 12) on Windows, where it no longer skips. Run again in the VM without DXC, nothing forced: all 6 tests passed, the page refused on "Microsoft Basic Render Driver". The run with DXC was not repeated.
 - Linux: all 6 tests in `tests/page_render_gpu_limits.rs` pass.
 
 ## Tried and rejected
