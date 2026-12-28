@@ -207,6 +207,8 @@ fn a_menu_of_ones_own_is_kept_until_the_menu_bar_is_reset() {
         open_menu(&mut h, "Mine");
         assert_eq!(rows(&h), ["Undo", "Caption", "Ribbon Text"]);
         click(&mut h, Role::MenuItem, "Caption");
+        // Its window is answered first.
+        click(&mut h, Role::Button, "OK");
         assert_eq!(app.borrow().editor.page.items().len(), 1);
         open_menu(&mut h, "Edit");
         assert_eq!(rows(&h)[0], "Cut", "no line is left at the top");
