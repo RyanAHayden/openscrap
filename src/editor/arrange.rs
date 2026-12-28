@@ -12,17 +12,19 @@ pub const ARROW_STEPS: (f64, f64) = (1.0, 10.0);
 impl Editor {
     /// Bring the selected items above all the others. They keep their order.
     pub fn bring_to_front(&mut self) {
-        self.arrange(|order, selected| order.sort_by_key(|id| selected.contains(id)));
+        let name = "bring object(s) to front";
+        self.arrange(name, |order, selected| order.sort_by_key(|id| selected.contains(id)));
     }
 
     /// Put the selected items below all the others. They keep their order.
     pub fn send_to_back(&mut self) {
-        self.arrange(|order, selected| order.sort_by_key(|id| !selected.contains(id)));
+        let name = "send object(s) to back";
+        self.arrange(name, |order, selected| order.sort_by_key(|id| !selected.contains(id)));
     }
 
     /// Bring each selected item above the one over it, unless that is selected too.
     pub fn bring_forward(&mut self) {
-        self.arrange(|order, selected| {
+        self.arrange("bring object(s) forward", |order, selected| {
             for at in (1..order.len()).rev() {
                 if selected.contains(&order[at - 1]) && !selected.contains(&order[at]) {
                     order.swap(at - 1, at);
@@ -33,7 +35,7 @@ impl Editor {
 
     /// Put each selected item below the one under it, unless that is selected too.
     pub fn send_backward(&mut self) {
-        self.arrange(|order, selected| {
+        self.arrange("send object(s) backward", |order, selected| {
             for at in 1..order.len() {
                 if selected.contains(&order[at]) && !selected.contains(&order[at - 1]) {
                     order.swap(at - 1, at);
@@ -56,13 +58,13 @@ impl Editor {
 
     /// Do this to the order of the page's items and groups, given the selected ones, as one change
     /// to undo. A group moves as one.
-    fn arrange(&mut self, change: impl FnOnce(&mut Vec<ItemId>, &[ItemId])) {
+    fn arrange(&mut self, name: &'static str, change: impl FnOnce(&mut Vec<ItemId>, &[ItemId])) {
         self.end_drag();
         let before = self.page.clone();
         let mut order = self.page.objects();
         change(&mut order, &self.selection());
         self.page.stack_objects(&order);
-        self.remember(before);
+        self.remember_as(name, before);
     }
 
     /// Move the selected items for each press of an arrow key: a page pixel, or ten with Shift
@@ -97,7 +99,7 @@ impl Editor {
             for id in self.unpinned() {
                 self.move_by(id, dx / dpi, dy / dpi);
             }
-            self.remember(before);
+            self.remember_as("object move", before);
         }
     }
 }

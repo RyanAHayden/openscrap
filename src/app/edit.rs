@@ -12,12 +12,14 @@ const CTRL_SHIFT: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
 pub static UNDO: Command = Command::new("Undo", "Undo the last action")
     .key(CTRL, Key::Z)
     .icon(icons::undo)
-    .on_editor(undo, Editor::can_undo);
+    .on_editor(undo, Editor::can_undo)
+    .step(Editor::undo_name);
 pub static REDO: Command = Command::new("Redo", "Redo the previously undone action")
     .key(CTRL, Key::Y)
     .also(CTRL_SHIFT, Key::Z)
     .icon(icons::redo)
-    .on_editor(redo, Editor::can_redo);
+    .on_editor(redo, Editor::can_redo)
+    .step(Editor::redo_name);
 pub static CUT: Command = Command::new("Cut", "Cut the selection and put it on the Clipboard")
     .key(CTRL, Key::X)
     .icon(icons::cut)

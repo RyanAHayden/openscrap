@@ -63,7 +63,7 @@ impl Editor {
             let (width, height) = settings.pixels;
             page.set_pixels(width, height, settings.resolution, settings.fit);
         }
-        self.remember(before);
+        self.remember_as("change page settings", before);
         Ok(())
     }
 }

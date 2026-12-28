@@ -122,7 +122,7 @@ impl Editor {
 
     /// Mirror the picture left to right. The part a crop keeps stays the same part.
     pub fn flip_horizontal(&mut self) {
-        self.change_look(|look| {
+        self.change_look("flip horizontal", |look| {
             look.flip_x = !look.flip_x;
             look.crop.x = 1.0 - look.crop.x - look.crop.width;
         });
@@ -130,7 +130,7 @@ impl Editor {
 
     /// Mirror the picture top to bottom.
     pub fn flip_vertical(&mut self) {
-        self.change_look(|look| {
+        self.change_look("flip vertical", |look| {
             look.flip_y = !look.flip_y;
             look.crop.y = 1.0 - look.crop.y - look.crop.height;
         });
@@ -138,16 +138,16 @@ impl Editor {
 
     /// Show the picture in greys, as a setting of Adjust color: its file stays.
     pub fn grayscale(&mut self) {
-        self.change_look(|look| look.adjust = GRAYSCALE);
+        self.change_look("grayscale", |look| look.adjust = GRAYSCALE);
     }
 
     /// Show the picture in browns, as a setting of Adjust color.
     pub fn sepia(&mut self) {
-        self.change_look(|look| look.adjust = SEPIA);
+        self.change_look("sepia", |look| look.adjust = SEPIA);
     }
 
     /// Change how the picture the Effects menu works on is shown. One change to undo.
-    fn change_look(&mut self, change: impl FnOnce(&mut PictureLook)) {
+    fn change_look(&mut self, name: &'static str, change: impl FnOnce(&mut PictureLook)) {
         self.end_drag();
         let target = self.effect_target();
         let Some(item) = target.and_then(|id| self.page.get(id)) else { return };
@@ -156,7 +156,7 @@ impl Editor {
         let before = self.page.clone();
         // It is there.
         let _ = self.page.set_look(id, look);
-        self.remember(before);
+        self.remember_as(name, before);
     }
 
     /// The picture file an item shows. `None` when it is not found.
@@ -225,7 +225,7 @@ impl Editor {
         let before = self.page.clone();
         // It is there.
         let _ = self.page.set_look(id, look);
-        self.remember(before);
+        self.remember_as("change eraser", before);
         if !erases {
             // The background is back.
             self.uses.retain(|used| *used != (id, Extra::RemoveBackground));
@@ -246,7 +246,7 @@ impl Editor {
         made.written = false;
         let outside = made.outside.then(|| made.file.clone());
         self.images.picture_added(&made.source, outside, picture);
-        self.remember(before);
+        self.remember_as("picture effect", before);
     }
 }
 

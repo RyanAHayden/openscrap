@@ -17,7 +17,7 @@ impl Editor {
         let (before, selection) = (self.page.clone(), self.selection());
         if let Some(group) = self.page.group_objects(&selection) {
             self.select(vec![group]);
-            self.remember_change_to(before, selection);
+            self.remember_change_to("group objects", before, selection);
         }
     }
 
@@ -41,7 +41,7 @@ impl Editor {
             }
         }
         self.select(now);
-        self.remember_change_to(before, selection);
+        self.remember_change_to("ungroup objects", before, selection);
     }
 
     /// Lock the selected objects. Nothing is selected then.
@@ -52,7 +52,7 @@ impl Editor {
             self.page.set_locked(*id, true);
         }
         self.deselect();
-        self.remember_change_to(before, selection);
+        self.remember_change_to("lock object(s)", before, selection);
     }
 
     /// Unlock every object of the page. The selection stays.
@@ -62,7 +62,7 @@ impl Editor {
         for id in self.page.objects() {
             self.page.set_locked(id, false);
         }
-        self.remember(before);
+        self.remember_as("unlock object(s)", before);
     }
 
     /// Whether a selected object is not pinned.
@@ -91,7 +91,7 @@ impl Editor {
         for id in self.selection() {
             self.page.set_pinned(id, pinned);
         }
-        self.remember(before);
+        self.remember_as(if pinned { "pin object(s)" } else { "unpin object(s)" }, before);
     }
 
     pub(super) fn is_group(&self, id: ItemId) -> bool {

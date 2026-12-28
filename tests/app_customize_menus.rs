@@ -225,7 +225,7 @@ fn a_menu_of_ones_own_is_kept_until_the_menu_bar_is_reset() {
         click(&mut h, Role::Button, "Yes");
         assert_eq!(names(&h), FIRST);
         open_menu(&mut h, "Edit");
-        assert_eq!(rows(&h)[..2], ["Undo", "Redo"]);
+        assert_eq!(rows(&h)[..2], ["Undo add caption", "Redo"]);
     }
     assert_eq!(settings.text(), "# mine\n");
 }

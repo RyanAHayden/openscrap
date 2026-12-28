@@ -108,7 +108,6 @@ them is task C8.
 - B41: Wikimedia photos 1920 px wide or less cannot be added. The app asks for the original, which the server
   refuses.
 - B42: Titles in Chinese, Japanese and other scripts show as empty boxes in Stock Photo results.
-- F89: The Edit menu says Undo and Redo, without the step's name.
 - F90: No English dictionary is bundled, so spelling marks no word on a machine with no system dictionary.
 - F91: A crash closes the window with no message.
 - C8: Four greyed commands still sit in the menus.

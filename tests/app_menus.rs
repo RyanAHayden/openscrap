@@ -347,9 +347,9 @@ fn undo_and_redo_by_menu_and_by_key() {
     assert!(rows(&h).is_empty(), "picking an item closes the menu");
     ok(&mut h);
     assert_eq!(items(), 1);
-    pick(&mut h, "Edit", "Undo");
+    pick(&mut h, "Edit", "Undo add caption");
     assert_eq!(items(), 0);
-    pick(&mut h, "Edit", "Redo");
+    pick(&mut h, "Edit", "Redo add caption");
     assert_eq!(items(), 1);
 
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -363,6 +363,80 @@ fn undo_and_redo_by_menu_and_by_key() {
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
     h.run();
     assert_eq!(items(), 1, "Ctrl+Shift+Z also redoes");
+}
+
+#[test]
+fn the_edit_menu_names_the_step_to_undo_or_redo() {
+    let app = blank();
+    let mut h = harness(&app);
+    // The first two rows of the Edit menu, without their shortcuts.
+    let steps = |h: &mut Harness<'_>| {
+        open_menu(h, "Edit");
+        let names = rows(h).into_iter().take(2).map(|r| r.0.split('|').next().unwrap().to_string());
+        let names: Vec<String> = names.collect();
+        h.key_press(Key::Escape);
+        h.run();
+        names
+    };
+    assert_eq!(steps(&mut h), ["Undo", "Redo"], "nothing to name");
+
+    app.borrow_mut().editor.add_caption();
+    app.borrow_mut().editor.add_caption();
+    h.run();
+    assert_eq!(steps(&mut h), ["Undo add caption", "Redo"]);
+
+    // Drag the caption by its middle.
+    let from = {
+        let editor = &app.borrow().editor;
+        let place = editor.page.placement(editor.selected.unwrap()).unwrap();
+        editor.to_screen((place.x + place.size.width / 2.0, place.y + place.size.height / 2.0))
+    };
+    let drag = |h: &mut Harness<'_>, from: egui::Pos2| {
+        h.drag_at(from);
+        h.run();
+        h.hover_at(from + vec2(40.0, 60.0));
+        h.run();
+        h.drop_at(from + vec2(40.0, 60.0));
+        h.run();
+    };
+    drag(&mut h, from);
+    assert_eq!(steps(&mut h), ["Undo object move", "Redo"]);
+
+    pick(&mut h, "Edit", "Undo object move");
+    assert_eq!(steps(&mut h), ["Undo add caption", "Redo object move"]);
+    pick(&mut h, "Edit", "Redo object move");
+
+    let corner = || app.borrow().editor.handles()[2].1;
+    drag(&mut h, corner());
+    assert_eq!(steps(&mut h), ["Undo object resize", "Redo"]);
+    drag(&mut h, corner() + vec2(8.0, 8.0));
+    assert_eq!(steps(&mut h), ["Undo object rotate", "Redo"]);
+
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run();
+    pick(&mut h, "Edit", "Group");
+    assert_eq!(steps(&mut h), ["Undo group objects", "Redo"]);
+    pick(&mut h, "Edit", "Pin");
+    assert_eq!(steps(&mut h), ["Undo pin object(s)", "Redo"]);
+    pick(&mut h, "Edit", "Cut");
+    assert_eq!(steps(&mut h), ["Undo cut object(s)", "Redo"]);
+    pick(&mut h, "Edit", "Paste");
+    assert_eq!(steps(&mut h), ["Undo paste object(s)", "Redo"]);
+    pick(&mut h, "Edit", "Lock");
+    assert_eq!(steps(&mut h), ["Undo lock object(s)", "Redo"]);
+    pick(&mut h, "Edit", "Unlock All");
+    assert_eq!(steps(&mut h), ["Undo unlock object(s)", "Redo"]);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run();
+    pick(&mut h, "Edit", "Delete");
+    assert_eq!(steps(&mut h), ["Undo delete object(s)", "Redo"]);
+    pick(&mut h, "Edit", "Undo delete object(s)");
+    assert_eq!(steps(&mut h), ["Undo unlock object(s)", "Redo delete object(s)"]);
+
+    pick(&mut h, "Page", "Duplicate");
+    assert_eq!(steps(&mut h), ["Undo duplicate page", "Redo"]);
+    pick(&mut h, "Edit", "Undo duplicate page");
+    assert_eq!(steps(&mut h), ["Undo unlock object(s)", "Redo duplicate page"]);
 }
 
 #[test]
@@ -502,6 +576,14 @@ fn every_menu_is_drawn() {
         h.key_press(Key::Escape);
         h.run();
     }
+    // With long names of steps, which the menu is made wide enough for.
+    app.borrow_mut().editor.add_caption();
+    app.borrow_mut().editor.bring_to_front();
+    app.borrow_mut().editor.delete();
+    app.borrow_mut().editor.undo();
+    h.run();
+    open_menu(&mut h, "Edit");
+    assert_ne!(shot(&mut h, "Edit-steps"), closed);
 }
 
 #[test]
