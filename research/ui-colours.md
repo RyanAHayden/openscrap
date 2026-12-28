@@ -70,6 +70,13 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - Words on the background: light 0,0,0; dark 230,230,230.
 - Dark also puts egui's own dark look under that background and those words.
 - Light is egui's own light look, untouched.
+- `src/app/colours/windows.rs` (F94d): a light set and a dark set for the windows. `colours::windows::of(ctx)` gives the one in use.
+  - Main values: face (window) light 245, dark 45; field light white, dark 28; words light black, dark 230; picked row light blue 48,150,250, dark 20,66,122; edge light 160, dark 120.
+- Decisions:
+  - Checkers behind previews stay white and grey in dark. A preview keeps its true colours.
+  - Swatches are unchanged. The blue tint over a picked picture is unchanged.
+  - Disabled words are fainter on purpose: at least 3:1 contrast. Other words are at least 4.5:1.
+- Test: `tests/app_dark_mode_windows.rs` checks contrast in each window, known light colours, and that previews and a swatch are pixel-equal in both looks. It needs F94b's dark window frames on main.
 
 ### What does not change
 
@@ -81,4 +88,5 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 - Menus, toolbars, the status bar, the stage and the windows still have fixed light colours.
 - In dark, the menu titles are black on dark grey, and hard to read.
 - Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
+- F94d's windows are done: Preferences, Page Settings, the picture picker, Customize, the font list, Image Effects, the Drag and Drop Assistant and Text Properties.
 - F94b to F94f are queued to fix this part by part.

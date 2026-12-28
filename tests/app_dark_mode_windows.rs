@@ -386,6 +386,10 @@ fn tour(dark: bool) -> Vec<(String, RgbaImage)> {
     t.away();
     let wanted = [("Category", BLACK, FACE), ("Charms", BLACK, WHITE), (first, WHITE, BLUE)];
     t.see("picker-gallery", window, &wanted);
+    // The searches, before anything is asked for.
+    t.click(Role::Tab, "Clipart Search");
+    t.away();
+    t.see("picker-clipart", window, &[("Gallery", BLACK, Color32::from_gray(232))]);
     t.close();
     t.run(&object::PHOTO);
     let window = t.window("OK");
@@ -406,6 +410,9 @@ fn tour(dark: bool) -> Vec<(String, RgbaImage)> {
     t.click(Role::Button, "OK");
     t.away();
     t.see("picker-empty", window, &[("There are no pictures in this folder.", BLACK, WHITE)]);
+    t.click(Role::Tab, "Stock Photos");
+    t.away();
+    t.see("picker-stock-photos", window, &[("Folders", BLACK, Color32::from_gray(232))]);
     t.close();
 
     // Customize.
