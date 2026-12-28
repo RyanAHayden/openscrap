@@ -95,6 +95,16 @@ pub(super) fn rows(
     picked: &mut Option<&'static Command>,
 ) {
     ui.set_width(width(entries, app, ui));
+    fill(entries, app, ui, picked);
+}
+
+/// The rows, in a menu that has its width.
+pub(super) fn fill(
+    entries: &[Entry],
+    app: &App,
+    ui: &mut Ui,
+    picked: &mut Option<&'static Command>,
+) {
     for entry in entries {
         match entry {
             Entry::Line => line(ui),
@@ -112,9 +122,20 @@ pub(super) fn rows(
                     line(ui);
                 }
             }
+            Entry::OwnToolbars(commands) => {
+                for (command, name) in commands.iter().zip(app.toolbars.own_names()) {
+                    let ticked = command.ticked.is_some_and(|ticked| ticked(app));
+                    let response = tick_row(ui, name, "", None, ticked);
+                    if response.clicked() {
+                        *picked = Some(command);
+                        ui.close();
+                    }
+                    status_bar::explain(&response, command);
+                }
+            }
             Entry::Command(command) => {
                 let enabled = command.enabled(app);
-                let shortcut = command.shortcut_text();
+                let shortcut = command.shortcut_text_in(ui.ctx());
                 let response = row(ui, command.name, &shortcut, command.icon, enabled, false);
                 if let Some(ticked) = command.ticked {
                     tick(ui, &response, ticked(app), command.icon);
@@ -126,7 +147,7 @@ pub(super) fn rows(
                 status_bar::explain(&response, command);
             }
             Entry::Menu(name, entries) => {
-                let response = row(ui, name, "", None, true, true);
+                let response = opening_row(ui, name);
                 SubMenu::new().show(ui, &response, |ui| rows(entries, app, ui, picked));
             }
         }
@@ -134,7 +155,7 @@ pub(super) fn rows(
 }
 
 /// The line between groups of rows.
-fn line(ui: &mut Ui) {
+pub(super) fn line(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), LINE), Sense::hover());
     let across = (rect.left() + NAME_AT)..=(rect.right() - 2.0);
     ui.painter().hline(across, rect.center().y.floor() + 0.5, Stroke::new(1.0, EDGE));
@@ -143,6 +164,24 @@ fn line(ui: &mut Ui) {
 /// A row that is no command of the table, for a right-click menu of its own.
 pub(super) fn plain_row(ui: &mut Ui, name: &str) -> Response {
     row(ui, name, "", None, true, false)
+}
+
+/// A row that opens a menu beside this one.
+pub(super) fn opening_row(ui: &mut Ui, name: &str) -> Response {
+    row(ui, name, "", None, true, true)
+}
+
+/// A row that is ticked or not.
+pub(super) fn tick_row(
+    ui: &mut Ui,
+    name: &str,
+    shortcut: &str,
+    icon: Option<Icon>,
+    ticked: bool,
+) -> Response {
+    let response = row(ui, name, shortcut, icon, true, false);
+    tick(ui, &response, ticked, icon);
+    response
 }
 
 /// Say whether a row is ticked, and draw its tick: a dark check mark in a blue box, or its icon in
@@ -164,7 +203,7 @@ fn tick(ui: &Ui, row: &Response, ticked: bool, icon: Option<Icon>) {
 }
 
 /// How wide a menu is: its longest name beside its longest shortcut.
-fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
+pub(super) fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
     let measure =
         |text: String| ui.painter().layout_no_wrap(text, FONT, Color32::PLACEHOLDER).size().x;
     let (mut name, mut shortcut) = (0.0_f32, 0.0_f32);
@@ -178,11 +217,27 @@ fn width(entries: &[Entry], app: &App, ui: &Ui) -> f32 {
             }
             Entry::Command(command) => {
                 name = name.max(measure(command.name.to_string()));
-                shortcut = shortcut.max(measure(command.shortcut_text()));
+                shortcut = shortcut.max(measure(command.shortcut_text_in(ui.ctx())));
+            }
+            Entry::OwnToolbars(_) => {
+                for own in app.toolbars.own_names() {
+                    name = name.max(measure(own.to_string()));
+                }
             }
             Entry::Menu(title, _) => name = name.max(measure(title.to_string())),
         }
     }
+    (NAME_AT + name + GAP + shortcut + AFTER).ceil()
+}
+
+/// How wide a menu with these names and shortcuts is.
+pub(super) fn width_of(ui: &Ui, rows: &[(String, String)]) -> f32 {
+    let measure = |text: &String| {
+        ui.painter().layout_no_wrap(text.clone(), FONT, Color32::PLACEHOLDER).size().x
+    };
+    let widest = |widths: &mut dyn Iterator<Item = f32>| widths.fold(0.0, f32::max);
+    let name = widest(&mut rows.iter().map(|(name, _)| measure(name)));
+    let shortcut = widest(&mut rows.iter().map(|(_, shortcut)| measure(shortcut)));
     (NAME_AT + name + GAP + shortcut + AFTER).ceil()
 }
 

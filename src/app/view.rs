@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons};
+use super::{App, icons, toolbars};
 use crate::editor::Editor;
 
 pub static ZOOM_IN: Command = Command::new("Zoom In", "Zoom to the next higher magnification")
@@ -96,6 +96,7 @@ pub static TOOLBARS: &[Entry] = &[
     Entry::Command(&STANDARD_TOOLBAR),
     Entry::Command(&COMMON_TOOLBAR),
     Entry::Command(&ALIGN_TOOLBAR),
+    Entry::OwnToolbars(&toolbars::bars::OWN_ROWS),
 ];
 
 /// The View menu.

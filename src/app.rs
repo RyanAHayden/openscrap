@@ -138,7 +138,7 @@ impl App {
     pub fn load_user(&mut self) {
         self.save.restore();
         self.settings = crate::features::settings_path();
-        for problem in preferences::load(self) {
+        for problem in preferences::load(self).into_iter().chain(customize::load(self)) {
             eprintln!("{problem}");
         }
         self.recent = recent::Recent::for_user();

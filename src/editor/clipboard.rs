@@ -4,10 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use egui::Event;
+use egui::{Event, Key, KeyboardShortcut, Modifiers};
 
 use super::Editor;
 use super::pictures::same_contents;
+use crate::app::customize::shortcuts;
+use crate::app::edit;
 use crate::features::Extra;
 use crate::gallery;
 use crate::model::ItemId;
@@ -305,6 +307,11 @@ impl Editor {
 
     /// Paste when Ctrl+V was pressed, which egui tells of with what is on the system's clipboard.
     pub(super) fn handle_paste(&mut self, ctx: &egui::Context) {
+        // Ctrl+V may be another command's, or none's.
+        let paste = shortcuts::of(ctx, &edit::PASTE);
+        if !paste.contains(&KeyboardShortcut::new(Modifiers::COMMAND, Key::V)) {
+            return;
+        }
         let mut pasted = Vec::new();
         ctx.input_mut(|input| {
             input.events.retain(|event| {

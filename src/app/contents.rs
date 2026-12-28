@@ -22,7 +22,9 @@ impl App {
         save::watch_close(self, ui.ctx());
         drop::take(self, ui.ctx());
         let held = save::hold_keys(self, ui.ctx());
+        customize::hold_keys(self, ui.ctx());
         crate::editor::keep_tab(ui.ctx());
+        customize::use_shortcuts(self, ui.ctx());
         commands::run_app_shortcuts(self, ui.ctx());
         let picked = ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -64,5 +66,6 @@ impl App {
         customize::show(self, ui.ctx());
         save::show(self, ui.ctx(), held);
         autosave::watch(self, ui.ctx());
+        customize::keep(self);
     }
 }
