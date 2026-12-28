@@ -14,6 +14,7 @@ use egui::{
 use super::clipart_search::draw_badge;
 use super::picture_loader::Loader;
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
+use super::readable::readable;
 use crate::online_search::photos::{self, More, Orientation, Part, Photo, Question, Services};
 use crate::online_search::{Http, SearchError};
 
@@ -22,6 +23,8 @@ pub(super) const TAB: &str = "Stock Photos";
 /// The room for the words, and for what is said under the photos.
 const TOP: f32 = 34.0;
 const FOOT: f32 = 28.0;
+/// What a photo is called when its title cannot be drawn.
+const UNNAMED: &str = "Photo";
 /// The room for the orientations, and for the Search button.
 const ORIENTATIONS: f32 = 310.0;
 const SEARCH: f32 = 84.0;
@@ -221,7 +224,9 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
         }
         let does = if frame { "put it in the photo frame" } else { "add it to the page" };
         let says = match (&busy, &failed) {
-            (Some(Task::Add(one)), _) => format!("Adding \"{}\"...", one.found.title),
+            (Some(Task::Add(one)), _) => {
+                format!("Adding \"{}\"...", readable(ui, &one.found.title, UNNAMED))
+            }
             (Some(_), _) => "Loading more...".to_string(),
             (_, Some((why, _))) => why.to_string().replace('\n', " "),
             _ => format!("{} found. Click one to {does}.", found.len()),
@@ -323,7 +328,8 @@ fn tiles(
                 let at = Rect::from_min_size(at, vec2(FILE, FILE));
                 let picture = stock.small.get(ui.ctx(), one.small.as_ref(), SIDE as u32);
                 let id = ("photo", row * columns + column);
-                let response = tile(ui, at, id, &one.title, &Face::Picture(picture), false, false);
+                let title = readable(ui, &one.title, UNNAMED);
+                let response = tile(ui, at, id, &title, &Face::Picture(picture), false, false);
                 let badge = one.license.badge();
                 let name = format!("{}, {badge}", one.title);
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
@@ -331,8 +337,9 @@ fn tiles(
                 if response.clicked() {
                     clicked = Some(photo.clone());
                 }
-                let by = one.creator.as_deref().unwrap_or("someone unknown");
-                let (title, license) = (&one.title, one.license.name());
+                let unknown = "someone unknown";
+                let by = readable(ui, one.creator.as_deref().unwrap_or(unknown), unknown);
+                let license = one.license.name();
                 response.on_hover_text(format!(
                     "{title}\nPhoto by {by}\n{license}\nFrom {}",
                     one.source

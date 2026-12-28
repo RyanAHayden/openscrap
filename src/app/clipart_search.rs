@@ -12,6 +12,7 @@ use egui::{
 
 use super::picture_loader::Loader;
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
+use super::readable::readable;
 use crate::online_search::clipart::{self, More, Part, Services};
 use crate::online_search::{Found, Http, SearchError};
 
@@ -20,6 +21,8 @@ pub(super) const TAB: &str = "Clipart Search";
 /// The room for the words, and for what is said under the pictures.
 const TOP: f32 = 34.0;
 const FOOT: f32 = 28.0;
+/// What a picture is called when its title cannot be drawn.
+const UNNAMED: &str = "Clipart";
 
 /// What is said while a busy service is waited for.
 const WAITING: &str = "The online search is busy.\nTrying again for up to a minute...";
@@ -237,7 +240,9 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
             task = Some(Task::Add(clicked));
         }
         let says = match (&busy, &failed) {
-            (Some(Task::Add(one)), _) => format!("Adding \"{}\"...", one.title),
+            (Some(Task::Add(one)), _) => {
+                format!("Adding \"{}\"...", readable(ui, &one.title, UNNAMED))
+            }
             (Some(_), _) if waiting => WAITING.replace('\n', " "),
             (Some(_), _) => "Loading more...".to_string(),
             (_, Some((why, _))) => why.to_string().replace('\n', " "),
@@ -314,7 +319,8 @@ fn pictures(
                 let picture = clipart.small.get(ui.ctx(), one.small.as_ref(), SIDE as u32);
                 let id = ("clipart", row * columns + column);
                 let face = Face::Picture(picture);
-                let response = tile(ui, at, id, &one.title, &face, false, false);
+                let title = readable(ui, &one.title, UNNAMED);
+                let response = tile(ui, at, id, &title, &face, false, false);
                 let badge = one.license.badge();
                 let name = format!("{}, {badge}", one.title);
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
@@ -322,9 +328,10 @@ fn pictures(
                 if response.clicked() {
                     clicked = Some(one.clone());
                 }
-                let by = one.creator.as_ref().map(|by| format!("By {by}\n")).unwrap_or_default();
-                let about =
-                    format!("{}\n{by}{}\nFrom {}", one.title, one.license.name(), one.source);
+                let by = one.creator.as_ref().map(|by| readable(ui, by, ""));
+                let by = by.filter(|by| !by.is_empty());
+                let by = by.map(|by| format!("By {by}\n")).unwrap_or_default();
+                let about = format!("{title}\n{by}{}\nFrom {}", one.license.name(), one.source);
                 response.on_hover_text(about);
             }
         }
