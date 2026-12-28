@@ -508,11 +508,13 @@ fn double_clicked(response: &egui::Response) -> bool {
     let (now, frame) = ctx.input(|input| (input.time, f64::from(input.unstable_dt)));
     let first = ctx.data(|data| data.get_temp::<(egui::Id, f64)>(id));
     let first = first.filter(|(on, _)| *on == response.id).map(|(_, at)| at);
+    // Space clicks a thumbnail too, but only the mouse double-clicks.
+    let clicked = response.clicked_by(egui::PointerButton::Primary);
     let double = response.double_clicked()
-        || response.clicked() && first.is_some_and(|first| now - frame - first < most);
+        || clicked && first.is_some_and(|first| now - frame - first < most);
     if double {
         ctx.data_mut(|data| data.remove::<(egui::Id, f64)>(id));
-    } else if response.clicked() {
+    } else if clicked {
         ctx.data_mut(|data| data.insert_temp(id, (response.id, now)));
         ctx.request_repaint();
     } else if first.is_some_and(|first| now - first < most) {

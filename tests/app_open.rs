@@ -314,6 +314,23 @@ fn a_double_click_with_a_slow_frame_between_its_clicks_opens() {
 }
 
 #[test]
+fn space_twice_on_a_scrapbook_only_picks_it() {
+    let folder = Folder::new();
+    folder.two();
+    let app = folder.app();
+    let mut h = open_window(&app);
+    h.get_by_role_and_label(Role::ListBoxOption, "Wedding").focus();
+    h.run();
+    for _ in 0..2 {
+        h.key_press(Key::Space);
+        h.step();
+    }
+    h.run();
+    assert_eq!(picked(&h).as_deref(), Some("Wedding"));
+    assert_eq!(opened(&app), None);
+}
+
+#[test]
 fn two_slow_clicks_on_a_scrapbook_only_pick_it() {
     let (opened, _) = click_twice((1..=30).map(|frame| f64::from(frame) / 60.0));
     assert_eq!(opened, None);

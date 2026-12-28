@@ -92,7 +92,7 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
   - Two project files in one folder would share it. So it is not written there, and both show the blank sheet.
 - Browse's file window belongs to openscrap's window. On Windows, openscrap waits for it (B20, fixed).
 - A refused delete says why in plain words (B21, fixed).
-- A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks 0.3 s or more apart are two single clicks (B22, fixed).
+- A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks more than 0.3 s and one frame apart are two single clicks (B22, fixed).
 
 ## Browse and the Recycle Bin on Windows [seen T39]
 

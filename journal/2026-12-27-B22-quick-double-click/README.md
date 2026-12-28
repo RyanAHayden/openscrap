@@ -22,7 +22,8 @@ In the Select A Scrapbook window a quick double-click now opens the scrapbook. B
 
 - `a_double_click_with_a_slow_frame_between_its_clicks_opens` in tests/app_open.rs. It failed on main: left None, right Some(".../Beach.sbm"). It passes now.
 - `two_slow_clicks_on_a_scrapbook_only_pick_it` in tests/app_open.rs. Two clicks 0.5 s apart, with quick frames. It guards the other way. It passes on the old and the new code.
-- All 24 tests in tests/app_open.rs pass.
+- `space_twice_on_a_scrapbook_only_picks_it` in tests/app_open.rs. The review found that Space, which also clicks a focused scrapbook, could open it when pressed twice. Only the mouse counts now.
+- All 25 tests in tests/app_open.rs pass.
 
 ## Before and after in the Windows VM
 
@@ -60,6 +61,7 @@ Run in the Windows test VM: Windows Server 2025, debug build, page renderer off 
 
 ## Not verified
 
+- The VM run was before the last small change (only mouse clicks count, not Space). The tests ran after it.
 - The unchanged build on WARP. It crashes there (B19).
 - A physical mouse and a real slow graphics card.
 - Windows 10 or 11.
