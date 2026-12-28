@@ -93,6 +93,7 @@ After that, the original shows the "Register Scrapbook MAX!" box.
   - If a step fails, the old scrapbook is left.
 - A taken name, answered Yes: the old folder goes to the system's trash with all that is in it, as "<name> (replaced)" (B28), as Save As does (`saving.md`). The original deletes it for good. The question still says "delete", as the original's does.
   - If the trash refuses, the old scrapbook stays and no new one is made. A Notice says why, and the window comes back.
+  - Seen on Windows (T48, Server 2025): the folder is in the Recycle Bin as "<name> (replaced)", with the other scrapbooks and photos in it. Also when the replaced scrapbook is the open one. Not tried on macOS.
 - The `Images\Resized` copy is not written.
 - A template file whose name leads outside its folder is refused.
 - No install is looked for (C6a). New lists the built-in themes and the user's own Templates folder, the one beside their scrapbooks folder.
