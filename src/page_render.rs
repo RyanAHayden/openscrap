@@ -40,6 +40,7 @@ use vello::peniko::{Color, Fill};
 
 use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba};
 
+mod atlas;
 mod bend;
 mod fonts;
 mod frames;
