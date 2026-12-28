@@ -27,6 +27,11 @@ Right-click and the selection:
 - A right-click on the bare page or the grey stage deselects everything and opens the page's menu.
 - A right-click under an open window or dialog opens no menu.
 
+Right-click on bent text (F48):
+- The text must be selected first.
+- A right-click within 4 points of its line (ribbon text's curve, or a bendable caption's top or bottom line) adds a control dot at the nearest place on the line. No menu opens. It is one Undo step.
+- A right-click on a dot or on the words opens the object's menu, as before.
+
 Locked objects:
 - A locked object counts for a right-click, so its menu can unlock it. A left click goes through a locked object.
 - Exception: a locked object that covers the whole page is the page's backdrop. A right-click there opens the page's menu.
@@ -61,7 +66,7 @@ Clear image (F81):
 
 Greyed rows:
 - Paste is greyed with nothing copied.
-- Bendable is greyed, because it is not built yet (it waits for F48). Journal Text is not greyed (F47).
+- Bendable is ticked and greyed for ribbon text, which always bends. It is greyed for journal text. It works for any caption that is not locked (F48; see research/bending.md). Journal Text is not greyed (F47).
 - Properties is greyed with nothing selected, and for a locked object. A photo, embellishment, paper scrap or text opens its window (F45, F47).
 - Other rows are greyed by their own rules, as on the menu bar.
 - Effects is greyed by its own rules, as on the menu bar. F81 built the submenu, F52 built its items, and F53 built Eraser, so all Effects items are built.

@@ -51,7 +51,9 @@ pub static CLEAR_IMAGE: Command =
     Command::new("Clear image", "Take the picture out of the selected object(s)")
         .on_editor(Editor::clear_image, Editor::can_clear_image);
 pub static BENDABLE: Command =
-    Command::new("Bendable", "Turn bending of the selected text on or off");
+    Command::new("Bendable", "Turn bending of the selected text on or off")
+        .on_editor(Editor::switch_bendable, Editor::can_switch_bendable)
+        .ticked(|app| app.editor.is_bendable());
 pub static SAVE_AS_PNG: Command =
     Command::new("Save As PNG...", "Save the selected object as a PNG picture")
         .on_app(publish_images::save_png, publish_images::can_save_png);

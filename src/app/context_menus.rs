@@ -100,6 +100,12 @@ fn object_menu(app: &App) -> Vec<Entry> {
 /// Show the right-click menu that is open, and run what is picked in it.
 pub(super) fn show(app: &mut App, ctx: &egui::Context) {
     if let Some(at) = right_clicked(app, ctx) {
+        // On a bending line of the selected text a right-click adds a control dot, with no menu.
+        if app.editor.add_control_dot(at) {
+            app.context_menus.open = None;
+            ctx.request_repaint();
+            return;
+        }
         let point = app.editor.to_page(at);
         let on_object = app.editor.right_click(at);
         app.context_menus.count += 1;

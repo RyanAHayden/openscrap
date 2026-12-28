@@ -115,6 +115,12 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Edit > Unlock All (Ctrl+Shift+L) unlocks every locked item.
 - Edit > Pin (Ctrl+P) pins the selected items. A pinned item can be selected but not moved, resized or turned.
 - Edit > Unpin (Ctrl+Shift+P) unpins the selected items.
+- Click a Ribbon Text, or a caption that is Bendable, to select it. Round dots show on its bending line instead of a box. Hold Shift to show the box and handles instead.
+- Drag a dot to bend the text. On a caption, dragging an end dot also moves the frame. A middle dot leaves the frame.
+- Drag a caption's top or bottom line, between its dots, to move that whole line.
+- Drag a Ribbon Text's curve to move the text.
+- Right-click on the line, between two dots, to add a dot there. The text must be selected first. Right-click a dot or the words to open the menu. A dot can only be taken away with Undo.
+- Tick Bendable in a caption's right-click menu, or in Text Properties, to bend it. A Ribbon Text always bends.
 
 ## Adding pictures
 
@@ -202,7 +208,7 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - Show only template-safe fonts, in Preferences > Content, shows only the fonts that come with openscrap. The text's own font still shows if it is not one of them.
 - Bold, Italic, Underline and Strikethrough are buttons that stay down while they are on.
 - Size is in points, from 1 to 1000. A caption has no size. It is stretched to its frame.
-- Options: Shadow, with Settings... for its settings. Bendable gives a caption's top and bottom lines a bend point each. Bending on the page is not built yet.
+- Options: Shadow, with Settings... for its settings. Bendable gives a caption's top and bottom lines a bend point each. To bend the text on the page, drag its dots. See The page editor.
 - Fill: Style is Solid Color, Color Blend or Image/Pattern. Second fill color is for Color Blend only. Transparency goes from 0 to 100 %.
 - Image/Pattern: when no picture is picked yet, Select Image/Pattern opens. It shows the paper scraps, and Browse picks a file of your own. Cancel keeps the old style.
 - In the preview, with Image/Pattern: Ctrl+drag moves the picture, Alt+drag turns it about its middle, and Ctrl+wheel makes it larger or smaller.

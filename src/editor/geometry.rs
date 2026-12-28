@@ -289,13 +289,18 @@ pub fn resized(start: &Placement, handle: Handle, to: (f64, f64), keep_aspect: b
     let mut nw = if sx == 0.0 { w } else { (sx * (lx - ax)).max(MIN_SIDE) };
     let mut nh = if sy == 0.0 { h } else { (sy * (ly - ay)).max(MIN_SIDE) };
     if keep_aspect {
+        // Ribbon text bent flat has almost no height: a side that thin tells nothing of the scale.
+        let grown = |now: f64, was: f64| if was < MIN_SIDE { 0.0 } else { now / was };
         let scale = match (sx == 0.0, sy == 0.0) {
+            (true, _) if h < MIN_SIDE => 1.0,
+            (_, true) if w < MIN_SIDE => 1.0,
             (true, _) => nh / h,
             (_, true) => nw / w,
-            _ => (nw / w).max(nh / h),
+            _ => grown(nw, w).max(grown(nh, h)),
         };
         // The smallest scale that leaves both sides at least MIN_SIDE, so the shape is kept.
-        let scale = scale.max(MIN_SIDE / w).max(MIN_SIDE / h);
+        let least = |side: f64| if side < MIN_SIDE { 0.0 } else { MIN_SIDE / side };
+        let scale = scale.max(least(w)).max(least(h));
         nw = w * scale;
         nh = h * scale;
     }

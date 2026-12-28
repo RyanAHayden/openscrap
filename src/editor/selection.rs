@@ -6,6 +6,7 @@
 
 use egui::{Modifiers, Pos2};
 
+use super::bend::holds;
 use super::{
     Editor, Handle, bounds, contains, distance, handle_under, resizes_with_shift_only, touches,
 };
@@ -66,14 +67,20 @@ impl Editor {
         Some(Placement::new(from.0, from.1, to.0 - from.0, to.1 - from.1))
     }
 
+    /// Whether this page point (inches) is on an object: a group's box, or an item ([`holds`]).
+    pub(super) fn holds(&self, id: ItemId, point: (f64, f64)) -> bool {
+        match self.page.get(id) {
+            Some(item) => holds(item, point),
+            None => self.page.placement(id).is_some_and(|p| contains(&p, point)),
+        }
+    }
+
     /// The topmost selected item whose turned frame holds this page point (inches), a group by its
     /// box. A click there acts on it, also where another item covers it; not on a locked one.
     fn own_at(&self, point: (f64, f64)) -> Option<ItemId> {
         let selection = self.selection();
         let own = |id: &ItemId| {
-            selection.contains(id)
-                && !self.page.is_locked(*id)
-                && self.page.placement(*id).is_some_and(|p| contains(&p, point))
+            selection.contains(id) && !self.page.is_locked(*id) && self.holds(*id, point)
         };
         self.page.objects().into_iter().rev().find(own)
     }
@@ -202,13 +209,15 @@ impl Editor {
     }
 
     /// Whether this screen point is on the dominant item's outline or handles while those do not
-    /// resize. A drag there moves the selection.
+    /// resize, or on the lines and control dots shown in their place. A drag there moves the
+    /// selection, unless it bends it ([`Editor::bend_grab`]).
     pub(super) fn on_idle_handle(&self, screen: Pos2) -> bool {
-        self.idle_handles()
-            && self
-                .handle_frame()
+        let on_frame = || {
+            self.handle_frame()
                 .and_then(|frame| handle_under(self.screen_corners(&frame), screen))
                 .is_some_and(|handle| handle != Handle::Rotate)
+        };
+        self.idle_handles() && (self.on_bend(screen) || on_frame())
     }
 
     /// Whether a drag from this screen point moves the selection.

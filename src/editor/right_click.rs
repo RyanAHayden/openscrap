@@ -4,6 +4,7 @@
 
 use egui::Pos2;
 
+use super::bend::holds;
 use super::{Editor, Handle, MIN_SIDE, bounds, contains};
 use crate::gallery;
 use crate::model::{
@@ -42,12 +43,11 @@ impl Editor {
         }
         let point = self.to_page(at);
         let selection = self.selection();
-        let holds = |id: &ItemId| self.page.placement(*id).is_some_and(|p| contains(&p, point));
-        let own = |id: &ItemId| selection.contains(id) && holds(id);
+        let own = |id: &ItemId| selection.contains(id) && self.holds(*id, point);
         if let Some(id) = self.page.objects().into_iter().rev().find(own) {
             return Some(id);
         }
-        let hit = self.page.items().iter().rev().filter(|item| contains(&item.placement, point));
+        let hit = self.page.items().iter().rev().filter(|item| holds(item, point));
         hit.filter_map(|item| self.page.object_of(item.id)).find(|id| !self.is_backdrop(*id))
     }
 
