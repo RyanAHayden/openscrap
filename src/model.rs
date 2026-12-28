@@ -15,8 +15,11 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 mod groups;
+mod measure;
 
 pub use groups::Group;
+pub(crate) use measure::Scale;
+pub use measure::{CM_PER_INCH, Resolution, SizeUnit, stated_length};
 
 /// A page's or item's width and height, in inches.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -496,6 +499,24 @@ impl fmt::Display for ModelError {
 
 impl std::error::Error for ModelError {}
 
+/// How a page's background picture is shown, and what is kept while none is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BackgroundLook {
+    /// The page's colour behind its background picture. White, and of no use, while the background
+    /// is a plain colour: that is the page's colour then ([`Page::colour`]).
+    pub behind: Rgba,
+    /// 1 is solid, 0 fully see-through: 1 less the dialog's Transparency.
+    pub opacity: f64,
+    /// The picture that was the background before it was turned off, to turn it on again.
+    pub turned_off: Option<String>,
+}
+
+impl Default for BackgroundLook {
+    fn default() -> Self {
+        BackgroundLook { behind: Rgba::WHITE, opacity: 1.0, turned_off: None }
+    }
+}
+
 /// A scrapbook page: size, background paper and its items, bottom to top.
 #[derive(Debug, Clone)]
 pub struct Page {
@@ -503,6 +524,12 @@ pub struct Page {
     pub background: Paper,
     /// Whether a background picture is repeated at its own size, not stretched over the page.
     pub background_tiled: bool,
+    /// The rest of what Page Settings has for the background.
+    pub background_look: BackgroundLook,
+    /// What the page's width and height are given in. [`Page::size`] is in inches whatever it is.
+    pub size_unit: SizeUnit,
+    /// The page's pixels per inch or centimetre.
+    pub resolution: Resolution,
     /// The style every shadow marked Global shares. Change it with [`Page::set_shadow`].
     pub global_shadow: ShadowStyle,
     items: Vec<Item>,
@@ -520,6 +547,9 @@ impl PartialEq for Page {
         self.size == other.size
             && self.background == other.background
             && self.background_tiled == other.background_tiled
+            && self.background_look == other.background_look
+            && self.size_unit == other.size_unit
+            && self.resolution == other.resolution
             && self.global_shadow == other.global_shadow
             && self.items == other.items
             && self.groups == other.groups
@@ -535,6 +565,9 @@ impl Page {
             size,
             background: Paper::Solid(Rgba::WHITE),
             background_tiled: false,
+            background_look: BackgroundLook::default(),
+            size_unit: SizeUnit::default(),
+            resolution: Resolution::default(),
             global_shadow: ShadowStyle::default(),
             items: Vec::new(),
             groups: Vec::new(),
@@ -542,6 +575,23 @@ impl Page {
             locked: BTreeSet::new(),
             next_id: 1,
         }
+    }
+
+    /// The page's colour: its background, or what is behind its background picture.
+    pub fn colour(&self) -> Rgba {
+        match self.background {
+            Paper::Solid(colour) => colour,
+            Paper::Image(_) => self.background_look.behind,
+        }
+    }
+
+    /// Give the page this colour and background picture, which is not shown unless `shown`.
+    pub fn set_background(&mut self, colour: Rgba, picture: Option<String>, shown: bool) {
+        let look = &mut self.background_look;
+        (self.background, look.behind, look.turned_off) = match picture {
+            Some(picture) if shown => (Paper::Image(picture), colour, None),
+            picture => (Paper::Solid(colour), Rgba::WHITE, picture),
+        };
     }
 
     /// The items, bottom layer first.

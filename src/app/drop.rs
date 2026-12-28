@@ -253,7 +253,7 @@ fn window(
 }
 
 /// The grey and white squares behind a picture that is see-through.
-fn checkers(painter: &egui::Painter, at: Rect) {
+pub(super) fn checkers(painter: &egui::Painter, at: Rect) {
     const SQUARE: f32 = 20.0;
     painter.rect_filled(at, CornerRadius::ZERO, Color32::WHITE);
     let (across, down) =

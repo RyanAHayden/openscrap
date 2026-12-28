@@ -28,7 +28,7 @@ pub struct Group {
 #[derive(Debug, Clone)]
 pub(super) struct GroupSource {
     pub shell: Object,
-    placement: Placement,
+    pub placement: Placement,
     items: Vec<ItemId>,
 }
 
@@ -106,8 +106,11 @@ impl LoadedPage {
             if members.is_empty() {
                 return None;
             }
-            let placement = corners_placement(&group.rectangle.points, self.dpi);
-            let id = self.page.add_group(object.name.clone(), placement, members);
+            // On the page by its own resolution, and as read by the one the page was read at.
+            let points = &group.rectangle.points;
+            let shown = corners_placement(points, self.dpi());
+            let placement = corners_placement(points, self.dpi);
+            let id = self.page.add_group(object.name.clone(), shown, members);
             self.kept.extend(kept.into_iter().map(|kept| Kept { parent: Some(id), ..kept }));
             let mut shell = object.clone();
             if let ObjectBody::Group(group) = &mut shell.body {
@@ -117,7 +120,13 @@ impl LoadedPage {
             self.group_sources.insert(id, GroupSource { shell, placement, items });
             id
         } else {
-            let (id, source) = add_object(&mut self.page, object, self.dpi)?;
+            let dpi = self.dpi();
+            let (id, mut source) = add_object(&mut self.page, object, dpi)?;
+            if let Some(scale) = self.to_read_scale() {
+                source.placement = scale.placement(source.placement);
+                scale.kind(&mut source.kind);
+                scale.shadow(&mut source.look.shadow.style);
+            }
             self.sources.insert(id, source);
             id
         };
@@ -145,9 +154,9 @@ impl LoadedPage {
         if object.global_shadow_enabled
             && let Some(shadow) = object_shadow(&mut object.body)
             && shadow.enabled
-            && shadow_style(shadow, self.dpi) != global
+            && shadow_style(shadow, self.dpi()) != global
         {
-            write_shadow_style(shadow, &global, self.dpi);
+            write_shadow_style(shadow, &global, self.dpi());
         }
     }
 

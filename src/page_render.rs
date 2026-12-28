@@ -109,12 +109,17 @@ pub fn scene_with(
     match &page.background {
         Paper::Solid(c) => s.fill(Fill::NonZero, root, color(*c), None, &page_box),
         Paper::Image(source) => {
+            // The page's colour is seen through what is see-through of the picture.
+            s.fill(Fill::NonZero, root, color(page.colour()), None, &page_box);
             let pic = images.get(source);
+            let opacity = page.background_look.opacity;
             if page.background_tiled && pic.is_some() {
-                let tiles = Content::Tiled(pic.as_ref());
-                draw_with_look(&mut s, root, pw, ph, &PictureLook::default(), images, &tiles);
+                let tiles = Content::Tiled(pic.as_ref(), page.dpi());
+                let look = PictureLook { opacity, ..PictureLook::default() };
+                draw_with_look(&mut s, root, pw, ph, &look, images, &tiles);
             } else {
-                draw_picture(&mut s, root, pw, ph, pic.as_ref());
+                let opacity = opacity.clamp(0.0, 1.0) as f32;
+                draw_picture(&mut s, root, (pw, ph), pic.as_ref(), opacity);
             }
         }
     }
@@ -137,7 +142,7 @@ pub fn scene_with(
             }
             ItemKind::Paper { paper: Paper::Image(source) } => {
                 let pic = images.adjusted(source, &item.look.adjust);
-                let content = Content::Tiled(pic.as_ref());
+                let content = Content::Tiled(pic.as_ref(), page.dpi());
                 draw_shadow(&mut s, p, pixels_per_inch, &item.look, source, &content, images);
                 draw_with_look(&mut s, t, w, h, &item.look, images, &content);
             }

@@ -305,6 +305,7 @@ fn only_the_commands_built_so_far_are_ever_lit() {
     built.push("Unlock All");
     built.push("To Page");
     built.extend(["Add", "Remove", "Rename...", "Import...", "Duplicate", "Organize..."]);
+    built.push("Settings...");
     built.extend(["Photo", "Embellishment", "Paper Scrap", "Caption", "Ribbon Text"]);
     built.extend(["Zoom In", "Zoom Out", "Fit All"]);
     built.extend(["10%", "20%", "25%", "50%", "75%", "100%", "150%", "200%", "300%", "400%"]);

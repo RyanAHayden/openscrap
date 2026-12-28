@@ -13,6 +13,9 @@
 //! read, so loading and saving an untouched project gives the same bytes.
 //!
 //! What the page model has, and how it maps:
+//! - The page's size, with the unit it is given in and the resolution; its background's colour,
+//!   picture and transparency. A resolution changed since the load leaves the objects' pixels as
+//!   they were read ([`LoadedPage::as_read`]).
 //! - Photos, paper scraps and embellishments (object type 3) become
 //!   [`ItemKind::Photo`], [`ItemKind::Paper`] (with [`Paper::Image`]) and
 //!   [`ItemKind::Embellishment`].
@@ -52,8 +55,8 @@ use std::path::Path;
 
 use crate::gallery;
 use crate::model::{
-    self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Rgba, Size, TextAlign, TextFill,
-    TextItem, TextKind, TextStyle,
+    self, Item, ItemId, ItemKind, OverlapMode, Paper, Placement, Resolution, Rgba, Size, SizeUnit,
+    TextAlign, TextFill, TextItem, TextKind, TextStyle,
 };
 use crate::project::{
     AdjustColor, Caption, Document, Element, Eraser, Fill, Font, HexColour, Image,
@@ -63,12 +66,16 @@ use crate::project::{
 use crate::text_metrics;
 
 mod groups;
+mod rescale;
 
 pub use groups::Group;
 use groups::{GroupSource, Kept};
 
 /// Points per inch, for font sizes.
 const POINTS_PER_INCH: f64 = 72.0;
+
+/// The `ResolutionUnit` of a resolution in pixels per centimetre.
+const PER_CM: i32 = 1;
 
 /// The resolution a page gets when its file gives none.
 pub const DEFAULT_DPI: f64 = 200.0;
@@ -103,11 +110,14 @@ pub struct LoadedPage {
     pub page: model::Page,
     /// The page as read (or a new blank one), for what the page model lacks.
     source: crate::project::Page,
-    /// The page's pixels per inch.
+    /// The pixels per inch the page was read at: what `sources` and `group_sources` go by. The
+    /// page's own may have changed since ([`LoadedPage::dpi`]).
     dpi: f64,
     /// The page model as loaded, to tell what changed.
-    loaded_size: Size,
+    loaded_size: (Size, SizeUnit, Resolution),
     loaded_background: Paper,
+    loaded_colour: Rgba,
+    loaded_opacity: f64,
     loaded_global_shadow: model::ShadowStyle,
     /// Each loaded or pasted item's object as read, and its kind and placement then.
     sources: BTreeMap<ItemId, Source>,
@@ -148,7 +158,7 @@ impl CopiedItem {
                 only.remove_object(other);
             }
         }
-        Some(CopiedItem { page: only, object: None, dpi: DEFAULT_DPI })
+        Some(CopiedItem { dpi: only.dpi(), page: only, object: None })
     }
 
     /// Put it on top of a page of `dpi` pixels per inch, `shift` pixels right and down of where it
@@ -256,10 +266,9 @@ impl ProjectPages {
 }
 
 impl LoadedPage {
-    /// A new page for a project, from a page model, at 200 pixels per inch.
+    /// A new page for a project, from a page model.
     pub fn new(name: &str, page: model::Page) -> LoadedPage {
-        let source =
-            crate::project::Page::new(name, page.size.width, page.size.height, DEFAULT_DPI);
+        let source = crate::project::Page::new(name, page.size.width, page.size.height, page.dpi());
         let mut loaded = LoadedPage::load(&source);
         loaded.page = page;
         loaded
@@ -268,12 +277,14 @@ impl LoadedPage {
     /// A new empty white page of another page's size and resolution.
     pub fn blank_like(name: &str, other: &LoadedPage) -> LoadedPage {
         let size = other.page.size;
-        LoadedPage::load(&crate::project::Page::new(name, size.width, size.height, other.dpi))
+        let mut page = crate::project::Page::new(name, size.width, size.height, other.dpi());
+        other.write_size(&mut page);
+        LoadedPage::load(&page)
     }
 
     /// How many pixels the page has.
     pub fn area(&self) -> f64 {
-        self.page.size.width * self.page.size.height * self.dpi * self.dpi
+        self.page.size.width * self.page.size.height * self.dpi() * self.dpi()
     }
 
     /// Give the page this name.
@@ -290,10 +301,10 @@ impl LoadedPage {
     /// read a new picture's size from, as [`ProjectPages::save_in`] does.
     pub fn copy_item(&self, id: ItemId, folder: Option<&Path>) -> Option<CopiedItem> {
         let copied = CopiedItem::new(&self.page, id)?;
-        let z = self.layers();
-        let saver = Saver { page: self, z: &z, dpi: self.dpi, index: 0, folder };
+        let (z, page) = (self.layers(), self.as_read());
+        let saver = Saver { page: &page, z: &z, dpi: self.dpi, index: 0, folder };
         let object = saver.object(id, &mut self.names()).ok();
-        Some(CopiedItem { object, dpi: self.dpi, ..copied })
+        Some(CopiedItem { object, ..copied })
     }
 
     /// Put a copied object on top of the page, `shift` page pixels right and down of where it was,
@@ -308,12 +319,13 @@ impl LoadedPage {
                 return id;
             }
         }
-        copied.paste_on(&mut self.page, self.dpi, shift)
+        let dpi = self.dpi();
+        copied.paste_on(&mut self.page, dpi, shift)
     }
 
     /// The page's pixels per inch.
     pub fn dpi(&self) -> f64 {
-        self.dpi
+        self.page.dpi()
     }
 
     /// The page's tab text ("Page 1").
@@ -322,17 +334,33 @@ impl LoadedPage {
     }
 
     fn load(source: &crate::project::Page) -> LoadedPage {
-        let dpi = if source.size.resolution > 0.0 { source.size.resolution } else { DEFAULT_DPI };
+        let given = source.size.resolution > 0.0;
+        let pixels = if given { source.size.resolution } else { DEFAULT_DPI };
+        let per_cm = given && source.size.resolution_unit == PER_CM;
+        let resolution = Resolution { pixels, per_cm };
+        let dpi = resolution.dpi();
         let size = Size::new(source.width / dpi, source.height / dpi);
         let mut page = model::Page::new(size);
-        page.background = background_paper(&source.background);
+        page.resolution = resolution;
+        page.size_unit = match source.size.height_width_unit {
+            0 => SizeUnit::Pixels,
+            2 => SizeUnit::Centimeters,
+            _ => SizeUnit::Inches,
+        };
+        let background = &source.background;
+        let picture = Some(background.image_file.clone()).filter(|file| !file.is_empty());
+        let colour = background.color.rgba().unwrap_or(Rgba::WHITE);
+        page.set_background(colour, picture, background.show_image);
+        page.background_look.opacity = (background.image_alpha / 255.0).clamp(0.0, 1.0);
         page.background_tiled = source.background.tile_image;
         page.global_shadow = shadow_style(&source.shadow, dpi);
         let mut source = source.clone();
         let objects = std::mem::take(&mut source.objects);
         let mut loaded = LoadedPage {
-            loaded_size: size,
+            loaded_size: (size, page.size_unit, page.resolution),
             loaded_background: page.background.clone(),
+            loaded_colour: page.colour(),
+            loaded_opacity: page.background_look.opacity,
             loaded_global_shadow: page.global_shadow,
             page,
             source,
@@ -349,34 +377,63 @@ impl LoadedPage {
         let mut out = self.source.clone();
         let dpi = self.dpi;
 
-        if self.page.size != self.loaded_size {
-            out.width = self.page.size.width * dpi;
-            out.height = self.page.size.height * dpi;
-            out.size.width = self.page.size.width;
-            out.size.height = self.page.size.height;
-            out.size.height_width_unit = 1;
-        }
-        if self.page.background != self.loaded_background {
-            match &self.page.background {
-                Paper::Solid(c) => {
-                    out.background.color = HexColour::from_rgba(*c);
-                    out.background.show_image = false;
-                }
-                Paper::Image(file) => {
-                    out.background.image_file = file.clone();
-                    out.background.show_image = true;
-                }
-            }
-        }
-        out.background.tile_image = self.page.background_tiled;
-        if self.page.global_shadow != self.loaded_global_shadow {
-            write_shadow_style(&mut out.shadow, &self.page.global_shadow, dpi);
+        self.write_size(&mut out);
+        self.write_background(&mut out.background);
+        let (z, page) = (self.layers(), self.as_read());
+        if page.page.global_shadow != self.loaded_global_shadow {
+            write_shadow_style(&mut out.shadow, &page.page.global_shadow, dpi);
         }
 
-        let z = self.layers();
-        let saver = Saver { page: self, z: &z, dpi, index, folder };
+        let saver = Saver { page: &page, z: &z, dpi, index, folder };
         out.objects = saver.objects(None, &mut self.names())?;
         Ok(out)
+    }
+
+    /// Write the page's size and resolution, when they changed.
+    fn write_size(&self, out: &mut crate::project::Page) {
+        let (size, unit, resolution) = (self.page.size, self.page.size_unit, self.page.resolution);
+        if (size, unit, resolution) == self.loaded_size {
+            let read = &self.source;
+            (out.width, out.height, out.size) = (read.width, read.height, read.size.clone());
+            return;
+        }
+        let dpi = resolution.dpi();
+        (out.width, out.height) = ((size.width * dpi).round(), (size.height * dpi).round());
+        let per_unit = unit.pixels(resolution);
+        out.size = crate::project::PageSizeData {
+            width: model::stated_length(out.width, per_unit),
+            height: model::stated_length(out.height, per_unit),
+            resolution: resolution.pixels,
+            resolution_unit: if resolution.per_cm { PER_CM } else { 0 },
+            height_width_unit: match unit {
+                SizeUnit::Pixels => 0,
+                SizeUnit::Inches => 1,
+                SizeUnit::Centimeters => 2,
+            },
+        };
+    }
+
+    /// Write what changed in the page's background. As in the original, a picture that is turned
+    /// off is still named.
+    fn write_background(&self, out: &mut crate::project::Background) {
+        let (page, look) = (&self.page, &self.page.background_look);
+        if page.colour() != self.loaded_colour {
+            out.color = HexColour::from_rgba(page.colour());
+        }
+        if page.background != self.loaded_background {
+            out.show_image = matches!(page.background, Paper::Image(_));
+        }
+        match (&page.background, &look.turned_off) {
+            (Paper::Image(file), _) | (Paper::Solid(_), Some(file)) => {
+                out.image_file = file.clone();
+            }
+            (Paper::Solid(_), None) => {}
+        }
+        if look.opacity != self.loaded_opacity {
+            // Cut down, as the original does: 50% transparency is 127.
+            out.image_alpha = (look.opacity * 255.0 + 1e-6).floor().clamp(0.0, 255.0);
+        }
+        out.tile_image = page.background_tiled;
     }
 }
 
@@ -401,14 +458,6 @@ fn add_object(page: &mut model::Page, object: &Object, dpi: f64) -> Option<(Item
     let placement = item.map(|i| i.placement).unwrap_or(placement);
     let look = item.map(|i| i.look.clone()).unwrap_or_default();
     Some((id, Source { object: object.clone(), kind, placement, look }))
-}
-
-fn background_paper(b: &crate::project::Background) -> Paper {
-    if b.show_image && !b.image_file.is_empty() {
-        Paper::Image(b.image_file.clone())
-    } else {
-        Paper::Solid(b.color.rgba().unwrap_or(Rgba::WHITE))
-    }
 }
 
 /// How a picture object shows its picture. A shape or eraser that is not applied, or names no

@@ -116,6 +116,7 @@ mod clipboard;
 mod geometry;
 mod groups;
 mod input;
+mod page_settings;
 mod pages;
 mod pictures;
 mod render;
@@ -138,6 +139,7 @@ pub use geometry::{
 };
 use input::Gesture;
 pub(crate) use input::keep_tab;
+pub use page_settings::{BackgroundPicture, PageSettings};
 pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
 pub use pictures::{fitting_crop, new_picture_size};

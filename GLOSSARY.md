@@ -328,3 +328,10 @@ _Said_: openscrap's own assets, bundled content
 _On screen_: the sets and themes openscrap comes with
 _In code_: builtin_content::Content, ContentRoot, assets/
 _Avoid_: stock content, default assets
+
+**Page Settings**:
+The window that sets a page's background, size, units and resolution
+_Said_: page size, page background
+_On screen_: Page > Settings, tabs Background and Size
+_In code_: app::page_settings, editor::PageSettings
+_Avoid_: page properties, page setup

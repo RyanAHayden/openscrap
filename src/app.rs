@@ -10,6 +10,7 @@ use crate::model::{Page, Size};
 
 pub mod align;
 mod artwork;
+mod colour_button;
 pub mod commands;
 pub mod drop;
 pub mod edit;
@@ -24,6 +25,7 @@ pub mod object;
 pub mod open;
 pub mod page;
 mod page_dialogs;
+pub mod page_settings;
 mod picture_loader;
 pub mod picture_picker;
 mod plain_window;

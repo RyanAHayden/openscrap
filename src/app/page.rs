@@ -3,7 +3,7 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, import_pages, page_dialogs};
+use super::{App, icons, import_pages, page_dialogs, page_settings};
 
 pub static ADD: Command = Command::new("Add", "Add a new page to your project")
     .key(Modifiers::NONE, Key::Insert)
@@ -28,7 +28,8 @@ pub static SAVE_AS_IMAGE: Command =
     Command::new("Save As Image...", "Save the current page to an image");
 pub static SETTINGS: Command =
     Command::new("Settings...", "View the page's background and size settings")
-        .icon(icons::page_settings);
+        .icon(icons::page_settings)
+        .on_app(page_settings::settings, always);
 
 /// The original never greys these: what cannot be done is said when it is asked for.
 fn always(_: &App) -> bool {

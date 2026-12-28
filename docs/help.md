@@ -107,6 +107,9 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Page > Duplicate (Ctrl+Shift+D) adds a copy of the page shown after the last one.
 - Page > Import adds pages from another saved scrapbook. Pick the scrapbook on the left and a page on the right, Ctrl-click to pick more pages, then press OK. Their pictures are copied into your scrapbook when you save.
 - Page > Organize changes the order of the pages. Pick a page in the list, press Move Up or Move Down, then OK.
+- Page > Settings, Background tab: pick a page color, or a background picture. Turn on Tile image to repeat the picture, and set Transparency from 0 to 100.
+- Page > Settings, Size tab: pick a preset or type a width and height, then choose the units and the resolution. Nothing changes until you press OK.
+- If you change the page size and the page has objects, openscrap asks if the objects should change to fit. Yes scales them all to the new page and keeps the layout. No keeps each object's size and place. Cancel goes back to the window.
 - Edit > Undo takes back each of these, too.
 - A scrapbook has at most 250 pages.
 
