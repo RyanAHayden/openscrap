@@ -237,6 +237,9 @@ pub struct TextStyle {
     pub italic: bool,
     pub underline: bool,
     pub strikethrough: bool,
+    /// Which of its font's scripts a text is in (Character Set, Script), as Windows numbers them: 1
+    /// is the default. It is only kept: letters are found by themselves.
+    pub script: i32,
     pub align: TextAlign,
     /// Room between letters: 1 is the font's own, 2 adds a space's width after each letter.
     pub character_spacing: f64,
@@ -268,6 +271,7 @@ impl Default for TextStyle {
             italic: false,
             underline: false,
             strikethrough: false,
+            script: 1,
             align: TextAlign::Left,
             character_spacing: 1.0,
             line_spacing: 1.2,

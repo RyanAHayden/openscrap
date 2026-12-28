@@ -398,3 +398,17 @@ _Said_: save pages as pictures, export
 _On screen_: Publish To, Save As Image, Save As PNG
 _In code_: publish, publish::images, app::publish_images
 _Avoid_: render, export pages
+
+**Template-safe font**:
+A font openscrap comes with, so a template that uses it looks the same on every computer
+_Said_: safe font
+_On screen_: Show only template-safe fonts
+_In code_: font_picker::Fonts, Preferences::template_safe_fonts
+_Avoid_: built-in font, web-safe font
+
+**Text Properties**:
+The window that sets a text's words and its text look; a new text goes through it before it is on the page
+_Said_: caption window, text window
+_On screen_: Caption Properties / Ribbon Text Properties / Journal Text Properties
+_In code_: app::text_properties, editor::TextProperties
+_Avoid_: text dialog, text editor

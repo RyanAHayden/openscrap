@@ -27,6 +27,7 @@ use super::picture_properties::{self, Properties};
 use super::plain_window::{EDGE, buttons, window as plain_window};
 use super::save::{self, Dialog};
 use super::stock_photo_search::{self, StockPhotos};
+use super::text_properties::Properties as TextProperties;
 use super::{App, icons};
 use crate::builtin_content::{Content, ContentRoot};
 use crate::gallery::{self, ContentKind, GallerySet, PictureFormat};
@@ -103,7 +104,9 @@ impl Pictures {
             Wanted::New(Embellishment) | Wanted::Change(Embellishment) => {
                 ContentKind::Embellishments
             }
-            Wanted::New(PaperScrap) | Wanted::Change(PaperScrap) => ContentKind::PaperScraps,
+            Wanted::New(PaperScrap) | Wanted::Change(PaperScrap) | Wanted::Fill => {
+                ContentKind::PaperScraps
+            }
             Wanted::Background => ContentKind::Backgrounds,
             Wanted::Shape => ContentKind::Shapes,
             _ => return Vec::new(),
@@ -291,6 +294,8 @@ enum Wanted {
     Change(PictureKind),
     /// The shape that cuts a picture, for the same.
     Shape,
+    /// The picture or pattern a text is filled with, for its Properties window.
+    Fill,
 }
 
 /// The window that is shown after this one: the one it was opened from, or what is asked next.
@@ -298,6 +303,7 @@ enum Wanted {
 enum Back {
     Settings(Box<Settings>),
     Properties(Box<Properties>),
+    Text(Box<TextProperties>),
     Adjust(Box<AdjustToFit>),
 }
 
@@ -306,6 +312,7 @@ impl Back {
         match self {
             Back::Settings(settings) => page_settings::back_to(app, settings),
             Back::Properties(properties) => app.save.show(Dialog::Properties(properties)),
+            Back::Text(properties) => app.save.show(Dialog::Text(properties)),
             Back::Adjust(fit) => app.save.show(Dialog::AdjustToFit(fit)),
         }
     }
@@ -319,6 +326,7 @@ impl Wanted {
             Wanted::New(PaperScrap) | Wanted::Change(PaperScrap) => "Select Paper Scrap",
             Wanted::Background => "Select Background",
             Wanted::Shape => "Select Shape",
+            Wanted::Fill => "Select Image/Pattern",
             _ => "Select Photo",
         }
     }
@@ -474,6 +482,13 @@ pub(super) fn shape(app: &mut App, properties: Box<Properties>) {
     app.save.show(Dialog::Pictures(picker));
 }
 
+/// Ask for the picture or pattern to fill this text with, and then show its properties again.
+pub(super) fn fill_text(app: &mut App, properties: Box<TextProperties>) {
+    let mut picker = from_gallery(app, Wanted::Fill);
+    picker.back = Some(Back::Text(properties));
+    app.save.show(Dialog::Pictures(picker));
+}
+
 /// Ask for the background picture of these page settings, and then show them again.
 pub(super) fn background(app: &mut App, settings: Box<Settings>) {
     let picker = from_gallery(app, Wanted::Background);
@@ -591,8 +606,9 @@ fn use_file(app: &mut App, mut picker: Picker, file: &Path) {
         (Wanted::Change(_), Some(Back::Properties(one))) => one.change_picture(&app.editor, file),
         (Wanted::Shape, Some(Back::Properties(one))) => one.use_shape(file),
         (_, Some(Back::Settings(one))) => one.use_file(file),
+        (_, Some(Back::Text(one))) => one.use_image(file),
         // These are only asked for by those windows.
-        (Wanted::Background | Wanted::Change(_) | Wanted::Shape, _) => Ok(()),
+        (Wanted::Background | Wanted::Change(_) | Wanted::Shape | Wanted::Fill, _) => Ok(()),
     };
     if let Err(why) = done {
         let text = format!("The picture could not be added.\n{why}");

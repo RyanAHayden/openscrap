@@ -183,6 +183,7 @@ fn a_hidden_button_and_a_changed_shortcut_are_kept_until_reset() {
         key(&mut h, Modifiers::COMMAND, Key::Num4);
         assert_eq!(captions(&app), 0);
         key(&mut h, Modifiers::COMMAND, Key::K);
+        press(&mut h, "OK");
         assert_eq!(captions(&app), 1);
     }
     assert!(settings.text().starts_with("# mine\nundo levels = 20\n"));
@@ -191,6 +192,7 @@ fn a_hidden_button_and_a_changed_shortcut_are_kept_until_reset() {
         let mut h = harness(&app);
         assert!(!has(&h, "Save") && has(&h, "Open"));
         key(&mut h, Modifiers::COMMAND, Key::K);
+        press(&mut h, "OK");
         assert_eq!(captions(&app), 1);
         // The menu shows it too.
         press(&mut h, "Object");
@@ -210,6 +212,7 @@ fn a_hidden_button_and_a_changed_shortcut_are_kept_until_reset() {
         key(&mut h, Modifiers::COMMAND, Key::K);
         assert_eq!(captions(&app), 1);
         key(&mut h, Modifiers::COMMAND, Key::Num4);
+        press(&mut h, "OK");
         assert_eq!(captions(&app), 2);
     }
     assert_eq!(settings.text(), "# mine\nundo levels = 20\n");
@@ -327,6 +330,7 @@ fn a_shortcut_is_taken_from_the_command_that_had_it() {
 
     h.event(egui::Event::Paste("words".to_string()));
     h.run();
+    press(&mut h, "OK");
     assert_eq!(captions(&app), 1);
 }
 

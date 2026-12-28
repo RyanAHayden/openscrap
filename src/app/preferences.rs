@@ -39,6 +39,8 @@ pub struct Preferences {
     /// What a picture dropped on the page becomes; `None` asks each time.
     pub drop_as: Option<AddAs>,
     pub content: OriginalContent,
+    /// Only the fonts openscrap comes with are in the font lists.
+    pub template_safe_fonts: bool,
     pub blank_page: BlankPage,
     /// The user's own keys for the stock photo search. Only in the settings file, not the window.
     pub photo_keys: Keys,
@@ -352,7 +354,7 @@ fn page(ui: &mut Ui, window: &mut Window) {
     match window.shown {
         Shown::Document => document(ui, set),
         Shown::Environment => environment(ui, set, window.drop_choice),
-        Shown::Content => content(ui, &mut set.content),
+        Shown::Content => content(ui, set),
         Shown::BlankProject => size_tab(ui, &mut window.blank_page),
         Shown::DisplayQuality => display_quality(ui, &mut set.editor),
     }
@@ -425,9 +427,13 @@ fn environment(ui: &mut Ui, set: &mut Preferences, drop_choice: AddAs) {
     });
 }
 
-fn content(ui: &mut Ui, set: &mut OriginalContent) {
+fn content(ui: &mut Ui, set: &mut Preferences) {
     group(ui, "Content From Scrapbook MAX! 2", |ui| {
-        tick(ui, &mut set.projects, "Show project files");
+        tick(ui, &mut set.content.projects, "Show project files");
+    });
+    ui.add_space(8.0);
+    group(ui, "Fonts", |ui| {
+        tick(ui, &mut set.template_safe_fonts, "Show only template-safe fonts");
     });
 }
 

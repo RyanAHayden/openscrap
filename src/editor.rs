@@ -125,9 +125,12 @@ mod right_click;
 mod scroll;
 mod selection;
 mod snap;
+mod text_properties;
 mod zoom;
 
-pub use add::{CAPTION_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in};
+pub use add::{
+    CAPTION_WORDS, JOURNAL_WORDS, RIBBON_WORDS, new_caption_box, new_ribbon_box, new_ribbon_box_in,
+};
 pub use align::{Direction, Edge, Same};
 pub use arrange::ARROW_STEPS;
 use clipboard::Clipboard;
@@ -153,6 +156,7 @@ use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
 pub use snap::{SNAP_REACH, snap_offset};
+pub use text_properties::TextProperties;
 use zoom::Zoom;
 pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
 

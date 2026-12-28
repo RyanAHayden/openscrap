@@ -83,6 +83,9 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 - Hiding content only leaves it out of the list. Pictures already in a scrapbook still show.
 - openscrap no longer reads a Scrapbook MAX! 2 install (task C6a), so there is no template or gallery set to show.
   The boxes for those were taken out. See "Left out".
+- Group "Fonts", built in F47: one box, "Show only template-safe fonts", unticked at first. Ticked, the font lists
+  of the text Properties windows show only the families in openscrap's own Fonts folder. It is kept as
+  `only template-safe fonts` in the settings file. See `research/text-properties.md`.
 
 ### Blank Project Defaults
 
@@ -112,7 +115,6 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 
 - Spell Checker page: task F61.
 - Email page: no email feature yet.
-- "Show only template-safe fonts" (Content): there is no font list yet. Task F47 builds it.
 
 ## Not verified
 

@@ -3,8 +3,9 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, picture_picker, picture_properties, publish_images};
+use super::{App, icons, picture_picker, picture_properties, publish_images, text_properties};
 use crate::editor::Editor;
+use crate::model::TextKind;
 use crate::project::PictureKind;
 
 const CTRL: Modifiers = Modifiers::COMMAND;
@@ -25,19 +26,20 @@ pub static PAPER_SCRAP: Command = Command::new("Paper Scrap", "Add a Paper Scrap
 pub static CAPTION: Command = Command::new("Caption", "Add a Caption to the page")
     .key(CTRL, Key::Num4)
     .icon(icons::caption)
-    .on_editor(add_caption, always);
+    .on_app(add_caption, always_app);
 pub static RIBBON_TEXT: Command = Command::new("Ribbon Text", "Add Ribbon Text to the page")
     .key(CTRL, Key::Num5)
     .icon(icons::ribbon_text)
-    .on_editor(add_ribbon_text, always);
+    .on_app(add_ribbon_text, always_app);
 pub static JOURNAL_TEXT: Command = Command::new("Journal Text", "Add Journal Text to the page")
     .key(CTRL, Key::Num6)
-    .icon(icons::journal_text);
+    .icon(icons::journal_text)
+    .on_app(add_journal_text, always_app);
 pub static PROPERTIES: Command =
     Command::new("Properties", "View the selected object's properties")
         .key(CTRL, Key::Enter)
         .icon(icons::properties)
-        .on_app(picture_properties::open, picture_properties::can_open);
+        .on_app(open_properties, can_open_properties);
 
 // These are only in an object's right-click menu.
 pub static UNLOCK: Command = Command::new("Unlock", "Unlock the selected object(s)")
@@ -83,14 +85,26 @@ fn add_paper_scrap(app: &mut App) {
     picture_picker::add(app, PictureKind::PaperScrap);
 }
 
-fn always(_: &Editor) -> bool {
-    true
+fn add_caption(app: &mut App) {
+    text_properties::add(app, TextKind::Caption);
 }
 
-fn add_caption(editor: &mut Editor) {
-    editor.add_caption();
+fn add_ribbon_text(app: &mut App) {
+    text_properties::add(app, TextKind::Ribbon);
 }
 
-fn add_ribbon_text(editor: &mut Editor) {
-    editor.add_ribbon_text();
+fn add_journal_text(app: &mut App) {
+    text_properties::add(app, TextKind::Journal);
+}
+
+fn can_open_properties(app: &App) -> bool {
+    picture_properties::can_open(app) || app.editor.text_selected().is_some()
+}
+
+fn open_properties(app: &mut App) {
+    if picture_properties::can_open(app) {
+        picture_properties::open(app);
+    } else {
+        text_properties::open(app);
+    }
 }

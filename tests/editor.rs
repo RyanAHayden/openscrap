@@ -338,10 +338,9 @@ fn caption_and_ribbon_text_commands_add_the_originals_defaults_and_save_as_capti
         .build_ui(|ui| ed.borrow_mut().ui(ui));
     h.run();
 
-    // Ctrl+4 and Ctrl+5, as in the original's Object menu.
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
-    h.run();
-    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num5);
+    // As OK on the defaults of the two windows does (tests/app_text_properties.rs).
+    ed.borrow_mut().add_caption();
+    ed.borrow_mut().add_ribbon_text();
     h.run();
     {
         let ed = ed.borrow();

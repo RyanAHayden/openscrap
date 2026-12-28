@@ -77,7 +77,11 @@ pub(super) fn text_units(text: &TextItem, w: f64, h: f64, layouts: &mut TextLayo
 
 /// The letters of `line` in one path, in letter pixels, starting at x 0 on the baseline at y 0,
 /// with the lines through and under them; and how far the line runs.
-fn line_path(text: &TextItem, letters: &Letters, line: std::ops::Range<usize>) -> BezPath {
+pub(super) fn line_path(
+    text: &TextItem,
+    letters: &Letters,
+    line: std::ops::Range<usize>,
+) -> BezPath {
     let (mut path, rules) = line_paths(text, letters, line);
     path.extend(rules);
     path
@@ -181,7 +185,7 @@ fn journal_units(text: &TextItem, letters: &Letters, scale: f64, w: f64, h: f64)
 /// The letters of the line that starts at `from`, no wider than `width` letter pixels, and where
 /// the next one starts. It ends at a line break, else after the last whole word that fits, else
 /// inside a word too long for a line. `None` when not one letter fits.
-fn journal_line(
+pub(super) fn journal_line(
     letters: &Letters,
     from: usize,
     width: f64,

@@ -14,7 +14,7 @@ If the name is taken, openscrap asks before it replaces that scrapbook. If you s
 
 Right-click one of your own themes to rename or delete it. Both change its file in openscrap, Templates, in your Documents folder; Delete puts the file in the trash. Built-in themes, and Blank Scrapbook, cannot be renamed or deleted.
 
-Add text to a page from the Object menu or the toolbar, then drag it where you want it.
+Add text to a page from the Object menu or the toolbar: Caption (Ctrl+4), Ribbon Text (Ctrl+5) or Journal Text (Ctrl+6). Each opens its Properties window first. OK puts the text on the page. Then drag it where you want it. See "Text Properties" below.
 
 openscrap is still being built. Many commands are grey because they do nothing yet: the menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
@@ -132,7 +132,7 @@ Object > Properties (Ctrl+Enter) opens the Properties window of the selected pic
 
 - You can also right-click the picture and pick Properties, or double-click a filled picture.
 - Double-click an empty photo frame to pick its photo instead.
-- Properties is greyed when nothing is selected, when the picture is locked, and for a text. Unlock a locked picture first.
+- Properties is greyed when nothing is selected, or when the picture is locked. Unlock a locked picture first. A text has its own window: see "Text Properties".
 - The preview at the top shows the picture as the page will show it.
 - Crop turns on a box over the whole picture in the preview. Crop is for a photo and an embellishment, not for a paper scrap.
 - Drag a handle to change the box's size. Drag inside the box to move it.
@@ -156,6 +156,47 @@ Object > Properties (Ctrl+Enter) opens the Properties window of the selected pic
 - Lightness goes from -100 to 100.
 - OK applies all the changes in one step, so one Edit > Undo (Ctrl+Z) takes them all back. Cancel changes nothing.
 - The Help button in the window opens this topic.
+
+## Text Properties
+
+Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Properties window before the text is on the page. The title says which: Caption Properties, Ribbon Text Properties or Journal Text Properties. Object > Properties (Ctrl+Enter) opens the same window for a text that is already on the page.
+
+- OK puts the text on the page, or changes the text, in one step. Undo takes that back. Cancel changes nothing. Escape is Cancel.
+- Enter is OK in a caption and in ribbon text. In journal text, Enter starts a new line.
+- The words are selected when the window opens. Type over them.
+- OK with no words asks you to enter some text. The window stays open.
+- The preview at the top shows the text as it will be, not turned. Without a graphics card, it shows the letters in the first colour only, with no outline, shadow or picture.
+- You can also right-click a text and pick Properties, or double-click it. Properties is not for a locked text. Unlock it first.
+- Spelling is greyed. The spell checker is not built yet.
+- The Help button in the window opens this topic.
+
+### Settings tab
+
+- Text: the box for the words. Journal text also has three buttons for left, centre and right alignment.
+- Font: a list of the fonts on your computer and in your content folders. Each name is shown in its own letters. Hover over a name to see it plainly. The first row, Default, means no font name.
+- While the list is open, the arrow keys, Page Up, Page Down, Home, End and typing a letter move the pick.
+- Show only template-safe fonts, in Preferences > Content, shows only the fonts that come with openscrap. The text's own font still shows if it is not one of them.
+- Bold, Italic, Underline and Strikethrough are buttons that stay down while they are on.
+- Size is in points, from 1 to 1000. A caption has no size. It is stretched to its frame.
+- Options: Shadow, with Settings... for its settings. Bendable gives a caption's top and bottom lines a bend point each. Bending on the page is not built yet.
+- Fill: Style is Solid Color, Color Blend or Image/Pattern. Second fill color is for Color Blend only. Transparency goes from 0 to 100 %.
+- Image/Pattern: when no picture is picked yet, Select Image/Pattern opens. It shows the paper scraps, and Browse picks a file of your own. Cancel keeps the old style.
+- In the preview, with Image/Pattern: Ctrl+drag moves the picture, Alt+drag turns it about its middle, and Ctrl+wheel makes it larger or smaller.
+
+### Advanced tab
+
+- Outline: Show outline, Color, Thickness and Transparency. The rest is greyed until Show outline is ticked. Thickness is in page pixels, from 0 to 10 on its slider. A larger value from a saved scrapbook stays, and the slider grows to show it.
+- Spacing: Character, from 0 to 10. Line, from 0 to 10, for journal text only.
+- Character Set: Script. It is saved with the scrapbook, but it does not change how the text is drawn.
+- Curve Settings, for a caption (once Bendable is ticked) and ribbon text: Smoothness, from 0 to 1. For ribbon text also Connect endpoints, and Prevent overlapping characters with its Mode.
+
+### Size and frame
+
+- A new caption is as wide as its words are in their font, bold and spacing. Its height is set. When you change its words or font, the height stays and the width follows the words.
+- A new ribbon text gets a curve big enough for its words. When the words no longer fit, the curve grows in the same shape. It never gets smaller.
+- A new journal text starts 579 pixels wide (200 to the inch), and as high as its words need. When its words no longer fit, the box grows down. It never gets smaller.
+- A pinned text keeps its frame, even if its words do not fit.
+- Changing only the colours, outline or shadow keeps the frame.
 
 ## Image Effects
 
@@ -280,6 +321,7 @@ Edit > Preferences opens a window with five pages. Pick a page on the left. OK k
 - Document: auto-saves, and how many changes Undo can take back.
 - Environment: the colors of selected, grouped and pinned objects, the stage color, and whether a dropped picture is made at once.
 - Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with Scrapbook MAX! 2.
+- Content, Fonts: Show only template-safe fonts, unticked at first. Ticked, the font lists in the text windows show only the fonts that come with openscrap.
 - Blank Project Defaults: the size of the page a Blank Scrapbook starts with.
 - Display Quality: how pictures are smoothed when zoomed out, when zoomed in, and while you drag.
 

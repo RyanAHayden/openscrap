@@ -59,7 +59,15 @@ fn read_colour(text: &str) -> Option<[u8; 4]> {
 
 /// Every preference as its line's name and value.
 fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
-    let Preferences { autosave, editor, drop_as, content, blank_page, photo_keys } = set;
+    let Preferences {
+        autosave,
+        editor,
+        drop_as,
+        content,
+        template_safe_fonts,
+        blank_page,
+        photo_keys,
+    } = set;
     let yes = |on: bool| word(&YES_NO, &on);
     let key = |key: &Option<Key>| key.as_ref().map_or(String::new(), |Key(key)| key.clone());
     vec![
@@ -73,6 +81,7 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         ("stage color", colour(editor.stage)),
         ("dropped pictures", word(&DROPS, drop_as)),
         ("show original projects", yes(content.projects)),
+        ("only template-safe fonts", yes(*template_safe_fonts)),
         ("blank page width", blank_page.width.to_string()),
         ("blank page height", blank_page.height.to_string()),
         ("blank page unit", word(&UNITS, &blank_page.unit)),
@@ -88,7 +97,15 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
 
 /// Set the preference this line is about. `None` when it cannot have that value.
 fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
-    let Preferences { autosave, editor, drop_as, content, blank_page, photo_keys } = set;
+    let Preferences {
+        autosave,
+        editor,
+        drop_as,
+        content,
+        template_safe_fonts,
+        blank_page,
+        photo_keys,
+    } = set;
     let yes = || value(&YES_NO, text);
     let sampling = || value(&SAMPLINGS, text);
     let count = |most: usize| text.parse().ok().filter(|n| (1..=most).contains(n));
@@ -106,6 +123,7 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         "stage color" => editor.stage = read_colour(text)?,
         "dropped pictures" => *drop_as = value(&DROPS, text)?,
         "show original projects" => content.projects = yes()?,
+        "only template-safe fonts" => *template_safe_fonts = yes()?,
         "blank page width" => blank_page.width = length()?,
         "blank page height" => blank_page.height = length()?,
         "blank page unit" => blank_page.unit = value(&UNITS, text)?,
