@@ -22,7 +22,7 @@ The New window is Create New Scrapbook. It opens from the welcome screen, or fro
 
 - Pick a theme in the list, type a name in the box, then press OK.
 - A theme is a ready-made set of pages with pictures and fonts.
-- Blank Scrapbook is one empty page. At first it is 8 by 8 inches. Edit > Preferences, Blank Project Defaults, changes its size.
+- Blank Scrapbook is one empty page. At first it is 11 by 8.5 inches (Letter - Wide), at 400 pixels per inch. Edit > Preferences, Blank Project Defaults, changes its size.
 - Double-click a theme to make it at once.
 - The name cannot be empty, and cannot hold the characters listed in "Saving your scrapbook".
 - If the name is taken, openscrap asks before it replaces that scrapbook. If you say Yes, the old scrapbook's whole folder goes to the trash as "<name> (replaced)", so you can get it back.
@@ -526,7 +526,7 @@ Edit > Preferences opens a window with six pages. Pick a page on the left. OK ke
 - Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with Scrapbook MAX! 2.
 - Content, Fonts: Show only template-safe fonts, unticked at first. Ticked, the font lists in the text windows show only the fonts that come with openscrap.
 - Spell Checker: which words are checked as you type, whether wrong words are put right, the custom dictionary and the main dictionaries. See "Spell checker" below.
-- Blank Project Defaults: the size of the page a Blank Scrapbook starts with.
+- Blank Project Defaults: the size of the page a Blank Scrapbook starts with. At first it is Letter - Wide, 11 by 8.5 inches, at 400 pixels per inch. Picking a preset sets 200 pixels per inch.
 - Display Quality: how pictures are smoothed when zoomed out, when zoomed in, and while you drag.
 
 ### Auto-saves

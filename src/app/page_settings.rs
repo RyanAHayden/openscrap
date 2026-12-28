@@ -169,10 +169,12 @@ impl SizeFields {
         self.per_cm = per_cm;
     }
 
-    /// The place in [`PRESETS`] of the size that is set.
+    /// The place in [`PRESETS`] of the size that is set. The size a blank scrapbook starts with has
+    /// its preset's name too, though it is finer.
     fn preset(&self) -> Option<usize> {
         let inches = self.unit == SizeUnit::Inches;
-        let usual = inches && self.resolution() == Some(Resolution::default());
+        let usual = inches && self.resolution() == Some(Resolution::default())
+            || self.blank() == Ok(BlankPage::default());
         let size = number(&self.width).zip(number(&self.height)).filter(|_| usual)?;
         PRESETS.iter().position(|(_, width, height)| (*width, *height) == size)
     }
