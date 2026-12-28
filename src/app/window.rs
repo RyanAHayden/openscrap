@@ -1,6 +1,7 @@
 //! The system window the app is shown in, and its start: the renderer and what hangs on the window.
 
 use super::App;
+use crate::publish::print::system::Cups;
 
 /// The text on the system's clipboard, if it can be read.
 fn system_clipboard_text() -> Option<String> {
@@ -18,6 +19,8 @@ pub fn run(mut app: App) -> Result<(), String> {
     };
     app.editor.read_system_clipboard_with(system_clipboard_text);
     app.load_user();
+    // Only here: an app without its window, as the tests have, never reaches a printer.
+    app.printing.use_system(Cups::default());
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
         if !tried_gpu {

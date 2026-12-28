@@ -48,6 +48,7 @@ mod picture_properties;
 mod picture_view;
 mod plain_window;
 pub mod preferences;
+pub mod print;
 pub mod publish_images;
 mod publish_pdf_html;
 pub mod recent;
@@ -111,6 +112,8 @@ pub struct App {
     pub settings: Option<std::path::PathBuf>,
     /// Making picture files of pages and objects.
     pub publishing: publish_images::Publishing,
+    /// The printers, and how pages are printed.
+    pub printing: print::Printing,
     /// The copies made of a scrapbook while it is worked on.
     pub autosave: autosave::AutoSave,
     /// The spell checker's dictionaries.
@@ -146,6 +149,7 @@ impl App {
             preferences: preferences::Preferences::default(),
             settings: None,
             publishing: publish_images::Publishing::default(),
+            printing: print::Printing::default(),
             autosave: autosave::AutoSave::default(),
             spelling: spelling::Spelling::default(),
             effects: image_effects::Effects::default(),

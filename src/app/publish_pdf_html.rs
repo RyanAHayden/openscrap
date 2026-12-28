@@ -240,9 +240,8 @@ pub(super) fn show(
 fn show_working(app: &mut App, ctx: &egui::Context, settings: Box<Settings>, fresh: bool) -> bool {
     let pdf = matches!(*settings, Settings::Pdf { .. });
     let title = if pdf { "Saving PDF" } else { "Saving HTML" };
-    let Some((place, _, result)) = shared::poll(app, ctx, title, "Saving the page", fresh) else {
-        return false;
-    };
+    let polled = shared::poll(app, ctx, title, ("Saving", "the page"), fresh);
+    let Some((place, _, result)) = polled else { return false };
     let place = place.display();
     match result {
         Ok(()) if pdf => {

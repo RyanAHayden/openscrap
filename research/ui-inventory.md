@@ -35,7 +35,7 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
 - [x] Save As...: new folder, copies project files, new `.sbm`. [help] Dialog in section 5. [seen R8] [openscrap F37: built; rules in research/saving.md]
 - [ ] Email...: sends all pages as images (max 800 px) via MAPI client, Gmail or SMTP. [help] Dialogs in section 5. [seen R8]
 - [ ] Publish To > (the same list as the Publish button on the Standard toolbar, F7) [seen R8]
-  - [ ] Print... (no shortcut shown)
+  - [x] Print... (no shortcut shown) [openscrap F57: built; see research/printing.md]
   - [ ] Order Prints Online... (opens a web page; not opened)
   - [x] Images... [openscrap F55: built; see research/publishing-images.md]
   - [ ] Movie... [openscrap leaves this out (C6b)]
@@ -45,9 +45,9 @@ Status-bar help texts were read from the exe's string table by F28, and openscra
   - [x] PDF... [openscrap F56: built; see research/publishing-pdf-html.md]
   - [x] HTML... [openscrap F56: built; see research/publishing-pdf-html.md]
   - [ ] Screensaver... [openscrap leaves this out (C6b)]
-- [ ] Print Setup... (section 5) [seen R8]
-- [ ] Print Preview (full-window preview, not a dialog) [seen R8]
-- [ ] Print...
+- [x] Print Setup... (section 5) [seen R8] [openscrap F57: built; see research/printing.md]
+- [x] Print Preview (full-window preview, not a dialog) [seen R8] [openscrap F57: built; see research/printing.md]
+- [x] Print... [openscrap F57: built; see research/printing.md]
 - [ ] Order Prints Online...
 - [ ] Export Template... (section 5) [seen R8]
 - [ ] Import Template... (`.sm2t`/`.smt` templates; gallery packs via the "Files of type" list) [seen R8]
@@ -231,9 +231,9 @@ The Crafty Charm sample page is 2400 x 2400 px (12 in at 200 dpi); the preferenc
 - [x] Save As Image [seen R8]: group "Image": "Output filename:" (default `<Pictures folder>\<project> - <page name>.jpg`) + Browse; "Preset:" drop-down Full Size / Standard / Web/Email / Custom. Group "Advanced": "Image type:" JPG / PNG / TIF; "JPEG quality:" drop-down (90; greyed for PNG); "Width:" x "Height:" (0 x 0; greyed unless Custom). For PNG a checkbox "Make background transparent (save as embellishment)" appears, and the file extension follows the type. OK, Cancel, Help. T32: reached from the page's right-click menu (not the File menu); Full Size PNG of a 12 in page is 2400 x 2400 RGB, one pixel per page pixel. [openscrap F55: built; see research/publishing-images.md]
 
 ### Print and publish
-- [ ] Print... [seen R8]: standard Windows Print dialog (Printer Name + Properties; Status, Type, Where, Comment, Print to file; Print range: All / Pages from..to (1 to page count) / Current Page; Copies: Number of copies, Collate; OK, Cancel).
-- [ ] Print Setup... [seen R8]: Printer group (Name, Properties; Status, Type, Where, Comment); group Paper (Size, Source "Automatically Select"); group Orientation (Portrait / Landscape); group "Page Scaling": radios "Shrink large pages" (default), "Fit to paper", "Scale to size:" (enables Height / Width and unit drop-downs, default Inches); OK, Cancel, Help. No Network button.
-- [ ] Print Preview [seen R8]: a full-window preview, not a dialog. Top button row: Print..., Next Page, Prev Page, Two Page, Zoom In, Zoom Out, Close. Status line "Page 1"; grey area with a white sheet.
+- [x] Print... [seen R8]: standard Windows Print dialog (Printer Name + Properties; Status, Type, Where, Comment, Print to file; Print range: All / Pages from..to (1 to page count) / Current Page; Copies: Number of copies, Collate; OK, Cancel). [openscrap F57: built; see research/printing.md]
+- [x] Print Setup... [seen R8]: Printer group (Name, Properties; Status, Type, Where, Comment); group Paper (Size, Source "Automatically Select"); group Orientation (Portrait / Landscape); group "Page Scaling": radios "Shrink large pages" (default), "Fit to paper", "Scale to size:" (enables Height / Width and unit drop-downs, default Inches); OK, Cancel, Help. No Network button. [openscrap F57: built; see research/printing.md]
+- [x] Print Preview [seen R8]: a full-window preview, not a dialog. Top button row: Print..., Next Page, Prev Page, Two Page, Zoom In, Zoom Out, Close. Status line "Page 1"; grey area with a white sheet. [openscrap F57: built; see research/printing.md]
 - [x] Publish to Images [seen R8]: group "Image": "Output folder:" (default under `<Documents>\Scrapbook MAX! 2.0\Published Files\<project>\Images`) + Browse; "Preset:" (Full Size); group Advanced: Image type JPG, JPEG quality 90, Width x Height 0 x 0 (greyed for Full Size); OK, Cancel, Help. [openscrap F55: built; see research/publishing-images.md]
 - [ ] Publish to Movie [seen R8]: group "Movie": Filename (default under `Published Files\<project>\<project>.mpg`) + Browse; "Page time:" 5 seconds; "Transitions:" None / Crossfade / Random (default Random); "Transition time:" 2 seconds; "Preset:" Computer Video (default) / North American TV (NTSC) / European TV (PAL) / Smallest File Size / Custom. Group Advanced: "Video type:" MPEG1 (default; AVI also); "AVI codec:" ("Full Frames, uncompressed", greyed for MPEG1); "Width:" x "Height:" 800 x 800; "Frames per second:" 30. Button Music... bottom left; OK, Cancel, Help.
 - [ ] Music... (Movie, Slideshow, Screensaver, Slideshow CD) [seen R8]: window with one tab "Settings". Group "Track List" (columns File Name, Length) with buttons Add..., Remove, move up, move down, Play, Stop. Group "Play Mode": Sequential (default) / Random. OK, Cancel, Help. Resizable.
