@@ -52,4 +52,4 @@
 
 ## Other content
 
-- Embellishments have their own licence file, `LICENSES-embellishments.md`, beside this one.
+- Content that is not listed here has its own licence file.

@@ -26,7 +26,7 @@ Licence and names: `assets/LICENSES.md`. Generator: `examples/make_papers/`.
 
 ## Design choices
 
-- Botanical backgrounds keep the middle of the page free for photos.
+- Botanical backgrounds keep the middle of the page free for photos, except Winter Snowfall: its flakes cover the page.
   - Leaves and flowers are thick at the edges and thin in the middle.
 - The generator is an example, not library code.
   - The app does not carry it.
