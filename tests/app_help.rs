@@ -5,13 +5,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
 
 use egui::{Key, Modifiers, PointerButton, Role, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::commands::{Command, Entry, MENUS, all};
+use openscrap::app::open::Browsing;
 use openscrap::app::recent::Recent;
-use openscrap::app::{App, edit, effects, file, help, object, page, toolbars, welcome};
+use openscrap::app::{
+    App, customize, edit, effects, file, help, object, page, toolbars, view, welcome,
+};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Placement, Size};
@@ -376,6 +381,30 @@ fn f1_and_help_open_the_publish_windows_topics() {
             help_button_opens(&mut h, &app, title);
         }
     }
+
+    // What is said once the pages are printed, here to a file.
+    let app = folder.app();
+    app.borrow_mut().editor.attach_gpu(&rs).unwrap();
+    app.borrow_mut().publishing.browse = |_, wanted| {
+        let (tell, answer) = channel();
+        tell.send(Some(wanted.offered().to_path_buf())).unwrap();
+        Browsing::new(answer)
+    };
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &file::PRINT);
+    let until = Instant::now() + Duration::from_secs(120);
+    let wait = |h: &mut Harness<'_>, what: &dyn Fn(&Harness<'_>) -> bool| {
+        while !what(h) {
+            assert!(Instant::now() < until, "never done");
+            std::thread::sleep(Duration::from_millis(20));
+            h.run_steps(2);
+        }
+    };
+    wait(&mut h, &|h| h.query_by_label_contains("Looking for printers").is_none());
+    click(&mut h, Role::CheckBox, "Print to file");
+    click(&mut h, Role::Button, "OK");
+    wait(&mut h, &|h| h.query_by_label_contains("printed to the file").is_some());
+    f1_opens(&mut h, &app, "Printing");
 }
 
 /// Windows over other windows, and those no command opens.
@@ -456,6 +485,16 @@ fn f1_and_help_follow_the_window_on_top() {
     run(&mut h, &app, &toolbars::CUSTOMIZE);
     click(&mut h, Role::Button, "New...");
     f1_opens(&mut h, &app, "Customize window");
+    drop(h);
+
+    // A box about the menus, asked with the Customize window closed.
+    let app = folder.app();
+    fs::create_dir_all(folder.0.join("config")).unwrap();
+    fs::write(folder.0.join("config/settings"), "menu Publish To = Object > Caption\n").unwrap();
+    assert_eq!(customize::load(&mut app.borrow_mut()), Vec::<String>::new());
+    let mut h = window_harness(&app);
+    run(&mut h, &app, &view::RESET_MENU);
+    f1_opens(&mut h, &app, "Changing the menus");
     drop(h);
 
     // The About box gives way to its topic.

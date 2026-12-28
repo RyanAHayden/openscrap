@@ -42,7 +42,7 @@ fn of_publish(publish: &PublishDialog) -> &'static str {
     match publish {
         PublishDialog::Published(PublishedAs::Images, ..) => IMAGES,
         PublishDialog::Published(..) | PublishDialog::PdfHtml(..) => PDF_HTML,
-        PublishDialog::Print(_) => "Printing",
+        PublishDialog::Print(_) | PublishDialog::Printed(_) => "Printing",
         _ => IMAGES,
     }
 }

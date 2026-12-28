@@ -511,7 +511,7 @@ fn show_working(
                 Some(printer) => format!("The pages were sent to the printer\n{printer}"),
                 None => format!("The pages were printed to the file\n{}", place.display()),
             };
-            open(app, PublishDialog::Done(text));
+            open(app, PublishDialog::Printed(text));
         }
         // Nothing is printed, so there is nothing to tell.
         Err(PublishError::Stopped) => {}

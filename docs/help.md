@@ -539,4 +539,4 @@ openscrap has no dictionary of its own. It uses the dictionaries on your compute
 
 ## About box
 
-Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it.
+Help > About openscrap (F12) shows openscrap's version. Click anywhere or press Escape to close it. F1 closes it and opens this topic.

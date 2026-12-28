@@ -158,7 +158,7 @@ fn about(ui: &mut Ui) {
         ui,
         "openscrap is not made or endorsed by the makers of Scrapbook MAX!. That name and the \
          original's papers, embellishments and other content belong to their owners. openscrap \
-         reads them from your own copy.",
+         has content of its own and needs no copy of the original.",
         12.0,
         95,
     );

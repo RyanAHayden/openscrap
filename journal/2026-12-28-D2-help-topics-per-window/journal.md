@@ -1,6 +1,6 @@
 # D2: help topics for each window
 
-F1 in any window now opens that window's help topic, and the Help window comes up over it. Tests pass, clippy and fmt are clean. Two bugs found and filed: B39 and B40.
+F1 in any window now opens that window's help topic, and the Help window comes up over it. Tests pass, clippy and fmt are clean. One older bug found and filed: B39.
 
 ## What I did
 
@@ -34,7 +34,12 @@ Tests (`tests/app_help.rs`):
 ## Filed
 
 - B39: lines starting with `###` show the `#` marks as text.
-- B40: the About box still says openscrap reads papers from your own copy of the original. It no longer does.
+
+## Spec review
+
+- Fixed: the box after printing opened "Pictures of your pages", now "Printing". It has its own `Printed` step.
+- Fixed: the New, Rename, Delete and Reset Menu boxes now open "Changing the menus".
+- Fixed: the About box no longer says openscrap reads content from your own copy. B40 was filed for this, then dropped.
 
 ## Not verified
 
