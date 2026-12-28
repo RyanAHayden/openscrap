@@ -19,7 +19,7 @@ use openscrap::app::publish_images::Wanted;
 use openscrap::app::{App, file, object, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size};
+use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
 use openscrap::page_render::{self, Gpu, Images};
 use openscrap::project::Document;
 use openscrap::project_model::{LoadedPage, ProjectPages};
@@ -432,6 +432,54 @@ fn a_shadow_outside_the_frame_is_saved_with_its_object() {
     let [r, g, b, a] = picture.get_pixel(212, 212).0;
     assert!(r < 5 && g < 5 && b < 5 && (150..255).contains(&a), "a shadow: {r} {g} {b} {a}");
     assert_eq!(picture.get_pixel(width - 1, 0).0[3], 0);
+}
+
+#[test]
+fn a_page_with_words_and_a_photo_is_saved_as_the_editor_draws_it() {
+    let Some(gpu) = gpu() else { return };
+    let folder = Folder::new();
+    let mut page = page_of("Beach", 6.0, 4.0);
+    let photo = ItemKind::Photo { source: r"AutoPlay\Images\photo.png".to_string() };
+    let photo = page.page.add(photo, Placement::new(2.5, 0.5, 3.0, 2.0).rotated(12.0));
+    let mut shadow = page.page.get(photo).unwrap().look.shadow;
+    shadow.enabled = true;
+    page.page.set_shadow(photo, shadow).unwrap();
+    let words = ItemKind::Text(TextItem::caption("Summer"));
+    let words = page.page.add(words, Placement::new(1.0, 2.8, 4.0, 1.0));
+    let app = folder.app(vec![page], Some(&gpu));
+    let picture = image::RgbImage::from_fn(300, 200, |x, y| {
+        image::Rgb([(x * 255 / 300) as u8, (y * 255 / 200) as u8, 90])
+    });
+    let images = folder.0.join("openscrap/Projects/Trip/Resources/AutoPlay/Images");
+    picture.save(images.join("photo.png")).unwrap();
+
+    let mut h = harness(&app);
+    page::SAVE_AS_IMAGE.run(&mut app.borrow_mut());
+    h.run();
+    choose(&mut h, "Image type:", "PNG");
+    press(&mut h, "OK");
+    wait(&mut h);
+    press(&mut h, "OK");
+    let saved = read(&folder.pictures("Trip - Beach.png")).to_rgba8();
+    let drawn = app.borrow_mut().editor.page_picture(0, 1200).unwrap().unwrap();
+    assert_eq!(saved.dimensions(), drawn.dimensions());
+    let apart = |(a, b): (&image::Rgba<u8>, &image::Rgba<u8>)| {
+        a.0.iter().zip(b.0).map(|(a, b)| a.abs_diff(b)).max().unwrap()
+    };
+    let most = saved.pixels().zip(drawn.pixels()).map(apart).max().unwrap();
+    assert!(most <= 2, "{most}");
+
+    // The words alone: letters, and nothing between them.
+    app.borrow_mut().editor.select(vec![words]);
+    object::SAVE_AS_PNG.run(&mut app.borrow_mut());
+    h.run();
+    answer(&mut h, Some(folder.pictures("words.png")));
+    wait(&mut h);
+    let letters = read(&folder.pictures("words.png")).to_rgba8();
+    assert!(letters.width() >= 800 && letters.height() >= 200, "{:?}", letters.dimensions());
+    let solid = letters.pixels().filter(|p| p.0[3] == 255).count();
+    let clear = letters.pixels().filter(|p| p.0[3] == 0).count();
+    assert!(solid > 10_000 && clear > 10_000, "{solid} solid, {clear} see-through");
 }
 
 #[test]
