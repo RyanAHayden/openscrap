@@ -59,9 +59,24 @@ impl PageDrawer {
         let scene = page_render::scene(page, images, pixels_per_inch);
         let (width, height) = page_render::pixel_size(page, pixels_per_inch);
         let mut view = self.0.lock().ok()?;
+        // Neither must the window wait for a new renderer.
+        let mut old = None;
+        if !view.gpu.has_room(&scene) {
+            let device = view.gpu.device.clone();
+            drop(view);
+            let new = match page_render::new_renderer(&device) {
+                Ok(new) => new,
+                Err(why) => return Some(Err(why)),
+            };
+            view = self.0.lock().ok()?;
+            old = Some(view.gpu.start_over(new));
+        }
         let texture = view.gpu.texture(width, height);
         let drawn = view.gpu.render(&scene, &texture);
-        Some(drawn.and_then(|()| view.gpu.read_back(&texture)))
+        let made = drawn.and_then(|()| view.gpu.read_back(&texture));
+        drop(view);
+        drop(old);
+        Some(made)
     }
 }
 

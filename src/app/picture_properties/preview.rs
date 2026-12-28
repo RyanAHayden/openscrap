@@ -1,7 +1,8 @@
 //! The preview of the Properties windows and Adjust to Fit: the picture or the text as the page will
 //! show it, drawn by the page renderer, a picture from a smaller copy, so that it follows a slider.
-//! What takes long is done beside the window: shrinking a picture, reading a shape, an eraser or a
-//! fill, and the first drawing with it. Until then the last preview stays, or only the checkers show.
+//! What takes long is done beside the window: reading a photo that was just picked, shrinking a
+//! picture, reading a shape, an eraser or a fill, and the first drawing with it. Until then the last
+//! preview stays, or only the checkers show.
 
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -14,6 +15,7 @@ use crate::app::drop::checkers;
 use crate::app::open;
 use crate::app::picture_loader::Loader;
 use crate::editor::{Editor, PageDrawer};
+use crate::gallery;
 use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Resolution, Size};
 use crate::page_render::{self, Images, Picture, picture_from_rgba};
 use crate::project::PictureKind;
@@ -29,6 +31,8 @@ pub(super) const ERASER: &str = "eraser";
 const CHECKERS: &str = "checkers";
 /// How many smaller copies are kept from one window to the next, of at most 3 MB each.
 const KEPT: usize = 16;
+/// A picture of at most this many pixels is read at once: that is quicker than a frame.
+const AT_ONCE: u64 = 640 * 480;
 
 /// The smaller copies made last, each by the id of the pixels it was made from.
 static SMALLER: Mutex<VecDeque<(u64, Picture)>> = Mutex::new(VecDeque::new());
@@ -49,6 +53,10 @@ struct State {
     slow: bool,
     /// It is being done.
     busy: bool,
+    /// The picture's file is being read, beside the window.
+    reading: bool,
+    /// Why it could not be read.
+    broken: Option<String>,
     /// The picture's file, for a stand-in without a GPU.
     file: Option<PathBuf>,
     /// The size in pixels of the checkers that were made.
@@ -108,6 +116,48 @@ impl Preview {
         let mut state = self.state();
         state.changes.push(Box::new(change));
         state.slow |= slow;
+    }
+
+    /// A preview of the picture in this file, and the picture's own size in pixels. A large one is
+    /// read beside the window: [`Preview::read`] tells how that went. An error when the file is
+    /// seen to be no picture before that.
+    pub(in crate::app) fn of_file(
+        ctx: &egui::Context,
+        file: &Path,
+    ) -> Result<(Preview, (u32, u32)), String> {
+        let own = gallery::picture_size(file).map_err(|why| why.to_string())?;
+        let (preview, file) = (Preview::default(), file.to_path_buf());
+        if u64::from(own.0) * u64::from(own.1) <= AT_ONCE {
+            preview.use_picture(&page_render::read_picture(&file)?, Some(file));
+            return Ok((preview, own));
+        }
+        {
+            let mut state = preview.state();
+            (state.reading, state.file) = (true, Some(file.clone()));
+        }
+        let (reader, ctx) = (preview.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            // A broken file must not leave the window waiting.
+            let read = catch_unwind(AssertUnwindSafe(|| page_render::read_picture(&file)));
+            let broken = match read.unwrap_or_else(|_| Err("the file is broken".to_string())) {
+                Ok(picture) => {
+                    reader.use_picture(&picture, Some(file));
+                    None
+                }
+                Err(why) => Some(why),
+            };
+            let mut state = reader.state();
+            (state.reading, state.broken) = (false, broken);
+            drop(state);
+            ctx.request_repaint();
+        });
+        Ok((preview, own))
+    }
+
+    /// Whether the picture could be read, or why not. `None` while it is still being read.
+    pub(in crate::app) fn read(&self) -> Option<Result<(), String>> {
+        let state = self.state();
+        (!state.reading).then(|| state.broken.clone().map_or(Ok(()), Err))
     }
 
     /// Show this picture from now on, which is in that file.
@@ -202,7 +252,7 @@ impl Preview {
         let Some(drawer) = editor.page_drawer() else { return (frame, false) };
         let drawing = Drawing { page, pixels, sharp: ui.pixels_per_point(), drawer };
         let mut state = self.state();
-        if !state.busy {
+        if !state.busy && !state.reading {
             if state.slow {
                 self.draw_beside(&mut state, ui.ctx(), drawing);
             } else {
@@ -215,7 +265,7 @@ impl Preview {
                 ui.painter().image(texture.id(), at, whole, Color32::WHITE);
                 (frame, true)
             }
-            _ if state.busy => {
+            _ if state.busy || state.reading => {
                 checkers(ui.painter(), at);
                 (frame, true)
             }

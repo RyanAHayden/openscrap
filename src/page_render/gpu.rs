@@ -65,7 +65,7 @@ pub struct Gpu {
 }
 
 /// A new vello renderer, holding no pictures.
-fn new_renderer(device: &wgpu::Device) -> Result<Renderer, String> {
+pub(crate) fn new_renderer(device: &wgpu::Device) -> Result<Renderer, String> {
     let options =
         RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() };
     Renderer::new(device, options).map_err(|e| e.to_string())
@@ -118,6 +118,25 @@ impl Gpu {
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         })
+    }
+
+    /// Whether this scene can be rendered without a new renderer. When not, make one with
+    /// [`new_renderer`], which takes long, and [`Gpu::start_over`] with it: rendering does the same,
+    /// but others who wait for this `Gpu` then wait for that, too.
+    pub(crate) fn has_room(&mut self, scene: &Scene) -> bool {
+        let pictures = pictures(scene);
+        let fits = self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures));
+        if !fits {
+            // It was told of a drawing that was not made.
+            self.atlas = None;
+        }
+        fits
+    }
+
+    /// Render with this new renderer from now on. Gives back the old one.
+    pub(crate) fn start_over(&mut self, renderer: Renderer) -> Renderer {
+        self.atlas = Some(Atlas::default());
+        std::mem::replace(&mut self.renderer, renderer)
     }
 
     /// Render a scene into a texture made by [`Gpu::texture`], over white.
