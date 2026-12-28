@@ -96,6 +96,28 @@ struct Working {
 
 pub(super) type Outcome = (usize, Result<(), PublishError>);
 
+/// The kinds of picture in the file window's list, each with its endings, when this file is offered.
+/// `told`: whether openscrap gets a name that ends as the kind picked there. On Linux it does not,
+/// so all kinds are one entry: a list of three would promise a choice that is lost.
+pub fn picture_kinds(file: &Path, only_png: bool, told: bool) -> Vec<(String, Vec<&'static str>)> {
+    let entry = |name: &str, kinds: &[ImageType]| {
+        let endings: Vec<_> = kinds.iter().map(|kind| kind.ending()).collect();
+        let shown: Vec<_> = endings.iter().map(|end| format!("*.{end}")).collect();
+        (format!("{name} ({})", shown.join(", ")), endings)
+    };
+    if only_png {
+        return vec![entry("PNG pictures", &[ImageType::Png])];
+    }
+    if !told {
+        return vec![entry("Pictures", &ImageType::ALL.map(|(kind, _)| kind))];
+    }
+    let now = ImageType::of(file);
+    let mut kinds = ImageType::ALL.to_vec();
+    // The kind that is set comes first: some systems end the name as that one.
+    kinds.sort_by_key(|(kind, _)| Some(*kind) != now);
+    kinds.iter().map(|(kind, name)| entry(&format!("{name} pictures"), &[*kind])).collect()
+}
+
 fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
     let there = |dialog: rfd::AsyncFileDialog, folder: Option<&Path>| {
         // The folder may not be made yet: the nearest one that is.
@@ -110,14 +132,8 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
             if let Some(name) = file.file_name() {
                 dialog = dialog.set_file_name(name.to_string_lossy());
             }
-            let kind = ImageType::of(file);
-            let mut kinds = ImageType::ALL.to_vec();
-            kinds.retain(|(one, _)| !only_png || *one == ImageType::Png);
-            // The kind that is set comes first: some systems end the name as that one.
-            kinds.sort_by_key(|(one, _)| Some(*one) != kind);
-            for (kind, name) in kinds {
-                let end = kind.ending();
-                dialog = dialog.add_filter(format!("{name} pictures (*.{end})"), &[end]);
+            for (name, endings) in picture_kinds(file, only_png, !cfg!(target_os = "linux")) {
+                dialog = dialog.add_filter(name, &endings);
             }
             Browsing::wait_for(dialog.save_file())
         }

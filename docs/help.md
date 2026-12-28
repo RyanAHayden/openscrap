@@ -315,6 +315,7 @@ The Eraser hides parts of a photo or embellishment. The picture file itself is n
 - Publish To names each file after the scrapbook and the page, such as Trip - Page 2.jpg.
 - Before it replaces a file, openscrap asks.
 - Browse... opens the system's file window, so you can pick a place and a name.
+- The ending you type there (.jpg, .png or .tif) sets Image type. With no ending, Image type stays as it is.
 - Save As Image and Save As PNG start in your Pictures folder.
 - Publish To puts its pictures in openscrap, Published Files, then the scrapbook's name, then Images, in your Documents folder.
 - An empty photo frame is left out of the pictures.

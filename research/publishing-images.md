@@ -109,7 +109,11 @@ Code: `src/publish/images.rs` (drawing and files), `src/publish.rs` (progress an
 - GTK, through the desktop portal.
 - GTK adds no ending. openscrap does.
 - GTK asks before it overwrites the exact name typed. It does not ask when the ending was missing. openscrap does.
-- The kind picked in GTK's list is not told to openscrap (rfd 0.18). Follow-up: B35.
+- The kind picked in the list is not told to openscrap. rfd 0.18's desktop-portal code reads only the picked file.
+  - So on Linux, Save As Image's file window lists one entry: "Pictures (*.jpg, *.png, *.tif)" (B35).
+  - The name's ending sets Image type. With no ending, Image type stays as set in the window.
+  - Why: a list of three would promise a choice that is lost.
+- Windows and macOS keep the three entries, the set kind first. Save As PNG still lists only PNG.
 
 ## Not verified
 
