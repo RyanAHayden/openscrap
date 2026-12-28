@@ -135,7 +135,7 @@ impl Editor {
             self.place(id, frame);
         }
         self.give_shadow(id, given.shadow, given.shadow_set);
-        self.remember(before);
+        self.remember_as("change properties", before);
         Ok(())
     }
 

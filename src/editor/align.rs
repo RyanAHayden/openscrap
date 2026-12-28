@@ -53,7 +53,7 @@ impl Editor {
     /// Line the selected objects up with the dominant one, or with the page.
     pub fn align(&mut self, edge: Edge) {
         let Some(target) = self.align_target() else { return };
-        self.change_aligned(|editor| {
+        self.change_aligned("align object(s)", |editor| {
             for id in editor.aligned() {
                 let Some(own) = editor.extent(id) else { continue };
                 let middle = |[from, to]: Extent| ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
@@ -94,7 +94,7 @@ impl Editor {
             1 => return,
             n => (from, free / (n - 1) as f64),
         };
-        self.change_aligned(|editor| {
+        self.change_aligned("distribute object(s)", |editor| {
             for (id, (from, to)) in row {
                 let by = at - from;
                 match direction {
@@ -111,7 +111,12 @@ impl Editor {
     pub fn make_same(&mut self, same: Same) {
         let Some(target) = self.align_target() else { return };
         let size = self.target_size(target);
-        self.change_aligned(|editor| {
+        let name = match same {
+            Same::Width => "make same width",
+            Same::Height => "make same height",
+            Same::Size => "make same size",
+        };
+        self.change_aligned(name, |editor| {
             for id in editor.aligned() {
                 let Some(own) = editor.extent(id) else { continue };
                 match same {
@@ -124,10 +129,10 @@ impl Editor {
     }
 
     /// Make a change as one Undo step.
-    fn change_aligned(&mut self, change: impl FnOnce(&mut Editor)) {
+    fn change_aligned(&mut self, name: &'static str, change: impl FnOnce(&mut Editor)) {
         let before = self.page.clone();
         change(self);
-        self.remember(before);
+        self.remember_as(name, before);
     }
 
     /// The objects that follow the dominant one, or with To Page on all the selected ones. Pinned

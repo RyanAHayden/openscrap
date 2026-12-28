@@ -98,7 +98,7 @@ impl Editor {
         }
         self.page.set_look(frame, look).map_err(|e| e.to_string())?;
         self.select(vec![frame]);
-        self.remember(before);
+        self.remember_as("fill photo frame", before);
         Ok(())
     }
 
@@ -110,7 +110,7 @@ impl Editor {
         self.page.set_background(self.page.colour(), Some(source), true);
         self.page.background_look.opacity = 1.0;
         self.page.background_tiled = tiled;
-        self.remember(before);
+        self.remember_as("change page background", before);
         Ok(())
     }
 

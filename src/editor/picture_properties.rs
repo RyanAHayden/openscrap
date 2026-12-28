@@ -77,7 +77,7 @@ impl Editor {
             *own = kind;
         }
         self.give(id, given);
-        self.remember(before);
+        self.remember_as("change properties", before);
         Ok(())
     }
 

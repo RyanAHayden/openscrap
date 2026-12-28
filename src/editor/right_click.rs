@@ -91,7 +91,7 @@ impl Editor {
         for id in self.selection() {
             self.page.set_locked(id, false);
         }
-        self.remember(before);
+        self.remember_as("unlock object(s)", before);
     }
 
     /// The selected photos and embellishments that have a picture and are not locked.
@@ -138,7 +138,7 @@ impl Editor {
             }
             let _ = self.page.set_look(id, look);
         }
-        self.remember(before);
+        self.remember_as("clear image", before);
     }
 
     /// Whether a selected object that is not pinned shows a picture that is found.
@@ -157,7 +157,7 @@ impl Editor {
                 self.place(id, restored);
             }
         }
-        self.remember(before);
+        self.remember_as("restore aspect", before);
     }
 
     /// Where an item is once its picture is no longer stretched. `None` when it shows no picture

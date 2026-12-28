@@ -173,7 +173,7 @@ impl Editor {
     pub(crate) fn pages_in_history(&self) -> impl Iterator<Item = &Page> {
         self.undo.iter().chain(&self.redo).filter_map(|step| match step {
             Step::Page { page, .. } => Some(&**page),
-            Step::List(change) => change.page().map(|page| &page.page),
+            Step::List(_, change) => change.page().map(|page| &page.page),
         })
     }
 

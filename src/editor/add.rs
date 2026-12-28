@@ -7,7 +7,7 @@
 //! captions and ribbon text").
 
 use super::Editor;
-use crate::model::{ItemId, ItemKind, Placement, TextItem};
+use crate::model::{ItemId, ItemKind, Placement, TextItem, TextKind};
 use crate::text_metrics;
 
 /// The words a new caption gets in the original ("This is Caption Text").
@@ -100,12 +100,22 @@ impl Editor {
 
     /// Put an item on top of the page, select it and remember the page before, for Undo.
     pub(super) fn add_item(&mut self, kind: ItemKind, placement: Placement) -> ItemId {
+        let name = match &kind {
+            ItemKind::Photo { .. } => "add photo",
+            ItemKind::Embellishment { .. } => "add embellishment",
+            ItemKind::Paper { .. } => "add paper scrap",
+            ItemKind::Text(text) => match text.kind {
+                TextKind::Caption => "add caption",
+                TextKind::Ribbon => "add ribbon text",
+                TextKind::Journal => "add journal text",
+            },
+        };
         let before = self.page.clone();
         let id = self.page.add(kind, placement);
         self.selected = Some(id);
         self.gesture = None;
         self.before_gesture = None;
-        self.remember(before);
+        self.remember_as(name, before);
         id
     }
 }
