@@ -114,6 +114,7 @@ Measured (kind, picture, page, result):
 - Characters that a project file or Windows cannot have in a name become _.
 - Non-picture files dropped together with pictures are passed over silently. Dropped alone, they give a notice.
   What the original does there is not known.
+- Select Embellishment has a second tab, Clipart Search: free clipart found on the internet. See `research/online-search.md`.
 
 ## How drops reach openscrap
 

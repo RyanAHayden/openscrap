@@ -9,6 +9,7 @@ use super::drop::AddAs;
 use super::preferences::{BlankPage, MOST_KEPT, MOST_MINUTES, MOST_UNDO_LEVELS, Preferences};
 use super::save::replace_file;
 use crate::model::{Resolution, SizeUnit};
+use crate::online_search::photos::Key;
 use crate::page_render::Sampling;
 use crate::project::PictureKind;
 
@@ -58,8 +59,9 @@ fn read_colour(text: &str) -> Option<[u8; 4]> {
 
 /// Every preference as its line's name and value.
 fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
-    let Preferences { autosave, editor, drop_as, content, blank_page } = set;
+    let Preferences { autosave, editor, drop_as, content, blank_page, photo_keys } = set;
     let yes = |on: bool| word(&YES_NO, &on);
+    let key = |key: &Option<Key>| key.as_ref().map_or(String::new(), |Key(key)| key.clone());
     vec![
         ("auto-save", yes(autosave.enabled)),
         ("auto-save interval", autosave.interval.to_string()),
@@ -79,15 +81,18 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         ("quality zoomed out", word(&SAMPLINGS, &editor.zoomed_out)),
         ("quality zoomed in", word(&SAMPLINGS, &editor.zoomed_in)),
         ("quality temporary", word(&SAMPLINGS, &editor.temporary)),
+        ("pexels key", key(&photo_keys.pexels)),
+        ("unsplash key", key(&photo_keys.unsplash)),
     ]
 }
 
 /// Set the preference this line is about. `None` when it cannot have that value.
 fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
-    let Preferences { autosave, editor, drop_as, content, blank_page } = set;
+    let Preferences { autosave, editor, drop_as, content, blank_page, photo_keys } = set;
     let yes = || value(&YES_NO, text);
     let sampling = || value(&SAMPLINGS, text);
     let count = |most: usize| text.parse().ok().filter(|n| (1..=most).contains(n));
+    let key = || (!text.is_empty()).then(|| Key(text.to_string()));
     let length = || text.parse().ok().filter(|n: &f64| n.is_finite() && *n > 0.0);
     let Resolution { pixels, per_cm } = &mut blank_page.resolution;
     match name {
@@ -109,6 +114,8 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         "quality zoomed out" => editor.zoomed_out = sampling()?,
         "quality zoomed in" => editor.zoomed_in = sampling()?,
         "quality temporary" => editor.temporary = sampling()?,
+        "pexels key" => photo_keys.pexels = key(),
+        "unsplash key" => photo_keys.unsplash = key(),
         // Another part of the app's, or a later version's.
         _ => {}
     }

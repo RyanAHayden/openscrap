@@ -81,6 +81,11 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - The new item's top left goes where you let go.
 - When you drop several files, the question comes for each one. Cancel skips only that one.
 - The picture is copied into the scrapbook. Once the scrapbook is saved, the original file can be moved or deleted.
+- Object > Embellishment (Ctrl+2) opens the picker. Its Clipart Search tab finds free clipart on the internet.
+- Type a word and press Enter or Search. English words work best.
+- Each picture has a badge: CC0 or PD. Both mean free to use. Hover over a picture to see its title, maker and source.
+- Load More shows the next part of the results. Click a picture to add it to the page.
+- You need the internet to search and to add what you found. After that the picture is kept in the scrapbook. The words go to Wikimedia Commons, or to Openverse when Commons is busy.
 
 ## Saving your scrapbook
 

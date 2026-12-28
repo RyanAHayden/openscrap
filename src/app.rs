@@ -46,6 +46,7 @@ pub mod rulers;
 pub mod save;
 pub mod settings;
 pub mod status_bar;
+pub mod stock_photo_search;
 pub mod templates;
 pub mod thumbnails;
 pub mod toolbars;

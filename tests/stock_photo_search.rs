@@ -1,0 +1,681 @@
+//! The Stock Photos tab of Select Photo, for a new photo and for an empty photo frame, against a
+//! server of the test's own: nothing here uses the internet. What the services answer is in
+//! research/online-search.md.
+
+use std::cell::RefCell;
+use std::fs;
+use std::io::{BufRead, BufReader, Cursor, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use egui::{Key as Press, Modifiers, PointerButton, Role, vec2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use openscrap::app::App;
+use openscrap::app::settings;
+use openscrap::app::stock_photo_search::StockPhotos;
+use openscrap::editor::Editor;
+use openscrap::features::Extras;
+use openscrap::model::{ItemKind, Page, Placement, Size};
+use openscrap::online_search::photos::{
+    Key, Keys, More, Orientation, Part, Question, Service, Services, download, search,
+};
+use openscrap::online_search::{Http, License, SearchError};
+
+const BLUE: [u8; 3] = [30, 90, 200];
+
+/// The internet of one test: a server on this computer that knows some photos.
+struct Internet {
+    address: String,
+    state: Arc<Mutex<Served>>,
+    over: Arc<AtomicBool>,
+}
+
+#[derive(Default)]
+struct Served {
+    /// What was asked for, in turn, and the key sent with it.
+    asked: Vec<(String, String)>,
+    /// What the services in this list say now, in place of an answer.
+    refuses: Vec<(&'static str, u16)>,
+    /// Whether nothing works.
+    down: bool,
+    /// How long a photo for the page takes to come.
+    slow: Duration,
+}
+
+impl Internet {
+    fn new() -> Internet {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (state, over) = (Arc::<Mutex<Served>>::default(), Arc::<AtomicBool>::default());
+        let internet = Internet { address: address.clone(), state: state.clone(), over };
+        let over = internet.over.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                if over.load(Ordering::Relaxed) {
+                    return;
+                }
+                let (state, address) = (state.clone(), address.clone());
+                std::thread::spawn(move || answer(stream, &state, &address));
+            }
+        });
+        internet
+    }
+
+    fn set(&self, change: impl FnOnce(&mut Served)) {
+        change(&mut self.state.lock().unwrap());
+    }
+
+    /// What was asked for that has this in it, and the key sent with it.
+    fn asked(&self, part: &str) -> Vec<(String, String)> {
+        let state = self.state.lock().unwrap();
+        state.asked.iter().filter(|(path, _)| path.contains(part)).cloned().collect()
+    }
+
+    fn services(&self) -> Services {
+        let at = |path: &str| format!("{}/{path}", self.address);
+        Services {
+            commons: at("commons"),
+            openverse: at("openverse"),
+            pexels: at("pexels"),
+            unsplash: at("unsplash"),
+            keys: Keys::default(),
+        }
+    }
+}
+
+impl Drop for Internet {
+    fn drop(&mut self) {
+        self.over.store(true, Ordering::Relaxed);
+        // Wakes it up, to see that.
+        let _ = TcpStream::connect(self.address.trim_start_matches("http://"));
+    }
+}
+
+/// Answer one request, and close.
+fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
+    let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
+    let Some(first) = lines.next() else { return };
+    // The rest is read too: closing before that would cut the answer off.
+    let mut key = String::new();
+    for line in lines.take_while(|line| !line.is_empty()) {
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("authorization")
+        {
+            key = value.trim().to_string();
+        }
+    }
+    let path = first.split(' ').nth(1).unwrap_or_default().to_string();
+    let (refused, down, slow) = {
+        let mut state = state.lock().unwrap();
+        state.asked.push((path.clone(), key));
+        let refuses = state.refuses.iter();
+        let refused = refuses.clone().find(|(service, _)| path[1..].starts_with(service));
+        (refused.map(|(_, status)| *status), state.down, state.slow)
+    };
+    if down {
+        return;
+    }
+    let body = match path[1..].split(['?', '/']).next().unwrap_or_default() {
+        _ if refused.is_some() => Vec::new(),
+        "commons" => commons(&path, address).into_bytes(),
+        "openverse" => openverse(&path, address).into_bytes(),
+        "pexels" => pexels(&path, address).into_bytes(),
+        "unsplash" => unsplash(address).into_bytes(),
+        "small" => jpeg(250, 125),
+        "large" => {
+            std::thread::sleep(slow);
+            jpeg(1920, 960)
+        }
+        _ => b"no photo".to_vec(),
+    };
+    let head = format!(
+        "HTTP/1.1 {} OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        refused.unwrap_or(200),
+        body.len()
+    );
+    let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
+}
+
+fn jpeg(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    let picture = image::RgbImage::from_pixel(width, height, image::Rgb(BLUE));
+    picture.write_to(&mut bytes, image::ImageFormat::Jpeg).unwrap();
+    bytes.into_inner()
+}
+
+/// The number an address has for this.
+fn number(path: &str, name: &str) -> u64 {
+    let pairs = path.split(['?', '&']).filter_map(|pair| pair.split_once('='));
+    pairs.into_iter().find(|(one, _)| *one == name).map_or(0, |(_, value)| value.parse().unwrap())
+}
+
+/// 130 beaches. Every third may not be used freely; of the rest every tenth is tall, every tenth
+/// after it square. Nothing for other words.
+fn commons(path: &str, address: &str) -> String {
+    if !path.contains("gsrsearch=beach") {
+        return r#"{"batchcomplete":true}"#.to_string();
+    }
+    let (from, count) = (number(path, "gsroffset"), number(path, "gsrlimit"));
+    let to = (from + count).min(130);
+    // The answer's pages are in no order.
+    let pages: Vec<String> = (from + 1..=to)
+        .rev()
+        .map(|n| {
+            let (code, short) = match n % 3 {
+                0 => ("cc-by-4.0", "CC BY 4.0"),
+                1 => ("cc0", "CC0"),
+                _ => ("pd", "Public domain"),
+            };
+            let (width, height) = match n % 10 {
+                4 => (2000, 3000),
+                5 => (2100, 2000),
+                _ => (3000, 2000),
+            };
+            // The first is too small for Commons to make a large picture of.
+            let (width, height) = if n == 1 { (1600, 1200) } else { (width, height) };
+            format!(
+                r#"{{"title":"File:Beach {n:03}.jpg","index":{n},"imageinfo":[{{
+                "width":{width},"height":{height},
+                "url":"{address}/large/original-{n}.jpg?utm=1",
+                "thumburl":"{address}/small/{n}/250px-{n}.jpg?utm=1",
+                "mime":"image/jpeg","extmetadata":{{"License":{{"value":"{code}"}},
+                "LicenseShortName":{{"value":"{short}"}},
+                "Artist":{{"value":"<a href='x'>Ann</a>"}}}}}}]}}"#
+            )
+        })
+        .collect();
+    let more =
+        if to < 130 { format!(r#""continue":{{"gsroffset":{to}}},"#) } else { String::new() };
+    format!(r#"{{{more}"query":{{"pages":[{}]}}}}"#, pages.join(","))
+}
+
+fn openverse(path: &str, address: &str) -> String {
+    let page = number(path, "page");
+    format!(
+        r#"{{"page_count":2,"results":[
+        {{"title":"Dune {page}","creator":"Bo","license":"pdm",
+        "url":"{address}/large/dune.jpg","thumbnail":"{address}/small/dune"}},
+        {{"title":null,"creator":null,"license":"cc0","url":"{address}/large/sea.jpg"}},
+        {{"title":"Not free","license":"by","url":"{address}/large/no.jpg"}}]}}"#
+    )
+}
+
+fn pexels(path: &str, address: &str) -> String {
+    let page = number(path, "page");
+    let next = if page == 1 { r#","next_page":"https://example.org/2""# } else { "" };
+    format!(
+        r#"{{"photos":[{{"alt":"Waves {page}","photographer":"Cy","width":3,"height":2,
+        "src":{{"medium":"{address}/small/w","large2x":"{address}/large/w",
+        "original":"{address}/no"}}}}]{next}}}"#
+    )
+}
+
+fn unsplash(address: &str) -> String {
+    format!(
+        r#"{{"total_pages":1,"results":[{{"description":null,"alt_description":"a pier",
+        "user":{{"name":"Di"}},"links":{{"download_location":"{address}/used/7?id=1"}},
+        "urls":{{"raw":"{address}/large/pier?id=1","small":"{address}/small/pier"}}}}]}}"#
+    )
+}
+
+fn http() -> Http {
+    let mut http = Http::default();
+    http.pause = Duration::from_millis(5);
+    http
+}
+
+/// Services on a port where nothing listens.
+fn nowhere() -> Services {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let at = format!("http://127.0.0.1:{port}/");
+    Services { commons: at.clone(), openverse: at, ..Services::default() }
+}
+
+fn asks(words: &str, orientation: Orientation) -> Question {
+    Question { words: words.to_string(), orientation }
+}
+
+fn beach() -> Question {
+    asks("beach", Orientation::All)
+}
+
+fn titles(part: &Part) -> Vec<&str> {
+    part.photos.iter().map(|one| one.found.title.as_str()).collect()
+}
+
+fn key(text: &str) -> Option<Key> {
+    Some(Key(text.to_string()))
+}
+
+/// A folder of the test's own, gone when the test ends.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Folder {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let name = format!("openscrap-photos-test-{}-{made}", std::process::id());
+        let folder = Folder(std::env::temp_dir().join(name));
+        fs::create_dir_all(&folder.0).unwrap();
+        folder
+    }
+
+    /// The app on a page with one empty photo frame, or on an empty one, with this for its
+    /// internet.
+    fn app(&self, services: Services, frame: bool) -> RefCell<App> {
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        if frame {
+            let empty = ItemKind::Photo { source: String::new() };
+            page.add(empty, Placement::new(1.0, 1.0, 3.0, 3.0));
+        }
+        let mut app = App::new(Editor::new(page, Extras::none()));
+        app.save.folder = Some(self.0.join("Projects"));
+        app.recent = openscrap::app::recent::Recent::kept_in(self.0.join("recent"));
+        app.pictures.pictures = None;
+        app.pictures.documents = Some(self.0.clone());
+        app.pictures.photos = StockPhotos::new(http(), services, self.0.join("downloads"));
+        RefCell::new(app)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn window(app: &RefCell<App>) -> Harness<'_> {
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
+        .with_step_dt(1.0 / 60.0)
+        .build_ui(|ui| app.borrow_mut().ui(ui));
+    h.run();
+    h
+}
+
+/// Draw until this is so: the answers come from other threads.
+fn until(h: &mut Harness<'_>, what: &str, so: impl Fn(&Harness<'_>) -> bool) {
+    let end = Instant::now() + Duration::from_secs(60);
+    loop {
+        h.run();
+        if so(h) {
+            return;
+        }
+        assert!(Instant::now() < end, "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn says(h: &Harness<'_>, text: &str) -> bool {
+    h.query_by_label_contains(text).is_some()
+}
+
+fn press(h: &mut Harness<'_>, button: &str) {
+    h.get_by_role_and_label(Role::Button, button).click();
+    h.run();
+}
+
+fn stock_tab(h: &mut Harness<'_>) {
+    h.get_by_role_and_label(Role::Tab, "Stock Photos").click();
+    h.run();
+}
+
+/// Open Object > Photo on its Stock Photos tab.
+fn open(h: &mut Harness<'_>) {
+    h.key_press_modifiers(Modifiers::COMMAND, Press::Num1);
+    h.run();
+    stock_tab(h);
+}
+
+/// Type these words, which have the keyboard, and press Enter.
+fn find(h: &mut Harness<'_>, words: &str) {
+    h.get_by_role(Role::TextInput).type_text(words);
+    h.run();
+    h.key_press(Press::Enter);
+    h.run();
+}
+
+fn double_click(h: &mut Harness<'_>, at: egui::Pos2) {
+    h.hover_at(at);
+    h.run();
+    for pressed in [true, false, true, false] {
+        let (button, modifiers) = (PointerButton::Primary, Modifiers::NONE);
+        h.event(egui::Event::PointerButton { pos: at, button, pressed, modifiers });
+        h.step();
+    }
+    h.run();
+}
+
+fn source(app: &RefCell<App>, at: usize) -> String {
+    match &app.borrow().editor.page.items()[at].kind {
+        ItemKind::Photo { source } => source.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_search_finds_only_photos_that_are_free_to_use_part_by_part() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let first = search(&http, &services, &beach(), None).unwrap();
+    assert_eq!(first.photos.len(), 14, "every third is not free, and left out");
+    assert_eq!(titles(&first)[..3], ["Beach 001", "Beach 002", "Beach 004"], "the best first");
+    let [one, two] = [0, 1].map(|at| &first.photos[at].found);
+    assert_eq!((one.license, two.license), (License::Cc0, License::PublicDomain));
+    assert_eq!((one.creator.as_deref(), one.source), (Some("Ann"), "Wikimedia Commons"));
+    assert!(one.file.contains("/large/original-1.jpg"), "it is small enough as it is");
+    assert!(two.file.contains("/small/2/1920px-2.jpg"), "{}", two.file);
+    assert_eq!(first.more, Some(More { service: Service::Commons, from: 20 }));
+
+    let next = search(&http, &services, &beach(), first.more).unwrap();
+    assert_eq!(titles(&next)[0], "Beach 022");
+    let last = More { service: Service::Commons, from: 120 };
+    let last = search(&http, &services, &beach(), Some(last)).unwrap();
+    assert_eq!((last.photos.len(), last.more), (7, None));
+
+    let none = search(&http, &services, &asks("xyzzy", Orientation::All), None).unwrap();
+    assert!(none.photos.is_empty() && none.more.is_none());
+}
+
+#[test]
+fn only_photos_of_the_orientation_wanted_are_found() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let found = |orientation| search(&http, &services, &asks("beach", orientation), None).unwrap();
+    // 4, 14, 34 and so on; Commons is asked again until there are some to show.
+    let tall = found(Orientation::Portrait);
+    assert_eq!(titles(&tall)[..3], ["Beach 004", "Beach 014", "Beach 034"]);
+    assert_eq!((tall.photos.len(), tall.more), (9, None));
+    assert_eq!(internet.asked("/commons").len(), 3);
+    let square = found(Orientation::Square);
+    assert_eq!(titles(&square)[..3], ["Beach 005", "Beach 025", "Beach 035"]);
+    let wide = found(Orientation::Landscape);
+    assert_eq!(titles(&wide)[..3], ["Beach 001", "Beach 002", "Beach 007"]);
+    assert_eq!(wide.more, Some(More { service: Service::Commons, from: 50 }));
+
+    // The others look for it themselves.
+    internet.set(|served| served.refuses = vec![("commons", 503)]);
+    for (orientation, word) in [
+        (Orientation::Landscape, Some("wide")),
+        (Orientation::Portrait, Some("tall")),
+        (Orientation::Square, Some("square")),
+        (Orientation::All, None),
+    ] {
+        found(orientation);
+        let (path, _) = internet.asked("/openverse").pop().unwrap();
+        assert_eq!(path.split("aspect_ratio=").nth(1), word, "{path}");
+    }
+}
+
+#[test]
+fn a_busy_service_makes_way_for_the_next_one() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    internet.set(|served| served.refuses = vec![("commons", 429)]);
+    let first = search(&http, &services, &beach(), None).unwrap();
+    assert_eq!(titles(&first), ["Dune 1", "Photo"], "only what is free to use");
+    assert!(first.photos[1].found.small.ends_with("/large/sea.jpg"), "it has no small one");
+    let rest = search(&http, &services, &beach(), first.more).unwrap();
+    assert_eq!((titles(&rest)[0], rest.more), ("Dune 2", None));
+    internet.set(|served| served.refuses.push(("openverse", 429)));
+    assert_eq!(search(&http, &services, &beach(), None), Err(SearchError::Busy));
+}
+
+#[test]
+fn with_a_key_pexels_and_unsplash_are_asked_first() {
+    let internet = Internet::new();
+    let http = http();
+    let mut services = internet.services();
+    services.keys = Keys { pexels: key("p-key"), unsplash: key("u-key") };
+    let tall = asks("beach", Orientation::Portrait);
+    let part = search(&http, &services, &tall, None).unwrap();
+    let one = &part.photos[0].found;
+    assert_eq!((one.title.as_str(), one.license), ("Waves 1", License::Pexels));
+    assert_eq!(one.creator.as_deref(), Some("Cy"));
+    let asked = internet.asked("/pexels").remove(0);
+    assert_eq!(asked.1, "p-key");
+    assert!(asked.0.contains("orientation=portrait"), "{}", asked.0);
+    let rest = search(&http, &services, &tall, part.more).unwrap();
+    assert_eq!((titles(&rest), rest.more), (vec!["Waves 2"], None));
+
+    // Busy: the next one is asked. It is told when its photo is used.
+    internet.set(|served| served.refuses = vec![("pexels", 429)]);
+    let part = search(&http, &services, &asks("beach", Orientation::Square), None).unwrap();
+    assert_eq!((titles(&part), part.more), (vec!["a pier"], None));
+    let asked = internet.asked("/unsplash").remove(0);
+    assert_eq!(asked.1, "Client-ID u-key");
+    assert!(asked.0.contains("orientation=squarish"), "{}", asked.0);
+    assert!(internet.asked("/used").is_empty());
+    let folder = Folder::new();
+    let file = download(&http, &services, &part.photos[0], &folder.0).unwrap();
+    assert_eq!(file.file_name().unwrap(), "a pier.jpg");
+    assert_eq!(internet.asked("/used/7?id=1")[0].1, "Client-ID u-key");
+    let (path, sent) = internet.asked("/large/pier").remove(0);
+    assert!(path.contains("?id=1&fm=jpg"), "{path}");
+    assert_eq!(sent, "", "the key goes to the service only");
+
+    // A key that is refused is said.
+    internet.set(|served| served.refuses = vec![("pexels", 401)]);
+    let Err(SearchError::Broken(why)) = search(&http, &services, &tall, None) else { panic!() };
+    assert!(why.starts_with("Pexels") && why.contains("key"), "{why}");
+}
+
+#[test]
+fn the_keys_are_read_from_the_settings_file_and_stay_there() {
+    let text = "# mine\npexels key = abc123\nunsplash key = Xy-9_z\n";
+    let (set, problems) = settings::from_text(text);
+    assert_eq!(problems, Vec::<String>::new());
+    assert_eq!(set.photo_keys, Keys { pexels: key("abc123"), unsplash: key("Xy-9_z") });
+    assert_eq!(settings::with_preferences(text, &set), text);
+    assert_eq!(settings::from_text("pexels key =\n").0.photo_keys, Keys::default());
+
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), false);
+    app.borrow_mut().use_preferences(set);
+    let mut h = window(&app);
+    open(&mut h);
+    assert!(says(&h, "The words are sent to Pexels"));
+    find(&mut h, "beach");
+    until(&mut h, "found", |h| says(h, "1 found"));
+    assert_eq!(internet.asked("/pexels")[0].1, "abc123");
+}
+
+#[test]
+fn without_the_internet_the_search_says_so() {
+    assert_eq!(search(&http(), &nowhere(), &beach(), None), Err(SearchError::Offline));
+    let folder = Folder::new();
+    let app = folder.app(nowhere(), false);
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "beach");
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    press(&mut h, "Try Again");
+    until(&mut h, "it says so again", |h| says(h, "Check the internet connection"));
+    h.get_by_role_and_label(Role::Tab, "Folders").click();
+    h.run();
+    assert!(h.query_by_role(Role::ComboBox).is_some(), "the folders still work");
+    press(&mut h, "Cancel");
+    assert!(app.borrow().editor.page.items().is_empty());
+}
+
+#[test]
+fn a_clicked_photo_is_put_on_the_page_and_in_the_scrapbook() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), false);
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "xyzzy");
+    until(&mut h, "nothing", |h| says(h, "Nothing was found for \"xyzzy\""));
+    h.key_press_modifiers(Modifiers::COMMAND, Press::A);
+    find(&mut h, "beach");
+    until(&mut h, "the first part", |h| says(h, "14 found. Click one to add it to the page."));
+    until(&mut h, "small photos", |_| !internet.asked("/250px-2.jpg").is_empty());
+    press(&mut h, "Load More");
+    until(&mut h, "more", |h| says(h, "27 found"));
+
+    // Who made it, and why it is free, is told under the pointer.
+    h.get_by_role_and_label(Role::Button, "Beach 002, PD").hover();
+    until(&mut h, "who made it", |h| says(h, "Photo by Ann\nPublic domain"));
+
+    // Another orientation is searched for at once.
+    h.get_by_role_and_label(Role::RadioButton, "Portrait").click();
+    h.run();
+    until(&mut h, "the tall ones", |h| says(h, "9 found"));
+    assert!(h.query_by_role_and_label(Role::Button, "Beach 002, PD").is_none());
+    let more = h.get_by_role_and_label(Role::Button, "Load More");
+    assert!(more.accesskit_node().is_disabled(), "there is no more");
+    press(&mut h, "Beach 004, CC0");
+    until(&mut h, "it is on the page", |_| app.borrow().editor.page.items().len() == 1);
+    assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
+    assert_eq!(source(&app, 0), "AutoPlay\\Images\\Beach 004.jpg");
+
+    // The first save gives the project its folder.
+    h.key_press_modifiers(Modifiers::COMMAND, Press::S);
+    h.run();
+    press(&mut h, "OK");
+    drop(h);
+    let file = app.borrow().editor.file().unwrap().to_path_buf();
+
+    // Without the internet and the downloads, the scrapbook still has it.
+    drop(internet);
+    fs::remove_dir_all(folder.0.join("downloads")).unwrap();
+    let kept = file.parent().unwrap().join("Resources/AutoPlay/Images/Beach 004.jpg");
+    assert_eq!(image::image_dimensions(kept).unwrap(), (250, 125));
+    let mut again = Editor::open(&file, Extras::none()).unwrap();
+    let page = again.page.clone();
+    assert_eq!(page.items().len(), 1);
+    assert_eq!(again.images.missing(&page), Vec::<String>::new());
+}
+
+#[test]
+fn a_clicked_photo_fills_the_empty_photo_frame() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), true);
+    let mut h = window(&app);
+    let before = app.borrow().editor.page.items()[0].placement;
+    let at = app.borrow().editor.to_screen((2.0, 2.0));
+    double_click(&mut h, at);
+    stock_tab(&mut h);
+    find(&mut h, "beach");
+    until(&mut h, "found", |h| says(h, "Click one to put it in the photo frame."));
+
+    // A download that fails can be tried again.
+    internet.set(|served| served.down = true);
+    press(&mut h, "Beach 001, CC0");
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    assert_eq!(source(&app, 0), "");
+    internet.set(|served| served.down = false);
+    press(&mut h, "Try Again");
+    until(&mut h, "it is in the frame", |_| !source(&app, 0).is_empty());
+
+    assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
+    assert_eq!(source(&app, 0), "AutoPlay\\Images\\Beach 001.jpg");
+    {
+        let app = app.borrow();
+        let [item] = app.editor.page.items() else { panic!("the frame, and nothing new") };
+        assert_eq!(item.placement, before);
+        let crop = item.look.crop;
+        assert!((crop.x - 0.25).abs() < 1e-9 && (crop.width - 0.5).abs() < 1e-9, "{crop:?}");
+    }
+    h.key_press_modifiers(Modifiers::COMMAND, Press::Z);
+    h.run();
+    assert_eq!(source(&app, 0), "", "one step to undo");
+}
+
+#[test]
+fn a_photo_on_its_way_is_not_added_after_cancel() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), false);
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "beach");
+    until(&mut h, "found", |h| says(h, "14 found"));
+    internet.set(|served| served.slow = Duration::from_millis(300));
+    press(&mut h, "Beach 001, CC0");
+    assert!(says(&h, "Adding \"Beach 001\"..."));
+    press(&mut h, "Cancel");
+    std::thread::sleep(Duration::from_millis(600));
+    open(&mut h);
+    assert!(says(&h, "14 found"), "what was found is still there");
+    assert!(app.borrow().editor.page.items().is_empty());
+    // The words take the keys that the folders use.
+    h.key_press(Press::Backspace);
+    h.run();
+    assert_eq!(h.get_by_role(Role::TextInput).value().as_deref(), Some("beac"));
+    h.key_press(Press::Escape);
+    h.run();
+    assert!(h.query_by_role(Role::Tab).is_none());
+}
+
+/// Pictures to look at: `target/tmp/stock-photo-search-shots`. Skipped without a graphics card.
+#[test]
+fn the_tab_is_drawn() {
+    let made = std::panic::catch_unwind(|| {
+        egui_kittest::wgpu::create_render_state(
+            egui_kittest::wgpu::default_wgpu_setup(),
+            egui_wgpu::RendererOptions::PREDICTABLE,
+        )
+    });
+    let Ok(made) = made else {
+        assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no graphics card");
+        return;
+    };
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), true);
+    app.borrow_mut().editor.attach_gpu(&made).unwrap();
+    let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("stock-photo-search-shots");
+    fs::create_dir_all(&shots).unwrap();
+    let mut h = Harness::builder()
+        .with_size(vec2(1000.0, 720.0))
+        .with_max_steps(200)
+        .with_step_dt(1.0 / 60.0)
+        .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+        .build_ui(|ui| app.borrow_mut().ui(ui));
+    h.run();
+    // Draws until this many pixels are blue: small photos come when they are read.
+    let shot = |h: &mut Harness<'_>, name: &str, least: usize| {
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            h.run();
+            let picture = h.render().unwrap();
+            picture.save(shots.join(format!("{name}.png"))).unwrap();
+            let blue = |p: &&image::Rgba<u8>| (0..3).all(|i| p.0[i].abs_diff(BLUE[i]) < 12);
+            if picture.pixels().filter(blue).count() >= least {
+                return;
+            }
+            assert!(Instant::now() < end, "{name} is not drawn");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    let at = app.borrow().editor.to_screen((2.0, 2.0));
+    double_click(&mut h, at);
+    shot(&mut h, "folders", 0);
+    stock_tab(&mut h);
+    shot(&mut h, "empty", 0);
+    find(&mut h, "beach");
+    until(&mut h, "found", |h| says(h, "14 found"));
+    h.get_by_role_and_label(Role::Button, "Beach 002, PD").hover();
+    until(&mut h, "who made it", |h| says(h, "Photo by Ann"));
+    shot(&mut h, "found", 8 * 90 * 40);
+    internet.set(|served| served.down = true);
+    h.get_by_role_and_label(Role::RadioButton, "Square").click();
+    h.run();
+    until(&mut h, "it says so", |h| says(h, "Check the internet connection"));
+    shot(&mut h, "offline", 0);
+    internet.set(|served| served.down = false);
+    press(&mut h, "Try Again");
+    until(&mut h, "found", |h| says(h, "found."));
+    press(&mut h, "Beach 005, PD");
+    until(&mut h, "it is in the frame", |_| !source(&app, 0).is_empty());
+    shot(&mut h, "page", 5000);
+}
