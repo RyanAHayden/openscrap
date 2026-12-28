@@ -92,6 +92,20 @@ T18 put Objects > `photoshape-arrow23` (white arrow on black, white bars above a
 `<Image Type>` inside a type 3 object: `0` photo frame (`File=""` until the user picks a photo), `1` paper scrap,
 `2` embellishment. Types 0, 4 and 5 of `<Object>` were not seen.
 
+## Built-in shapes (F74)
+
+openscrap ships its own Shapes set: `Gallery/Images/Shapes` with four sets. Drawn by `src/builtin_content/shapes.rs`, licence in `assets/LICENSES-shapes.md`.
+
+- Sets and counts: Basic 17, Fancy 16, Frames 19, Objects 22 (74 shapes). Each set has an icon, `_sbmax.jpg`.
+- Each shape is an 8-bit grey PNG. White keeps, black cuts away, as in the shipped gallery.
+- The longer side is 1600 px: an 8 inch photo at 200 per inch.
+- A 4 px black border, so an edge is never cut off at the picture's edge.
+- Grey is used only on outlines, except Soft Rectangle and Soft Oval (blurred) and the Torn shapes (torn fibres half showing, 45%).
+- Icons are 100 x 100 JPEG, showing four shapes of the set.
+- Shape names are unique across sets, because a scrapbook keeps its shapes in one Resources folder.
+- The shape is stretched to the photo's frame, so some shapes come in wide and tall versions (Oval and Oval Tall, Gift Tag and Gift Tag Tall, and so on).
+- `tests/builtin_shapes.rs` checks the set. The keep range is 30% to 99%.
+
 ## Not verified
 
 - Whether brightness, red or alpha of an RGB shape file is used: only white, black and grey masks were tried (T7).
