@@ -237,7 +237,7 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - Spelling opens the Spelling window at the first wrong word. See "Spelling window".
 - Wrong words get a red wave as you type. Press the Spelling button to go through them and fix them. Dictionaries are set up in Preferences, Spell Checker: see "Spell checker" under Preferences.
 - Right-click a wrong word in the text box to fix just that word. The menu shows up to five suggestions, Ignore All, Add to Dictionary and Check Spelling.... Pick a suggestion to put it in place of the word. Ctrl+Z takes it back.
-- The menu opens only on a wrong word, and only with "Check spelling as you type" on and a dictionary installed. Escape closes the menu.
+- The menu opens only on a wrong word, and only with "Check spelling as you type" on and a dictionary for your language. Escape closes the menu.
 - The Help button in the window opens this topic.
 
 ### Settings tab
@@ -278,7 +278,7 @@ The Spelling window opens from the Spelling button in Text Properties. It goes t
 - Suggest lists possible spellings for the word.
 - Enter changes the word when Change to is filled in.
 - Close, or Escape, ends the check. A note says when the check is complete.
-- If no dictionary is installed, a note says so instead. See "Spell checker" under Preferences.
+- If there is no dictionary for your language, a note says so instead. See "Spell checker" under Preferences.
 
 ## Image Effects
 
@@ -544,11 +544,13 @@ Edit > Preferences opens a window with six pages. Pick a page on the left. OK ke
 
 ### Spell checker
 
-openscrap has no dictionary of its own. It uses the dictionaries on your computer, so install one for your language.
+openscrap uses the dictionaries on your computer first. It brings one of its own: English (US).
 
 - Linux: install the hunspell package for your language from your distribution, for example hunspell-en_us on Arch.
 - Windows and macOS: LibreOffice's dictionaries are found if LibreOffice is installed. Otherwise, pick a .dic file with Add > From a file... on the Spell Checker page. Its .aff file must have the same name, beside it.
-- The usual dictionary is the one for your system's language. English is used when the language is not known. If there is none for yours, pressing Spelling shows a note that says so.
+- The usual dictionary is the one for your system's language. The English (US) one that openscrap brings is used for English when your system has no dictionary that fits. It is also used when the language is not known.
+- English (US) marks British spellings such as "colour" on an English (UK) system. Install an en_GB dictionary, or add one with Add > From a file..., to fix that.
+- For other languages, such as French, install a dictionary for yours. If there is none, pressing Spelling shows a note that says so.
 
 ## Help window
 

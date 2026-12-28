@@ -1,6 +1,6 @@
-# Licence and provenance: built-in backgrounds and paper scraps
+# Licence and provenance: built-in backgrounds, paper scraps and dictionary
 
-## Where they come from
+## Where the pictures come from
 
 - Every picture under `Gallery/Images/Backgrounds/` and `Gallery/Images/Paper Scraps/` was made for openscrap.
 - They were made by openscrap's own program, `examples/make_papers/` (Rust).
@@ -9,7 +9,7 @@
 - Nothing is copied or traced from Scrapbook MAX! 2 or from any third party.
 - The `_sbmax.jpg` set icons were made the same way.
 
-## Licence
+## Licence of the pictures
 
 - Dedicated to the public domain under CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 - You may copy, change and use them for any purpose, without asking.
@@ -49,6 +49,26 @@
 | Stripes | Candy Stripe, Nautical Stripe, Sherbet Stripe |
 | Watercolor | Blue Lagoon, Peach Blossom, Sage Mist |
 | Woodgrain | Honey Oak, Walnut, Whitewashed Planks |
+
+## Dictionary: English (US)
+
+Files: `Dictionaries/en_US.dic`, `Dictionaries/en_US.aff` and `Dictionaries/README_en_US.txt`. The readme holds the copyright notices. It must stay beside the two files.
+
+- Source: SCOWL (Spell Checker Oriented Word Lists), English Speller Database: https://wordlist.aspell.net/dicts/
+- Package: Hunspell en_US, size 60 (the normal size, not "large"), version 2026.02.25.
+- Download: https://downloads.sourceforge.net/project/wordlist/speller/2026.02.25/hunspell-en_US-2026.02.25.zip
+- SHA-256 of the zip: `ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9`
+- Fetched: 2026-12-28. 47,551 entries.
+- Word list: Copyright 2000-2026 Kevin Atkinson. Part copyright Benjamin Titze, on the same terms.
+- Affix file: Copyright 1993 Geoff Kuenning, BSD-style.
+- Terms: use, copy, modify, distribute and sell without fee, if the notices go with it.
+- Unchanged from upstream.
+
+How to update:
+
+- Fetch the newer zip from the download link, and check its SHA-256.
+- Replace the three files in `Dictionaries/`.
+- Change this section: the version, the checksum and the date.
 
 ## Other content
 

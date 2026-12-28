@@ -208,7 +208,7 @@ pub(super) fn add(app: &mut App, kind: TextKind) {
     };
     let shadow = Shadow { style: app.editor.page.global_shadow, ..Shadow::default() };
     // What is wrong with the dictionaries is told when the Spelling button is pressed.
-    spelling::prepare(app);
+    spelling::prepare_beside(app);
     let properties = Properties::new(app, None, text, shadow);
     app.save.show(Dialog::Text(Box::new(properties)));
 }
@@ -216,7 +216,7 @@ pub(super) fn add(app: &mut App, kind: TextKind) {
 /// Object > Properties of the text that is selected.
 pub(super) fn open(app: &mut App) {
     app.editor.end_drag();
-    spelling::prepare(app);
+    spelling::prepare_beside(app);
     let Some(id) = app.editor.text_selected() else { return };
     let Some(item) = app.editor.page.get(id) else { return };
     let ItemKind::Text(text) = &item.kind else { return };
@@ -242,6 +242,9 @@ pub(super) fn show(
     mut properties: Box<Properties>,
     fresh: bool,
 ) {
+    if spelling::arrived(app, ctx) {
+        properties.spelling.look_again();
+    }
     if properties.shadow_window.is_some() {
         return show_shadow(app, ctx, properties, fresh);
     }

@@ -13,6 +13,8 @@ openscrap needs no Scrapbook MAX! 2 install, and it does not look for one. It co
 - Fonts: 15 families. 11 are under the SIL Open Font License (OFL). 4 are under Apache 2.0: Chewy, Permanent
   Marker, Satisfy and Special Elite. The list is in `assets/Fonts/README.md`.
 - Three starter themes: Botanical Journal, Everyday Bright and Warm Craft.
+- An English (US) main dictionary for the spell checker. It is used when your system has no
+  English dictionary. Its licence is in `assets/LICENSES.md`.
 - No photos are bundled. Stock Photo Search looks online (Wikimedia Commons). Clipart Search also looks online.
 
 The licence file for each kind of content is in `assets/`: `LICENSES.md`, `LICENSES-shapes.md`,
@@ -76,7 +78,7 @@ the Standard, Common and Align toolbars.
 - File > Publish To: images, PDF and HTML.
 - Printing: Print Setup, Print and Print Preview.
 - Templates and gallery packs: export a template, import one, add your own gallery pictures.
-- Spelling, with a spell checker that uses a system dictionary (see the gaps below).
+- Spelling, with a spell checker that uses a system dictionary, or the English (US) one openscrap brings.
 - Preferences and Customize: toolbars, menus and shortcuts.
 - Help: F1 opens `docs/help.md`.
 - Extras: features beyond the original, such as Remove Background. All are off until you turn them on in the
@@ -108,7 +110,6 @@ them is task C8.
 - B41: Wikimedia photos 1920 px wide or less cannot be added. The app asks for the original, which the server
   refuses.
 - B42: Titles in Chinese, Japanese and other scripts show as empty boxes in Stock Photo results.
-- F90: No English dictionary is bundled, so spelling marks no word on a machine with no system dictionary.
 - F91: A crash closes the window with no message.
 - C8: Four greyed commands still sit in the menus.
 

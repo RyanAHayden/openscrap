@@ -6,8 +6,10 @@
 
 use std::fs;
 use std::io::ErrorKind;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use spellbook::Dictionary;
 
@@ -29,6 +31,8 @@ const MOST: usize = 8;
 const MOST_OWN: usize = 3;
 /// A longer word gets no suggestions: they would take too long.
 const LONGEST: usize = 50;
+/// How often a window asks whether the dictionaries are read.
+const ASK_AGAIN: Duration = Duration::from_millis(30);
 
 /// What the Spell Checker page of Preferences sets. The defaults are the original's.
 #[derive(Debug, Clone, PartialEq)]
@@ -83,6 +87,8 @@ pub enum Wanted {
 pub struct Spelling {
     /// Where dictionaries are looked for.
     pub folders: Vec<PathBuf>,
+    /// The folder of the dictionaries openscrap brings, for when those have none that fits.
+    pub builtin: Option<PathBuf>,
     /// The system's language, as `en-US`.
     pub language: Option<String>,
     /// Asks for a file with this file window, starting in this folder.
@@ -92,6 +98,8 @@ pub struct Spelling {
     /// The main dictionaries that were read, and from which files.
     main: Arc<Vec<Dictionary>>,
     read: Option<Vec<PathBuf>>,
+    /// The ones that are being read, until they take the place of those.
+    reading: Option<Reading>,
     /// The words of the custom dictionary.
     custom: Vec<String>,
     /// The words of Ignore All, until openscrap is closed.
@@ -102,11 +110,13 @@ impl Default for Spelling {
     fn default() -> Spelling {
         Spelling {
             folders: Vec::new(),
+            builtin: None,
             language: None,
             browse: ask_system,
             browsing: None,
             main: Arc::default(),
             read: None,
+            reading: None,
             custom: Vec::new(),
             ignored: Vec::new(),
         }
@@ -139,19 +149,59 @@ fn usual_custom(app: &App) -> Option<PathBuf> {
     app.settings.as_ref().map(|settings| settings.with_file_name(CUSTOM))
 }
 
-/// The main dictionaries when none are picked.
-fn usual_main(spelling: &Spelling, found: &[PathBuf]) -> Vec<PathBuf> {
-    dictionaries::for_language(found, spelling.language.as_deref()).into_iter().collect()
+/// The main dictionaries when none are picked: the system's for its language, or else the one
+/// openscrap brings.
+fn usual_main(spelling: &Spelling) -> Vec<PathBuf> {
+    let fits = |folders: &[PathBuf]| {
+        dictionaries::for_language(&dictionaries::find(folders), spelling.language.as_deref())
+    };
+    let system = fits(&spelling.folders);
+    system.or_else(|| fits(spelling.builtin.as_slice())).into_iter().collect()
 }
 
 /// Read the dictionaries that are set, unless they were already. Gives back what could not be read.
 pub(super) fn prepare(app: &mut App) -> Vec<String> {
+    let mut problems = begin(app);
+    if let Some(reading) = app.spelling.reading.take() {
+        let main = reading.wait();
+        problems.extend(app.spelling.take(reading.files, main));
+    }
+    problems
+}
+
+/// Like [`prepare`], with the main dictionaries read beside the window, which goes on without them.
+/// [`arrived`] tells when they are there.
+pub(super) fn prepare_beside(app: &mut App) {
+    begin(app);
+    if let Some(reading) = app.spelling.reading.clone() {
+        std::thread::spawn(move || reading.wait());
+    }
+}
+
+/// Whether the main dictionaries that were read beside the window came just now. While they are
+/// read, the window is drawn again to ask once more.
+pub(super) fn arrived(app: &mut App, ctx: &egui::Context) -> bool {
+    let Some(reading) = &app.spelling.reading else { return false };
+    let Some(main) = reading.done.get().cloned() else {
+        ctx.request_repaint_after(ASK_AGAIN);
+        return false;
+    };
+    let files = reading.files.clone();
+    app.spelling.reading = None;
+    // What is wrong with them is told when the Spelling button is pressed.
+    app.spelling.take(files, main);
+    true
+}
+
+/// Read the custom dictionary, and set which main ones are to be read, if any. Gives back what
+/// could not be read.
+fn begin(app: &mut App) -> Vec<String> {
     let mut problems = Vec::new();
     let options = &app.preferences.spelling;
     let custom = options.custom.clone().or_else(|| usual_custom(app));
     let main = options.main.clone();
     let spelling = &mut app.spelling;
-    let main = main.unwrap_or_else(|| usual_main(spelling, &dictionaries::find(&spelling.folders)));
+    let main = main.unwrap_or_else(|| usual_main(spelling));
     spelling.custom.clear();
     if let Some(custom) = custom {
         match read_custom(&custom) {
@@ -160,20 +210,51 @@ pub(super) fn prepare(app: &mut App) -> Vec<String> {
         }
     }
     if spelling.read.as_ref() == Some(&main) {
-        return problems;
+        spelling.reading = None;
+    } else if main.is_empty() {
+        spelling.reading = None;
+        spelling.take(main, Main::default());
+    } else if spelling.reading.as_ref().is_none_or(|reading| reading.files != main) {
+        spelling.reading = Some(Reading { files: main, done: Arc::default() });
     }
-    let mut read = Vec::new();
-    let before = problems.len();
-    for file in &main {
-        match dictionaries::read(file) {
-            Ok(dictionary) => read.push(dictionary),
-            Err(why) => problems.push(why),
-        }
-    }
-    spelling.main = Arc::new(read);
-    // One that could not be read is tried again the next time.
-    spelling.read = (problems.len() == before).then_some(main);
     problems
+}
+
+/// Main dictionaries that are being read.
+#[derive(Debug, Clone)]
+struct Reading {
+    files: Vec<PathBuf>,
+    done: Arc<OnceLock<Main>>,
+}
+
+impl Reading {
+    /// Read them, or wait for the thread that does so already.
+    fn wait(&self) -> Main {
+        self.done.get_or_init(|| Main::read(&self.files)).clone()
+    }
+}
+
+/// What came of reading main dictionaries.
+#[derive(Debug, Clone, Default)]
+struct Main {
+    dictionaries: Arc<Vec<Dictionary>>,
+    /// What could not be read.
+    problems: Vec<String>,
+}
+
+impl Main {
+    fn read(files: &[PathBuf]) -> Main {
+        let (mut read, mut problems) = (Vec::new(), Vec::new());
+        for file in files {
+            // A broken file must not end the thread, or the window would wait for ever.
+            let one = catch_unwind(AssertUnwindSafe(|| dictionaries::read(file)));
+            match one.unwrap_or_else(|_| Err(format!("{}: it cannot be read", file.display()))) {
+                Ok(dictionary) => read.push(dictionary),
+                Err(why) => problems.push(why),
+            }
+        }
+        Main { dictionaries: Arc::new(read), problems }
+    }
 }
 
 /// The custom dictionary's text. One that is not there yet is empty.
@@ -254,6 +335,19 @@ fn distance(one: &str, other: &str) -> usize {
 }
 
 impl Spelling {
+    /// Whether main dictionaries are still being read, so that no word is marked by them yet.
+    pub fn is_reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
+    /// Work with these main dictionaries from now on. Gives back what could not be read.
+    fn take(&mut self, files: Vec<PathBuf>, main: Main) -> Vec<String> {
+        self.main = main.dictionaries;
+        // One that could not be read is tried again the next time.
+        self.read = main.problems.is_empty().then_some(files);
+        main.problems
+    }
+
     /// Whether there is anything to look words up in.
     fn has_dictionary(&self) -> bool {
         !self.main.is_empty()

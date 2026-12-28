@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
+use std::time::{Duration, Instant};
 
 use egui::accesskit::Toggled;
 use egui::{Color32, Key, Modifiers, PointerButton, Pos2, Role, Shape, vec2};
@@ -15,6 +16,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::open::Browsing;
 use openscrap::app::preferences::{self, Preferences};
 use openscrap::app::{App, edit, object, settings};
+use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Size};
@@ -147,9 +149,21 @@ fn words(h: &Harness<'_>) -> String {
 fn new_text(h: &mut Harness<'_>, app: &RefCell<App>, kind: &openscrap::app::commands::Command) {
     assert!(kind.run(&mut app.borrow_mut()));
     h.run();
+    wait_for_dictionaries(h, app);
     key(h, Modifiers::COMMAND, Key::A);
     key(h, Modifiers::NONE, Key::Backspace);
     assert_eq!(words(h), "");
+}
+
+/// The main dictionaries are read beside the window: wait until it has them.
+fn wait_for_dictionaries(h: &mut Harness<'_>, app: &RefCell<App>) {
+    let from = Instant::now();
+    while app.borrow().spelling.is_reading() {
+        assert!(from.elapsed() < Duration::from_secs(60), "the dictionaries never came");
+        std::thread::sleep(Duration::from_millis(2));
+        h.step();
+    }
+    h.run();
 }
 
 /// Type as on a keyboard, a letter at a time.
@@ -324,6 +338,69 @@ fn wrong_words_are_marked_while_typing() {
     assert_eq!(waves(&h), 2);
 }
 
+/// A text window does not wait for a large dictionary that is not read yet; its waves come after.
+/// The first window of a process also lists the system's fonts, which is not measured here.
+#[test]
+fn a_large_dictionary_is_read_beside_the_window() {
+    let folder = Folder::new();
+    let parts = ["ba", "de", "fi", "go", "lu", "mar", "nes", "pol", "rit", "sun"];
+    let made = (0..60_000_usize).map(|at| {
+        let digits = [at / 10_000, at / 1000, at / 100, at / 10, at];
+        digits.map(|digit| parts[digit % 10]).concat() + "/S\n"
+    });
+    let words_there = format!("60001\nsummer/S\n{}", made.collect::<String>());
+    fs::write(folder.english(), &words_there).unwrap();
+    // A debug build is many times slower: there it must take less than the reading alone.
+    let from = Instant::now();
+    std::hint::black_box(spellbook::Dictionary::new(RULES, &words_there).unwrap());
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading } else { Duration::from_millis(16) };
+    // Other programs can hold one frame up, not the quickest of a few.
+    let took: Vec<Duration> = (0..5)
+        .map(|_| {
+            // Each app has read nothing yet.
+            let app = folder.start();
+            let mut h = harness(&app);
+            let from = Instant::now();
+            assert!(object::CAPTION.run(&mut app.borrow_mut()));
+            h.step();
+            let first = from.elapsed();
+            // The window is measured in its first frame, and shown in the next.
+            let from = Instant::now();
+            h.step();
+            let took = first.max(from.elapsed());
+            assert!(has(&h, Role::Button, "Cancel"), "no window yet");
+            h.run();
+            key(&mut h, Modifiers::COMMAND, Key::A);
+            // Typed at once, and marked in the end with nothing more typed.
+            h.event(egui::Event::Text("summer sumer badefigolu ".to_string()));
+            h.run();
+            wait_for_dictionaries(&mut h, &app);
+            assert_eq!((words(&h).as_str(), waves(&h)), ("summer sumer badefigolu ", 1));
+            took
+        })
+        .collect();
+    let quickest = took.iter().min().unwrap();
+    println!("opened in {quickest:?} at best of {took:?}, at most {most:?}; read in {reading:?}");
+    assert!(*quickest < most, "the window took {quickest:?}, more than {most:?}");
+}
+
+/// The Spelling button pressed before the dictionary is read waits for it.
+#[test]
+fn the_spelling_button_waits_for_the_dictionary() {
+    let folder = Folder::new();
+    let app = folder.start();
+    let mut h = harness(&app);
+    assert!(object::CAPTION.run(&mut app.borrow_mut()));
+    h.step();
+    key(&mut h, Modifiers::COMMAND, Key::A);
+    h.event(egui::Event::Text("summer sumer".to_string()));
+    h.step();
+    press(&mut h, "Spelling");
+    assert!(says(&h, "Not in dictionary:"));
+    assert_eq!(value(&h, "Change to:"), "summer");
+}
+
 #[test]
 fn the_right_click_menu_changes_a_word() {
     let folder = Folder::new();
@@ -483,6 +560,97 @@ fn each_option_does_what_it_says() {
         press(&mut h, "Close");
         press(&mut h, "Cancel");
     }
+}
+
+/// The dictionaries openscrap brings.
+fn brought() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/Dictionaries")
+}
+
+/// An app as on a computer with no dictionary, with openscrap's own content.
+fn start_with_none(folder: &Folder, language: Option<&str>) -> RefCell<App> {
+    let app = folder.start();
+    {
+        let mut app = app.borrow_mut();
+        app.spelling.folders = vec![folder.0.join("not there")];
+        app.spelling.language = language.map(str::to_string);
+        let ours = ContentRoot::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"));
+        app.use_content(Content { builtin: Some(ours), user: None });
+    }
+    app
+}
+
+#[test]
+fn with_no_system_dictionary_the_english_one_it_brings_is_used() {
+    for language in [Some("en-US"), Some("en_GB.UTF-8"), Some("C"), None] {
+        let folder = Folder::new();
+        let app = start_with_none(&folder, language);
+        let mut h = harness(&app);
+        page(&mut h, &app);
+        assert!(has(&h, Role::ListBoxOption, "en_US"), "{language:?}");
+        assert!(!says(&h, "No dictionary was found"));
+        // Otherwise teh is put right as it is typed.
+        tick(&mut h, "Auto-correct text as you type");
+        press(&mut h, "OK");
+        assert_eq!(app.borrow().preferences().spelling.main, None, "it is not named");
+        new_text(&mut h, &app, &object::CAPTION);
+        write(&mut h, "the ");
+        assert_eq!(waves(&h), 0, "{language:?}");
+        write(&mut h, "teh ");
+        assert_eq!((words(&h).as_str(), waves(&h)), ("the teh ", 1), "{language:?}");
+        write(&mut h, "grandma\u{2019}s birthday can't scrapbook photos ");
+        assert_eq!(waves(&h), 1, "{language:?}");
+        press(&mut h, "Spelling");
+        assert_eq!(value(&h, "Change to:"), "the");
+    }
+
+    // It is no use for another language, but can be added.
+    let folder = Folder::new();
+    let app = start_with_none(&folder, Some("fr-FR"));
+    let mut h = harness(&app);
+    page(&mut h, &app);
+    assert!(says(&h, "No dictionary was found for your language."));
+    press(&mut h, "Add");
+    press(&mut h, "en_US");
+    press(&mut h, "OK");
+    let main = app.borrow().preferences().spelling.main.clone();
+    assert_eq!(main, Some(vec![brought().join("en_US.dic")]));
+}
+
+/// The system's dictionary for the language goes before the one openscrap brings, also when only
+/// another country's is there.
+#[test]
+fn a_system_dictionary_comes_before_the_one_it_brings() {
+    let folder = Folder::new();
+    for name in ["en_US", "en_ZA"] {
+        let file = folder.0.join("hunspell").join(name).with_extension("dic");
+        if name != "en_US" {
+            for ending in ["dic", "aff"] {
+                let from = folder.english().with_extension(ending);
+                fs::rename(from, file.with_extension(ending)).unwrap();
+            }
+        }
+        let app = start_with_none(&folder, Some("en-US"));
+        app.borrow_mut().spelling.folders = vec![folder.0.join("hunspell")];
+        let mut h = harness(&app);
+        page(&mut h, &app);
+        assert!(has(&h, Role::ListBoxOption, name), "{name}");
+        press(&mut h, "OK");
+        new_text(&mut h, &app, &object::CAPTION);
+        // A word that only the one openscrap brings has.
+        write(&mut h, "summer window ");
+        assert_eq!(waves(&h), 1, "{name}");
+    }
+}
+
+/// Its licence asks for the notices to go with it, and its source is written down.
+#[test]
+fn the_dictionary_it_brings_has_its_licence() {
+    let notes = fs::read_to_string(brought().join("README_en_US.txt")).unwrap();
+    assert!(notes.contains("by Kevin Atkinson") && notes.contains("Geoff Kuenning"));
+    let list = brought().parent().unwrap().join("LICENSES.md");
+    let list = fs::read_to_string(list).unwrap();
+    assert!(list.contains("Dictionaries/en_US.dic") && list.contains("README_en_US.txt"));
 }
 
 #[test]

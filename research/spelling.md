@@ -93,14 +93,29 @@ These are not marked:
 - Windows: then LibreOffice's share/extensions folder under Program Files, 64-bit and 32-bit.
 - macOS: then `~/Library/Spelling`, `/Library/Spelling`, `/opt/homebrew/share/hunspell`, LibreOffice's extensions in its app, and `/usr/local/share/hunspell`.
 - The usual dictionary is the one for the system's language (sys-locale), such as `en-US` or `de_DE.UTF-8`. The best match is the same language and country. Then the language as at home (`de_DE` for `de`). Then any dictionary for the language.
-- English (en_US) is used when the language is not known: none, C or POSIX.
-- When there is none for the language, pressing Spelling shows a notice that says so, not the Spelling window. No word is marked.
-- A main dictionary is read the first time a text window or the Spelling window needs it, and kept. It is read again only when the list changes. One that could not be read is tried again next time.
+- English is covered by openscrap's own en_US when the system has no dictionary that fits. This also covers an unknown language: none, C or POSIX. See "English dictionary (F90)" below.
+- For other languages, such as French, openscrap's en_US is not used by itself. With none for the language, pressing Spelling shows a notice that says so, not the Spelling window. No word is marked.
+- A main dictionary is read beside the first text window that needs it, on a thread (B48). The red waves follow when it is there, with nothing more typed. Until then no word is marked and no slip is auto-corrected. The Spelling button and OK in Preferences after a spelling change wait for the same reading. They do not start another one. It is kept, and read again only when the list changes. One that could not be read is tried again next time.
 - Encoding: the `SET` line of the .aff file. With no `SET` line, windows-1252, as Hunspell has it. A name that is not known is reported as a problem.
 - On the Spell Checker page, the list "Main Dictionaries" holds them in order. Suggestions come from the first to the last.
-- Openscrap ships no dictionary, and has no Dictionaries folder of its own. A dictionary elsewhere is added with Add > From a file... on the Spell Checker page.
+- Openscrap brings one main dictionary, English (US), as a fallback for English. See "English dictionary (F90)" below.
+- The user has no Dictionaries folder of openscrap's own. A dictionary elsewhere is added with Add > From a file... on the Spell Checker page.
 - The Windows and macOS LibreOffice folders were confirmed with LibreOffice 26.8.4: Windows in the app, macOS from its installer only.
 - All 99 of LibreOffice's dictionaries are read. Eight have slips that spellbook 0.4.2 refuses, so openscrap puts them right in the text it reads. Fixed in B37. See "Dictionaries with slips (B37)" below.
+
+## English dictionary (F90)
+
+- Openscrap brings an English (US) main dictionary: SCOWL Hunspell en_US, size 60, version 2026.02.25. Its files, source and licence are in `assets/Dictionaries/` and `assets/LICENSES.md`.
+- Size 60, not "large". Upstream says "large" has more errors and rare words such as "calender", which hide slips.
+- Order: a system dictionary for the user's language still comes first, also one for another country. For en-US, the system's en_ZA goes before ours.
+- Ours is used only when the system has none that fits.
+- It fits any English setting, en-GB too. So colour is marked on en-GB. An en_GB system dictionary, or one added in Preferences, fixes that.
+- It also fits an unknown language (none, C or POSIX).
+- For other languages, such as French, it is not used by itself. Preferences > Spell Checker still says "No dictionary was found for your language", but en_US is in the Add list.
+- In Preferences > Spell Checker > Add, of two dictionaries with one name, the system's is listed.
+- The settings file does not name the built-in one while it is the usual one: `main dictionaries = system`.
+- Shipping: a debug build reads `assets/` in place. A release build carries it inside the program and unpacks it to `content/Dictionaries` in the user's data folder, with the rest of the built-in content. Windows and macOS get it the same way.
+- Code: `ContentRoot::dictionaries` in `src/builtin_content.rs`; `Spelling.builtin` and `usual_main` in `src/app/spelling.rs`; set in `App::use_content`; the page in `page.rs`.
 
 ## Dictionaries with slips (B37)
 
@@ -166,7 +181,7 @@ Checks:
 
 - The "Suggest" button is ours. The inventory has no such button.
 - The custom dictionary's default is beside the settings file. The inventory says the user's roaming app-data folder. On Windows that is the same folder. On Linux it is `~/.config/openscrap`.
-- The inventory's first main dictionary is the install's SpellUS lexicon. Openscrap ships none. It uses the system's.
+- The inventory's first main dictionary is the install's SpellUS lexicon. Openscrap does not ship it. It brings an English (US) dictionary of its own (F90), used only when the system has none that fits.
 - The auto-correct list, the suggestion limits, and how `Custom.dic` is written are ours. The original has a file of that name too, which was never opened.
 
 ## Measured
@@ -175,6 +190,7 @@ Release build, with LibreOffice's dictionaries. Each is read once per run.
 
 - Reading: en_US 15 ms, hu_HU 78 ms, de_DE_frami 161 ms.
 - Suggestions: 2 to 370 ms per word.
+- B48, beside the text window: 60,000 made-up words read in 19 to 23 ms, the window opens in 3.6 to 3.9 ms. Release build, no graphics card, busy Linux machine.
 
 ## Not verified
 

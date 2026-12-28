@@ -4,6 +4,7 @@
 //! - `Gallery/Images/{Backgrounds,Embellishments,Paper Scraps,Shapes}/<set>/<picture>`
 //! - `Templates/<name>.sm2t`
 //! - `Fonts/<font file>`
+//! - `Dictionaries/<name>.dic`, each with its `.aff`: only the built-in one is looked in
 //!
 //! The built-in content is looked for beside the program, then where a package installs it, then
 //! (debug builds) in the repo. Failing those, the copy inside the program is unpacked to the
@@ -40,6 +41,11 @@ impl ContentRoot {
 
     pub fn fonts(&self) -> PathBuf {
         self.path.join("Fonts")
+    }
+
+    /// The spell checker's main dictionaries.
+    pub fn dictionaries(&self) -> PathBuf {
+        self.path.join("Dictionaries")
     }
 
     /// Whether any of its folders is there.
