@@ -99,6 +99,8 @@ These are not marked:
 - Encoding: the `SET` line of the .aff file. With no `SET` line, windows-1252, as Hunspell has it. A name that is not known is reported as a problem.
 - On the Spell Checker page, the list "Main Dictionaries" holds them in order. Suggestions come from the first to the last.
 - Openscrap ships no dictionary, and has no Dictionaries folder of its own. A dictionary elsewhere is added with Add > From a file... on the Spell Checker page.
+- The Windows and macOS LibreOffice folders were confirmed with LibreOffice 26.8.4: Windows in the app, macOS from its installer only.
+- spellbook 0.4.2 cannot read 8 of LibreOffice's 99 dictionaries (bn_BD, br_FR, da_DK, es_UY, mn_MN, ne_NP, ta_IN, tr_TR). Bug B37.
 
 ## Custom dictionary
 
@@ -151,6 +153,6 @@ Release build, with LibreOffice's dictionaries. Each is read once per run.
 
 - How the original's Spelling window looks, and what its auto-correct changes.
 - The order of the tick boxes on the original's page. The inventory lists the ticked ones first.
-- Windows and macOS dictionary folders. They were not tried on those systems.
+- The dictionary folders on a Mac, in the app. Also Windows folders other than the usual 64-bit LibreOffice one.
 - The system's own file window. The tests did not open it.
 - Whether the original's text box had a right-click menu.
