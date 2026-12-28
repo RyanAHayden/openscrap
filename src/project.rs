@@ -20,11 +20,11 @@ use roxmltree::Node;
 mod copied;
 pub use copied::{CopiedObjects, read_path, written_path};
 
-/// The product id every Scrapbook MAX! 2.0 project and template carries. The
+/// The product id every project and template of the original carries. The
 /// original refuses to open a file with another one, so a writer keeps it.
 pub const PRODUCT_ID: &str = "{464A3546-6B47-4F3D-B18D-259B29D19F30}";
 
-/// The version a project saved by Scrapbook MAX! 2.0.7.0 says it is.
+/// The version a project saved by the original, 2.0.7.0, says it is.
 pub const PRODUCT_VERSION: &str = "2.0.7.0";
 
 /// Why a project file could not be read or written.

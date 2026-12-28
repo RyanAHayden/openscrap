@@ -1,4 +1,4 @@
-//! openscrap: a Rust remake of Scrapbook MAX! 2.
+//! openscrap: a Rust remake of the original scrapbooking app.
 
 pub mod app;
 pub mod builtin_content;

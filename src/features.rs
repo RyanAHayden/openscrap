@@ -1,4 +1,4 @@
-//! Extras: features openscrap adds beyond the original (things Scrapbook MAX! 2 never had).
+//! Extras: features openscrap adds beyond the original (things it never had).
 //!
 //! Every extra is named in [`Extra::ALL`], with a short description. All are off by default. The user
 //! turns one on in the settings file (a line `extras = remove-background`; several names are split
