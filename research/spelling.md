@@ -117,6 +117,18 @@ These are not marked:
 - Shipping: a debug build reads `assets/` in place. A release build carries it inside the program and unpacks it to `content/Dictionaries` in the user's data folder, with the rest of the built-in content. Windows and macOS get it the same way.
 - Code: `ContentRoot::dictionaries` in `src/builtin_content.rs`; `Spelling.builtin` and `usual_main` in `src/app/spelling.rs`; set in `App::use_content`; the page in `page.rs`.
 
+## Craft words (F97)
+
+- The bundled en_US has scrapbook but lacks scrapbooking, scrapbooker, cardstock and other words of the craft.
+- openscrap has a short list of its own: 15 nouns (each also with s and 's) and 21 other words.
+- We wrote the list ourselves. It is copied from no list. Every word on it is one the bundled dictionary lacks (a test checks that).
+- The words are added in memory to each English main dictionary after it is read. That includes a system one, or one added in Preferences. A word is added only where that dictionary lacks it.
+- No dictionary file is changed, nor the custom dictionary.
+- A dictionary is English by its file's name: en, or en followed by _ or - (en_GB, en_US-large). One with another name, such as english.dic, is English when it has all of because, should, their, through and which. Other languages do not get the words.
+- Because they are in the main dictionary, they are suggested too. scrapboking gives scrapbooking, also with "Suggest from main dictionaries only" on.
+- Left out: brand names (Cricut), and spellings that differ by country (watercolored, journaled).
+- Code: src/app/spelling/craft_words.rs, called where main dictionaries are read in src/app/spelling.rs.
+
 ## Dictionaries with slips (B37)
 
 - 8 of LibreOffice's 99 have slips that spellbook 0.4.2 refuses: bn_BD, br_FR, da_DK, es_UY, mn_MN, ne_NP, ta_IN, tr_TR.
