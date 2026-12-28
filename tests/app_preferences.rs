@@ -211,7 +211,14 @@ fn the_defaults_are_the_originals_and_cancel_changes_nothing() {
     assert_eq!((set.editor.undo_levels, set.drop_as), (10, None));
 
     show(&mut h, &app, "Document");
-    let pages = ["Document", "Environment", "Content", "Blank Project Defaults", "Display Quality"];
+    let pages = [
+        "Document",
+        "Environment",
+        "Content",
+        "Spell Checker",
+        "Blank Project Defaults",
+        "Display Quality",
+    ];
     assert_eq!(listed(&h), pages);
     tick(&mut h, "Enabled");
     show(&mut h, &app, "Content");
