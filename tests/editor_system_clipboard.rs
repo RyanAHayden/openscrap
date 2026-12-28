@@ -15,7 +15,9 @@ use openscrap::app::{App, edit, save};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{Crop, ItemKind, Mask, Page, Placement, Size};
-use openscrap::project::{CopiedObjects, Document, Object, ObjectBody, Picture, PictureKind};
+use openscrap::project::{
+    CopiedObjects, Document, Object, ObjectBody, Picture, PictureKind, written_path,
+};
 use openscrap::project_model::{LoadedPage, ProjectPages};
 
 const RED: [u8; 3] = [200, 30, 30];
@@ -43,7 +45,8 @@ impl Folder {
         for (file, colour) in pictures {
             picture(&images.join(file), *colour);
         }
-        let file = self.0.join(name).join(format!("{name}.sbm"));
+        let last = name.rsplit('/').next().unwrap();
+        let file = self.0.join(name).join(format!("{last}.sbm"));
         document.write(&file).unwrap();
         file
     }
@@ -276,8 +279,35 @@ fn the_text_says_where_the_files_of_a_picture_are() {
     assert_eq!((copied.page_name.as_str(), copied.dominant.as_str()), ("Beach", "Photo1"));
     assert_eq!(copied.objects.len(), 1);
     for (file, _) in PHOTO_FILES {
-        let there = folder.images("From").join(file).display().to_string();
+        let there = written_path(&folder.images("From").join(file));
+        assert!(there.starts_with("Z:\\") || cfg!(windows), "as Wine knows it: {there}");
         assert_eq!(copied.files[&format!("AutoPlay\\Images\\{file}")], there);
+    }
+}
+
+/// The original under Wine names files as Windows does: Z: is the whole disk, C: a folder of it.
+#[cfg(not(windows))]
+#[test]
+fn the_originals_paths_under_wine_are_found() {
+    let folder = Folder::new();
+    let theirs = "prefix/drive_c/Scrapbooks/Theirs";
+    folder.scrapbook(theirs, &blank(), &[("beach.jpg", BLUE)]);
+    let on_z = written_path(&folder.images(theirs).join("beach.jpg"));
+    let in_c = r"C:\Scrapbooks\Theirs\Resources\AutoPlay\Images\beach.jpg";
+    let element = |file: &str| format!("<MediaFiles ImageFile=\"{file}\"/>");
+    let cases = [
+        (element(&on_z), "Theirs"),
+        (element(in_c), "Theirs"),
+        (String::new(), r"C:\Scrapbooks\Theirs\Theirs.sbm"),
+    ];
+    for (n, (files, project)) in cases.iter().enumerate() {
+        let name = format!("Mine{n}");
+        let app = open(&folder.scrapbook(&name, &blank(), &[("beach.jpg", RED)]));
+        // As with an install in that prefix.
+        app.borrow_mut().editor.images.add_root(folder.0.join("prefix/drive_c/Program Files"));
+        paste_text(&app, &ORIGINALS.replace("{files}", files).replace("{project}", project));
+        assert_eq!(saved(&app).pages[0].objects.len(), 1);
+        assert_eq!(colour_of(&folder.images(&name).join("beach_1.jpg")), BLUE, "{n}");
     }
 }
 

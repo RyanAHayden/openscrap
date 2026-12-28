@@ -11,7 +11,7 @@ use super::pictures::same_contents;
 use crate::features::Extra;
 use crate::gallery;
 use crate::model::ItemId;
-use crate::project::{CopiedObjects, Object};
+use crate::project::{CopiedObjects, Object, read_path, written_path};
 use crate::project_model::CopiedItem;
 
 /// How far right and down of the copied item a paste on the same page lands, in page pixels.
@@ -38,8 +38,8 @@ pub(super) struct Clipboard {
 
 impl Clipboard {
     /// The objects in this text, from another window or the original. `None` when there is none the
-    /// page can show.
-    fn from_text(text: &str) -> Result<Option<Clipboard>, String> {
+    /// page can show. `drives_c` are the folders that are drive C: under Wine.
+    fn from_text(text: &str, drives_c: &[PathBuf]) -> Result<Option<Clipboard>, String> {
         let copied = CopiedObjects::parse(text).map_err(|e| e.to_string())?;
         let named = copied.objects.iter().map(|object| object.name == copied.dominant);
         let items = copied.objects.iter().cloned().map(CopiedItem::from_object);
@@ -48,10 +48,13 @@ impl Clipboard {
         let Some(last) = items.len().checked_sub(1) else { return Ok(None) };
         let dominant = items.iter().position(|(_, dominant)| *dominant).unwrap_or(last);
         let items: Vec<_> = items.into_iter().map(|(item, _)| (item, Vec::new())).collect();
-        let project = Some(PathBuf::from(&copied.project_name)).filter(|file| file.is_absolute());
+        let mut projects = read_path(&copied.project_name, drives_c);
+        projects.retain(|file| file.is_absolute());
+        let there = projects.iter().position(|file| file.is_file()).unwrap_or(0);
+        let project = projects.get(there).cloned();
         let mut files = BTreeMap::new();
         for name in names_in(&items) {
-            let told = copied.files.get(&name).map(PathBuf::from);
+            let told = copied.files.get(&name).map(|file| read_path(file, drives_c));
             let own = project.as_deref().and_then(Path::parent).filter(|_| is_plain(&name));
             let own = own.map(|folder| {
                 let parts = name.split(['\\', '/']).filter(|part| !part.is_empty());
@@ -60,7 +63,7 @@ impl Clipboard {
             // Anything can be on the clipboard: only pictures are taken from the disk.
             let is_picture =
                 |file: &PathBuf| file.is_absolute() && gallery::picture_size(file).is_ok();
-            if let Some(file) = [told, own].into_iter().flatten().find(is_picture) {
+            if let Some(file) = told.into_iter().flatten().chain(own).find(is_picture) {
                 files.insert(name, file);
             }
         }
@@ -93,13 +96,16 @@ impl Clipboard {
             }
             objects.push(object);
         }
-        let path = |path: &PathBuf| path.to_string_lossy().into_owned();
         let copied = CopiedObjects {
             page_name: self.page_name.clone().unwrap_or_default(),
-            project_name: self.project.as_ref().map(path).unwrap_or_default(),
+            project_name: self.project.as_deref().map(written_path).unwrap_or_default(),
             dominant,
             objects,
-            files: self.files.iter().map(|(name, file)| (name.clone(), path(file))).collect(),
+            files: self
+                .files
+                .iter()
+                .map(|(name, file)| (name.clone(), written_path(file)))
+                .collect(),
         };
         copied.to_xml()
     }
@@ -170,11 +176,22 @@ impl Editor {
             // It holds more than the text does.
             return own.map(|own| self.paste_from(own)).unwrap_or_default();
         }
-        match Clipboard::from_text(&text) {
+        match Clipboard::from_text(&text, &self.drives_c()) {
             Ok(Some(clipboard)) => self.paste_from(clipboard),
             Ok(None) => {}
             Err(why) => self.paste_failure = Some(why),
         }
+    }
+
+    /// The `drive_c` folders of the Wine prefixes that the open project and the install are in.
+    fn drives_c(&self) -> Vec<PathBuf> {
+        let folders = self.images.roots().iter().map(PathBuf::as_path).chain(self.folder());
+        let is_drive = |folder: &&Path| {
+            folder.file_name().is_some_and(|name| name.eq_ignore_ascii_case("drive_c"))
+        };
+        let drives = folders.filter_map(|folder| folder.ancestors().find(is_drive));
+        let drives: BTreeSet<PathBuf> = drives.map(Path::to_path_buf).collect();
+        drives.into_iter().collect()
     }
 
     /// Put copies of what was cut or copied on top of the page shown and select them: a little

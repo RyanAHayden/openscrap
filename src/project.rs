@@ -18,7 +18,7 @@ use std::path::Path;
 use roxmltree::Node;
 
 mod copied;
-pub use copied::CopiedObjects;
+pub use copied::{CopiedObjects, read_path, written_path};
 
 /// The product id every Scrapbook MAX! 2.0 project and template carries. The
 /// original refuses to open a file with another one, so a writer keeps it.

@@ -3,6 +3,7 @@
 //! project file has it (`research/ui-inventory.md`, "The clipboard's text").
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use roxmltree::Node;
 
@@ -150,6 +151,35 @@ fn note_files(
         if !name.is_empty() && !file.is_empty() {
             files.insert(name.to_string(), file);
         }
+    }
+}
+
+/// A file's path as the text has it: the way Windows programs know it, those under Wine too, where
+/// drive Z: is the whole disk.
+pub fn written_path(file: &Path) -> String {
+    let path = file.to_string_lossy();
+    // A name can have a backslash here, which Windows would take for a folder.
+    if cfg!(windows) || !path.starts_with('/') || path.contains('\\') {
+        return path.into_owned();
+    }
+    format!("Z:{}", path.replace('/', "\\"))
+}
+
+/// The files a path in the text can mean. Off Windows, one on a drive is Wine's: Z: is the whole
+/// disk, and C: one of these `drive_c` folders.
+pub fn read_path(path: &str, drives_c: &[PathBuf]) -> Vec<PathBuf> {
+    let on_drive = path.split_once(':').filter(|(_, rest)| rest.starts_with(['\\', '/']));
+    let Some((drive, rest)) = on_drive.filter(|_| !cfg!(windows)) else {
+        return vec![PathBuf::from(path)];
+    };
+    let under = |root: &Path| {
+        let parts = rest.split(['\\', '/']).filter(|part| !part.is_empty());
+        parts.fold(root.to_path_buf(), |path, part| path.join(part))
+    };
+    match drive {
+        "Z" | "z" => vec![under(Path::new("/"))],
+        "C" | "c" => drives_c.iter().map(|root| under(root)).collect(),
+        _ => Vec::new(),
     }
 }
 
