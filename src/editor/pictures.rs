@@ -141,6 +141,14 @@ impl Editor {
     /// it. A file that is there already is used again; another one of the same name is left, and
     /// the new one gets a number. A project with no folder yet takes the file when it is saved.
     pub(super) fn take_in(&mut self, file: &Path, picture: Picture) -> Result<String, String> {
+        let (source, outside) = self.copy_in(file)?;
+        self.images.picture_added(&source, outside, picture);
+        Ok(source)
+    }
+
+    /// The copying part of [`Editor::take_in`]. Gives back the name, and the file it is in until
+    /// the project has a folder; [`Editor::images`] is not told yet.
+    pub(super) fn copy_in(&self, file: &Path) -> Result<(String, Option<PathBuf>), String> {
         let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
         let source = |name: &str| format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1]);
         let folder = self.folder().map(|folder| folder.join("Resources"));
@@ -166,22 +174,21 @@ impl Editor {
         for name in names {
             // Windows takes names in capitals or not for the same one.
             let taken = used.iter().find(|(other, _)| other.to_lowercase() == name.to_lowercase());
+            // A page added from a theme or another scrapbook may show one that waits elsewhere.
+            let waits = || Some((name.clone(), self.images.resolve(&source(&name))?));
+            let taken = taken.cloned().or_else(waits);
             if let Some((name, other)) = taken {
-                if !same_contents(file, other) {
+                if !same_contents(file, &other) {
                     continue;
                 }
-                let outside = folder.is_none().then(|| other.clone());
-                self.images.picture_added(&source(name), outside, picture);
-                return Ok(source(name));
+                return Ok((source(&name), folder.is_none().then_some(other)));
             }
             if let Some(folder) = &folder {
                 copy(file, &folder.join(&name)).map_err(|why| {
                     format!("The picture could not be copied to {}: {why}", folder.display())
                 })?;
             }
-            let outside = folder.is_none().then(|| file.clone());
-            self.images.picture_added(&source(&name), outside, picture);
-            return Ok(source(&name));
+            return Ok((source(&name), folder.is_none().then(|| file.clone())));
         }
         unreachable!("the numbers do not end")
     }
@@ -200,7 +207,7 @@ fn safe_name(file: &Path) -> (String, String) {
 }
 
 /// Whether two files hold the same bytes.
-fn same_contents(one: &Path, other: &Path) -> bool {
+pub(super) fn same_contents(one: &Path, other: &Path) -> bool {
     let size = |file: &Path| fs::metadata(file).ok().filter(fs::Metadata::is_file).map(|m| m.len());
     let sizes = size(one).zip(size(other));
     sizes.is_some_and(|(a, b)| a == b)

@@ -188,7 +188,7 @@ impl Editor {
     }
 
     /// Show another scrapbook's editor in place of this one, with this one's page renderer, the
-    /// install's folders its pictures are looked up in, and To Page.
+    /// install's folders its pictures are looked up in, To Page, and what was cut or copied.
     pub fn show_instead(&mut self, mut other: Editor) {
         let own = self.folder().map(|folder| [folder.join("Resources"), folder.to_path_buf()]);
         for root in self.images.roots() {
@@ -196,6 +196,7 @@ impl Editor {
                 other.images.add_root(root.clone());
             }
         }
+        self.hand_clipboard_to(&mut other);
         other.align_to_page = self.align_to_page;
         other.view = self.view.take();
         other.forget_drawn_page();
@@ -257,10 +258,17 @@ impl Editor {
 
     /// A copy of an object of the page shown, with what its project file says of it.
     pub(super) fn copy_item(&mut self, id: ItemId) -> Option<CopiedItem> {
-        let folder = self.folder().map(Path::to_path_buf);
-        match self.shown_loaded_page() {
-            Some(shown) => shown.copy_item(id, folder.as_deref()),
-            None => CopiedItem::new(&self.page, id),
+        let shown = self.shown_loaded_page().cloned();
+        let shown = shown.unwrap_or_else(|| LoadedPage::new(FIRST_PAGE, self.page.clone()));
+        shown.copy_item(id, &|name| self.images.resolve(name))
+    }
+
+    /// Make a lone page the only page of a project that is in no file yet: a project's pages keep
+    /// what the page model does not show of their objects.
+    pub(super) fn make_project(&mut self) {
+        if self.project.is_none() {
+            let (pages, kept) = (self.as_project(), vec![PageState::default()]);
+            self.project = Some(OpenProject { pages, folder: None, file: None, current: 0, kept });
         }
     }
 

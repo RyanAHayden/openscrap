@@ -21,7 +21,7 @@ use super::save::{Dialog, Sign};
 use super::{App, thumbnails};
 use crate::editor::{Editor, MAX_PAGES};
 use crate::page_render::Images;
-use crate::project::{Document, Object, ObjectBody, Page};
+use crate::project::{Document, Object, Page};
 use crate::project_model::{LoadedPage, ProjectPages};
 
 /// How wide the list of scrapbooks is, with its scroll bar.
@@ -518,18 +518,5 @@ pub(super) fn picture_names(page: &mut Page) -> Vec<&mut String> {
 }
 
 fn names_in<'a>(object: &'a mut Object, names: &mut Vec<&'a mut String>) {
-    match &mut object.body {
-        ObjectBody::Picture(picture) => {
-            let image = &mut picture.image;
-            names.extend([&mut image.file, &mut image.shape_file]);
-            names.extend(image.eraser.as_mut().map(|eraser| &mut eraser.file));
-        }
-        ObjectBody::Caption(text) => names.push(&mut text.fill.pattern_image),
-        ObjectBody::JournalText(text) => names.push(&mut text.fill.pattern_image),
-        ObjectBody::RibbonText(text) => names.push(&mut text.fill.pattern_image),
-        ObjectBody::Group(group) => {
-            group.objects.iter_mut().for_each(|object| names_in(object, names));
-        }
-        ObjectBody::Other { .. } => {}
-    }
+    names.extend(object.picture_names());
 }

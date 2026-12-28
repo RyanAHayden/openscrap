@@ -162,6 +162,10 @@ impl App {
                 rulers::draw(&self.editor, ui);
             }
         });
+        if let Some(why) = self.editor.take_paste_failure() {
+            self.save.notice(&format!("The objects could not be pasted.\n{why}"), None);
+            ui.ctx().request_repaint();
+        }
         if let Some(frame) = self.editor.take_clicked_frame() {
             picture_picker::fill(self, frame);
             ui.ctx().request_repaint();
@@ -175,6 +179,11 @@ impl App {
     }
 }
 
+/// The text on the system's clipboard, if it can be read.
+fn system_clipboard_text() -> Option<String> {
+    arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
 /// Open the app's window. Returns when it closes.
 pub fn run(mut app: App) -> Result<(), String> {
     let options = eframe::NativeOptions {
@@ -183,6 +192,7 @@ pub fn run(mut app: App) -> Result<(), String> {
             .with_inner_size([1000.0, 720.0]),
         ..Default::default()
     };
+    app.editor.read_system_clipboard_with(system_clipboard_text);
     app.save.restore();
     app.recent = recent::Recent::for_user();
     if let Some(file) = app.editor.file() {
