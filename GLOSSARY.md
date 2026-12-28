@@ -246,7 +246,7 @@ _In code_: model::OverlapMode, TextStyle.prevent_overlapping
 _Avoid_: collision mode
 
 **Theme**:
-A ready-made set of pages with pictures and fonts that a new scrapbook starts from; openscrap comes with some and the person can add their own, and Blank Scrapbook is one empty page
+A ready-made set of pages with pictures and fonts that a new scrapbook starts from; the person can add their own, and Blank Scrapbook is one empty page
 _Said_: theme, template
 _On screen_: Select a Theme
 _In code_: template::Theme, themes, new_scrapbook::Themes

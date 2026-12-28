@@ -8,7 +8,7 @@ const USAGE: &str = "Usage: openscrap [--version | --editor [FILE.sbm]]
 
   (no arguments)  Open the app window on the welcome screen.
   --version       Show the version.
-  --editor       Open the app window on a sample page.
+  --editor        Open the app window on a sample page.
   --editor FILE   Open the app window on a project file's first page.";
 
 fn main() -> ExitCode {

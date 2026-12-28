@@ -102,7 +102,7 @@ Measured (kind, picture, page, result):
 - Dropped items keep their own kind's name, not "PhotoN".
 - No Help button and no Views buttons in the picker.
 - My Computer shows Home, File System and the mounted drives off Windows.
-- The install search is gone (C6a), so Embellishment and Paper Scrap no longer go straight to the file picker when no install is found.
+- The install search is gone (C6a). Embellishment and Paper Scrap show the sets of the built-in and the user's own galleries, and go straight to the file picker when there are none of their kind.
 - "Don't ask me this anymore" lasts until the app closes. F49 keeps it in the settings.
 - A new project that is not saved yet copies its pictures when it is saved.
 - Characters that a project file or Windows cannot have in a name become _.

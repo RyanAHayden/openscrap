@@ -28,3 +28,8 @@ openscrap no longer looks for a Scrapbook MAX! 2 install. It uses only its built
 ## Not verified
 
 - macOS and Windows behaviour was not run. This machine is Linux.
+- Built-in themes and papers loading: `assets/` has none yet (only embellishments and fonts), so Create New
+  Scrapbook lists only Blank Scrapbook. `tests/standalone_no_install.rs` checks whatever themes are there.
+- The app window was checked through test screenshots, not a real desktop window.
+- The tests that read the original's templates from `context/` pass without checking anything when the
+  files are absent; whether they ran here was not checked.
