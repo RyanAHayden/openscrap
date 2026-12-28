@@ -13,9 +13,9 @@ fn all_off_by_default() {
 }
 
 #[test]
-fn seeded_with_remove_background_and_clipart_search() {
+fn seeded_with_remove_background() {
     let names: Vec<&str> = Extra::ALL.iter().map(|e| e.name()).collect();
-    assert_eq!(names, ["remove-background", "clipart-search"]);
+    assert_eq!(names, ["remove-background"]);
     for &extra in Extra::ALL {
         assert!(!extra.description().is_empty());
         assert_eq!(Extra::from_name(extra.name()), Some(extra));
@@ -24,16 +24,15 @@ fn seeded_with_remove_background_and_clipart_search() {
 
 #[test]
 fn env_turns_one_on() {
-    let extras = Extras::from_sources(None, Some("clipart-search"));
-    assert!(extras.is_on(Extra::ClipartSearch));
-    assert!(!extras.is_on(Extra::RemoveBackground));
+    let extras = Extras::from_sources(None, Some("remove-background"));
+    assert!(extras.is_on(Extra::RemoveBackground));
     assert!(extras.unknown().is_empty());
 }
 
 #[test]
 fn env_takes_a_comma_list_with_spaces_and_case() {
-    let extras = Extras::from_sources(None, Some(" Remove-Background , clipart-search,"));
-    assert_eq!(extras.on(), [Extra::RemoveBackground, Extra::ClipartSearch]);
+    let extras = Extras::from_sources(None, Some(" Remove-Background , remove-background,"));
+    assert_eq!(extras.on(), [Extra::RemoveBackground]);
     assert!(extras.unknown().is_empty());
 }
 
@@ -47,8 +46,23 @@ fn settings_turn_one_on() {
 
 #[test]
 fn settings_and_env_add_up() {
-    let extras = Extras::from_sources(Some("extras = remove-background"), Some("clipart-search"));
-    assert_eq!(extras.on(), [Extra::RemoveBackground, Extra::ClipartSearch]);
+    for (settings, env) in
+        [("remove-background", "magic-wand"), ("magic-wand", "remove-background")]
+    {
+        let extras = Extras::from_sources(Some(&format!("extras = {settings}")), Some(env));
+        assert_eq!(extras.on(), [Extra::RemoveBackground]);
+        assert_eq!(extras.unknown().len(), 1);
+    }
+}
+
+/// The `clipart-search` extra is gone (Clipart Search is part of the standard app): a settings file
+/// that still names it is told so.
+#[test]
+fn the_removed_clipart_search_extra_is_reported_as_unknown() {
+    let extras = Extras::from_sources(Some("extras = clipart-search, remove-background"), None);
+    assert_eq!(extras.on(), [Extra::RemoveBackground]);
+    assert_eq!(extras.unknown().len(), 1);
+    assert_eq!(extras.unknown()[0].name, "clipart-search");
 }
 
 #[test]
@@ -61,19 +75,19 @@ fn commented_out_line_turns_nothing_on() {
 fn unknown_names_are_reported_not_ignored() {
     let extras = Extras::from_sources(
         Some("extras = remove-background\nextras = magic-wand"),
-        Some("clipart-serch,clipart-search"),
+        Some("remove-backgroud,remove-background"),
     );
-    assert_eq!(extras.on(), [Extra::RemoveBackground, Extra::ClipartSearch]);
+    assert_eq!(extras.on(), [Extra::RemoveBackground]);
     let unknown = extras.unknown();
     assert_eq!(unknown.len(), 2);
     assert_eq!(unknown[0].name, "magic-wand");
     assert_eq!(unknown[0].source, Source::Settings { line: 2 });
-    assert_eq!(unknown[1].name, "clipart-serch");
+    assert_eq!(unknown[1].name, "remove-backgroud");
     assert_eq!(unknown[1].source, Source::Env);
     let message = unknown[1].to_string();
-    assert!(message.contains("clipart-serch"), "{message}");
+    assert!(message.contains("remove-backgroud"), "{message}");
     assert!(message.contains("OPENSCRAP_FEATURES"), "{message}");
-    assert!(message.contains("clipart-search"), "lists the known extras: {message}");
+    assert!(message.contains("remove-background"), "lists the known extras: {message}");
 }
 
 #[test]
@@ -86,7 +100,6 @@ fn highlight_only_when_on() {
     assert_eq!(h.outline, ACCENT);
     assert!(h.outline_width > 0);
     assert!(!h.badge.is_empty());
-    assert_eq!(extras.highlight(Extra::ClipartSearch), None);
 }
 
 fn scratch_dir(name: &str) -> std::path::PathBuf {
@@ -98,9 +111,9 @@ fn scratch_dir(name: &str) -> std::path::PathBuf {
 #[test]
 fn settings_file_on_disk_turns_one_on() {
     let file = scratch_dir("on_disk").join("settings");
-    std::fs::write(&file, "extras = clipart-search\n").unwrap();
+    std::fs::write(&file, "extras = remove-background\n").unwrap();
     let extras = Extras::from_file_and_env(Some(&file), None);
-    assert_eq!(extras.on(), [Extra::ClipartSearch]);
+    assert_eq!(extras.on(), [Extra::RemoveBackground]);
     assert!(extras.problems().is_empty());
 }
 

@@ -1,9 +1,10 @@
 //! Extras: features openscrap adds beyond the original (things Scrapbook MAX! 2 never had).
 //!
 //! Every extra is named in [`Extra::ALL`], with a short description. All are off by default. The user
-//! turns one on in the settings file (a line `extras = remove-background, clipart-search`), or, for
-//! testing, with the environment variable `OPENSCRAP_FEATURES=remove-background,clipart-search`. Both
-//! sources add up. A name that is not a known extra is reported, never silently dropped.
+//! turns one on in the settings file (a line `extras = remove-background`; several names are split
+//! by commas), or, for testing, with the environment variable
+//! `OPENSCRAP_FEATURES=remove-background`. Both sources add up. A name that is not a known extra is
+//! reported, never silently dropped.
 //!
 //! Every UI element an extra adds is drawn highlighted while the extra is on, so the user can tell new
 //! behaviour from parity with the original. The UI asks [`Extras::highlight`] for that look; it is the
@@ -26,19 +27,16 @@ pub const SETTINGS_KEY: &str = "extras";
 pub enum Extra {
     /// Remove the background of an image (photo or embellishment).
     RemoveBackground,
-    /// Search the built-in clipart (papers, embellishments, shapes) by word.
-    ClipartSearch,
 }
 
 impl Extra {
     /// Every extra, in the order the settings screen lists them.
-    pub const ALL: &'static [Extra] = &[Extra::RemoveBackground, Extra::ClipartSearch];
+    pub const ALL: &'static [Extra] = &[Extra::RemoveBackground];
 
     /// The name used in the settings file and in `OPENSCRAP_FEATURES`.
     pub fn name(self) -> &'static str {
         match self {
             Extra::RemoveBackground => "remove-background",
-            Extra::ClipartSearch => "clipart-search",
         }
     }
 
@@ -46,9 +44,6 @@ impl Extra {
     pub fn description(self) -> &'static str {
         match self {
             Extra::RemoveBackground => "Remove the background of an image, leaving the subject.",
-            Extra::ClipartSearch => {
-                "Search the built-in papers, embellishments and shapes by word."
-            }
         }
     }
 

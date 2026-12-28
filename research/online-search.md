@@ -83,7 +83,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 ## Not an Extra
 
 - Clipart Search is part of the standard app. It is not an Extra.
-- The Extra `clipart-search` in `src/features.rs` is something else. It searches the Built-in content by word.
+- The old Extra `clipart-search` is gone (C9). It did nothing. A settings file that still names it gets the unknown-extra report.
 
 ## Free photos (F80)
 
