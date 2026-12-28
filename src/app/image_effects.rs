@@ -121,11 +121,9 @@ pub(super) struct Window {
     adjust: AdjustColour,
     /// Whether the object shows its picture mirrored: left to right, top to bottom.
     flips: (bool, bool),
-    /// The picture as it was and after each effect, the last one shown. The oldest go when they
-    /// take too much room.
+    /// The picture as it was, always the first, and after each effect; the last one is shown. When
+    /// they take too much room, the ones after the first go.
     pictures: Vec<Shown>,
-    /// How many effects the picture shown has.
-    applied: usize,
     doing: Option<Doing>,
     size: Vec2,
 }
@@ -153,7 +151,6 @@ pub(super) fn open(app: &mut App) {
         adjust: look.adjust,
         flips: (look.flip_x, look.flip_y),
         pictures: Vec::new(),
-        applied: 0,
         doing: None,
         size: WINDOW,
     };
@@ -173,18 +170,16 @@ impl Window {
     /// Keep this picture as the one shown.
     fn show_next(&mut self, next: Shown) {
         self.pictures.push(next);
-        self.applied += 1;
         let bytes = |shown: &Shown| shown.picture.as_raw().len();
         while self.pictures.len() > 2 && self.pictures.iter().map(bytes).sum::<usize>() > MOST_KEPT
         {
-            self.pictures.remove(0);
+            self.pictures.remove(1);
         }
     }
 
     fn undo(&mut self) {
         if self.pictures.len() > 1 {
             self.pictures.pop();
-            self.applied -= 1;
         }
     }
 }
@@ -230,7 +225,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut window: Box<Window>, 
             window.settings[window.effect] = EFFECTS[window.effect].defaults();
         }
         Some(Answer::Undo) => window.undo(),
-        Some(Answer::Ok) if window.applied == 0 => return app.save.close(),
+        Some(Answer::Ok) if window.pictures.len() < 2 => return app.save.close(),
         Some(Answer::Ok) => {
             let file = app.editor.effect_file(window.item, &app.effects.waiting);
             match file.map(|file| (file, window.pictures.last().cloned())) {

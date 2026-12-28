@@ -64,7 +64,7 @@ Greyed rows:
 - Journal Text, Save As Image, Save As PNG and Bendable are greyed, because they are not built yet (Save As Image and Save As PNG wait for F55, Bendable for F48).
 - Properties is greyed, because its dialog is not built yet.
 - Other rows are greyed by their own rules, as on the menu bar.
-- Effects is greyed by its own rules, as on the menu bar: its items are greyed until each is built (F81 built the submenu, not the items).
+- Effects is greyed by its own rules, as on the menu bar. F81 built the submenu and F52 built its items, except Red Eye Removal and Eraser, which stay greyed.
 
 Closing:
 - A pick runs the command and closes the menu.
