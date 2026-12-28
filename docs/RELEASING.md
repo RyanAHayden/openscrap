@@ -9,11 +9,13 @@ GitHub. Nobody uploads a file by hand.
    keeps 0.1.0.
 2. Get that commit on the main branch, with its tests passed.
 3. Tag that commit. The first line is a title. The rest is the release notes: a few short lines, in plain words, on
-   what is new for the people who use openscrap.
+   what is new for the people who use openscrap. Without notes nothing is published.
 
    ```
-   git tag -a vX.Y.Z -F NOTES_FILE COMMIT
+   git tag -a vX.Y.Z --cleanup=verbatim -F NOTES_FILE COMMIT
    ```
+
+   `--cleanup=verbatim` keeps lines that start with `#`.
 
 4. Push only the tag:
 
