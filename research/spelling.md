@@ -23,8 +23,23 @@ Text Properties, Preferences.
 
 - With "Check spelling as you type" on (the default), each wrong word gets a red wave under it.
 - The word being typed is not marked until it is finished: the caret must move on, past a space or a mark.
-- A marked word is corrected with the Spelling button.
+- A marked word is corrected with the Spelling button, or with the right-click menu (see "The right-click menu (F87)" below).
 - With no dictionary, no word is marked.
+
+## The right-click menu (F87)
+
+- Right-click a wrong word in the Caption, Ribbon Text or Journal Text box. A menu opens.
+- The menu has up to five suggestions. With none, a greyed "(no suggestions)" shows.
+- Then a line, Ignore All, Add to Dictionary, a line, and Check Spelling....
+- A suggestion takes the word's place. The caret goes after it. Ctrl+Z in the box takes it back.
+- Ignore All and Add to Dictionary do what Ignore All and Add do in the Spelling window. If the word cannot be added, a note says why.
+- Check Spelling... opens the Spelling window at the text's first wrong word, as the Spelling button does.
+- The menu opens only on a wrong word. It needs "Check spelling as you type" on, and a dictionary. On a right word or the empty part of the box, nothing opens.
+- The word still being typed has no wave. A right-click on it moves the caret into it, so it gets the menu too.
+- Suggestions come even with "Always suggest corrections" off. A right-click asks for them.
+- Escape closes only the menu. Typing that changes the word while the menu is open closes it.
+- Decision: not an Extra. It is part of the Spell checker. It is only another way to the suggestions, Ignore All, Add and the Spelling window that the Spell checker already has, for words that "Check spelling as you type" marks.
+- Research is silent on whether the original had such a menu. That is not known.
 
 ## What is left alone
 
@@ -138,3 +153,4 @@ Release build, with LibreOffice's dictionaries. Each is read once per run.
 - The order of the tick boxes on the original's page. The inventory lists the ticked ones first.
 - Windows and macOS dictionary folders. They were not tried on those systems.
 - The system's own file window. The tests did not open it.
+- Whether the original's text box had a right-click menu.
