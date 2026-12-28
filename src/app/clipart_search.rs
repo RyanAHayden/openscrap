@@ -307,7 +307,7 @@ fn pictures(
 }
 
 /// The license, in the lower right corner of the small picture in this tile.
-fn draw_badge(ui: &Ui, tile: Rect, text: &str) {
+pub(super) fn draw_badge(ui: &Ui, tile: Rect, text: &str) {
     let corner = pos2(tile.center().x.floor() + SIDE / 2.0, tile.top() + 5.0 + SIDE);
     let words =
         ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(10.0), Color32::WHITE);

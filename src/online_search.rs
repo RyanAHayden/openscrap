@@ -15,6 +15,7 @@ use image::{ImageFormat, RgbaImage};
 use resvg::{tiny_skia, usvg};
 
 pub mod clipart;
+pub mod photos;
 
 /// How often a service that is busy is asked.
 const TRIES: u32 = 5;
@@ -60,6 +61,9 @@ pub enum License {
     Cc0,
     /// Nobody has rights in it.
     PublicDomain,
+    /// These services let anyone use their photos, with no name beside them.
+    Pexels,
+    Unsplash,
 }
 
 impl License {
@@ -68,6 +72,8 @@ impl License {
         match self {
             License::Cc0 => "CC0",
             License::PublicDomain => "PD",
+            License::Pexels => "Pexels",
+            License::Unsplash => "Unsplash",
         }
     }
 
@@ -75,6 +81,8 @@ impl License {
         match self {
             License::Cc0 => "CC0 (no rights reserved)",
             License::PublicDomain => "Public domain",
+            License::Pexels => "Pexels License (free to use)",
+            License::Unsplash => "Unsplash License (free to use)",
         }
     }
 }
@@ -115,11 +123,20 @@ impl Default for Http {
 impl Http {
     /// What is at this address. A busy service is asked again a few times.
     pub fn get(&self, address: &str, query: &[(&str, &str)]) -> Result<Vec<u8>, SearchError> {
-        self.patiently(|| self.get_once(address, query))
+        self.patiently(|| self.get_once(address, query, None))
     }
 
-    fn get_once(&self, address: &str, query: &[(&str, &str)]) -> Result<Vec<u8>, SearchError> {
-        let request = self.agent.get(address).query_pairs(query.iter().copied());
+    /// Ask once. `key` is for the services that want one, and goes to no other address.
+    fn get_once(
+        &self,
+        address: &str,
+        query: &[(&str, &str)],
+        key: Option<&str>,
+    ) -> Result<Vec<u8>, SearchError> {
+        let mut request = self.agent.get(address).query_pairs(query.iter().copied());
+        if let Some(key) = key {
+            request = request.header("Authorization", key);
+        }
         let mut answer = request.call().map_err(failure)?;
         match answer.status().as_u16() {
             200 => {}
