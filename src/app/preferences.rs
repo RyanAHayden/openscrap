@@ -1,4 +1,4 @@
-//! Edit > Preferences: what the person sets for the whole app, on five pages. OK puts all of it in
+//! Edit > Preferences: what the person sets for the whole app, on six pages. OK puts all of it in
 //! force and keeps it in the settings file ([`super::settings`]).
 //!
 //! What the original does, and where this differs, is in `research/preferences.md`.
@@ -12,6 +12,7 @@ use super::drop::AddAs;
 use super::page_settings::{SizeFields, choice, field_ids, group, size_tab, words};
 use super::plain_window::{EDGE, window as plain_window};
 use super::save::Dialog;
+use super::spelling::{self, SpellingOptions};
 use super::{App, colour_button, help, settings};
 use crate::editor::EditorPreferences;
 use crate::model::{Resolution, SizeUnit};
@@ -42,6 +43,7 @@ pub struct Preferences {
     /// Only the fonts openscrap comes with are in the font lists.
     pub template_safe_fonts: bool,
     pub blank_page: BlankPage,
+    pub spelling: SpellingOptions,
     /// The user's own keys for the stock photo search. Only in the settings file, not the window.
     pub photo_keys: Keys,
 }
@@ -169,15 +171,17 @@ enum Shown {
     Document,
     Environment,
     Content,
+    SpellChecker,
     BlankProject,
     DisplayQuality,
 }
 
 /// The pages, in the original's order.
-const PAGES: [(Shown, &str); 5] = [
+const PAGES: [(Shown, &str); 6] = [
     (Shown::Document, "Document"),
     (Shown::Environment, "Environment"),
     (Shown::Content, "Content"),
+    (Shown::SpellChecker, "Spell Checker"),
     (Shown::BlankProject, "Blank Project Defaults"),
     (Shown::DisplayQuality, "Display Quality"),
 ];
@@ -191,6 +195,7 @@ pub(super) struct Window {
     /// What dropped pictures become when that is ticked: what the assistant was told, or what it
     /// offers first.
     drop_choice: AddAs,
+    spelling: spelling::page::Page,
 }
 
 /// Edit > Preferences.
@@ -199,7 +204,8 @@ pub(super) fn open(app: &mut App) {
     let preferences = app.preferences.clone();
     let blank_page = SizeFields::of_blank(&preferences.blank_page);
     let drop_choice = preferences.drop_as.unwrap_or(AddAs::Item(PictureKind::Photo));
-    let window = Window { shown: Shown::Document, preferences, blank_page, drop_choice };
+    let spelling = spelling::page::Page::new(app);
+    let window = Window { shown: Shown::Document, preferences, blank_page, drop_choice, spelling };
     app.save.show(Dialog::Preferences(Box::new(window)));
 }
 
@@ -209,13 +215,32 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut window: Box<Window>, 
     if answer.is_some() {
         ctx.request_repaint();
     }
+    if let Some(wrong) = spelling::page::browse(app, ctx, &mut window.spelling) {
+        return app.save.notice(&wrong, Some(Dialog::Preferences(window)));
+    }
+    if matches!(answer, Some(Answer::Ok | Answer::Cancel)) {
+        spelling::page::close(app);
+    }
+    if answer == Some(Answer::Ok)
+        && let Err(wrong) = window.spelling.give(&mut window.preferences.spelling)
+    {
+        window.shown = Shown::SpellChecker;
+        return app.save.notice(&wrong, Some(Dialog::Preferences(window)));
+    }
     match answer {
         Some(Answer::Ok) => match window.blank_page.blank() {
             Ok(blank_page) => {
                 app.save.close();
                 let preferences = Preferences { blank_page, ..window.preferences };
+                let spelling_set = preferences.spelling != app.preferences.spelling;
                 if let Err(why) = set(app, preferences) {
                     app.save.notice(&not_kept(&why), None);
+                } else if spelling_set
+                    && let problems = spelling::prepare(app)
+                    && !problems.is_empty()
+                {
+                    let text = "Your preferences are set, but not every dictionary can be used.";
+                    app.save.notice(&format!("{text}\n{}", problems.join("\n")), None);
                 }
             }
             Err(wrong) => {
@@ -252,7 +277,8 @@ fn draw(ctx: &egui::Context, window: &mut Window, live: bool, fresh: bool) -> Op
     let escape = keys && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
     // Enter on a focused button, checkbox or number is that one's.
     let focused = ctx.memory(|memory| memory.focused());
-    let free = focused.is_none_or(|at| field_ids().contains(&at));
+    let free =
+        focused.is_none_or(|at| field_ids().contains(&at) || at == spelling::page::field_id());
     let enter = keys && free && ctx.input(|input| input.key_pressed(Key::Enter));
     for (key, by) in [(Key::ArrowUp, -1), (Key::ArrowDown, 1)] {
         let pressed = keys
@@ -355,6 +381,9 @@ fn page(ui: &mut Ui, window: &mut Window) {
         Shown::Document => document(ui, set),
         Shown::Environment => environment(ui, set, window.drop_choice),
         Shown::Content => content(ui, set),
+        Shown::SpellChecker => {
+            spelling::page::show(ui, &mut set.spelling, &mut window.spelling);
+        }
         Shown::BlankProject => size_tab(ui, &mut window.blank_page),
         Shown::DisplayQuality => display_quality(ui, &mut set.editor),
     }

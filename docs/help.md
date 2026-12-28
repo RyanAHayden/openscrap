@@ -167,7 +167,8 @@ Caption (Ctrl+4), Ribbon Text (Ctrl+5) and Journal Text (Ctrl+6) each open a Pro
 - OK with no words asks you to enter some text. The window stays open.
 - The preview at the top shows the text as it will be, not turned. Without a graphics card, it shows the letters in the first colour only, with no outline, shadow or picture.
 - You can also right-click a text and pick Properties, or double-click it. Properties is not for a locked text. Unlock it first.
-- Spelling is greyed. The spell checker is not built yet.
+- Spelling opens the Spelling window at the first wrong word. Its buttons are Ignore, Ignore All, Add, Change, Change All, Suggest and Close.
+- Wrong words get a red wave as you type. Press the Spelling button to go through them and fix them. Dictionaries are set up in Preferences, Spell Checker: see "Spell checker" under Preferences.
 - The Help button in the window opens this topic.
 
 ### Settings tab
@@ -379,12 +380,13 @@ A template is a scrapbook kept as a file. Make a new scrapbook from it, or add i
 
 ## Preferences
 
-Edit > Preferences opens a window with five pages. Pick a page on the left. OK keeps your choices for the next start. Cancel drops them.
+Edit > Preferences opens a window with six pages. Pick a page on the left. OK keeps your choices for the next start. Cancel drops them.
 
 - Document: auto-saves, and how many changes Undo can take back.
 - Environment: the colors of selected, grouped and pinned objects, the stage color, and whether a dropped picture is made at once.
 - Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with Scrapbook MAX! 2.
 - Content, Fonts: Show only template-safe fonts, unticked at first. Ticked, the font lists in the text windows show only the fonts that come with openscrap.
+- Spell Checker: which words are checked as you type, whether wrong words are put right, the custom dictionary and the main dictionaries. See "Spell checker" below.
 - Blank Project Defaults: the size of the page a Blank Scrapbook starts with.
 - Display Quality: how pictures are smoothed when zoomed out, when zoomed in, and while you drag.
 
@@ -396,6 +398,14 @@ Edit > Preferences opens a window with five pages. Pick a page on the left. OK k
 - The oldest copies are deleted when there are more than the purge level, which is 5 by default. Copies of all your scrapbooks count together. Deleted copies do not go to the trash.
 - To get a copy back, press File > Open... (Ctrl+O), then Browse, and pick the project file inside the copy's folder.
 - When you save a scrapbook opened from a copy, openscrap asks for a name, and offers the scrapbook's own name.
+
+### Spell checker
+
+openscrap has no dictionary of its own. It uses the dictionaries on your computer, so install one for your language.
+
+- Linux: install the hunspell package for your language from your distribution, for example hunspell-en_us on Arch.
+- Windows and macOS: LibreOffice's dictionaries are found if LibreOffice is installed. Otherwise, pick a .dic file with Add > From a file... on the Spell Checker page. Its .aff file must have the same name, beside it.
+- The usual dictionary is the one for your system's language. English is used when the language is not known. If there is none for yours, pressing Spelling shows a note that says so.
 
 ## Help window
 

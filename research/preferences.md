@@ -7,8 +7,8 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 ## The window
 
 - Edit > Preferences opens a plain window titled "Preferences".
-- Five pages in a list on the left: Document, Environment, Content, Blank Project Defaults, Display Quality.
-  Performance, Spell Checker and Email are not here. See "Left out" and "Left for later".
+- Six pages in a list on the left: Document, Environment, Content, Spell Checker, Blank Project Defaults, Display Quality.
+  Performance and Email are not here. See "Left out" and "Left for later".
 - Bottom left: OK, Cancel, Help. Help opens the Preferences topic of the help.
 - Nothing changes until OK. Cancel drops the changes.
 - Escape is Cancel, unless a list or colour box is open over the window.
@@ -104,6 +104,10 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 - "For temporary images" (while something is dragged): default bilinear.
 - Only the screen changes. Thumbnails and exports are drawn as before.
 
+### Spell Checker
+
+- Built in F61. The options, the custom dictionary and the main dictionaries are in `research/spelling.md`.
+
 ## Left out
 
 - File associations (Document): no meaning here.
@@ -113,7 +117,6 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 
 ## Left for later
 
-- Spell Checker page: task F61.
 - Email page: no email feature yet.
 
 ## Not verified
