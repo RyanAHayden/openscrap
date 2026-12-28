@@ -258,6 +258,26 @@ fn a_press_beside_the_box_brings_it_there_and_a_corner_stretches_it() {
 }
 
 #[test]
+fn a_very_small_box_can_still_be_moved() {
+    let folder = Folder::new();
+    let app = folder.app();
+    let mut h = harness(&app);
+    open(&mut h, &app);
+    // Down to 5 pixels a side, about 10 points.
+    let half = SIDE as f32 / 2.0;
+    let end = (MIDDLE.0 + half, MIDDLE.1 + half);
+    drag(&mut h, (MIDDLE.0 - half, MIDDLE.1 - half), (end.0 - 5.0, end.1 - 5.0));
+    let (x, y) = EYES[0];
+    drag(&mut h, (end.0 - 2.5, end.1 - 2.5), (x as f32 + 0.5, y as f32 + 0.5));
+    press(&mut h, "Apply");
+    press(&mut h, "OK");
+    let made = folder.made();
+    let red = made.pixels().zip(face().pixels()).filter(|(now, was)| now != was).count();
+    assert_eq!(red, 25, "the box moved with its size");
+    assert!(!is_red(made.get_pixel(x as u32, y as u32)));
+}
+
+#[test]
 fn a_mirrored_photo_is_fixed_where_it_is_shown() {
     let folder = Folder::new();
     let app = folder.app();

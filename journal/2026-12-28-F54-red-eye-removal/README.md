@@ -27,6 +27,11 @@ Effects > Red Eye Removal..., the window that takes away the red that a flash gi
 
 - The rule, ranges and defaults are ours, as the original's are not known. See `research/effects.md`, section 9.
 
+## Spec review
+
+- A very small box could not be dragged from inside, because its corners took every press. Fixed, with a test.
+- Stretching the box by its corners was not in the task. Kept: with one fixed size, the box would not fit eyes in small and large photos.
+
 ## Not verified
 
 - The original's ranges, defaults and result. This is clean-room, so they are not known.

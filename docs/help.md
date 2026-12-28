@@ -200,8 +200,6 @@ Red Eye Removal takes away the red that a camera's flash gives eyes, in a photo 
 
 ## Saving your scrapbook
 
-## Saving your scrapbook
-
 - File > Save (Ctrl+S) saves the scrapbook to its project file. It is grey until you change something.
 - File > Save As... makes a copy under a new name, in its own folder inside your Documents folder: openscrap, Projects, then the name.
 - The name cannot be empty or hold these characters: \ / : * ? " < > |

@@ -32,8 +32,8 @@ const LEAST_SIDE: u32 = 4;
 /// How near a corner of the box it is taken hold of, in points.
 const REACH: f32 = 9.0;
 
-const NO_RED: &str = "No red was found in the selection.\nMove the selection over the red, or \
-                      lower the Saturation threshold.";
+const NO_RED: &str =
+    "No red was found in the selection.\nMove the selection over the red, or change the settings.";
 
 /// What the window waits for.
 #[derive(Debug, Clone, PartialEq)]
@@ -129,13 +129,20 @@ impl Window {
         (area.y, area.height) = one(area.y, area.height, bottom, to.y, height);
     }
 
+    /// The corner that is taken hold of here, on the screen.
+    fn corner_at(&self, view: &PictureView, at: Pos2) -> Option<((bool, bool), Pos2)> {
+        let place = box_on_screen(view, self.area);
+        // The middle of a small box still moves it.
+        let within = place.size().min_elem() / 4.0;
+        let reach = if place.contains(at) { REACH.min(within) } else { REACH };
+        let far = |corner: &((bool, bool), Pos2)| view.on_screen(corner.1).distance(at);
+        let near = corners(self.area).into_iter().min_by(|a, b| far(a).total_cmp(&far(b)));
+        near.filter(|corner| far(corner) <= reach)
+    }
+
     /// What the pointer takes hold of here, on the screen. A press beside the box brings it there.
     fn take_hold(&mut self, view: &PictureView, at: Pos2) -> Held {
-        let near = corners(self.area)
-            .into_iter()
-            .map(|(which, place)| (which, view.on_screen(place).distance(at)))
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some(((right, bottom), _)) = near.filter(|(_, far)| *far <= REACH) {
+        if let Some(((right, bottom), _)) = self.corner_at(view, at) {
             return Held::Corner(right, bottom);
         }
         let place = view.in_picture(at);
@@ -410,16 +417,13 @@ fn preview(ui: &mut Ui, at: Rect, window: &mut Window) {
 
 /// Move or stretch the box with the pointer.
 fn hold(ui: &Ui, view: &PictureView, window: &mut Window, response: &egui::Response) {
-    let over = response.hover_pos().map(|at| {
-        let near = |(_, corner): &(_, Pos2)| view.on_screen(*corner).distance(at) <= REACH;
-        match corners(window.area).iter().find(|corner| near(corner)) {
-            Some((_, corner)) => {
-                // Which way it stretches, on the screen.
-                let out = view.on_screen(*corner) - box_on_screen(view, window.area).center();
-                if out.x * out.y > 0.0 { CursorIcon::ResizeNwSe } else { CursorIcon::ResizeNeSw }
-            }
-            None => CursorIcon::Move,
+    let over = response.hover_pos().map(|at| match window.corner_at(view, at) {
+        Some((_, corner)) => {
+            // Which way it stretches, on the screen.
+            let out = view.on_screen(corner) - box_on_screen(view, window.area).center();
+            if out.x * out.y > 0.0 { CursorIcon::ResizeNwSe } else { CursorIcon::ResizeNeSw }
         }
+        None => CursorIcon::Move,
     });
     if let Some(cursor) = over {
         ui.ctx().set_cursor_icon(cursor);
