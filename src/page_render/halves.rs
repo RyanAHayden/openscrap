@@ -51,6 +51,17 @@ impl Halves {
         self.made.insert(picture.data.id(), halves);
     }
 
+    /// Whether all halves of this picture are there; then the scene being made keeps them.
+    pub(super) fn has_all(&mut self, picture: &ImageData) -> bool {
+        let id = picture.data.id();
+        let last = self.made.get(&id).and_then(|made| made.last());
+        let all = last.is_some_and(|half| half.width.max(half.height) == 1);
+        if all {
+            self.used.insert(id);
+        }
+        all
+    }
+
     /// The picture halved this many times.
     fn of(&mut self, picture: &ImageData, times: usize) -> ImageData {
         if times == 0 {
@@ -76,8 +87,15 @@ impl Images {
     /// What to draw for a picture that `to_page` takes from its own pixels to the page's: itself or
     /// a smaller copy; and the transform from the pixels of that to the picture's own.
     pub(super) fn sized(&mut self, picture: &ImageData, to_page: Affine) -> (ImageData, Affine) {
-        let times = if self.halves.on { halvings(picture, to_page) } else { 0 };
-        let half = self.halves.of(picture, times);
+        let mut times = if self.halves.on { halvings(picture, to_page) } else { 0 };
+        let mut half = self.halves.of(picture, times);
+        if !self.copy_is_there(&half) {
+            // Until it is, a half that is small enough.
+            while !self.copies.small_enough(&half) {
+                times += 1;
+                half = self.halves.of(picture, times);
+            }
+        }
         let (image, back) = self.fitted(&half);
         let whole = Affine::scale_non_uniform(
             f64::from(picture.width) / f64::from(half.width),

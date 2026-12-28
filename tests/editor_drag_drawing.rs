@@ -115,6 +115,11 @@ impl<'a> Window<'a> {
             .with_render_cursor(false)
             .build_ui(|ui| editor.borrow_mut().ui(ui));
         harness.run();
+        // The pictures are read beside the window.
+        while editor.borrow().page_loads() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            harness.step();
+        }
         Window { harness, editor }
     }
 

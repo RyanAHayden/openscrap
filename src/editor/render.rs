@@ -142,6 +142,18 @@ impl Editor {
         }
     }
 
+    /// Whether the page shown still waits for a picture, or for something made from one.
+    pub fn page_loads(&self) -> bool {
+        self.images.page_loads()
+    }
+
+    /// The part of the page in view, as it was last drawn for the window; `None` without a GPU.
+    pub fn page_on_screen(&self) -> Option<Result<image::RgbaImage, String>> {
+        let view = self.view.as_ref()?.lock().ok()?;
+        let (texture, _) = view.texture.as_ref()?;
+        Some(view.gpu.read_back(texture))
+    }
+
     /// Have the page drawn anew, whatever was drawn before.
     pub(super) fn forget_drawn_page(&mut self) {
         if let Some(Ok(mut view)) = self.view.as_ref().map(|view| view.lock()) {
@@ -190,6 +202,9 @@ impl Editor {
             view.shown = None;
         }
         self.images.take_recoloured();
+        if self.images.take_loaded() {
+            painter.ctx().request_repaint();
+        }
         let generation = self.images.generation();
         let sampling = self.sampling();
         let fresh = view.scene.as_ref().is_some_and(|s| {
@@ -220,7 +235,9 @@ impl Editor {
             let mut part = Scene::new();
             let to_part = Affine::translate((-f64::from(x), -f64::from(y)));
             part.append(&whole.scene, Some(to_part));
-            if let Err(e) = gpu.render(&part, texture) {
+            let drawn = gpu.render(&part, texture);
+            self.images.start_loading();
+            if let Err(e) = drawn {
                 eprintln!("page render: {e}");
                 return false;
             }
