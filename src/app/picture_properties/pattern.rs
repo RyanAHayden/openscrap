@@ -24,10 +24,16 @@ pub(super) fn place(ui: &mut Ui, at: Rect, frame: Rect, wide: f64, look: &mut Pi
     // The crop moves where the pattern starts.
     let middle = |side: f32, moved: f64| f64::from(side) * pixels * (0.5 - moved);
     let middle = (middle(frame.width(), look.crop.x), middle(frame.height(), look.crop.y));
-    let was = look.pattern;
+    let was = zoom(&look.pattern);
     fill_picker::with_mouse(ui, &response, frame, pixels, middle, &mut look.pattern);
-    let (from, to) = (zoom(&was), zoom(&look.pattern));
-    if (to < LEAST && to < from) || (to > MOST && to > from) {
-        look.pattern = was;
+    // One the file has beyond an end stays as it is.
+    let to = zoom(&look.pattern);
+    let kept = to.clamp(LEAST.min(was), MOST.max(was));
+    if kept != to {
+        let by = kept / to;
+        let [a, b, c, d, x, y] = look.pattern;
+        let (mx, my) = middle;
+        let (x, y) = (mx + (x - mx) * by, my + (y - my) * by);
+        look.pattern = [a * by, b * by, c * by, d * by, x, y];
     }
 }

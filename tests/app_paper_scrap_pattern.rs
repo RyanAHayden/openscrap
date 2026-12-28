@@ -232,14 +232,12 @@ fn the_zoom_has_ends() {
     let book = Book::new(PictureKind::PaperScrap);
     let app = book.app();
     let mut h = harness(&app);
-    for (notches, least, most) in [(-4.0, 0.02, 0.025), (4.0, 41.0, 50.0)] {
+    for (notches, end) in [(-200.0, 0.02), (400.0, 50.0)] {
         let middle = open(&mut h);
-        for _ in 0..45 {
-            wheel(&mut h, middle, notches, Modifiers::COMMAND);
-        }
+        wheel(&mut h, middle, notches, Modifiers::COMMAND);
         press(&mut h, "OK");
-        let zoom = look(&app).pattern[0];
-        assert!((least..most).contains(&zoom), "{zoom}");
+        // About the middle, all the way.
+        near(look(&app).pattern, [end, 0.0, 0.0, end, 300.0 * (1.0 - end), 200.0 * (1.0 - end)]);
     }
 }
 

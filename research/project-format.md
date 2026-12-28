@@ -482,6 +482,7 @@ cropped a photo and changed a page size. Dumps are in git-ignored `context/dumps
   a new file instead. The exe has no UI string called Preadjust.
 - Status: unknown how a non-default value is produced. A reader should accept any value and apply zoom and offset to the fill
   (a guess, untested). A writer writes the defaults.
+- F84 (openscrap): a paper scrap's pattern place is kept in the Matrix, and these five fields stay as read. See `research/picture-properties.md`, "A paper scrap's pattern (F84)".
 
 ### Nested groups
 

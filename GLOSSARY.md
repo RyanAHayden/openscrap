@@ -419,3 +419,10 @@ _Said_: the eraser
 _On screen_: Eraser
 _In code_: PictureLook::eraser, Mask, app::eraser
 _Avoid_: alpha, cut-out
+
+**Pattern place**:
+Where a paper scrap's repeated picture starts, how far it is turned and how large it is
+_Said_: move, turn or zoom the pattern
+_On screen_: none: the mouse in the preview of Paper Scrap Properties
+_In code_: PictureLook::pattern, PATTERN_AS_IS, project_model::pattern
+_Avoid_: tile offset
