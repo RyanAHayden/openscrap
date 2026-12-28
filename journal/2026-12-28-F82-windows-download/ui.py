@@ -1,7 +1,7 @@
 """F82: in the Windows VM's console session, starts the unpacked Windows download and looks at its status bar.
 
 python ui.py FOLDER NAME [SECONDS [FILE.sbm]]   start FOLDER\\openscrap.exe --editor [FILE.sbm], wait (DirectX 12
-                                     only, unless NAME is "default"),
+                                     only, unless NAME is "default" or "welcome"; "welcome" also leaves out --editor),
                                      screenshot C:\\f82\\NAME.png, write its windows, its DXC files and its exit code
                                      to C:\\f82\\NAME.txt, end it
 """
@@ -14,10 +14,11 @@ u = ctypes.windll.user32
 u.SetProcessDPIAware()
 folder, name = sys.argv[1:3]
 wait = float(sys.argv[3]) if len(sys.argv) > 3 else 25
-if name != "default":  # "default": as a user starts it
+args = [] if name == "welcome" else ["--editor", *sys.argv[4:]]  # "welcome": as a double-click starts it
+if name not in ("default", "welcome"):
     os.environ["WGPU_BACKEND"] = "dx12"
 out = open(B + name + ".txt", "w")
-p = subprocess.Popen([os.path.join(folder, "openscrap.exe"), "--editor", *sys.argv[4:]], stdout=out, stderr=subprocess.STDOUT)
+p = subprocess.Popen([os.path.join(folder, "openscrap.exe"), *args], stdout=out, stderr=subprocess.STDOUT)
 time.sleep(wait)
 
 

@@ -34,6 +34,8 @@ Run in the Windows VM: Windows Server 2025, build 26100, no graphics card, only 
   - `dxcompiler.dll` loaded.
   - The page is drawn by the Page renderer.
 - Nothing forced, as it is: same result.
+- Started with no arguments and nothing forced, as a double-click does (added after the spec review):
+  - The welcome screen opens. Status bar: "Press F1 for Help". `dxcompiler.dll` loaded.
 - Control, with only `openscrap.exe` and no DLLs, DirectX 12 forced:
   - Status bar: "Pictures cannot be drawn with this computer's graphics".
 - `tests/fixtures/project/embel.sbm`, with three of our built-in pictures as its picture files:
@@ -54,8 +56,9 @@ Run in the Windows VM: Windows Server 2025, build 26100, no graphics card, only 
 ## VM state
 
 - `C:\f82` and the scheduled task `f82` are removed.
+- openscrap's settings folder, made by these runs, is removed. Its built-in content folder (`AppData\Local\openscrap`) was there before, and was left.
 - The container is stopped, as it was found.
-- `ui.py`, `run.ps1` and `run-pictures.ps1` in this folder are the drivers.
+- `ui.py`, `run.ps1`, `run-pictures.ps1` and `run-welcome.ps1` in this folder are the drivers.
 
 ## Not verified
 
