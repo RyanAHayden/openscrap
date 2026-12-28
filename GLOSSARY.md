@@ -426,3 +426,22 @@ _Said_: control dot
 _On screen_: round dots on a selected text's bending line
 _In code_: editor::ControlDot, Editor::control_dots
 _Avoid_: bend handle, node, anchor
+
+**Spell checker**:
+Checking the words of a text against a dictionary: wrong words are marked as you type, and the Spelling window goes through them one by one, with suggestions.
+_Said_: spell check
+_On screen_: Spelling, Spell Checker
+_In code_: spelling::Spelling, SpellingOptions, src/app/spelling.rs
+_Avoid_: spellcheck, spell-checker, proofing
+
+**Main dictionary**:
+The words of one language, as a Hunspell .dic file with its .aff rules beside it. Several can be used together, in order; the system's language picks the usual one.
+_On screen_: Main Dictionaries
+_In code_: SpellingOptions.main, Spelling.main
+_Avoid_: lexicon, word list, language pack
+
+**Custom dictionary**:
+The user's own words, one a line in Custom.dic beside the settings file. A word added with Add in the Spelling window is kept there, and is not marked again.
+_On screen_: Custom dictionary:
+_In code_: Custom.dic, add_word
+_Avoid_: user dictionary, personal dictionary, word list
