@@ -412,3 +412,10 @@ _Said_: caption window, text window
 _On screen_: Caption Properties / Ribbon Text Properties / Journal Text Properties
 _In code_: app::text_properties, editor::TextProperties
 _Avoid_: text dialog, text editor
+
+**Own menu**:
+A menu the person made by dragging New Menu out of the Customize window to the menu bar or into another menu. It holds commands and menus, and can be renamed and deleted.
+_Said_: menus I made, new menu
+_On screen_: New Menu
+_In code_: menus::layout::Menus, Item, changing
+_Avoid_: custom menu, user menu

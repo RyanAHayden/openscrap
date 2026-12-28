@@ -22,7 +22,7 @@ openscrap comes with its own embellishments and fonts; its own papers and themes
 
 ## The app window
 
-- At the top is the menu bar, with eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
+- At the top is the menu bar. At first it has eight menus: File, Edit, Align, Page, Object, Effects, View and Help.
 - Under it are the toolbars.
 - The rest is the page editor: your page on a grey stage.
 - When a project file is open, a row of page tabs above the page shows its pages.
@@ -43,15 +43,15 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Customize... at the end of the list, or in a toolbar's right-click menu, opens the Customize window.
 - The Customize window has the tabs Toolbars, Commands, Keyboard and Options, and a Close button.
 - Changes take effect at once. There is no Cancel. Escape closes the window.
-- While the Customize window is open, the toolbar buttons do not run their commands. The page still takes the mouse.
+- While the Customize window is open, the toolbar buttons and the menu items do not run their commands. The page still takes the mouse.
 - On the Toolbars tab, New... makes your own toolbar. You can have up to 10.
 - A toolbar's name can be up to 40 characters. Two toolbars cannot have the same name, whatever the capitals.
 - A name cannot hold =, # or a comma.
 - Rename... and Delete work on your own toolbars. Delete asks first.
-- Reset... on the Toolbars tab puts a built-in toolbar back as it was. It asks first.
+- Reset... on the Toolbars tab puts a built-in toolbar, or the menu bar, back as it was. It asks first.
 - Menu Bar is always ticked, and it cannot be hidden.
 - Your own toolbars are listed in View > Toolbars and in a toolbar's right-click menu.
-- On the Commands tab, pick a category and drag a command onto any toolbar. A black mark shows where it goes.
+- On the Commands tab, pick a category and drag a command onto any toolbar or into a menu. A black mark shows where it goes.
 - A command is on a toolbar once. Dropping it there again moves it.
 - Drag a button along its toolbar, or to another toolbar, to move it.
 - Drag a button off its toolbar to remove it. On a built-in toolbar it is only hidden, and Add or Remove Buttons brings it back.
@@ -65,6 +65,27 @@ There are three toolbars: Standard, Common and Align. Standard and Common are sh
 - Show shortcut keys in ScreenTips adds a button's shortcut to its tip. It is off at first.
 - Everything you change in the Customize window is kept for the next start.
 - If the settings file cannot be written, a message says so, and the changes last for this run only.
+
+## Changing the menus
+
+You can change the menu bar in the Customize window. Changes are kept for the next start.
+
+- To make a menu, pick the Commands tab and the category New Menu. Drag New Menu to the menu bar, or into a menu.
+- A box asks for the menu's name. Cancel makes nothing.
+- A name can be up to 40 characters. Two menus cannot have the same name, whatever the capitals.
+- A name cannot hold =, #, a comma or a control character.
+- While the Customize window is open, a click on a menu's title opens that menu, and it stays open. Nothing in the menus runs.
+- Drag a command into a menu, along a menu, or onto a toolbar to move it. Drag it from the Commands tab to add it.
+- Drop a command on a menu's title to put it at the end of that menu.
+- The menu bar holds only menus. A command dropped on its empty part changes nothing.
+- Drag a menu along the menu bar, into another menu, or off the bar. A menu dropped into itself changes nothing.
+- The recent projects list in File and Your own toolbars in View > Toolbars cannot be moved. They show as grey rows.
+- Right-click one of your own menus to rename it or delete it. Delete asks first. The menus inside it go too.
+- Your own menus cannot go on a toolbar. Dropping one there asks whether you want to delete it.
+- The Built-in Menus category brings back a built-in menu, as you had changed it.
+- A command taken off every menu still works from its shortcut and its toolbar button.
+- View > Reset Menu (Ctrl+Alt+R) puts the menu bar and all menus back. It asks first, because your own menus are deleted.
+- Reset Menu is greyed until you change something. On the Toolbars tab, Reset... with Menu Bar picked does the same.
 
 ## The page editor
 

@@ -3,7 +3,8 @@
 use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
-use super::{App, icons, toolbars};
+use super::menus::layout;
+use super::{App, customize, icons, toolbars};
 use crate::editor::Editor;
 
 pub static ZOOM_IN: Command = Command::new("Zoom In", "Zoom to the next higher magnification")
@@ -64,7 +65,11 @@ pub static RULER: Command = Command::new("Ruler", "Show or hide the ruler bars")
     .on_app(|app| app.rulers = !app.rulers, |_| true)
     .ticked(|app| app.rulers);
 pub static RESET_MENU: Command = Command::new("Reset Menu", "Put the menu bar back as it was")
-    .key(Modifiers::COMMAND.plus(Modifiers::ALT), Key::R);
+    .key(Modifiers::COMMAND.plus(Modifiers::ALT), Key::R)
+    .on_app(
+        |app| customize::ask_about_menus(app, customize::MenuAsk::Reset),
+        |app| app.customize.menus != *layout::first(),
+    );
 // Both page commands are lit on every page of a project with more than one, the first and last
 // too, as in the original.
 pub static PREVIOUS_PAGE: Command = Command::new("Previous Page", "View the previous page")
