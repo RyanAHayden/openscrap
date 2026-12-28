@@ -601,3 +601,37 @@ fn the_speed_of_a_heavy_page() {
     let build = if cfg!(debug_assertions) { "debug" } else { "release" };
     fs::write(folder.join(format!("{build}.md")), report).unwrap();
 }
+
+/// Dragging one object, and ten together, keeps every frame shorter than a screen's own at 60 a
+/// second.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn dragging_on_a_heavy_page_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Dragged.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    let items = window.app.editor.page.items().iter();
+    let photos: Vec<ItemId> = items
+        .filter(|item| matches!(item.kind, ItemKind::Photo { .. }))
+        .map(|item| item.id)
+        .collect();
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let mut slow = Vec::new();
+    let drags =
+        [("Drag one object", &photos[20..21], 20), ("Drag ten objects", &photos[14..24], 23)];
+    for (what, items, by) in drags {
+        window.app.editor.select(items.to_vec());
+        window.rest();
+        let at = window.spot(photos[by]);
+        let timed = window.drag(at, frames_wanted());
+        let slowest = ms(timed.iter().map(|frame| frame.whole).max().unwrap());
+        row(&mut String::new(), what, timed);
+        if slowest >= 16.0 {
+            slow.push(format!("{what}: {slowest:.1} ms"));
+        }
+    }
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
+}

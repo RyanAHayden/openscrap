@@ -5,7 +5,9 @@
 //! page's rows and then its columns, whatever way the picture is turned (`research/picture-look.md`).
 
 use vello::Scene;
-use vello::kurbo::{Affine, BezPath, PathEl, Point, Shape, StrokeOpts, flatten, stroke};
+use vello::kurbo::{
+    Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, StrokeOpts, flatten, stroke,
+};
 use vello::peniko::{Blob, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
 use super::item_transform;
@@ -17,7 +19,7 @@ use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem};
 /// The longest side a shadow is worked out at, in pixels; a bigger one is made smaller and
 /// stretched, to stay inside the GPU's image limits.
 const MAX_SHADOW_SIDE: f64 = 4096.0;
-/// How many shadows [`Images`] keeps before it starts afresh.
+/// How many shadows [`Images`] keeps, or as many as one page has.
 pub(super) const KEPT_SHADOWS: usize = 64;
 
 /// A shadow made for one picture at one size: its pixels, and where its middle is in them.
@@ -59,8 +61,10 @@ pub(super) fn draw_shadow(
     }
     let centre = ((p.x + w / 2.0) * ppi, (p.y + h / 2.0) * ppi);
     // The picture's middle is on a pixel's edge or its middle; the shadow is made the same way, so
-    // its straight edges stay sharp. Moving the picture about then uses the same shadow again.
-    let half = |v: f64| ((v - v.floor()) * 2.0).round() / 2.0 % 1.0;
+    // its straight edges stay sharp. On the screen it is always made for a pixel's edge: moving the
+    // picture about then uses the same shadow again.
+    let screen = images.for_screen();
+    let half = |v: f64| if screen { 0.0 } else { ((v - v.floor()) * 2.0).round() / 2.0 % 1.0 };
     let phase = (half(centre.0), half(centre.1));
     let key = format!(
         "{source}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{w} {h} {} {ppi} {} {:?} {phase:?}",
@@ -115,7 +119,7 @@ fn make_shadow(
 
     let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
     let shape = look.shape.as_ref().and_then(|m| images.mask(m));
-    let picture = content.picture().filter(|pic| see_through(pic));
+    let picture = content.picture().filter(|pic| images.see_through(&pic.data));
     // From the frame (inches) to each picture's pixels.
     let from_frame = |pic: &Picture| content.to_frame(look, w, h, pic).inverse();
     let samplers = [
@@ -147,11 +151,6 @@ fn make_shadow(
     }
     stack_blur(&mut alpha, bw, bh, radius);
     ShadowPicture { image: coloured(&alpha, bw, bh, look.shadow.style.colour), centre, scale }
-}
-
-/// Whether any pixel of the picture lets the page through.
-fn see_through(pic: &Picture) -> bool {
-    pic.data.data.data().as_chunks::<4>().0.iter().any(|px| px[3] < 255)
 }
 
 /// Reads one channel of a picture at places in the frame, as 0 to 1.
@@ -285,13 +284,8 @@ pub(super) fn draw_text_shadow(
     if !shadow.enabled || style.colour.a == 0 || opacity == 0.0 || units.is_empty() {
         return;
     }
-    let outline = outline_stroke(text);
     let place = item_transform(p, pixels_per_inch);
-    let margin = outline.as_ref().map_or(0.0, |o| o.width);
-    let boxes = units.iter().map(|u| u.path.bounding_box().inflate(margin, margin));
-    let Some(ink) = boxes.map(|b| place.transform_rect_bbox(b)).reduce(|a, b| a.union(b)) else {
-        return;
-    };
+    let Some(ink) = ink_box(place, outline_stroke(text).as_ref(), units) else { return };
     let blur = style.blur.max(0.0) * pixels_per_inch;
     let longest = ink.width().max(ink.height()) + 2.0 * blur + 8.0;
     if !longest.is_finite() {
@@ -299,15 +293,53 @@ pub(super) fn draw_text_shadow(
     }
     let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
     let radius = (blur * scale).round() as usize;
-    let edge = radius as f64 + 2.0;
-    // Whole pixels, so the shadow is not blurred again by where it lies.
-    let (left, top) = ((ink.x0 * scale).floor() - edge, (ink.y0 * scale).floor() - edge);
-    let width = ((ink.x1 * scale).ceil() + edge - left) as usize;
-    let height = ((ink.y1 * scale).ceil() + edge - top) as usize;
     let (dx, dy) = shadow_offset(&style);
     let (dx, dy) = (dx * pixels_per_inch * scale, dy * pixels_per_inch * scale);
-    let (across, down) = (dx - dx.floor(), dy - dy.floor());
-    let place = Affine::translate((across - left, down - top)) * Affine::scale(scale) * place;
+    // Where the shadow lies.
+    let (across, down) = (p.x * pixels_per_inch * scale + dx, p.y * pixels_per_inch * scale + dy);
+    // On the screen it is made for a whole pixel, as a picture's is, and laid where it belongs:
+    // moving the text about then uses the same shadow again.
+    let screen = images.for_screen();
+    let part = |v: f64| if screen { 0.0 } else { v - v.floor() };
+    let phase = (part(across), part(down));
+    let corner = (across - phase.0, down - phase.1);
+    let key = format!(
+        "text|{text:?}|{:?}|{} {pixels_per_inch} {} {:?} {phase:?}",
+        p.size, p.rotation, style.blur, style.colour,
+    );
+    let made = images.kept_shadow(&key).unwrap_or_else(|| {
+        // The letters with their frame's corner at the phase.
+        let to_phase = (phase.0 - across + dx, phase.1 - down + dy);
+        let place = Affine::translate(to_phase) * Affine::scale(scale) * place;
+        let made = make_text_shadow(place, pixels_per_inch, style, text, units, (scale, radius));
+        images.keep_shadow(key, made.clone());
+        made
+    });
+    let (image, copied) = images.fitted(&made.image);
+    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
+    let back = Affine::scale(1.0 / made.scale)
+        * Affine::translate((corner.0 - made.centre.0, corner.1 - made.centre.1));
+    s.draw_image(&brush, back * copied);
+}
+
+/// The shadow of a text's letters, `place` taking them to shadow pixels, `scale` of these to a page
+/// pixel. Its middle is where `place` puts 0, 0.
+fn make_text_shadow(
+    place: Affine,
+    pixels_per_inch: f64,
+    style: ShadowStyle,
+    text: &TextItem,
+    units: &[Unit],
+    (scale, radius): (f64, usize),
+) -> ShadowPicture {
+    let outline = outline_stroke(text);
+    let ink = ink_box(place, outline.as_ref(), units).unwrap_or_default();
+    let edge = radius as f64 + 2.0;
+    // Whole pixels, so the shadow is not blurred again by where it lies.
+    let (left, top) = (ink.x0.floor() - edge, ink.y0.floor() - edge);
+    let width = (ink.x1.ceil() + edge - left) as usize;
+    let height = (ink.y1.ceil() + edge - top) as usize;
+    let place = Affine::translate((-left, -top)) * place;
 
     let mut alpha = vec![0f32; width * height];
     let outline_alpha = f32::from(text.style.outline.colour.a) / 255.0;
@@ -326,11 +358,14 @@ pub(super) fn draw_text_shadow(
     }
     stack_blur(&mut alpha, width, height, radius);
     let image = coloured(&alpha, width, height, style.colour);
-    let (image, copied) = images.fitted(&image);
-    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
-    let back =
-        Affine::scale(1.0 / scale) * Affine::translate((left + dx.floor(), top + dy.floor()));
-    s.draw_image(&brush, back * copied);
+    ShadowPicture { image, centre: (-left, -top), scale }
+}
+
+/// The box round a text's letters and their outline, as `place` puts them.
+fn ink_box(place: Affine, outline: Option<&Stroke>, units: &[Unit]) -> Option<Rect> {
+    let margin = outline.map_or(0.0, |o| o.width);
+    let boxes = units.iter().map(|u| u.path.bounding_box().inflate(margin, margin));
+    boxes.map(|b| place.transform_rect_bbox(b)).reduce(|a, b| a.union(b))
 }
 
 /// How much of each pixel a path covers, 0 to 1, over `width` x `height` pixels.

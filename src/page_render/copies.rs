@@ -28,7 +28,13 @@ pub(super) struct Copies {
     used: HashSet<(u64, u32)>,
     /// The longest side in the last scene made; `None` when its pictures all fitted.
     last_limit: Option<u32>,
+    /// The longest side found for the last scene whose pictures did not all fit, and their sizes.
+    /// Another scene with pictures of these sizes gets the same, without trying the larger ones.
+    found: Option<(Vec<Shape>, u32)>,
 }
+
+/// A picture's width and height, and which picture of its scene first had the same pixels.
+type Shape = (u32, u32, usize);
 
 /// A picture's scaled-down copy, made apart from the scene that will use it.
 pub(super) struct Copy {
@@ -58,8 +64,13 @@ pub(super) fn fitting_scene(
         images.copies.last_limit = None;
         return scene;
     }
+    let shapes = shapes(&whole);
+    let mut known =
+        images.copies.found.as_ref().filter(|(was, _)| *was == shapes).map(|(_, limit)| *limit);
     // The copies may be placed a little otherwise than foreseen: then the next smaller size.
-    while let Some(limit) = atlas::side_that_fits(&whole, images.copies.limit) {
+    while let Some(limit) =
+        known.take().or_else(|| atlas::side_that_fits(&whole, images.copies.limit))
+    {
         images.copies.limit = Some(limit);
         images.copies.used.clear();
         images.copies.make(&whole, limit);
@@ -68,8 +79,9 @@ pub(super) fn fitting_scene(
             break;
         }
     }
-    let Copies { limit, made, used, last_limit } = &mut images.copies;
+    let Copies { limit, made, used, last_limit, found } = &mut images.copies;
     *last_limit = limit.take();
+    *found = last_limit.map(|limit| (shapes, limit));
     let mut spare = KEPT_UNUSED;
     made.retain(|key, _| {
         used.contains(key) || {
@@ -79,6 +91,14 @@ pub(super) fn fitting_scene(
         }
     });
     scene
+}
+
+fn shapes(pictures: &[ImageData]) -> Vec<Shape> {
+    let mut first = HashMap::new();
+    let shape = |(at, picture): (usize, &ImageData)| {
+        (picture.width, picture.height, *first.entry(picture.data.id()).or_insert(at))
+    };
+    pictures.iter().enumerate().map(shape).collect()
 }
 
 impl Copies {
