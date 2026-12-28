@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, Button, Color32, CornerRadius, Event, FontId, Frame, Id, Key, Layout, Margin,
-    Modal, Modifiers, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
+    Align, Align2, Button, Color32, CornerRadius, Event, FontId, Frame, Id, Key, LayerId, Layout,
+    Margin, Modal, Modifiers, Order, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
 use super::adjust_to_fit::{self, AdjustToFit};
@@ -557,7 +557,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                     Some(Dialog::RedEye(window)) => red_eye::behind(ctx, window),
                     Some(Dialog::Eraser(window)) => eraser::behind(ctx, window),
                     Some(Dialog::Preferences(window)) => preferences::behind(ctx, window),
-                    Some(Dialog::Publish(dialog)) => publish_images::behind(ctx, dialog),
+                    Some(Dialog::Publish(dialog)) => publish_images::behind(app, ctx, dialog),
                     _ => {}
                 }
                 message(ctx, "Notice", Sign::Warning, text, &["OK"], fresh)
@@ -655,6 +655,17 @@ pub(super) fn message(
     buttons: &[&str],
     fresh: bool,
 ) -> Option<usize> {
+    // The window it is about may have been clicked since this box was last open, and would come
+    // over it.
+    let layer = LayerId::new(Order::Foreground, Id::unique(title));
+    let top = ctx.memory(|memory| memory.top_modal_layer());
+    if let Some(top) = top.filter(|top| *top != layer) {
+        ctx.set_sublayer(top, layer);
+        let place = |one| ctx.memory(|memory| memory.layer_ids().position(|layer| layer == one));
+        if !fresh && place(layer) < place(top) {
+            ctx.request_repaint();
+        }
+    }
     boxed(ctx, title, |ui| {
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());

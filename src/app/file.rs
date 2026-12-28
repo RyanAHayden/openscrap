@@ -4,7 +4,7 @@ use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
 use super::save::{self, Next};
-use super::{App, icons, open, publish_images, publish_pdf_html, recent, templates};
+use super::{App, icons, open, print, publish_images, publish_pdf_html, recent, templates};
 
 pub static NEW: Command = Command::new("New", "Create a new scrapbook")
     .key(Modifiers::COMMAND, Key::N)
@@ -26,12 +26,15 @@ pub static EMAIL: Command =
 pub static PRINT_SETUP: Command = Command::new(
     "Print Setup...",
     "Set up the printer, page orientation and layout options for printing",
-);
+)
+.on_app(print::set_up, |_| true);
 pub static PRINT_PREVIEW: Command =
     Command::new("Print Preview", "Preview how this scrapbook will print")
-        .icon(icons::print_preview);
-pub static PRINT: Command =
-    Command::new("Print...", "Print all or part of the scrapbook").icon(icons::print);
+        .icon(icons::print_preview)
+        .on_app(print::preview, |_| true);
+pub static PRINT: Command = Command::new("Print...", "Print all or part of the scrapbook")
+    .icon(icons::print)
+    .on_app(print::print, |_| true);
 pub static ORDER_PRINTS: Command =
     Command::new("Order Prints Online...", "Order prints of your scrapbook online");
 pub static EXPORT_TEMPLATE: Command =

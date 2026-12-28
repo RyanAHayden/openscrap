@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for CUPS's lpstat in tests/app_print.rs: two printers, the second the default one.
+case "$1" in
+    -e) printf 'Attic\nOffice_Jet\n' ;;
+    -d) echo "system default destination: Office_Jet" ;;
+esac
