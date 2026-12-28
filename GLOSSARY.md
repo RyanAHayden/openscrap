@@ -349,3 +349,10 @@ _Said_: online clipart search, search online
 _On screen_: Clipart Search
 _In code_: app::clipart_search::Clipart, online_search::clipart
 _Avoid_: web search, online gallery
+
+**Stock Photo Search**:
+The tab of Select Photo that finds photos that are free to use on the internet by a word and an orientation; a click on one puts it on the page or in the empty photo frame.
+_Said_: online stock photo search, free photos
+_On screen_: Stock Photos
+_In code_: app::stock_photo_search::StockPhotos, online_search::photos
+_Avoid_: image search, web search

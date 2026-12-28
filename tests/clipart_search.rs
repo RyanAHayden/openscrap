@@ -433,14 +433,16 @@ fn a_download_that_fails_can_be_tried_again_and_one_that_is_left_is_not_added() 
 }
 
 #[test]
-fn only_embellishments_have_the_tabs() {
+fn only_embellishments_have_the_clipart_tab() {
     let folder = Folder::new();
     let app = folder.app(nowhere());
     let mut h = window(&app);
-    for key in [Key::Num1, Key::Num3] {
+    // Photos have a search of their own (tests/stock_photo_search.rs), paper scraps none.
+    for (key, tabs) in [(Key::Num1, 2), (Key::Num3, 0)] {
         h.key_press_modifiers(Modifiers::COMMAND, key);
         h.run();
-        assert!(h.query_by_role(Role::Tab).is_none());
+        assert_eq!(h.query_all_by_role(Role::Tab).count(), tabs);
+        assert!(h.query_by_role_and_label(Role::Tab, "Clipart Search").is_none());
         press(&mut h, "Cancel");
     }
     open(&mut h);
