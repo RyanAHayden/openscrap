@@ -19,9 +19,9 @@ use super::open::Browsing;
 use super::page_settings::{group, words};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::{self, Dialog, Sign};
-use super::{App, autosave, help};
+use super::{App, autosave, help, publish_pdf_html};
 use crate::model::ItemKind;
-use crate::page_render::Gpu;
+use crate::page_render::{Gpu, Images};
 use crate::publish::images::{ImageType, Job, MOST_PIXELS, PageFile, full_size, size_within};
 use crate::publish::{Progress, PublishError};
 use crate::template::file_name;
@@ -41,6 +41,20 @@ pub enum Wanted<'a> {
     Png(&'a Path),
     /// A folder to write in: it starts in this one.
     Folder(&'a Path),
+    /// A PDF file to write: this one is offered.
+    Pdf(&'a Path),
+    /// A folder to write web pages in: it starts in this one.
+    HtmlFolder(&'a Path),
+}
+
+impl Wanted<'_> {
+    /// The file or folder that is offered.
+    pub fn offered(&self) -> &Path {
+        match self {
+            Wanted::File(at) | Wanted::Png(at) | Wanted::Pdf(at) => at,
+            Wanted::Folder(at) | Wanted::HtmlFolder(at) => at,
+        }
+    }
 }
 
 /// What making picture files works with.
@@ -78,7 +92,7 @@ struct Working {
     answer: Arc<Mutex<Receiver<Outcome>>>,
 }
 
-type Outcome = (usize, Result<(), PublishError>);
+pub(super) type Outcome = (usize, Result<(), PublishError>);
 
 fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
     let there = |dialog: rfd::AsyncFileDialog, folder: Option<&Path>| {
@@ -105,8 +119,16 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
             }
             Browsing::wait_for(dialog.save_file())
         }
-        Wanted::Folder(folder) => {
-            let dialog = there(dialog.set_title("Publish to Images"), Some(folder));
+        Wanted::Pdf(file) => {
+            let dialog = there(dialog.set_title("Publish to PDF"), file.parent());
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            let dialog = dialog.set_file_name(name).add_filter("PDF files (*.pdf)", &["pdf"]);
+            Browsing::wait_for(dialog.save_file())
+        }
+        Wanted::Folder(folder) | Wanted::HtmlFolder(folder) => {
+            let html = matches!(wanted, Wanted::HtmlFolder(_));
+            let title = if html { "Publish to HTML" } else { "Publish to Images" };
+            let dialog = there(dialog.set_title(title), Some(folder));
             Browsing::wait_for(dialog.pick_folder())
         }
     }
@@ -114,14 +136,14 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
 
 /// The sizes to pick from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Preset {
+pub(super) enum Preset {
     Full,
     Standard,
     Web,
     Custom,
 }
 
-const PRESETS: [(Preset, &str); 4] = [
+pub(super) const PRESETS: [(Preset, &str); 4] = [
     (Preset::Full, "Full Size"),
     (Preset::Standard, "Standard"),
     (Preset::Web, "Web/Email"),
@@ -134,10 +156,10 @@ pub(super) struct Form {
     /// All pages, in a folder; else the page shown, in a file.
     all: bool,
     /// The file or folder, as typed.
-    place: String,
-    preset: Preset,
+    pub(super) place: String,
+    pub(super) preset: Preset,
     kind: ImageType,
-    quality: u8,
+    pub(super) quality: u8,
     width: String,
     height: String,
     transparent: bool,
@@ -164,14 +186,16 @@ pub(super) enum PublishDialog {
     Working(Option<Box<Form>>),
     /// They are made: what to say.
     Done(String),
+    /// One of the boxes of Publish to PDF and Publish to HTML.
+    PdfHtml(Box<publish_pdf_html::Settings>, publish_pdf_html::Step),
 }
 
-fn open(app: &mut App, dialog: PublishDialog) {
+pub(super) fn open(app: &mut App, dialog: PublishDialog) {
     app.save.show(Dialog::Publish(dialog));
 }
 
 /// The scrapbook's name, as a file can have it.
-fn scrapbook(app: &App) -> String {
+pub(super) fn scrapbook(app: &App) -> String {
     let kept = app.editor.file().is_some_and(|file| app.autosave.holds(file));
     let name = save::name(&app.editor).unwrap_or(save::FIRST_NAME.to_string());
     // An auto-save's own name has the time in it.
@@ -186,7 +210,7 @@ fn page_file_name(name: &str, index: usize) -> String {
 }
 
 /// Whether pages can be drawn here. Says so when they cannot.
-fn can_draw(app: &mut App) -> bool {
+pub(super) fn can_draw(app: &mut App) -> bool {
     app.editor.end_drag();
     let can = app.editor.on_gpu();
     if !can {
@@ -198,6 +222,18 @@ fn can_draw(app: &mut App) -> bool {
 
 fn pictures_folder(app: &App) -> PathBuf {
     app.publishing.pictures.clone().unwrap_or_default()
+}
+
+/// The folder what is published of this scrapbook goes in.
+pub(super) fn published_folder(app: &App) -> PathBuf {
+    let own = app.save.folder.as_ref().and_then(|folder| folder.parent());
+    own.unwrap_or(Path::new("")).join("Published Files").join(scrapbook(app))
+}
+
+/// Open the system's file window. [`wait_for_file`] has its answer.
+pub(super) fn browse(app: &mut App, wanted: Wanted) {
+    let window = app.file_window.clone();
+    app.publishing.browsing = Some((app.publishing.browse)(window, wanted));
 }
 
 /// Whether files are being made now.
@@ -222,9 +258,7 @@ pub(super) fn publish(app: &mut App) {
     if !can_draw(app) {
         return;
     }
-    let own = app.save.folder.as_ref().and_then(|folder| folder.parent());
-    let published = own.unwrap_or(Path::new("")).join("Published Files");
-    let folder = published.join(scrapbook(app)).join("Images");
+    let folder = published_folder(app).join("Images");
     let pages = app.editor.as_project().pages.iter().map(|one| full_size(&one.page)).collect();
     let form = Form::new(true, folder, pages);
     open(app, PublishDialog::Images(Box::new(form)));
@@ -249,13 +283,12 @@ pub(super) fn save_png(app: &mut App) {
         None => "Group",
     };
     let file = pictures_folder(app).join(format!("{} - {name}.png", scrapbook(app)));
-    let window = app.file_window.clone();
-    app.publishing.browsing = Some((app.publishing.browse)(window, Wanted::Png(&file)));
+    browse(app, Wanted::Png(&file));
     open(app, PublishDialog::PickPng);
 }
 
 impl Form {
-    fn new(all: bool, place: PathBuf, pages: Vec<(u32, u32)>) -> Form {
+    pub(super) fn new(all: bool, place: PathBuf, pages: Vec<(u32, u32)>) -> Form {
         Form {
             all,
             place: place.to_string_lossy().into_owned(),
@@ -274,7 +307,7 @@ impl Form {
         if self.all { "Publish to Images" } else { "Save As Image" }
     }
 
-    fn use_preset(&mut self, preset: Preset) {
+    pub(super) fn use_preset(&mut self, preset: Preset) {
         let was = std::mem::replace(&mut self.preset, preset);
         let (side, quality) = match preset {
             Preset::Full => (0, 90),
@@ -302,7 +335,7 @@ impl Form {
     }
 
     /// Use this file or folder. A file that ends as one of the kinds is of that kind.
-    fn use_place(&mut self, place: &Path) {
+    pub(super) fn use_place(&mut self, place: &Path) {
         self.place = place.to_string_lossy().into_owned();
         self.follow_ending();
     }
@@ -313,7 +346,7 @@ impl Form {
     }
 
     /// The width and height to fit the pages in; what is wrong with them when they are none.
-    fn room(&self) -> Result<(u32, u32), String> {
+    pub(super) fn room(&self) -> Result<(u32, u32), String> {
         if self.preset == Preset::Full {
             return Ok((0, 0));
         }
@@ -340,7 +373,7 @@ impl Form {
     }
 
     /// The file or folder; `None` when nothing is typed. One with no folder goes in `beside`.
-    fn target(&self, beside: &Path) -> Option<PathBuf> {
+    pub(super) fn target(&self, beside: &Path) -> Option<PathBuf> {
         let typed = self.place.trim();
         if typed.is_empty() {
             return None;
@@ -421,22 +454,35 @@ fn run_png(app: &mut App, file: PathBuf) {
 
 /// Start the work on a thread of its own, so that the window goes on.
 fn start(app: &mut App, job: Job, place: PathBuf, form: Option<Box<Form>>) {
-    let Some((device, queue)) = app.editor.graphics_device() else { return };
+    let count = job.count();
+    if start_work(app, count, place, move |gpu, images, progress| job.run(gpu, images, progress)) {
+        open(app, PublishDialog::Working(form));
+    }
+}
+
+/// Start this work of `count` pages on a thread of its own. Returns whether it is started.
+pub(super) fn start_work(
+    app: &mut App,
+    count: usize,
+    place: PathBuf,
+    work: impl FnOnce(&mut Gpu, &Images, &Progress) -> Outcome + Send + 'static,
+) -> bool {
+    let Some((device, queue)) = app.editor.graphics_device() else { return false };
     let (tell, answer) = channel();
     let (progress, images) = (Progress::default(), app.editor.images.clone());
     let answer = Arc::new(Mutex::new(answer));
-    let working = Working { progress: progress.clone(), count: job.count(), place, answer };
+    let working = Working { progress: progress.clone(), count, place, answer };
     app.publishing.working = Some(working);
     std::thread::spawn(move || {
         // A renderer of its own: the page on the screen is drawn meanwhile.
         let outcome = match Gpu::new(device, queue) {
-            Ok(mut gpu) => job.run(&mut gpu, &images, &progress),
+            Ok(mut gpu) => work(&mut gpu, &images, &progress),
             Err(why) => (0, Err(PublishError::Failed(why))),
         };
         // The app may have been closed.
         let _ = tell.send(outcome);
     });
-    open(app, PublishDialog::Working(form));
+    true
 }
 
 /// Show the box and do what is answered.
@@ -517,6 +563,9 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PublishDialog, fr
             }
             done
         }
+        PublishDialog::PdfHtml(settings, step) => {
+            publish_pdf_html::show(app, ctx, settings, step, fresh)
+        }
     };
     if answered {
         // What it leads to is drawn next, without waiting for the pointer.
@@ -524,18 +573,18 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PublishDialog, fr
     }
 }
 
-fn replace_question(file: &Path) -> String {
+pub(super) fn replace_question(file: &Path) -> String {
     format!("This file already exists:\n{}\n\nDo you want to overwrite it?", file.display())
 }
 
-fn ask(ctx: &egui::Context, text: &str, fresh: bool) -> Option<bool> {
+pub(super) fn ask(ctx: &egui::Context, text: &str, fresh: bool) -> Option<bool> {
     let buttons = ["Yes", "No"];
     let picked = save::message(ctx, "Confirm", Sign::Question, text, &buttons, fresh);
     picked.map(|picked| picked == 0)
 }
 
 /// Wait for the system's file window: what was picked, `Some(None)` for nothing.
-fn wait_for_file(
+pub(super) fn wait_for_file(
     app: &mut App,
     ctx: &egui::Context,
     title: &str,
@@ -572,44 +621,11 @@ fn box_with_cancel(
 
 /// Show how far the work is, and go on when it is over. Returns whether it is.
 fn show_working(app: &mut App, ctx: &egui::Context, form: Option<Box<Form>>, fresh: bool) -> bool {
-    let Some(working) = app.publishing.working.clone() else {
-        app.save.close();
-        return true;
-    };
-    let answer = working.answer.lock().unwrap_or_else(PoisonError::into_inner).try_recv();
-    let outcome = match answer {
-        Ok(outcome) => outcome,
-        Err(TryRecvError::Disconnected) => {
-            (0, Err(PublishError::Failed("The drawing broke off.".to_string())))
-        }
-        Err(TryRecvError::Empty) => {
-            ctx.request_repaint_after(Duration::from_millis(50));
-            let (done, count) = (working.progress.done(), working.count);
-            let text = if working.progress.stopped() {
-                "Stopping...".to_string()
-            } else if count > 1 {
-                let now = (done * count as f32) as usize + 1;
-                format!("Saving page {} of {count}", now.min(count))
-            } else {
-                "Saving the picture".to_string()
-            };
-            // A title no other box has: one of the same title would have the other's size.
-            let cancel = box_with_cancel(ctx, "Saving Pictures", fresh, |ui| {
-                ui.label(words(&text));
-                ui.add_space(8.0);
-                ui.add(ProgressBar::new(done).show_percentage());
-            });
-            if cancel {
-                working.progress.stop();
-            }
-            return false;
-        }
-    };
-    app.publishing.working = None;
-    app.save.close();
-    let (saved, result) = outcome;
-    let count = working.count;
-    let place = working.place.display();
+    let count = app.publishing.working.as_ref().map_or(0, |working| working.count);
+    // A title no other box has: one of the same title would have the other's size.
+    let polled = poll(app, ctx, "Saving Pictures", "Saving the picture", fresh);
+    let Some((place, saved, result)) = polled else { return false };
+    let place = place.display();
     let several = form.as_ref().is_some_and(|form| form.all);
     match result {
         Ok(()) if several && count == 1 => {
@@ -638,6 +654,52 @@ fn show_working(app: &mut App, ctx: &egui::Context, form: Option<Box<Form>>, fre
     true
 }
 
+/// Show how far the work is, in a box of this title. `single`: what is said of a work of one page.
+/// Once it is over the box is closed: the place, how many pages were saved, and how it ended.
+pub(super) fn poll(
+    app: &mut App,
+    ctx: &egui::Context,
+    title: &str,
+    single: &str,
+    fresh: bool,
+) -> Option<(PathBuf, usize, Result<(), PublishError>)> {
+    let Some(working) = app.publishing.working.clone() else {
+        app.save.close();
+        return Some((PathBuf::new(), 0, Err(PublishError::Stopped)));
+    };
+    let answer = working.answer.lock().unwrap_or_else(PoisonError::into_inner).try_recv();
+    let outcome = match answer {
+        Ok(outcome) => outcome,
+        Err(TryRecvError::Disconnected) => {
+            (0, Err(PublishError::Failed("The drawing broke off.".to_string())))
+        }
+        Err(TryRecvError::Empty) => {
+            ctx.request_repaint_after(Duration::from_millis(50));
+            let (done, count) = (working.progress.done(), working.count);
+            let text = if working.progress.stopped() {
+                "Stopping...".to_string()
+            } else if count > 1 {
+                let now = (done * count as f32) as usize + 1;
+                format!("Saving page {} of {count}", now.min(count))
+            } else {
+                single.to_string()
+            };
+            let cancel = box_with_cancel(ctx, title, fresh, |ui| {
+                ui.label(words(&text));
+                ui.add_space(8.0);
+                ui.add(ProgressBar::new(done).show_percentage());
+            });
+            if cancel {
+                working.progress.stop();
+            }
+            return None;
+        }
+    };
+    app.publishing.working = None;
+    app.save.close();
+    let (saved, result) = outcome;
+    Some((working.place, saved, result))
+}
 /// What was done in the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Answer {
@@ -656,8 +718,7 @@ fn show_form(app: &mut App, ctx: &egui::Context, mut form: Box<Form>, fresh: boo
         Some(Answer::Browse) => {
             let place = form.target(&pictures_folder(app)).unwrap_or(pictures_folder(app));
             let wanted = if form.all { Wanted::Folder(&place) } else { Wanted::File(&place) };
-            let asked = (app.publishing.browse)(app.file_window.clone(), wanted);
-            app.publishing.browsing = Some(asked);
+            browse(app, wanted);
             open(app, PublishDialog::Browsing(form));
         }
         Some(Answer::Help) | None => {
@@ -672,13 +733,15 @@ fn show_form(app: &mut App, ctx: &egui::Context, mut form: Box<Form>, fresh: boo
 
 /// The window as it stands, under one that is open over it.
 pub(super) fn behind(ctx: &egui::Context, dialog: &PublishDialog) {
-    if let PublishDialog::Images(form) = dialog {
-        window(ctx, &mut form.clone(), false, false);
+    match dialog {
+        PublishDialog::Images(form) => drop(window(ctx, &mut form.clone(), false, false)),
+        PublishDialog::PdfHtml(settings, step) => publish_pdf_html::behind(ctx, settings, step),
+        _ => {}
     }
 }
 
 /// The ids of the fields to type in: the file or folder, the width and the height.
-fn field_ids() -> [Id; 3] {
+pub(super) fn field_ids() -> [Id; 3] {
     ["place", "width", "height"].map(|name| Id::unique(("publish images", name)))
 }
 
@@ -727,10 +790,19 @@ fn image_group(ui: &mut Ui, form: &mut Form) -> bool {
 }
 
 fn advanced_group(ui: &mut Ui, form: &mut Form) {
-    let [_, width_id, height_id] = field_ids();
     if let Some(kind) = list(ui, "Image type:", true, form.kind, &ImageType::ALL) {
         form.use_kind(kind);
     }
+    size_rows(ui, form);
+    if form.kind == ImageType::Png {
+        let text = "Make background transparent (save as embellishment)";
+        ui.add(Checkbox::new(&mut form.transparent, words(text)));
+    }
+}
+
+/// The rows of the JPEG quality and of the size.
+pub(super) fn size_rows(ui: &mut Ui, form: &mut Form) {
+    let [_, width_id, height_id] = field_ids();
     let names = QUALITIES.map(|quality| (quality, quality.to_string()));
     let names = names.each_ref().map(|(quality, name)| (*quality, name.as_str()));
     let jpg = form.kind == ImageType::Jpg;
@@ -746,14 +818,15 @@ fn advanced_group(ui: &mut Ui, form: &mut Form) {
         ui.add(height).labelled_by(label);
     });
     row(ui, "", true, |ui, _| ui.label(words(&form.size_text())));
-    if form.kind == ImageType::Png {
-        let text = "Make background transparent (save as embellishment)";
-        ui.add(Checkbox::new(&mut form.transparent, words(text)));
-    }
 }
 
 /// A row with a name and what is set there; greyed when not `enabled`.
-fn row<T>(ui: &mut Ui, name: &str, enabled: bool, contents: impl FnOnce(&mut Ui, Id) -> T) -> T {
+pub(super) fn row<T>(
+    ui: &mut Ui,
+    name: &str,
+    enabled: bool,
+    contents: impl FnOnce(&mut Ui, Id) -> T,
+) -> T {
     let shown = ui.horizontal(|ui| {
         if !enabled {
             ui.disable();
@@ -769,7 +842,7 @@ fn row<T>(ui: &mut Ui, name: &str, enabled: bool, contents: impl FnOnce(&mut Ui,
 }
 
 /// A row with a list to pick one of these from. Returns the one picked.
-fn list<T: Copy + PartialEq>(
+pub(super) fn list<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
     enabled: bool,

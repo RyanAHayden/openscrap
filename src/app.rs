@@ -45,6 +45,7 @@ mod picture_properties;
 mod plain_window;
 pub mod preferences;
 pub mod publish_images;
+mod publish_pdf_html;
 pub mod recent;
 mod refusal;
 pub mod rulers;

@@ -237,6 +237,27 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - Cancel while saving stops the work. Pictures already finished stay. If there are any, openscrap says how many.
 - If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
 
+## A PDF or web pages of your scrapbook
+
+- File > Publish To > PDF makes one PDF file. It has one page for each page of your scrapbook, in the same order and the same size.
+- Each PDF page is a picture of your page, so it looks just as it does in the page editor. The text cannot be selected or searched.
+- Print resolution keeps each page at its own sharpness. Screen resolution makes smaller pictures, for a screen. Pick one under PDF.
+- A page larger than 200 inches also works.
+- The PDF's title is your scrapbook's name.
+- Filename: if the name does not end in .pdf, openscrap adds it.
+- A name with no folder goes in openscrap, Published Files, then the scrapbook's name, in your Documents folder.
+- File > Publish To > HTML makes a folder of web pages. Open index.html in a browser to see page 1.
+- Each web page shows the scrapbook's name, Previous and Next links, a link to every page, and its picture.
+- The web pages have no scripts. They work offline, and the picture shrinks to fit a phone's screen.
+- Preset works as it does for Publish To > Images. Web/Email is the default.
+- JPEG quality sets how good the pictures are. The default is 70.
+- If a file would be replaced, openscrap asks first.
+- If an earlier publish made more web pages, the extra pages stay in the folder. Nothing links to them, so you can delete them.
+- Browse... opens the system's file window, so you can pick a place and a name.
+- Cancel while saving stops the work. Nothing new is written, and no old file is changed.
+- An empty photo frame is left out of the pages.
+- If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
+
 ## Templates
 
 A template is a scrapbook kept as a file. Make a new scrapbook from it, or add its pages to one. You can make a template from your scrapbook, or use one someone else made.

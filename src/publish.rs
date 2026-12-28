@@ -1,12 +1,14 @@
 //! Publishing: the scrapbook's pages made into files for others to look at.
 //!
-//! [`images`] makes picture files. The work is done away from the window, on a thread of its own,
+//! [`images`] makes picture files, [`pdf`] one PDF file and [`html`] web pages. The work is done away from the window, on a thread of its own,
 //! which tells how far it is and is told to stop through a [`Progress`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+pub mod html;
 pub mod images;
+pub mod pdf;
 
 /// How far the work is, and whether it is to stop. Its copies are the same one.
 #[derive(Debug, Clone, Default)]

@@ -355,6 +355,31 @@ impl Job {
     }
 }
 
+/// Write this file whole or not at all, in a folder that is made when it is not there.
+pub(super) fn write_file(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let folder = file.parent().unwrap_or(Path::new(""));
+    std::fs::create_dir_all(folder)
+        .and_then(|()| replace_file(file, bytes))
+        .map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Draw a page as a JPG of this size, as `part` of the work.
+pub(super) fn page_jpeg(
+    gpu: &mut Gpu,
+    page: &Page,
+    images: &Images,
+    size: (u32, u32),
+    quality: u8,
+    part: Part,
+) -> Result<Vec<u8>, PublishError> {
+    // Copies of its own: the pictures of one page are let go before the next.
+    let image = page_image(gpu, page, &mut images.clone(), size, false, part)?;
+    part.at(DRAWING)?;
+    let bytes = encode(&image, ImageType::Jpg, quality)?;
+    part.at(1.0)?;
+    Ok(bytes)
+}
+
 fn write(
     image: &DynamicImage,
     kind: ImageType,
@@ -366,10 +391,7 @@ fn write(
     let bytes = encode(image, kind, quality)?;
     // The last moment to stop: nothing is written yet.
     part.at(0.95)?;
-    let folder = file.parent().unwrap_or(Path::new(""));
-    std::fs::create_dir_all(folder)
-        .and_then(|()| replace_file(file, &bytes))
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+    write_file(file, &bytes)?;
     // It is there now, whether or not the work is to stop.
     let _ = part.at(1.0);
     Ok(())
