@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for CUPS's lpoptions in tests/app_print.rs.
+[ "$2" = Office_Jet ] || exit 0
+if [ "$3" = -l ]; then
+    echo "PageSize/Media Size: 4x6 4x6.Borderless *A4 Letter Env10 Custom.WIDTHxHEIGHT"
+    echo "InputSlot/Media Source: *Auto Tray2"
+    echo "Duplex/Duplex: None *DuplexNoTumble"
+else
+    echo "copies=1 printer-info='Ann'\\''s printer' printer-location='Up stairs' printer-make-and-model='Office Jet 9' printer-state=3 printer-is-shared=false"
+fi

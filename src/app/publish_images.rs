@@ -19,7 +19,7 @@ use super::open::Browsing;
 use super::page_settings::{group, words};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::{self, Dialog, Sign};
-use super::{App, autosave, help, publish_pdf_html};
+use super::{App, autosave, help, print, publish_pdf_html};
 use crate::model::ItemKind;
 use crate::page_render::{Gpu, Images};
 use crate::publish::images::{ImageType, Job, MOST_PIXELS, PageFile, full_size, size_within};
@@ -45,13 +45,15 @@ pub enum Wanted<'a> {
     Pdf(&'a Path),
     /// A folder to write web pages in: it starts in this one.
     HtmlFolder(&'a Path),
+    /// A PDF file to print to: this one is offered.
+    PrintFile(&'a Path),
 }
 
 impl Wanted<'_> {
     /// The file or folder that is offered.
     pub fn offered(&self) -> &Path {
         match self {
-            Wanted::File(at) | Wanted::Png(at) | Wanted::Pdf(at) => at,
+            Wanted::File(at) | Wanted::Png(at) | Wanted::Pdf(at) | Wanted::PrintFile(at) => at,
             Wanted::Folder(at) | Wanted::HtmlFolder(at) => at,
         }
     }
@@ -119,8 +121,10 @@ fn ask_system(dialog: rfd::AsyncFileDialog, wanted: Wanted) -> Browsing {
             }
             Browsing::wait_for(dialog.save_file())
         }
-        Wanted::Pdf(file) => {
-            let dialog = there(dialog.set_title("Publish to PDF"), file.parent());
+        Wanted::Pdf(file) | Wanted::PrintFile(file) => {
+            let print = matches!(wanted, Wanted::PrintFile(_));
+            let title = if print { "Print to File" } else { "Publish to PDF" };
+            let dialog = there(dialog.set_title(title), file.parent());
             let name = file.file_name().unwrap_or_default().to_string_lossy();
             let dialog = dialog.set_file_name(name).add_filter("PDF files (*.pdf)", &["pdf"]);
             Browsing::wait_for(dialog.save_file())
@@ -188,6 +192,8 @@ pub(super) enum PublishDialog {
     Done(String),
     /// One of the boxes of Publish to PDF and Publish to HTML.
     PdfHtml(Box<publish_pdf_html::Settings>, publish_pdf_html::Step),
+    /// One of the boxes of Print, Print Setup and Print Preview.
+    Print(print::Step),
 }
 
 pub(super) fn open(app: &mut App, dialog: PublishDialog) {
@@ -566,6 +572,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, dialog: PublishDialog, fr
         PublishDialog::PdfHtml(settings, step) => {
             publish_pdf_html::show(app, ctx, settings, step, fresh)
         }
+        PublishDialog::Print(step) => print::show(app, ctx, step, fresh),
     };
     if answered {
         // What it leads to is drawn next, without waiting for the pointer.
@@ -623,7 +630,7 @@ fn box_with_cancel(
 fn show_working(app: &mut App, ctx: &egui::Context, form: Option<Box<Form>>, fresh: bool) -> bool {
     let count = app.publishing.working.as_ref().map_or(0, |working| working.count);
     // A title no other box has: one of the same title would have the other's size.
-    let polled = poll(app, ctx, "Saving Pictures", "Saving the picture", fresh);
+    let polled = poll(app, ctx, "Saving Pictures", ("Saving", "the picture"), fresh);
     let Some((place, saved, result)) = polled else { return false };
     let place = place.display();
     let several = form.as_ref().is_some_and(|form| form.all);
@@ -654,13 +661,14 @@ fn show_working(app: &mut App, ctx: &egui::Context, form: Option<Box<Form>>, fre
     true
 }
 
-/// Show how far the work is, in a box of this title. `single`: what is said of a work of one page.
+/// Show how far the work is, in a box of this title. `doing`: what is done, and what to when it is one
+/// page.
 /// Once it is over the box is closed: the place, how many pages were saved, and how it ended.
 pub(super) fn poll(
     app: &mut App,
     ctx: &egui::Context,
     title: &str,
-    single: &str,
+    (doing, single): (&str, &str),
     fresh: bool,
 ) -> Option<(PathBuf, usize, Result<(), PublishError>)> {
     let Some(working) = app.publishing.working.clone() else {
@@ -680,9 +688,9 @@ pub(super) fn poll(
                 "Stopping...".to_string()
             } else if count > 1 {
                 let now = (done * count as f32) as usize + 1;
-                format!("Saving page {} of {count}", now.min(count))
+                format!("{doing} page {} of {count}", now.min(count))
             } else {
-                single.to_string()
+                format!("{doing} {single}")
             };
             let cancel = box_with_cancel(ctx, title, fresh, |ui| {
                 ui.label(words(&text));
@@ -732,10 +740,11 @@ fn show_form(app: &mut App, ctx: &egui::Context, mut form: Box<Form>, fresh: boo
 }
 
 /// The window as it stands, under one that is open over it.
-pub(super) fn behind(ctx: &egui::Context, dialog: &PublishDialog) {
+pub(super) fn behind(app: &App, ctx: &egui::Context, dialog: &PublishDialog) {
     match dialog {
         PublishDialog::Images(form) => drop(window(ctx, &mut form.clone(), false, false)),
         PublishDialog::PdfHtml(settings, step) => publish_pdf_html::behind(ctx, settings, step),
+        PublishDialog::Print(step) => print::behind(app, ctx, step),
         _ => {}
     }
 }

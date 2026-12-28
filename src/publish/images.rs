@@ -85,6 +85,18 @@ pub fn full_size(page: &Page) -> (u32, u32) {
 
 const CLEAR: Rgba = Rgba { r: 0, g: 0, b: 0, a: 0 };
 
+/// The page as others see it. A photo frame with no photo yet only asks for one: that is for the
+/// person making the page.
+pub(crate) fn without_empty_frames(page: &Page) -> Page {
+    let mut shown = page.clone();
+    let empty =
+        |item: &&Item| matches!(&item.kind, ItemKind::Photo { source } if source.is_empty());
+    for id in page.items().iter().filter(empty).map(|item| item.id) {
+        let _ = shown.remove(id);
+    }
+    shown
+}
+
 /// Draw a page as a picture of this size. `transparent`: without its background.
 pub fn page_image(
     gpu: &mut Gpu,
@@ -94,15 +106,9 @@ pub fn page_image(
     transparent: bool,
     part: Part,
 ) -> Result<DynamicImage, PublishError> {
-    let mut shown = page.clone();
+    let mut shown = without_empty_frames(page);
     if transparent {
         shown.background = Paper::Solid(CLEAR);
-    }
-    // A photo frame with no photo yet only asks for one: that is for the person making the page.
-    let empty =
-        |item: &&Item| matches!(&item.kind, ItemKind::Photo { source } if source.is_empty());
-    for id in page.items().iter().filter(empty).map(|item| item.id) {
-        let _ = shown.remove(id);
     }
     let page = &shown;
     // At its full size at least: made smaller afterwards, thin lines and small pictures stay smooth.
@@ -356,7 +362,7 @@ impl Job {
 }
 
 /// Write this file whole or not at all, in a folder that is made when it is not there.
-pub(super) fn write_file(file: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_file(file: &Path, bytes: &[u8]) -> Result<(), String> {
     let folder = file.parent().unwrap_or(Path::new(""));
     std::fs::create_dir_all(folder)
         .and_then(|()| replace_file(file, bytes))

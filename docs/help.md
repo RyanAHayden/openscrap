@@ -299,6 +299,34 @@ The Effects menu works on the selected photo or embellishment. When several are 
 - An empty photo frame is left out of the pages.
 - If this computer's graphics cannot draw the pages, openscrap says so instead of opening the window.
 
+## Printing
+
+- File > Print... sends the scrapbook to a printer. Pick the printer under Name.
+- Print range is All, Pages from one page to another, or Current Page.
+- Copies is how many copies, from 1 to 999. Collate keeps each copy's pages together. It is only for more than one copy.
+- Properties... sets the printer's own options: one side or both sides, colour or grayscale, and draft, normal or best quality. Printer's own setting leaves each one to the printer.
+- Tick Print to file to make a PDF file instead of printing. It goes in openscrap, Published Files, under the scrapbook's name, and is called "<name> - Print.pdf".
+- Copies is off when you print to a file, because a file has the pages once.
+- File > Print Setup... sets the paper and the layout.
+- Size is the paper. Source is the paper tray, or Automatically Select.
+- Size lists the papers the printer takes that openscrap knows. If the printer does not say, all twelve are listed.
+- Until you pick a paper, the printer's own paper is used.
+- Orientation is Portrait or Landscape. Landscape turns the paper sideways.
+- Page Scaling has three choices:
+  - Shrink large pages: a page prints at its own size, or smaller if it does not fit inside the margins. This is the default.
+  - Fit to paper: a page is made as large as fits inside the margins.
+  - Scale to size: a page is made as large as the height and width you type, in inches, centimeters or millimeters. It may be cut at the paper's edge.
+- A page always keeps its shape, and sits in the middle of the paper.
+- The margin is a quarter inch all round. A borderless paper has no margin.
+- File > Print Preview shows the pages as they will print, over the whole window.
+  - Next Page and Prev Page move from page to page. Page Down and Page Up do the same.
+  - Two Page shows two pages side by side.
+  - Zoom In and Zoom Out make the sheets larger or smaller.
+  - Print... opens the Print window. Close, or Escape, closes the preview.
+- The settings you OK in Print or Print Setup are kept until openscrap closes.
+- Printing needs CUPS, the printing system on Linux and macOS.
+- On Windows there are no printers yet. Use Print to file, or File > Publish To > PDF, and print that file.
+
 ## Templates
 
 A template is a scrapbook kept as a file. Make a new scrapbook from it, or add its pages to one. You can make a template from your scrapbook, or use one someone else made.

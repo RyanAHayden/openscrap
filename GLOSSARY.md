@@ -412,3 +412,17 @@ _Said_: caption window, text window
 _On screen_: Caption Properties / Ribbon Text Properties / Journal Text Properties
 _In code_: app::text_properties, editor::TextProperties
 _Avoid_: text dialog, text editor
+
+**Sheet**:
+One side of paper as it is printed, with one page of the scrapbook on it
+_Said_: the paper, the printed page
+_On screen_: Print Preview's white sheet; Page 1
+_In code_: publish::print::Layout, publish::pdf::Sheet, print::preview
+_Avoid_: page (that is the scrapbook's), canvas
+
+**Printing system**:
+The part of the computer that knows the printers and prints what openscrap gives it
+_Said_: CUPS, the printer
+_On screen_: Printer (Name, Status, Type, Where, Comment)
+_In code_: publish::print::system, PrintSystem, Cups, NoPrinting
+_Avoid_: print driver, spooler
