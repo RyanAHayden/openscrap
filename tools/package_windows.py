@@ -89,6 +89,14 @@ def build():
     return (folder / TARGET / "release/openscrap.exe").read_bytes()
 
 
+def check_no_console(program):
+    """Stops when this program is one for a console: Windows would open a console window beside openscrap's own."""
+    header = int.from_bytes(program[0x3C:0x40], "little")
+    kind = int.from_bytes(program[header + 24 + 68 : header + 24 + 70], "little")
+    if kind != 2:
+        raise SystemExit("openscrap.exe is a console program: see windows_subsystem in src/main.rs")
+
+
 def find_makensis():
     """The NSIS compiler. Looked for before the long build."""
     makensis = os.environ.get("MAKENSIS") or shutil.which("makensis")
@@ -144,6 +152,7 @@ def main():
     # openscrap's own licence, with Windows' line ends.
     files["LICENSE.txt"] = (ROOT / "LICENSE").read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8-sig")
     files["openscrap.exe"] = build()
+    check_no_console(files["openscrap.exe"])
     if sorted(files) != sorted(PACKAGED):
         raise SystemExit(f"PACKAGED does not name the packaged files: {sorted(set(files) ^ set(PACKAGED))}")
 

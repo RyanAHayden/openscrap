@@ -22,6 +22,7 @@ mod colour_button;
 pub mod commands;
 mod contents;
 pub mod context_menus;
+pub mod crash_message;
 pub mod customize;
 pub mod device;
 pub mod drop;
