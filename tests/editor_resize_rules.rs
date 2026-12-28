@@ -184,6 +184,30 @@ fn ribbon_text_goes_on_keeping_its_aspect_when_shift_is_let_go() {
 }
 
 #[test]
+fn a_caption_goes_on_keeping_its_aspect_only_when_its_resize_started_with_shift() {
+    let (corner, side) = ((7.0, 5.0), (7.0, 4.0));
+    for (kind, grabbed, first, height) in [
+        (caption(), corner, SHIFT, 2.5),
+        (caption(), side, SHIFT, 2.5),
+        (caption(), corner, NONE, 2.2),
+        (caption(), side, NONE, 2.0),
+        // Journal text's corner is free again either way.
+        (journal(), corner, SHIFT, 2.2),
+        (journal(), corner, NONE, 2.2),
+    ] {
+        let (app, ids) = app(&[(kind.clone(), BOX)]);
+        let mut h = harness(&app);
+        let scale = app.borrow().editor.points_per_inch;
+        // Just inside the outline: a side's middle handle turns the item on its outer half.
+        let at = app.borrow().editor.to_screen(grabbed) - vec2(2.0, 0.0);
+        let half = vec2(0.5, 0.1) * scale;
+        drag(&mut h, at, first, &[(half, SHIFT), (half, NONE)]);
+        let what = format!("{kind:?} by {grabbed:?}, pressed with {first:?}");
+        assert_box(&item(&app, ids[0]), 3.0, 3.0, 5.0, height, &what);
+    }
+}
+
+#[test]
 fn shift_counts_when_the_button_goes_down_on_ribbon_text() {
     for (first, then, x, w) in [(SHIFT, NONE, 3.0, 5.0), (NONE, SHIFT, 4.0, 4.0)] {
         let (app, ids) = app(&[(ribbon(), BOX)]);

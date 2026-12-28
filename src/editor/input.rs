@@ -3,6 +3,7 @@
 
 use egui::{FocusDirection, Key, Modifiers, Pos2};
 
+use super::geometry::keeps_shift;
 use super::snap::{SNAP_REACH, Snapping};
 use super::{
     Editor, Handle, handle_point, keeps_aspect, resized, resized_together, resizes_with_shift_only,
@@ -131,7 +132,10 @@ impl Editor {
             Some(Gesture::Handle { item, handle, start, from }) => {
                 // A group keeps its shape by any handle.
                 let kind = self.page.get(item).map(|item| &item.kind);
-                let keep = kind.is_none_or(|kind| keeps_aspect(kind, handle, shift));
+                let keep = kind.is_none_or(|kind| {
+                    let started = self.pressed_with.shift && keeps_shift(kind);
+                    keeps_aspect(kind, handle, shift || started)
+                });
                 // The handle follows the pointer, wherever on the handle it was grabbed.
                 let at = handle_point(&start, handle);
                 let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
