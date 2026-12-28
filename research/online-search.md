@@ -85,6 +85,13 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Clipart Search is part of the standard app. It is not an Extra.
 - The Extra `clipart-search` in `src/features.rs` is something else. It searches the Built-in content by word.
 
+## Titles in other scripts (B42)
+
+- Titles in Japanese, Chinese and other scripts are drawn with a font that has the letters.
+- The app turns on eframe's `system_fonts`, so the whole window can use fonts on the computer. Nothing is bundled.
+- If no font has a letter, it is left out. If that leaves no word, the picture is called "Photo" or "Clipart" (`src/app/readable.rs`).
+- A screen reader still gets the real title, and the saved file keeps its real name.
+
 ## Free photos (F80)
 
 The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos, not drawings. Its code is in `src/online_search/photos.rs`.

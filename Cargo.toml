@@ -10,13 +10,16 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 roxmltree = "0.21.3"
 zip = { version = "2.2.1", default-features = false, features = ["deflate"] }
 egui = "0.38"
-eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "wayland", "x11", "wgpu"] }
+eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "system_fonts", "wayland", "x11", "wgpu"] }
 # Reads the system's clipboard for Edit > Paste: egui tells what is on it only for Ctrl+V. egui's own version.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 # The page renderer. vello 0.12 and egui 0.38 share wgpu 30, so one device serves both.
 vello = "0.12"
 # Text layout for the page renderer: glyph runs vello draws (as research/gui-stack.md's prototype).
 parley = "0.12"
+# parley's own finder of fonts. eframe's system_fonts brings a newer one that opens Linux's fontconfig when
+# the app runs, and both must do it the same way.
+fontique = { version = "0.12", features = ["fontconfig-dlopen"] }
 # Glyph outlines and advances for measuring text as the original does (vello's own version).
 skrifa = "0.50"
 pollster = "0.4"
@@ -76,6 +79,8 @@ rustix = { version = "1.1", features = ["event", "fs", "pipe"] }
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
 egui-wgpu = "0.38"
+# What eframe's system_fonts gives the app's window, for windows of the tests.
+egui_system_font_provider = "0.38"
 # A font file that is no system font, for the page renderer's font folder test (egui's own).
 epaint_default_fonts = "0.38"
 # Reads the PDF files the app makes.

@@ -52,6 +52,7 @@ pub mod preferences;
 pub mod print;
 pub mod publish_images;
 mod publish_pdf_html;
+mod readable;
 pub mod recent;
 mod red_eye;
 mod refusal;

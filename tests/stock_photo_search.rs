@@ -26,6 +26,8 @@ use openscrap::online_search::photos::{
 use openscrap::online_search::{Http, License, SearchError};
 
 const BLUE: [u8; 3] = [30, 90, 200];
+/// A title with letters that the app's own font does not have.
+const JAPANESE: &str = "ひまわり畑の-01";
 
 /// The internet of one test: a server on this computer that knows some photos.
 struct Internet {
@@ -163,6 +165,14 @@ fn number(path: &str, name: &str) -> u64 {
 /// Beaches, `last` of them. Every third may not be used freely; of the rest every tenth is tall, every tenth
 /// after it square. The same of cliffs, but none is square. Nothing for other words.
 fn commons(path: &str, address: &str, last: u64) -> String {
+    if path.contains("gsrsearch=sunflower") {
+        return format!(
+            r#"{{"query":{{"pages":[{{"title":"File:{JAPANESE}.jpg","index":1,"imageinfo":[{{
+            "width":3000,"height":2000,"url":"{address}/large/s.jpg",
+            "thumburl":"{address}/small/250px-s.jpg","mime":"image/jpeg","extmetadata":{{
+            "License":{{"value":"cc0"}},"Artist":{{"value":"花子"}}}}}}]}}]}}}}"#
+        );
+    }
     let cliffs = path.contains("gsrsearch=cliff");
     if !cliffs && !path.contains("gsrsearch=beach") {
         return r#"{"batchcomplete":true}"#.to_string();
@@ -652,6 +662,33 @@ fn a_photo_on_its_way_is_not_added_after_cancel() {
     assert!(h.query_by_role(Role::Tab).is_none());
 }
 
+/// In a test's window a letter that no font has is no empty box: drawing it fails the test.
+#[test]
+fn a_japanese_title_is_drawn_in_a_font_that_has_it_or_as_a_readable_name() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    for system_fonts in [false, true] {
+        let app = folder.app(internet.services(), false);
+        let mut h = window(&app);
+        if system_fonts {
+            // As the app's own window does.
+            let fonts = egui_system_font_provider::SystemFontProvider::new();
+            h.ctx.add_font_provider(Arc::new(fonts));
+            h.run();
+        }
+        open(&mut h);
+        find(&mut h, "sunflower");
+        until(&mut h, "found", |h| says(h, "1 found"));
+        let font = egui::FontId::proportional(12.0);
+        let has = h.ctx.fonts_mut(|fonts| fonts.has_glyphs(&font, JAPANESE));
+        assert!(system_fonts || !has, "the app's own font has none of these");
+        h.get_by_role_and_label(Role::Button, &format!("{JAPANESE}, CC0")).hover();
+        let title = if has { JAPANESE } else { "Photo" };
+        let by = if has { "Photo by 花子\n" } else { "" };
+        until(&mut h, "its title", |h| says(h, &format!("{title}\n{by}CC0")));
+    }
+}
+
 /// Pictures to look at: `target/tmp/stock-photo-search-shots`. Skipped without a graphics card.
 #[test]
 fn the_tab_is_drawn() {
@@ -698,6 +735,12 @@ fn the_tab_is_drawn() {
     shot(&mut h, "folders", 0);
     stock_tab(&mut h);
     shot(&mut h, "empty", 0);
+    find(&mut h, "sunflower");
+    until(&mut h, "found", |h| says(h, "1 found"));
+    shot(&mut h, "no-letters", 90 * 40);
+    h.ctx.add_font_provider(Arc::new(egui_system_font_provider::SystemFontProvider::new()));
+    shot(&mut h, "letters", 90 * 40);
+    h.key_press_modifiers(Modifiers::COMMAND, Press::A);
     find(&mut h, "beach");
     until(&mut h, "found", |h| says(h, "14 found"));
     h.get_by_role_and_label(Role::Button, "Beach 002, PD").hover();

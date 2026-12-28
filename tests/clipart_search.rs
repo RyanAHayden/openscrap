@@ -155,6 +155,14 @@ fn png() -> Vec<u8> {
 
 /// 23 flowers, 20 at a time; the third may not be used freely. Nothing for other words.
 fn commons(path: &str, address: &str) -> String {
+    if path.contains("gsrsearch=sakura") {
+        return format!(
+            r#"{{"query":{{"pages":[{{"title":"File:桜の花.svg","index":1,"imageinfo":[{{
+            "url":"{address}/full/s.svg","thumburl":"{address}/small/250px-s.png",
+            "mime":"image/svg+xml","extmetadata":{{"License":{{"value":"cc0"}},
+            "Artist":{{"value":"花子"}}}}}}]}}]}}}}"#
+        );
+    }
     if !path.contains("gsrsearch=flower") {
         return r#"{"batchcomplete":true}"#.to_string();
     }
@@ -578,6 +586,21 @@ fn only_embellishments_have_the_clipart_tab() {
     h.key_press(Key::Escape);
     h.run();
     assert!(h.query_by_role(Role::Tab).is_none());
+}
+
+/// In a test's window a letter that no font has is no empty box: drawing it fails the test. With the
+/// system's fonts it is found (tests/stock_photo_search.rs).
+#[test]
+fn a_japanese_title_that_no_font_has_is_drawn_as_a_readable_name() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    let mut h = window(&app);
+    open(&mut h);
+    find(&mut h, "sakura");
+    until(&mut h, "found", |h| says(h, "1 found"));
+    h.get_by_role_and_label(Role::Button, "桜の花, CC0").hover();
+    until(&mut h, "its title", |h| says(h, "Clipart\nCC0"));
 }
 
 /// Pictures to look at: `target/tmp/clipart-search-shots`. Skipped without a graphics card.
