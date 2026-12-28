@@ -501,23 +501,31 @@ fn scrapbook(ui: &mut Ui, chooser: &mut Chooser, at: usize, place: Rect) -> Opti
 /// Whether this was double-clicked, on a machine that draws slowly too. egui gives a click the time
 /// of the frame it arrives in, so a slow frame between two quick clicks makes them two single ones.
 /// The second click came in after the frame before this one began, so that frame's time counts.
-fn double_clicked(response: &egui::Response) -> bool {
+/// To be asked in every frame, not only in one with a click.
+pub(crate) fn double_clicked(response: &egui::Response) -> bool {
+    /// What was clicked, when, and where.
+    type First = (egui::Id, f64, egui::Pos2);
     let ctx = &response.ctx;
-    let id = egui::Id::unique("first click on a thumbnail");
-    let most = ctx.options(|options| options.input_options.max_double_click_delay);
+    let id = egui::Id::unique("first click of two");
+    let (most, reach) = ctx.options(|options| {
+        (options.input_options.max_double_click_delay, options.input_options.max_click_dist)
+    });
     let (now, frame) = ctx.input(|input| (input.time, f64::from(input.unstable_dt)));
-    let first = ctx.data(|data| data.get_temp::<(egui::Id, f64)>(id));
-    let first = first.filter(|(on, _)| *on == response.id).map(|(_, at)| at);
+    let first = ctx.data(|data| data.get_temp::<First>(id));
+    let first = first.filter(|(on, ..)| *on == response.id);
     // Space clicks a thumbnail too, but only the mouse double-clicks.
     let clicked = response.clicked_by(egui::PointerButton::Primary);
-    let double = response.double_clicked()
-        || clicked && first.is_some_and(|first| now - frame - first < most);
+    let place = response.interact_pointer_pos().unwrap_or_default();
+    // Two objects of the page can be clicked one after the other.
+    let again = first
+        .is_some_and(|(_, first, at)| now - frame - first < most && at.distance(place) < reach);
+    let double = response.double_clicked() || clicked && again;
     if double {
-        ctx.data_mut(|data| data.remove::<(egui::Id, f64)>(id));
+        ctx.data_mut(|data| data.remove::<First>(id));
     } else if clicked {
-        ctx.data_mut(|data| data.insert_temp(id, (response.id, now)));
+        ctx.data_mut(|data| data.insert_temp::<First>(id, (response.id, now, place)));
         ctx.request_repaint();
-    } else if first.is_some_and(|first| now - first < most) {
+    } else if first.is_some_and(|(_, first, _)| now - first < most) {
         // With no rest between frames, a long one is a slow one.
         ctx.request_repaint();
     }

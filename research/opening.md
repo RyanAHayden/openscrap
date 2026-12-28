@@ -93,6 +93,8 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
 - Browse's file window belongs to openscrap's window. On Windows, openscrap waits for it (B20, fixed).
 - A refused delete says why in plain words (B21, fixed).
 - A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks more than 0.3 s and one frame apart are two single clicks (B22, fixed).
+  - The two clicks must also be within 6 points of each other.
+  - The same rule holds for themes, pages to import, pictures in the Picture picker and objects on the page (B31).
 
 ## Browse and the Recycle Bin on Windows [seen T39]
 

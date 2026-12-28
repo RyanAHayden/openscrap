@@ -24,7 +24,7 @@ const HANDLES: [Grip; 8] = [(-1, -1), (1, -1), (1, 1), (-1, 1), (0, -1), (1, 0),
 
 /// A drag of the box.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Drag {
+pub(in crate::app) struct Drag {
     grip: Grip,
     start: Crop,
     from: Pos2,
@@ -109,7 +109,7 @@ fn pointer(grip: Grip) -> CursorIcon {
 /// Draw the box over the whole picture, shown at `picture` in the preview `at`, and change it with
 /// the mouse: a handle sizes it, a drag inside or with Ctrl moves it, and Ctrl with the wheel makes
 /// it larger or smaller.
-pub(super) fn show(
+pub(in crate::app) fn show(
     ui: &mut Ui,
     at: Rect,
     picture: Rect,

@@ -463,7 +463,7 @@ fn panel(ui: &mut Ui, themes: &mut Themes, columns: usize) -> Option<Answer> {
                 // The arrows go from theme to theme now.
                 response.request_focus();
             }
-            if response.double_clicked() {
+            if open::double_clicked(&response) {
                 answer = Some(Answer::Ok);
             }
             if theme.page.is_none() {

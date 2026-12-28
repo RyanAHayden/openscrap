@@ -97,7 +97,14 @@ Measured (kind, picture, page, result):
 ## Where openscrap differs, on purpose
 
 - The Properties window follows the picker as in the original, with its own differences. See `research/picture-properties.md`.
-- Fills an Empty photo frame at once, with the centred crop. Undo takes it back.
+- Fills an Empty photo frame through Adjust to Fit (F70). The original's behaviour there is in the notes above.
+  - Adjust to Fit shows the whole photo with a box on it, which keeps the frame's shape. The box starts in the middle, as large as fits.
+  - The box is moved and resized as in Photo Properties: drag inside to move, a handle to resize, Ctrl+drag from anywhere, Ctrl+wheel to zoom. The crop is shared with Photo Properties.
+  - OK (or Enter) puts the photo in the frame. One Undo takes it back.
+  - Cancel (or Escape) closes the window and leaves the frame empty. Nothing is copied into the scrapbook.
+  - The preview shows the frame's own flips and colour changes, as the page will.
+  - If the file is gone at OK, a notice says so and the window stays.
+  - Decisions where research was silent: Cancel closes everything, not back to Select Photo. The window also opens when the photo already has the frame's shape. No Help button, as in the Picture picker.
 - Paper Scraps keep their exact aspect, from the menu too.
 - Dropped items keep their own kind's name, not "PhotoN".
 - No Help button and no Views buttons in the picker.

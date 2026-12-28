@@ -13,6 +13,7 @@ use crate::editor::Editor;
 use crate::features::Extras;
 use crate::model::{Page, Size};
 
+mod adjust_to_fit;
 pub mod align;
 mod artwork;
 pub mod autosave;
