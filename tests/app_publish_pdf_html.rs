@@ -63,6 +63,7 @@ impl Folder {
         fs::write(&file, project.save_in(&folder).unwrap().to_bytes()).unwrap();
         let mut app = App::new(Editor::open(&file, Extras::none()).unwrap());
         app.save.folder = Some(self.0.join("openscrap/Projects"));
+        app.help.open_file = |_| Ok(());
         app.publishing.browse = |_, wanted| {
             let (tell, answer) = channel();
             BROWSER.set(Some((tell, wanted.offered().to_path_buf())));

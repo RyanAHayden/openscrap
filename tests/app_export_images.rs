@@ -15,6 +15,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use image::{DynamicImage, ImageFormat};
 use openscrap::app::open::Browsing;
+use openscrap::app::publish_images::picture_kinds;
 use openscrap::app::{App, file, object, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
@@ -79,6 +80,7 @@ impl Folder {
         let mut app = App::new(Editor::open(&file, Extras::none()).unwrap());
         app.save.folder = Some(self.0.join("openscrap/Projects"));
         app.publishing.pictures = Some(self.0.join("Pictures"));
+        app.help.open_file = |_| Ok(());
         app.publishing.browse = |_, wanted| {
             let (tell, answer) = channel();
             BROWSER.set(Some((tell, wanted.offered().to_path_buf())));
@@ -651,4 +653,42 @@ fn pictures_of_the_windows() {
     wait(&mut h);
     shot(&mut h, "done");
     assert!(shows(&h, "2 pictures were saved in"));
+}
+
+/// Linux does not tell which kind was picked in the file window's list (B35).
+#[test]
+fn the_file_window_lists_only_kinds_it_can_tell_of() {
+    let names = |file: &str, only_png, told| -> Vec<String> {
+        picture_kinds(Path::new(file), only_png, told).into_iter().map(|(name, _)| name).collect()
+    };
+    let one = picture_kinds(Path::new("Trip.png"), false, false);
+    assert_eq!(one, [("Pictures (*.jpg, *.png, *.tif)".to_string(), vec!["jpg", "png", "tif"])]);
+    assert_eq!(
+        names("Trip.png", false, true),
+        ["PNG pictures (*.png)", "JPG pictures (*.jpg)", "TIF pictures (*.tif)"]
+    );
+    for told in [false, true] {
+        assert_eq!(names("Trip.png", true, told), ["PNG pictures (*.png)"]);
+    }
+}
+
+/// A name typed with no ending is of the kind the window shows; an ending sets the kind.
+#[test]
+fn a_name_from_the_file_window_keeps_or_sets_the_kind() {
+    let Some(gpu) = gpu() else { return };
+    let folder = Folder::new();
+    let app = folder.app(vec![page_of("Beach", 4.0, 3.0)], Some(&gpu));
+    let mut h = harness(&app);
+    assert!(page::SAVE_AS_IMAGE.run(&mut app.borrow_mut()));
+    h.run();
+    for (typed, kind) in [("a.png", "PNG"), ("other", "PNG"), ("b.tif", "TIF"), ("c.jpg", "JPG")] {
+        press(&mut h, "Browse...");
+        answer(&mut h, Some(folder.pictures(typed)));
+        assert_eq!(list(&h, "Image type:").0, kind, "{typed}");
+    }
+    press(&mut h, "Browse...");
+    answer(&mut h, Some(folder.pictures("last")));
+    press(&mut h, "OK");
+    wait(&mut h);
+    assert!(folder.pictures("last.jpg").is_file());
 }

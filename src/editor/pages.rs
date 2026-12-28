@@ -6,7 +6,7 @@ use super::zoom::Look;
 use super::{Editor, Step};
 use crate::features::{Extra, Extras};
 use crate::model::{ItemId, Page};
-use crate::project::Document;
+use crate::project::{Document, PublishLocations};
 use crate::project_model::{CopiedItem, LoadedPage, ProjectPages};
 
 mod list;
@@ -126,6 +126,7 @@ impl Editor {
         }
         let kept = vec![PageState::default(); pages.pages.len()];
         editor.saved = names_and_pages(&pages);
+        editor.saved_places = pages.publish_locations().cloned().unwrap_or_default();
         editor.project = Some(OpenProject { pages, folder, file: None, current: 0, kept });
         Ok(editor)
     }
@@ -135,8 +136,16 @@ impl Editor {
         self.project.as_ref()?.file.as_deref()
     }
 
-    /// Whether a page, its name or the pages' order is not as it was when opened or last saved. A
-    /// change that was undone is none.
+    /// The scrapbook was published: note where, for its file to say from the next save on.
+    pub fn published(&mut self, note: impl FnOnce(&mut PublishLocations)) {
+        self.make_project();
+        if let Some(open) = &mut self.project {
+            note(open.pages.publish_locations_mut());
+        }
+    }
+
+    /// Whether a page, its name, the pages' order or where the scrapbook was published is not as it
+    /// was when opened or last saved. A change that was undone is none.
     pub fn changed(&self) -> bool {
         let Some(open) = &self.project else {
             return !matches!(&self.saved[..], [(_, page)] if *page == self.page);
@@ -145,7 +154,10 @@ impl Editor {
         let mut now =
             pages.map(|(i, p)| (p.name(), if i == open.current { &self.page } else { &p.page }));
         let same = |(name, page): &(String, Page)| now.next() == Some((name.as_str(), page));
-        self.saved.len() != self.page_count() || !self.saved.iter().all(same)
+        let places = open.pages.publish_locations().cloned().unwrap_or_default();
+        places != self.saved_places
+            || self.saved.len() != self.page_count()
+            || !self.saved.iter().all(same)
     }
 
     /// The pages as a project: the one that is open, or a new one with the lone page.
@@ -177,6 +189,7 @@ impl Editor {
         }
         let pages = self.as_project();
         self.saved = names_and_pages(&pages);
+        self.saved_places = pages.publish_locations().cloned().unwrap_or_default();
         let file = Some(file.to_path_buf());
         match &mut self.project {
             Some(open) => (open.folder, open.file) = (folder, file),

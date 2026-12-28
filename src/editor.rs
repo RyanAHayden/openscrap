@@ -31,6 +31,7 @@ use egui::{
 use crate::features::{Extra, Extras, Highlight};
 use crate::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
 use crate::page_render::{self, Images};
+use crate::project::PublishLocations;
 use std::sync::{Arc, Mutex};
 
 /// The original's default selected-object outline (Preferences > Environment, "Selected"), RGBA.
@@ -240,6 +241,8 @@ pub struct Editor {
     project: Option<OpenProject>,
     /// Every page's name and the page as they were when opened or last saved ([`Editor::changed`]).
     saved: Vec<(String, Page)>,
+    /// Where the project was last published, as its file says.
+    saved_places: PublishLocations,
     /// The pictures the pages name, found on disk and read once.
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
@@ -252,6 +255,7 @@ impl Editor {
     pub fn new(page: Page, extras: Extras) -> Editor {
         Editor {
             saved: vec![(pages::FIRST_PAGE.to_string(), page.clone())],
+            saved_places: PublishLocations::default(),
             page,
             selected: None,
             others: Others::default(),

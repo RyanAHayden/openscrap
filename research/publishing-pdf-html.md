@@ -78,12 +78,10 @@ thread's start.
 - The Picture size line says what comes out, before OK is pressed. The line is ours; the original's window has none.
   - Why: the person sees the result before pressing OK.
 
-## Known gap, not fixed in F56
+## Once it is published (F86)
 
-- The original's box, once finished, offers "Open output folder" for HTML and "Open PDF file" for PDF. It also
-  records the place in PublishLocations on the next save (`research/project-format.md`, R19).
-- openscrap does neither yet. Images has the same gap (F55).
-- F86 is the task for it.
+- The finished box opens what is ticked, and the place is kept in the project file. Both work as for Images.
+- See "Once it is published (F86)" in `research/publishing-images.md`, which is shared by PDF and HTML.
 
 ## Checked by hand
 
