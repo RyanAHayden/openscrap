@@ -449,7 +449,10 @@ fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
         Of::Item(_) => one.changed.as_deref(),
         Of::New(file) => Some(file.as_path()),
     };
-    let read = file.map(|file| one.preview.whole(ctx, file, one.waiting));
+    // While `picked_in` is there, the next frame is the one to tell how the reading went.
+    let first = one.picked_in.is_some();
+    let whole = |file| if first { None } else { one.preview.whole(ctx, file, one.waiting) };
+    let read = file.map(whole);
     one.waiting = matches!(read, Some(None));
     if one.waiting {
         return app.save.keep(Dialog::Properties(properties));

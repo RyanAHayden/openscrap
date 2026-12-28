@@ -599,6 +599,8 @@ fn a_photo_that_changed_is_read_again_at_ok() {
             fs::remove_file(&photo).unwrap();
             assert!(std::process::Command::new("mkfifo").arg(&photo).status().unwrap().success());
         };
+        // The reader can be gone before it is written: it has seen then that this is no picture.
+        let write_to_pipe = || drop(fs::write(&photo, "no picture"));
         let to_photo = || {
             fs::remove_file(&photo).unwrap();
             fs::copy(folder.beach(), &photo).unwrap();
@@ -630,7 +632,7 @@ fn a_photo_that_changed_is_read_again_at_ok() {
         h.step();
         h.step();
         assert!(!window_is_open(&h, window), "{window:?} is cancelled");
-        fs::write(&photo, "no picture").unwrap();
+        write_to_pipe();
         h.run();
         assert_eq!(app.borrow().editor.page, before, "{window:?}: nothing after Cancel");
 
@@ -639,7 +641,7 @@ fn a_photo_that_changed_is_read_again_at_ok() {
         press(&mut h, "OK");
         to_pipe();
         ok(&mut h);
-        fs::write(&photo, "no picture").unwrap();
+        write_to_pipe();
         step_until(&mut h, &|h| h.query_by_label_contains("could not be").is_some());
         assert_eq!(app.borrow().editor.page, before, "{window:?}");
         press(&mut h, "OK");

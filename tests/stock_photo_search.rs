@@ -577,7 +577,7 @@ fn a_clicked_photo_is_put_on_the_page_and_in_the_scrapbook() {
     until(&mut h, "its properties", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_some());
     press(&mut h, "OK");
     // A large one may still be being read.
-    until(&mut h, "it is placed", |h| h.query_by_role(Role::Tab).is_none());
+    until(&mut h, "it is placed", |h| h.query_by_role_and_label(Role::Tab, "Advanced").is_none());
     assert_eq!(app.borrow().editor.page.items().len(), 1);
     assert!(h.query_by_role(Role::Tab).is_none(), "the window is closed");
     assert_eq!(source(&app, 0), "AutoPlay\\Images\\Beach 004.jpg");

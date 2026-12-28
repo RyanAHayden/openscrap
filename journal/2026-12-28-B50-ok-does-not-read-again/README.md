@@ -51,8 +51,17 @@ Reported: pressing OK froze the window with a large photo. This happened in Adju
   - 23.8 ms, in new photo shown.
 - The machine was busy, with a load of about 47. The cause was not looked for.
 
+- Run again after the last code change, release, shown / at once. It passes:
+  - Adjust to Fit: 12.5 / 11.0 ms. Single tries went up to 34.1 ms.
+  - New photo: 11.1 / 11.0 ms. Single tries went up to 16.3 ms.
+  - Change Picture: 10.1 / 9.3 ms. No try went over 12.5 ms.
+
 ## Tests
 
+- The whole debug suite was run before the last code change. One test failed: a_clicked_photo_fills_the_empty_photo_frame in tests/stock_photo_search.rs, for the reason below.
+- After the last code change, only the test files of these windows and of the two searches were run again, with the format and clippy checks.
+- My first wait in tests/clipart_search.rs was wrong: it waited for no tabs at all, but a saved scrapbook has a page tab. It now waits for the Properties window to go.
+- The pipe in the new test could be closed before the test wrote to it. The test now allows that.
 - New test a_photo_that_changed_is_read_again_at_ok. It is Unix only, because a named pipe stands in for a slow file.
 - It covers, in all three windows:
   - Waiting.
@@ -62,7 +71,12 @@ Reported: pressing OK froze the window with a large photo. This happened in Adju
 - one_of_each_is_added_saved_and_there_again in tests/app_add_pictures.rs failed after the fix.
   - It looked for its 640 x 512 photo at the same moment as OK.
   - It now waits for the photo.
-- The tests in tests/clipart_search.rs and tests/stock_photo_search.rs could fail the same way when the machine is slow. They now wait too.
+- The tests in tests/clipart_search.rs and tests/stock_photo_search.rs could fail the same way. They now wait too.
+
+## Spec review
+
+- Found by reading: a photo whose reading failed in the very frame OK was handled could be told twice. Fixed: the next frame tells it, once.
+- Noted: the test takes the best of five tries, so the few frames over 16 ms above do not fail it.
 
 ## Follow-ups
 
