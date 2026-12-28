@@ -4,8 +4,9 @@ use egui::{Key, Modifiers};
 
 use super::commands::{Command, Entry};
 use super::menus::layout;
-use super::{App, customize, icons, toolbars};
+use super::{App, colours, customize, icons, toolbars};
 use crate::editor::Editor;
+use crate::features::Extra;
 
 pub static ZOOM_IN: Command = Command::new("Zoom In", "Zoom to the next higher magnification")
     .on_editor(Editor::zoom_in, any_time);
@@ -64,6 +65,11 @@ pub static STATUS_BAR: Command = Command::new("Status Bar", "Show or hide the st
 pub static RULER: Command = Command::new("Ruler", "Show or hide the ruler bars")
     .on_app(|app| app.rulers = !app.rulers, |_| true)
     .ticked(|app| app.rulers);
+pub static DARK_MODE: Command =
+    Command::new("Dark Mode", "Show the windows and menus in dark or light colours")
+        .extra(Extra::DarkMode)
+        .on_app(colours::switch, colours::can_use)
+        .ticked(colours::is_dark);
 pub static RESET_MENU: Command = Command::new("Reset Menu", "Put the menu bar back as it was")
     .key(Modifiers::COMMAND.plus(Modifiers::ALT), Key::R)
     .on_app(
@@ -113,6 +119,7 @@ pub static MENU: &[Entry] = &[
     Entry::Menu("Toolbars", TOOLBARS),
     Entry::Command(&STATUS_BAR),
     Entry::Command(&RULER),
+    Entry::Command(&DARK_MODE),
     Entry::Command(&RESET_MENU),
     Entry::Line,
     Entry::Command(&PREVIOUS_PAGE),

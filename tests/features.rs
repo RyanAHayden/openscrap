@@ -13,9 +13,9 @@ fn all_off_by_default() {
 }
 
 #[test]
-fn seeded_with_remove_background() {
+fn every_extra_has_a_name_and_a_description() {
     let names: Vec<&str> = Extra::ALL.iter().map(|e| e.name()).collect();
-    assert_eq!(names, ["remove-background"]);
+    assert_eq!(names, ["remove-background", "dark-mode"]);
     for &extra in Extra::ALL {
         assert!(!extra.description().is_empty());
         assert_eq!(Extra::from_name(extra.name()), Some(extra));

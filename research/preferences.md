@@ -36,6 +36,8 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 - When OK writes the file, every named line is written again from the values now in force. A bad line goes then.
 - The file is written only when its text would change.
 - Two keys for the Stock Photo Search: `pexels key = ...` and `unsplash key = ...`. They are only in this file, not in the window.
+- `dark mode = yes` is the Dark Mode choice made in View, not in the window. Unticked is the default, so there is no
+  line then. The line does nothing while the `dark-mode` Extra is off. See `research/ui-colours.md`, "Dark mode".
 
 ## Decisions (research was silent)
 

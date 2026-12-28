@@ -95,6 +95,7 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         blank_page,
         spelling,
         photo_keys,
+        dark_mode,
     } = set;
     let yes = |on: bool| word(&YES_NO, &on);
     let key = |key: &Option<Key>| key.as_ref().map_or(String::new(), |Key(key)| key.clone());
@@ -131,6 +132,7 @@ fn lines(set: &Preferences) -> Vec<(&'static str, String)> {
         ("main dictionaries", main_text(spelling.main.as_deref())),
         ("pexels key", key(&photo_keys.pexels)),
         ("unsplash key", key(&photo_keys.unsplash)),
+        ("dark mode", yes(*dark_mode)),
     ]
 }
 
@@ -153,6 +155,7 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         blank_page,
         spelling,
         photo_keys,
+        dark_mode,
     } = set;
     let yes = || value(&YES_NO, text);
     let sampling = || value(&SAMPLINGS, text);
@@ -201,6 +204,7 @@ fn take(set: &mut Preferences, name: &str, text: &str) -> Option<()> {
         }
         "pexels key" => photo_keys.pexels = key(),
         "unsplash key" => photo_keys.unsplash = key(),
+        "dark mode" => *dark_mode = yes()?,
         // Another part of the app's, or a later version's.
         _ => {}
     }

@@ -27,16 +27,19 @@ pub const SETTINGS_KEY: &str = "extras";
 pub enum Extra {
     /// Remove the background of an image (photo or embellishment).
     RemoveBackground,
+    /// Draw the interface in dark colours (View > Dark Mode).
+    DarkMode,
 }
 
 impl Extra {
     /// Every extra, in the order the settings screen lists them.
-    pub const ALL: &'static [Extra] = &[Extra::RemoveBackground];
+    pub const ALL: &'static [Extra] = &[Extra::RemoveBackground, Extra::DarkMode];
 
     /// The name used in the settings file and in `OPENSCRAP_FEATURES`.
     pub fn name(self) -> &'static str {
         match self {
             Extra::RemoveBackground => "remove-background",
+            Extra::DarkMode => "dark-mode",
         }
     }
 
@@ -44,6 +47,9 @@ impl Extra {
     pub fn description(self) -> &'static str {
         match self {
             Extra::RemoveBackground => "Remove the background of an image, leaving the subject.",
+            Extra::DarkMode => {
+                "Draw the windows and menus in dark colours. The page stays as it is."
+            }
         }
     }
 

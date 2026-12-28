@@ -46,6 +46,8 @@ pub struct Preferences {
     pub spelling: SpellingOptions,
     /// The user's own keys for the stock photo search. Only in the settings file, not the window.
     pub photo_keys: Keys,
+    /// Whether View > Dark Mode is ticked. It counts only while that extra is on.
+    pub dark_mode: bool,
 }
 
 /// When copies of a changed scrapbook are made, and how many are kept.
@@ -166,6 +168,11 @@ fn set(app: &mut App, preferences: Preferences) -> Result<(), String> {
 /// Make this of every picture dropped from now on, with no question.
 pub(super) fn always_add(app: &mut App, choice: AddAs) -> Result<(), String> {
     set(app, Preferences { drop_as: Some(choice), ..app.preferences.clone() })
+}
+
+/// Tick or untick View > Dark Mode.
+pub(super) fn set_dark_mode(app: &mut App, dark_mode: bool) -> Result<(), String> {
+    set(app, Preferences { dark_mode, ..app.preferences.clone() })
 }
 
 /// What to say when the settings file could not be written.

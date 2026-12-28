@@ -81,7 +81,7 @@ the Standard, Common and Align toolbars.
 - Spelling, with a spell checker that uses a system dictionary, or the English (US) one openscrap brings.
 - Preferences and Customize: toolbars, menus and shortcuts.
 - Help: F1 opens `docs/help.md`.
-- Extras: features beyond the original, such as Remove Background. All are off until you turn them on in the
+- Extras: features beyond the original, such as Remove Background and Dark Mode. All are off until you turn them on in the
   settings file (`extras = remove-background`) or with `OPENSCRAP_FEATURES=remove-background`.
 
 ## Left out on purpose

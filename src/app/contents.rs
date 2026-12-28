@@ -2,8 +2,8 @@
 //! open over them.
 
 use super::{
-    App, autosave, commands, context_menus, customize, drop, help, menus, picture_properties,
-    rulers, save, status_bar, toolbars,
+    App, autosave, colours, commands, context_menus, customize, drop, help, menus,
+    picture_properties, rulers, save, status_bar, toolbars,
 };
 
 impl App {
@@ -15,9 +15,10 @@ impl App {
             // One notch of the wheel scrolls as far as in the original.
             options.input_options.line_scroll_speed = 72.0;
         });
-        // The original has one look, a light one.
-        ui.ctx().set_theme(egui::Theme::Light);
-        ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, egui::Color32::WHITE);
+        // The original has one look, a light one. The dark one is an extra.
+        colours::use_in(ui, colours::is_dark(self));
+        let back = colours::of(ui.ctx()).window;
+        ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, back);
         help::hold_keys(self, ui.ctx());
         save::watch_close(self, ui.ctx());
         drop::take(self, ui.ctx());
@@ -33,6 +34,8 @@ impl App {
         });
         if let Some(command) = picked.inner {
             command.run(self);
+            // What is drawn already may look different now.
+            ui.ctx().request_repaint();
         }
         self.editor.fit_all_at_first();
         self.editor.ruler_room = if self.rulers { rulers::WIDTH } else { 0.0 };
