@@ -186,6 +186,7 @@ The Drag and Drop Assistant opens when you drop a picture file from the desktop 
 - Its choices are Photo (the default), Embellishment, Paper Scrap, Background and Background (tile). The arrow keys pick one.
 - Background makes the picture the page's background, stretched over the page. Background (tile) repeats it across the page.
 - OK adds the picture as chosen. Cancel skips only that picture. Enter is OK, and Escape is Cancel.
+- A large picture can take a moment after OK. Cancel still skips it.
 - The new item's top left goes where you let go.
 - When you drop several files, the question comes for each one.
 - Tick "Don't ask me this anymore" to skip the question from now on. To be asked again, untick "Automatically create object (don't ask)" in Edit > Preferences, Environment.
