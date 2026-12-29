@@ -48,8 +48,9 @@ Words that are fixed to black stay hard to read in dark until their tasks land:
 
 - Most source edits were first made with a script, against the brief. The diff was read through after.
 
+- The whole suite then failed in `editor` and `editor_open`. Two tests there draw the page editor without the app and check the original's light colours, but the test harness asks for a dark look unless told otherwise. They now ask for light. Their checks are unchanged. After that the whole suite (966 tests), format and clippy pass.
+
 ## Not verified
 
-- The whole test suite. The merge gate runs it.
 - A real window on Windows or macOS. The tests draw with the app's own UI on Linux.
 - The look together with F94b's dark menus and status bar. They are not on main yet.
