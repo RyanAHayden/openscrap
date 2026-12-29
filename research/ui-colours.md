@@ -64,10 +64,28 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 ### Colour sets
 
 - `src/app/colours.rs` has a light set and a dark set. `colours::of(ctx)` gives the one in use.
+- Code that has only an egui style uses `colours::of_look(&visuals)`.
 - Later parts of dark mode add their colours to both sets.
 - So far:
   - Window background: light 255,255,255; dark 32,32,32.
   - Words on the background: light 0,0,0; dark 230,230,230.
+  - Group `bars` (F94b), in both sets. The values are in `src/app/colours/bars.rs`. It covers the
+    menus, toolbars, status bar, rulers, the frame of the plain windows, and `inks`, what the icons are
+    drawn with.
+- F94b decisions:
+  - Light has exactly the values that were fixed in the code before.
+  - Words stay `words` (230) on dark faces. Greyed words are 155 grey, still 4.5:1 or more on a menu.
+  - The picked menu row is a darker blue in dark, so light words and icons show on it.
+  - The box round a toolbar button keeps the light look's blue.
+  - The rulers and toolbars are on the window's background colour. Menus, the status bar and plain
+    windows are a little lighter.
+  - Icons are the same drawings with another set of inks. Outlines turn light, pale fills turn dark,
+    and blue, red and brown are lighter. Lines on a white sheet (Journal Text, Page Settings) stay dark.
+    Greyed icons are darker greys. Each icon has an ink of 3:1 or more on every bar face, and on the
+    picked row.
+  - `plain_window::EDGE` is still the light edge, for windows whose contents have only the light look.
+    F94d to F94f replace it with `bars.field_edge`.
+  - Test: `tests/app_dark_mode_bars.rs`.
 - `src/app/colours/text.rs` has the colours of Help, About and the wave under wrong words. `colours::text::of(ctx)` gives the one in use. Values are light / dark:
   - About name: grey 20 / 245.
   - Ink (headings, text): grey 30 / 230.
@@ -97,10 +115,12 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 
 ### Known gap
 
-- Help, About and the wave under wrong words are done (F94e).
-- The stage, scroll bars, page tabs, first screens and small boxes are done (F94c).
-- The Spelling window, its Preferences page, Clipart Search, Stock Photo Search and the template windows are not. They wait until the rest of F94e is done.
-- Menus, toolbars, the status bar and the windows still have fixed light colours. Menus, toolbars and the status bar are F94b, not on this branch.
-- In dark, the menu titles are black on dark grey, and hard to read.
+- Done (F94b): the menus, toolbars, status bar, rulers and the frames of the plain windows.
+- Done (F94e): Help, About and the wave under wrong words.
+- Done (F94c): the stage, scroll bars, page tabs, first screens and small boxes.
+- Not done: what is inside the other windows. It still has fixed light colours.
+- The Spelling window, its Preferences page, Clipart Search, Stock Photo Search and the template windows are among them. They wait until the rest of F94e is done.
+- In dark, black words inside plain windows (e.g. Preferences), small boxes (e.g. Export Template) and
+  Import Pages are now on a dark face, so they are hard to read until F94d to F94f land.
 - Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
-- F94b to F94f are queued to fix this part by part.
+- F94d to F94f are queued to fix the rest part by part.

@@ -213,7 +213,7 @@ fn about_names_no_other_program() {
 }
 
 #[test]
-fn the_help_menu_has_no_users_guide() {
+fn the_help_menu_has_no_users_guide_or_web_pages() {
     let names: Vec<_> = help::MENU
         .iter()
         .filter_map(|entry| match entry {
@@ -221,13 +221,46 @@ fn the_help_menu_has_no_users_guide() {
             _ => None,
         })
         .collect();
-    assert_eq!(names, ["openscrap Help", "Home Page", "Online Community", "About openscrap"]);
+    assert_eq!(names, ["openscrap Help", "About openscrap"]);
 
     let app = blank();
     let mut h = harness(&app);
     press(&mut h, Key::F1);
     topic(&mut h, "Help menu");
     assert!(h.query_all_by_label_contains("User's Guide").next().is_none());
+}
+
+#[test]
+fn neither_help_nor_customize_shows_the_commands_left_out() {
+    const GONE: [&str; 4] = ["Email...", "Order Prints Online...", "Home Page", "Online Community"];
+    let none = |h: &Harness<'_>, place: &str| {
+        for name in GONE.into_iter().chain(["Email", "Order Prints Online", "(not built yet)"]) {
+            assert!(h.query_all_by_label(name).next().is_none(), "{name} is in {place}");
+        }
+    };
+    let app = blank();
+    let mut h = harness(&app);
+    press(&mut h, Key::F1);
+    for menu in &MENUS {
+        let title = format!("{} menu", menu.name);
+        topic(&mut h, &title);
+        none(&h, &title);
+    }
+    app.borrow_mut().help.page = None;
+    h.run();
+
+    assert!(toolbars::CUSTOMIZE.run(&mut app.borrow_mut()));
+    h.run();
+    h.get_by_role_and_label(Role::Tab, "Commands").click();
+    h.run();
+    // The list has all its rows, those scrolled out of sight too.
+    for category in ["File", "Help", "All Commands"] {
+        h.query_all_by_label(category).last().unwrap().click();
+        h.run();
+        none(&h, category);
+    }
+    // All Commands is what was looked through.
+    assert!(h.query_all_by_label("About openscrap").next().is_some());
 }
 
 /// The help's topic that is shown, by its title.

@@ -53,4 +53,4 @@ Words that are fixed to black stay hard to read in dark until their tasks land:
 ## Not verified
 
 - A real window on Windows or macOS. The tests draw with the app's own UI on Linux.
-- The look together with F94b's dark menus and status bar. They are not on main yet.
+- The whole suite after merging main with F94b in it. The dark mode and page editor tests were run again and pass, and the editor and Save As were looked at beside F94b's dark menus. The merge gate runs the rest.

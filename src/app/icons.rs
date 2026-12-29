@@ -5,6 +5,8 @@ use egui::{
     Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, vec2,
 };
 
+use super::colours::{self, bars::Inks};
+
 /// An icon: a function that draws it.
 pub type Icon = fn(&Pen);
 
@@ -13,30 +15,35 @@ pub const SIZE: f32 = 16.0;
 
 /// Draw an icon in this square, in greys when its command is greyed.
 pub fn draw(painter: &Painter, at: Rect, icon: Icon, enabled: bool) {
-    icon(&Pen { painter, at, enabled });
+    let inks = &colours::of(painter.ctx()).bars.inks;
+    icon(&Pen { painter, at, enabled, inks });
 }
 
-type Ink = [u8; 3];
-const WHITE: Ink = [255, 255, 255];
-const DARK: Ink = [70, 78, 92];
-const GREY: Ink = [150, 156, 166];
+/// Picks an ink from the set in use, the light or the dark one.
+type Ink = fn(&Inks) -> Color32;
+const WHITE: Ink = |inks| inks.white;
+const DARK: Ink = |inks| inks.outline;
+/// As dark on a white sheet, in both sets.
+const WRITING: Ink = |inks| inks.writing;
+const GREY: Ink = |inks| inks.grey;
 /// A sheet's edge and folded corner.
-const FOLD: Ink = [104, 128, 170];
-const PALE: Ink = [222, 228, 238];
-const BLUE: Ink = [44, 104, 190];
-const SKY: Ink = [150, 196, 240];
-const GREEN: Ink = [52, 160, 60];
-const RED: Ink = [212, 52, 40];
-const ORANGE: Ink = [236, 132, 40];
-const YELLOW: Ink = [250, 208, 70];
-const BROWN: Ink = [150, 100, 60];
-const SKIN: Ink = [244, 200, 160];
+const FOLD: Ink = |inks| inks.fold;
+const PALE: Ink = |inks| inks.pale;
+const BLUE: Ink = |inks| inks.blue;
+const SKY: Ink = |inks| inks.sky;
+const GREEN: Ink = |inks| inks.green;
+const RED: Ink = |inks| inks.red;
+const ORANGE: Ink = |inks| inks.orange;
+const YELLOW: Ink = |inks| inks.yellow;
+const BROWN: Ink = |inks| inks.brown;
+const SKIN: Ink = |inks| inks.skin;
 
 /// Draws on an icon's 16 by 16 grid.
 pub struct Pen<'a> {
     painter: &'a Painter,
     at: Rect,
     enabled: bool,
+    inks: &'static Inks,
 }
 
 impl Pen<'_> {
@@ -44,12 +51,15 @@ impl Pen<'_> {
         self.at.min + vec2(x, y) * self.at.width() / 16.0
     }
 
-    fn ink(&self, [r, g, b]: Ink) -> Color32 {
+    fn ink(&self, ink: Ink) -> Color32 {
+        let ink = ink(self.inks);
         if self.enabled {
-            return Color32::from_rgb(r, g, b);
+            return ink;
         }
+        let [r, g, b, _] = ink.to_array();
         let light = 0.3 * f32::from(r) + 0.59 * f32::from(g) + 0.11 * f32::from(b);
-        Color32::from_gray((110.0 + light * 0.53) as u8)
+        let share = f32::from(self.inks.greyed_percent) / 100.0;
+        Color32::from_gray((f32::from(self.inks.greyed_black) + light * share) as u8)
     }
 
     fn stroke(&self, width: f32, ink: Ink) -> Stroke {
@@ -130,12 +140,6 @@ impl Pen<'_> {
         self.fill(&[(6.0, 12.0), (10.0, 12.0), (12.0, 14.5), (4.0, 14.5)], GREY);
     }
 
-    fn globe(&self) {
-        self.disc(8.0, 8.0, 6.5, BLUE);
-        self.fill(&[(4.0, 4.0), (8.0, 3.0), (8.5, 7.0), (5.0, 9.0)], GREEN);
-        self.fill(&[(9.0, 9.0), (13.0, 8.0), (11.0, 13.0)], GREEN);
-    }
-
     /// A page the Align icons show their boxes on.
     fn frame(&self) {
         self.boxed(1.0, 1.0, 14.0, 14.0, PALE, DARK);
@@ -187,11 +191,6 @@ pub fn save(p: &Pen) {
     p.boxed(1.5, 1.5, 13.0, 13.0, BLUE, DARK);
     p.boxed(4.0, 2.0, 8.0, 5.0, WHITE, GREY);
     p.boxed(5.0, 10.0, 6.0, 4.5, PALE, DARK);
-}
-
-pub fn email(p: &Pen) {
-    p.boxed(1.0, 3.5, 14.0, 9.5, WHITE, BLUE);
-    p.line(&[(1.5, 4.0), (8.0, 9.5), (14.5, 4.0)], 1.0, BLUE);
 }
 
 pub fn print(p: &Pen) {
@@ -438,7 +437,7 @@ pub fn page_organize(p: &Pen) {
 pub fn page_settings(p: &Pen) {
     p.sheet(2.0, 1.0, 11.0, 14.0);
     p.line(&[(14.5, 5.5), (8.0, 12.0)], 2.2, BLUE);
-    p.fill(&[(8.6, 13.0), (7.0, 11.4), (6.2, 13.8)], DARK);
+    p.fill(&[(8.6, 13.0), (7.0, 11.4), (6.2, 13.8)], WRITING);
 }
 
 // The Object menu.
@@ -484,7 +483,7 @@ pub fn journal_text(p: &Pen) {
     p.boxed(2.0, 1.5, 12.0, 13.5, WHITE, BLUE);
     p.fill(&[(2.0, 1.5), (14.0, 1.5), (14.0, 4.0), (2.0, 4.0)], BLUE);
     for y in [6.5, 9.0, 11.5] {
-        p.line(&[(4.0, y), (12.0, y)], 1.0, DARK);
+        p.line(&[(4.0, y), (12.0, y)], 1.0, WRITING);
     }
 }
 
@@ -549,17 +548,6 @@ pub fn next_page(p: &Pen) {
 pub fn help(p: &Pen) {
     p.disc(8.0, 8.0, 7.0, BLUE);
     p.words(8.0, 8.0, 12.0, "?", WHITE);
-}
-
-pub fn home_page(p: &Pen) {
-    p.globe();
-}
-
-pub fn community(p: &Pen) {
-    for (x, ink) in [(4.8, ORANGE), (11.2, BLUE)] {
-        p.disc(x, 5.0, 2.7, SKIN);
-        p.fill(&[(x - 1.8, 8.5), (x + 1.8, 8.5), (x + 3.4, 14.0), (x - 3.4, 14.0)], ink);
-    }
 }
 
 pub fn about(p: &Pen) {

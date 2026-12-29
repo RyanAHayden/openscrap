@@ -12,7 +12,7 @@ To make a scrapbook, press Create a New Scrapbook. The steps are in "New scrapbo
 
 Add text to a page from the Object menu or the toolbar: Caption (Ctrl+4), Ribbon Text (Ctrl+5) or Journal Text (Ctrl+6). Each opens its Properties window first. OK puts the text on the page. Then drag it where you want it. See "Text Properties" below.
 
-openscrap is still being built. Four commands do nothing yet and are grey: Email, Order Prints Online, Home Page and Online Community. The menu topics here say "not built yet" beside each one. File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
+File > Save keeps your scrapbook in a project file: see "Saving your scrapbook" below.
 
 openscrap comes with its own embellishments, fonts, papers and starter themes. You can add your own in the openscrap folder of your Documents folder: pictures in Gallery, templates in Templates and fonts in Fonts.
 

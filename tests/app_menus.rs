@@ -23,10 +23,8 @@ Open...|Ctrl+O
 Save|Ctrl+S
 Save As...
 -
-Email...
 >Publish To
   Print...
-  Order Prints Online...
   -
   Images...
   -
@@ -36,7 +34,6 @@ Email...
 Print Setup...
 Print Preview
 Print...
-Order Prints Online...
 -
 Export Template...
 Import Template...
@@ -165,12 +162,9 @@ Next Page|Page Down";
 /// The help and About items name openscrap where the original's name itself. The original's
 /// Ordering Information, Buy Online and Check for Update... are left out (F63), and its User's
 /// Guide (C6b). File > Publish To has no Movie, Slideshow, Photo CD, Slideshow CD or Screensaver
-/// (C6b).
+/// (C6b). Email..., Order Prints Online..., Home Page and Online Community are left out too (C8).
 const HELP: &str = "\
 openscrap Help|F1
--
-Home Page
-Online Community
 -
 About openscrap|F12";
 const EXPECTED: [(&str, &str); 8] = [
@@ -495,7 +489,7 @@ fn the_table_describes_every_command_once() {
     for command in all() {
         assert!(!command.help.is_empty(), "{} has no help", command.name);
         if seen.contains(&std::ptr::from_ref(command)) {
-            continue; // Print and Order Prints are in two menus.
+            continue; // Print is in two menus.
         }
         seen.push(command);
         for key in [command.shortcut, command.also].into_iter().flatten() {
@@ -503,6 +497,17 @@ fn the_table_describes_every_command_once() {
         }
     }
     assert!(MENUS.iter().all(|m| !matches!(m.entries.last(), Some(Entry::Line))));
+}
+
+/// The Customize window lists the menus' commands, so they are gone from it too.
+#[test]
+fn no_menu_has_a_command_that_can_never_be_used() {
+    for command in all() {
+        assert!(!matches!(command.action, Action::NotBuilt), "{} does nothing", command.name);
+        for gone in ["Email...", "Order Prints Online...", "Home Page", "Online Community"] {
+            assert_ne!(command.name, gone);
+        }
+    }
 }
 
 #[test]
