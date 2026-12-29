@@ -65,6 +65,8 @@ impl StarterTheme {
             lay_out(&mut sheet);
             pages.pages.push(LoadedPage::new(&format!("Page {}", at + 1), sheet.page));
         }
+        // Saving measures the captions, in the fonts beside the gallery.
+        openscrap::text_metrics::add_fonts_for_root(assets);
         let mut document = pages.save().expect("the pages can be saved");
         for (page, laid_out) in document.pages.iter_mut().zip(&pages.pages) {
             for (object, item) in page.objects.iter_mut().zip(laid_out.page.items()) {

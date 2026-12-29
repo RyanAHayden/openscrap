@@ -160,8 +160,10 @@ impl Editor {
             || !self.saved.iter().all(same)
     }
 
-    /// The pages as a project: the one that is open, or a new one with the lone page.
+    /// The pages as a project: the one that is open, or a new one with the lone page. Saving it
+    /// measures its new captions, so the content folders' fonts are used for that from now on.
     pub fn as_project(&self) -> ProjectPages {
+        self.use_install_fonts();
         self.project().unwrap_or_else(|| {
             let mut pages = ProjectPages::load(&Document::new_blank(""));
             pages.pages = vec![LoadedPage::new(FIRST_PAGE, self.page.clone())];
