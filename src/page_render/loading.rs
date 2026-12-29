@@ -103,6 +103,10 @@ pub(super) struct Loading {
     item_waits: bool,
     /// Whether something of the page is not there.
     page_waits: bool,
+    /// Whether what is there is not drawn yet, as the graphics card has no room for it so far.
+    held: bool,
+    /// The items and the background that waited before the last scene was made.
+    before: (HashSet<ItemId>, bool),
     /// Whether a thread failed: then nothing of this page is made beside the window any more.
     failed: bool,
     jobs: Vec<Job>,
@@ -156,6 +160,13 @@ impl Loading {
             self.background = true;
         }
         self.items.retain(|id| page.get(*id).is_some());
+        self.before = (self.items.clone(), self.background);
+    }
+
+    /// The last scene was not drawn: what was new in it waits as before.
+    fn undo_scene(&mut self) {
+        (self.items, self.background) = self.before.clone();
+        self.state = State::Loading;
     }
 
     /// The scene for the screen is made. Whether it must be made again at once.
@@ -169,7 +180,7 @@ impl Loading {
             return false;
         }
         // Nothing is on its way: make what is missing while the page is drawn.
-        let stuck = self.jobs.is_empty();
+        let stuck = self.jobs.is_empty() && !self.held;
         if let Some(wake) = wake.filter(|_| stuck) {
             self.state = State::Whole;
             wake();
@@ -247,6 +258,22 @@ impl Images {
     /// Whether the page on the screen still waits for a picture, or for something made from one.
     pub fn page_loads(&self) -> bool {
         self.loading.state == State::Loading
+    }
+
+    /// Whether another page is shown, and was not drawn yet.
+    pub(crate) fn is_new_page(&self) -> bool {
+        self.loading.state == State::New
+    }
+
+    /// Whether the pictures of a page being opened that were not drawn yet still wait for room on the
+    /// graphics card: until then each has its stand-in.
+    pub(crate) fn hold_loaded(&mut self, held: bool) {
+        self.loading.held = held;
+    }
+
+    /// The scene made last is not drawn, as the graphics card has no room for what is new in it.
+    pub(crate) fn undo_loading_scene(&mut self) {
+        self.loading.undo_scene();
     }
 
     /// These items were pasted on the page shown from another scrapbook: as on a page just opened,
@@ -356,7 +383,9 @@ impl Images {
         if !self.loading.on() || !self.loading.background {
             return true;
         }
-        self.loading.background = !self.picture_is_there(source);
+        let there = self.picture_is_there(source);
+        self.loading.page_waits |= self.loading.held;
+        self.loading.background = !there || self.loading.held;
         !self.loading.background
     }
 
@@ -378,6 +407,10 @@ impl Images {
         if let Some(source) = recoloured.filter(|_| !matches!(item.kind, ItemKind::Text(_))) {
             let picture = self.item_picture(item.id, source, &item.look.adjust);
             there = picture.is_none_or(|picture| self.is_prepared(&picture));
+        }
+        if self.loading.held && (source.is_some() || item.look.shadow.enabled) {
+            self.loading.page_waits = true;
+            there = false;
         }
         self.loading.item_waits = !there;
         there
@@ -485,7 +518,7 @@ impl Images {
 }
 
 /// The picture an item is drawn from, or its letters are filled with.
-fn item_source(item: &Item) -> Option<&str> {
+pub(super) fn item_source(item: &Item) -> Option<&str> {
     use crate::model::Paper;
     let source = match &item.kind {
         ItemKind::Photo { source }
@@ -508,7 +541,36 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::model::Size;
+    use crate::model::{Placement, Size};
+    use crate::page_render::{atlas, picture_from_rgba, screen_scene};
+
+    /// What is there waits with its stand-in for the graphics card, and is drawn when that has room.
+    #[test]
+    fn a_picture_waits_for_room_on_the_graphics_card() {
+        let mut images = Images::new();
+        let photo = image::RgbaImage::new(8, 8);
+        images.picture_added("photo", None, picture_from_rgba(photo));
+        let mut page = Page::new(Size::new(4.0, 4.0));
+        let kind = ItemKind::Photo { source: "photo".into() };
+        page.add(kind, Placement::new(1.0, 1.0, 2.0, 2.0));
+        let pictures =
+            |images: &mut Images| atlas::pictures(&screen_scene(&page, images, 50.0, || {})).len();
+        assert!(images.is_new_page());
+        images.hold_loaded(true);
+        assert_eq!([pictures(&mut images), pictures(&mut images)], [0, 0]);
+        assert!(images.page_loads() && !images.is_new_page());
+        images.hold_loaded(false);
+        assert_eq!(pictures(&mut images), 1);
+        assert!(!images.page_loads());
+        // The graphics card had no room for that scene.
+        images.undo_loading_scene();
+        images.hold_loaded(true);
+        assert_eq!(pictures(&mut images), 0);
+        assert!(images.page_loads());
+        images.hold_loaded(false);
+        assert_eq!(pictures(&mut images), 1);
+        assert!(!images.page_loads());
+    }
 
     /// The window is told, and draws the page without waiting for it.
     #[test]

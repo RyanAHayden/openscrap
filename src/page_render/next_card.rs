@@ -29,11 +29,18 @@ pub(crate) struct ForNextCard {
     pub(super) pictures: Vec<ImageData>,
     /// The others, in three sizes, the largest first: the first that has room beside those.
     pub(super) others: [Vec<ImageData>; 3],
+    /// Whether it gets the most room at once, for the pictures of a page that is still being read.
+    pub(super) wide: bool,
 }
 
 impl ForNextCard {
+    /// None yet, but the most room there can be.
+    pub(crate) fn only_room() -> ForNextCard {
+        ForNextCard { pictures: Vec::new(), others: Default::default(), wide: true }
+    }
+
     fn that_fit(self) -> Vec<ImageData> {
-        let ForNextCard { pictures, others } = self;
+        let ForNextCard { pictures, others, .. } = self;
         let mut all = others.iter().map(|others| [pictures.as_slice(), others].concat());
         all.find(|all| fits(all)).unwrap_or_else(|| pictures.clone())
     }
@@ -60,6 +67,16 @@ impl NextCard {
         self.failed
     }
 
+    /// Whether one is on its way that is to follow this one.
+    pub(crate) fn is_coming(&self, gpu: &Gpu) -> bool {
+        self.coming.as_ref().is_some_and(|(_, after)| *after == gpu.renderers())
+    }
+
+    /// Another page is shown: the one on its way has the pictures of the page before.
+    pub(crate) fn forget(&mut self) {
+        self.coming = None;
+    }
+
     /// Have a new renderer filled with these pictures, unless one is on its way. `wake` is called when
     /// it is there.
     pub(crate) fn begin(
@@ -68,15 +85,17 @@ impl NextCard {
         wanted: ForNextCard,
         wake: impl Fn() + Send + 'static,
     ) {
-        if self.failed || self.coming.as_ref().is_some_and(|(_, after)| *after == gpu.renderers()) {
+        if self.failed || self.is_coming(gpu) {
             return;
         }
         let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
         let (done, coming) = channel();
         let work = move || {
             // The window is told when this fails, too.
-            let made =
-                catch_unwind(AssertUnwindSafe(|| filled(&device, &queue, &wanted.that_fit())));
+            let made = catch_unwind(AssertUnwindSafe(|| {
+                let wide = wanted.wide;
+                filled(&device, &queue, &wanted.that_fit(), wide)
+            }));
             match made {
                 Ok(Ok(filled)) => drop(done.send(filled)),
                 Ok(Err(e)) => eprintln!("page render: {e}"),
@@ -125,12 +144,13 @@ fn filled(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     pictures: &[ImageData],
+    wide: bool,
 ) -> Result<Filled, String> {
     // The window's own drawings go between the parts. The large ones first leaves the least room
     // unused. Where the parts do not all find a place, one after the other, they do together.
     let mut sorted = pictures.to_vec();
     sorted.sort_by_key(|picture| std::cmp::Reverse((picture.height, picture.width)));
-    let ways = [parts(&sorted), parts(pictures), vec![pictures.to_vec()]];
+    let ways = [parts(&sorted, wide), parts(pictures, wide), vec![pictures.to_vec()]];
     let placed = ways.into_iter().find_map(|parts| places(&parts).map(|atlas| (parts, atlas)));
     let (parts, atlas) = placed.ok_or("no room for the page's pictures")?;
     Ok(Filled { renderer: renderer_with(device, queue, parts)?, atlas })
@@ -155,9 +175,9 @@ fn bytes(picture: &ImageData) -> usize {
 }
 
 /// These pictures in parts, each small enough that the window's next frame is not late.
-fn parts(pictures: &[ImageData]) -> Vec<Vec<ImageData>> {
+fn parts(pictures: &[ImageData], wide: bool) -> Vec<Vec<ImageData>> {
     let mut parts = Vec::new();
-    if pictures.iter().map(bytes).sum::<usize>() > LARGE {
+    if wide || pictures.iter().map(bytes).sum::<usize>() > LARGE {
         // One as wide as the room can be: were it to grow later, all would be sent again.
         parts.push(vec![picture_from_rgba(image::RgbaImage::new(WIDEST, 1)).data]);
     }
@@ -225,7 +245,7 @@ mod tests {
     fn a_large_page_is_sent_in_parts_and_all_of_it_finds_a_place() {
         let pictures: Vec<ImageData> =
             (0..14).map(|at| picture(1400 + at * 40, 1600 - at * 20)).collect();
-        let parts = parts(&pictures);
+        let parts = parts(&pictures, false);
         assert!(parts.len() > 10);
         // One that is larger than a part goes alone.
         assert!(parts.iter().all(|p| p.len() == 1 || p.iter().map(bytes).sum::<usize>() <= PART));
@@ -246,8 +266,8 @@ mod tests {
         };
         for late in [false, true] {
             let mut next = NextCard::default();
-            let wanted =
-                ForNextCard { pictures: vec![picture(20, 20)], others: [vec![], vec![], vec![]] };
+            let pictures = vec![picture(20, 20)];
+            let wanted = ForNextCard { pictures, others: Default::default(), wide: false };
             let (wake, woken) = channel();
             next.begin(&gpu, wanted, move || wake.send(()).unwrap());
             woken.recv_timeout(Duration::from_secs(60)).expect("the window is told");
@@ -264,7 +284,8 @@ mod tests {
     fn the_other_pictures_of_the_page_come_as_large_as_there_is_room_for() {
         let others = |side| (0..4).map(|_| picture(side, side)).collect::<Vec<_>>();
         let of = |pictures| {
-            let wanted = ForNextCard { pictures, others: [1000, 500, 100].map(others) };
+            let wanted =
+                ForNextCard { pictures, others: [1000, 500, 100].map(others), wide: false };
             wanted.that_fit().last().unwrap().width
         };
         assert_eq!(of(vec![picture(4000, 4000)]), 1000);

@@ -136,7 +136,7 @@ impl Images {
             others.extend(shadows.iter().cloned());
             others
         });
-        ForNextCard { pictures: self.wanted(), others }
+        ForNextCard { pictures: self.wanted(), others, wide: self.page_loads() }
     }
 
     /// Whether a shadow made for this very zoom can be drawn now. While the page is zoomed, or the

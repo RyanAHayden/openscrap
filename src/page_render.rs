@@ -64,6 +64,7 @@ mod pictures;
 mod recolour;
 mod reshaped;
 mod ribbon;
+mod room;
 mod shadow;
 mod steps;
 mod text;
@@ -83,6 +84,7 @@ pub(crate) use next_card::{ForNextCard, NextCard};
 pub use pictures::*;
 pub use recolour::screen_scene;
 pub use ribbon::{nearest_on_ribbon, ribbon_path, smooth_ribbon_path};
+pub(crate) use room::picture_bytes;
 pub use shadow::shadow_offset;
 pub use steps::{Step, StepTimes, take_step_times};
 

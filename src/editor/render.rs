@@ -33,6 +33,8 @@ pub(super) struct PageView {
     drawn_with: Option<u64>,
     /// The renderer that follows this one when its room for pictures is full.
     next_card: page_render::NextCard,
+    /// Whether the page being opened waits for that one with its pictures.
+    waits_for_room: bool,
     /// When the page was last zoomed (egui's time).
     zoomed_at: Option<f64>,
     /// When the page last changed.
@@ -69,6 +71,7 @@ impl Editor {
             shown: None,
             drawn_with: None,
             next_card: page_render::NextCard::default(),
+            waits_for_room: false,
             zoomed_at: None,
             changed_at: None,
             part: None,

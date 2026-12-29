@@ -315,7 +315,7 @@ fn no_frame_is_long_while_big_photos_load() {
     let folder = folder("big", (6000, 4000));
     let file = scrapbook(&folder);
     let mut window = Window::new(card.clone(), (3840, 2160));
-    let mut slow = Vec::new();
+    let (mut slow, mut slow_near) = (Vec::new(), None);
     let mut report = |window: &mut Window, what: &str, first: Duration| {
         let began = Instant::now();
         let mut frames = window.until_loaded();
@@ -379,6 +379,10 @@ fn no_frame_is_long_while_big_photos_load() {
             "Come back to the page at 300 %: {} frames, slowest {slowest:.1} ms",
             frames.len()
         );
+        if slowest >= 16.0 {
+            slow_near = Some(format!("Come back to the page at 300 %: {slowest:.1} ms"));
+        }
     }
+    slow.extend(slow_near);
     assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
 }

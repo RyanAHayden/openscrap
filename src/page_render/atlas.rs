@@ -55,6 +55,9 @@ pub(super) struct Atlas {
     resolver: Resolver,
     /// Whether there was a drawing.
     used: bool,
+    /// How wide and high it is, in pixels, and how many bytes of pictures are in it.
+    side: u32,
+    bytes: usize,
     /// The pictures in the atlas.
     held: HashSet<u64>,
     /// Whether a drawing had no room in it. It was not made, and the places found here are no longer
@@ -108,6 +111,13 @@ impl Atlas {
         self.full
     }
 
+    /// Whether so many bytes of pictures more surely find a place in it as it is.
+    pub(super) fn has_room_for(&self, bytes: usize) -> bool {
+        let all = self.side as usize * self.side as usize * 4;
+        // Between pictures of many sizes some is left over.
+        !self.full && self.bytes + bytes <= all / 4 * 3
+    }
+
     /// Find each picture its place, as the renderer will. Whether all surely have one.
     fn place(&mut self, pictures: &[ImageData], ids: &[u64]) -> bool {
         let mut scene = Scene::new();
@@ -120,7 +130,34 @@ impl Atlas {
         if placed.evicted > 0 {
             return false;
         }
-        self.held.extend(placed.images.iter().map(|(image, ..)| image.data.id()));
+        self.side = placed.width;
+        for (image, ..) in placed.images {
+            // One that is only moved was there already.
+            if self.held.insert(image.data.id()) {
+                self.bytes += image.width as usize * image.height as usize * 4;
+            }
+        }
         ids.iter().all(|id| self.held.contains(id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::page_render::picture_from_rgba;
+
+    #[test]
+    fn it_has_room_as_it_is_until_it_must_grow() {
+        let picture = |side| picture_from_rgba(image::RgbaImage::new(side, side)).data;
+        let mut atlas = Atlas::default();
+        assert!(!atlas.has_room_for(1));
+        let first = picture(500);
+        assert!(atlas.draw(std::slice::from_ref(&first)));
+        // vello's first room is 1024 x 1024.
+        assert!(atlas.has_room_for(2_000_000) && !atlas.has_room_for(3_000_000));
+        // Drawn again it takes no more.
+        assert!(atlas.draw(&[first]) && atlas.has_room_for(2_000_000));
+        assert!(atlas.draw(&[picture(1500)]));
+        assert!(atlas.has_room_for(2_500_000) && !atlas.has_room_for(4_000_000));
     }
 }

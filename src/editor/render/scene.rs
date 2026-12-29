@@ -17,6 +17,10 @@ const ZOOM_OVER: f64 = 0.15;
 /// it never enough, the page would keep the machine busy for ever.
 const MOST_FILLS: u32 = 8;
 
+/// A page being opened with fewer bytes of pictures than this takes them as they come: the graphics card
+/// makes the room for these in a moment.
+const FEW: usize = 8 << 20;
+
 /// A whole page's scene, and what it was made from.
 pub(super) struct PageScene {
     pub(super) scene: Scene,
@@ -32,6 +36,8 @@ pub(super) struct PageScene {
     unfinished: page_render::Unfinished,
     /// What it lacks that the graphics card has no room for, unless it starts anew.
     next: Option<page_render::ForNextCard>,
+    /// All it has, while the page is being opened.
+    opening: Option<page_render::ForNextCard>,
 }
 
 /// What goes on while a scene is made: what can wait is done after it.
@@ -68,9 +74,6 @@ impl Editor {
         part: Rect,
     ) {
         self.images.take_recoloured();
-        if self.images.take_loaded() {
-            ctx.request_repaint();
-        }
         if let Some(used) = view.next_card.take(&mut view.gpu) {
             if used {
                 view.drawn_with = Some(view.gpu.renderers());
@@ -78,6 +81,10 @@ impl Editor {
             if let Some(scene) = &mut view.scene {
                 scene.unfinished.again = true;
             }
+        }
+        self.see_to_room(view, ctx, pixels_per_inch, part);
+        if !view.waits_for_room && self.images.take_loaded() {
+            ctx.request_repaint();
         }
         let generation = self.images.generation();
         let sampling = self.sampling();
@@ -111,6 +118,12 @@ impl Editor {
         if !fresh {
             let mut made = self.make_scene(view, ctx, pixels_per_inch, part, moving);
             if !view.gpu.has_room(&made.scene) && !view.next_card.failed() {
+                if let Some(next) = made.opening.take().filter(|_| view.fills < MOST_FILLS) {
+                    // What is new waits for the next, as on a page just shown.
+                    view.fills += 1;
+                    self.images.undo_loading_scene();
+                    self.begin_next_card(view, ctx, next);
+                }
                 // Drawn from what is there, until the next has the rest.
                 made = self.make_scene(view, ctx, pixels_per_inch, part, moving);
             }
@@ -142,6 +155,46 @@ impl Editor {
         }
     }
 
+    /// Have the room for the pictures of a page that was just opened made beside the window, when the
+    /// graphics card has too little: made while the page is drawn it holds the window up, and all
+    /// pictures that are there already are sent again. The page's own pictures wait for it.
+    fn see_to_room(
+        &mut self,
+        view: &mut PageView,
+        ctx: &egui::Context,
+        pixels_per_inch: f64,
+        part: Rect,
+    ) {
+        if self.images.is_new_page() {
+            view.next_card.forget();
+            view.waits_for_room = false;
+            let bytes = page_render::picture_bytes(&self.page, pixels_per_inch, part);
+            if bytes > FEW && !view.gpu.has_room_for(bytes) && !view.next_card.failed() {
+                self.begin_next_card(view, ctx, page_render::ForNextCard::only_room());
+            }
+        } else if view.waits_for_room && !view.next_card.is_coming(&view.gpu) {
+            // It is there, or another one came between, or none will.
+            view.waits_for_room = false;
+            if let Some(scene) = &mut view.scene {
+                scene.unfinished.again = true;
+            }
+        }
+        self.images.hold_loaded(view.waits_for_room);
+    }
+
+    /// Have the next renderer made for the page being opened, which waits for it.
+    fn begin_next_card(
+        &mut self,
+        view: &mut PageView,
+        ctx: &egui::Context,
+        next: page_render::ForNextCard,
+    ) {
+        let waker = ctx.clone();
+        view.next_card.begin(&view.gpu, next, move || waker.request_repaint());
+        view.waits_for_room = view.next_card.is_coming(&view.gpu);
+        self.images.hold_loaded(view.waits_for_room);
+    }
+
     /// The page's scene as it can be drawn now.
     fn make_scene(
         &mut self,
@@ -170,6 +223,8 @@ impl Editor {
         self.images.sampling = page_render::Sampling::default();
         self.images.look_at(None);
         let seen = self.images.seen_places();
+        let opening = self.images.page_loads() && !view.waits_for_room;
+        let opening = opening.then(|| self.images.for_next_card());
         let next = (full && !moving.any()).then(|| self.images.for_next_card());
         let unfinished = self.images.unfinished();
         let next = next.filter(|_| unfinished.rough);
@@ -184,6 +239,7 @@ impl Editor {
             moving,
             unfinished,
             next,
+            opening,
         }
     }
 }
