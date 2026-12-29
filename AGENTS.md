@@ -39,12 +39,15 @@ them better.
 
 - lumen uses the same VM as its Apollo test host, so either project could stop it under the other. A task that uses
   it (over ssh to omarchy-desktop) takes the shared lock first.
+- The lock name is `openscrap-<task id>` (`openscrap-D10` for task D10), never plain `openscrap`. `take` succeeds
+  again for the name that already holds the lock, so two openscrap tasks sharing a name would both get the VM.
+  With no task id, make up a name of your own that starts `openscrap-`.
 - Before `docker start windows-vm`, run on the desktop:
-  `~/repos/lumen/scripts/apollo-host/vm-lock.sh take openscrap`.
-- Exit 75 means busy, and line 1 of the output says who holds it: do not start, stop or use the VM then. On any
-  other failure, leave the VM alone too.
-- After `docker stop windows-vm`, run `~/repos/lumen/scripts/apollo-host/vm-lock.sh release openscrap`. Do both
-  also when the task fails.
+  `~/repos/lumen/scripts/apollo-host/vm-lock.sh take openscrap-<task id>`.
+- Exit 75 means busy, and line 1 of the output says who holds it (maybe another openscrap task): do not start,
+  stop or use the VM then. On any other failure, leave the VM alone too.
+- If your `take` succeeded, run `docker stop windows-vm` when done, then
+  `~/repos/lumen/scripts/apollo-host/vm-lock.sh release openscrap-<task id>`. Do both also when the task fails.
 
 ## Extras (features beyond the original)
 
