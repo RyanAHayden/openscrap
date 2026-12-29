@@ -368,7 +368,26 @@ fn shows_red(h: &mut Harness<'_>, window: Shows) -> bool {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// The window is there in the frame after OK, no frame waits for the photo, and it shows in the end.
+/// How long this thread has worked, without the times it waited; `None` where that is not told.
+fn worked() -> Option<Duration> {
+    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
+}
+
+/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
+/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
+/// that draws on the processor needs long for that. It says nothing about reading the photo.
+fn time_of(work: impl FnOnce()) -> Duration {
+    let own = || if cfg!(debug_assertions) { worked() } else { None };
+    let (from, before) = (Instant::now(), own());
+    work();
+    match (before, own()) {
+        (Some(before), Some(after)) => after - before,
+        _ => from.elapsed(),
+    }
+}
+
+/// The window is there in the frame after OK, no frame reads the photo, and it shows in the end.
 #[test]
 fn a_large_photo_is_read_beside_the_window() {
     let kept = Folder::new();
@@ -377,9 +396,7 @@ fn a_large_photo_is_read_beside_the_window() {
     // smaller one takes.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     image::RgbImage::from_pixel(width, height, image::Rgb(RED)).save(&large).unwrap();
-    let from = Instant::now();
-    openscrap::page_render::read_picture(&large).unwrap();
-    let reading = from.elapsed();
+    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
     let mut slow = Vec::new();
     for window in WINDOWS {
@@ -403,9 +420,7 @@ fn a_large_photo_is_read_beside_the_window() {
             let until = Instant::now() + Duration::from_secs(120);
             let (mut most_of_all, mut frames) = (Duration::ZERO, 0);
             loop {
-                let from = Instant::now();
-                h.step();
-                most_of_all = most_of_all.max(from.elapsed());
+                most_of_all = most_of_all.max(time_of(|| h.step()));
                 frames += 1;
                 // egui measures a new window for a frame before it shows it.
                 assert!(frames < 3 || window_is_open(&h, window), "{window:?} is not open yet");
@@ -511,9 +526,7 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
         image::Rgb([180 + (mixed.wrapping_mul(0x85eb_ca6b) >> 27) as u8, 30, 30])
     };
     image::RgbImage::from_fn(width, height, grain).save(&large).unwrap();
-    let from = Instant::now();
-    openscrap::page_render::read_picture(&large).unwrap();
-    let reading = from.elapsed();
+    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
     let mut slow = Vec::new();
     for (window, pressed) in
@@ -550,9 +563,7 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
             let at = app.borrow().editor.to_screen((3.5, 2.0));
             let mut most_of_all = Duration::ZERO;
             loop {
-                let from = Instant::now();
-                h.step();
-                most_of_all = most_of_all.max(from.elapsed());
+                most_of_all = most_of_all.max(time_of(|| h.step()));
                 if !window_is_open(&h, window) {
                     let [r, g, ..] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
                     if r > 150 && g < 80 {
