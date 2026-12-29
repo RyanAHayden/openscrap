@@ -29,6 +29,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Load More waits up to the same 60 s, on its own service only.
 - Load More keeps the service it is on. Commons pages stay on Commons, and Openverse pages stay on Openverse.
 - Measured 2026-12-28 with the app's request: Commons answered `cirrussearch-too-busy-error` on and off for about 16 s, then 28 good answers in a row. Openverse answered 429 with retry-after 49509, because its 10 searches a day were used up.
+- Measured again 2026-12-29 through the Stock Photo Search window: Commons was busy by itself, and photos were shown after 7.0 s (Commons only) and 9.4 s (with Openverse, by timing). `tests/stock_photo_busy_live.rs` repeats it.
 - Stock Photo Search waits the same way, with one wait of 60 s in all. See "Free photos (F80)" below.
 - Code: `src/online_search/waiting.rs`.
 
