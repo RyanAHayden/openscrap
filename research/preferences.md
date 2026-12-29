@@ -71,7 +71,7 @@ Drag and Drop Assistant, Scrapbooks folder, Page Settings, Handle, Stage.
 ### Colors
 
 - Selected, Grouped and Pinned set the outline of the selected object, group or pinned object. Stage sets the grey
-  round the page.
+  round the page. In Dark Mode the default stage is dark, and a picked colour is kept.
 - An outline's handles get a lighter edge of the same colour. The default Selected colour keeps its own handle edge.
 
 ### Drag and Drop

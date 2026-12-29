@@ -3,20 +3,11 @@
 
 use egui::epaint::{Mesh, PathShape};
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Frame, Id, Label, Modal, Rect, RichText, Role, Sense,
-    Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    Align2, CornerRadius, FontId, Frame, Id, Label, Modal, Rect, RichText, Role, Sense, Stroke,
+    StrokeKind, Ui, WidgetInfo, pos2, vec2,
 };
 
-/// The lilac at the top and bottom, and in the middle.
-const LIGHT: Color32 = Color32::from_rgb(235, 215, 247);
-const DARK: Color32 = Color32::from_rgb(186, 157, 214);
-/// The caption's and the buttons' words.
-const WORDS: Color32 = Color32::from_rgb(134, 66, 184);
-/// The buttons' edge.
-const EDGE: Color32 = Color32::from_rgb(158, 96, 206);
-/// A button's face, and under the pointer.
-const FACE: Color32 = Color32::from_rgb(248, 243, 252);
-const LIT: Color32 = Color32::from_rgb(230, 212, 244);
+use super::colours::first_screens;
 
 /// The window's size when the app has the room for it.
 const SIZE: egui::Vec2 = vec2(752.0, 508.0);
@@ -30,7 +21,7 @@ const ASIDE: f32 = 25.0;
 /// How far a button's side leans.
 const LEAN: f32 = 8.0;
 
-/// Show a window with this title and caption over the app: `panel` fills the white panel,
+/// Show a window with this title and caption over the app: `panel` fills the panel,
 /// `buttons` the strip under it.
 pub(super) fn window<P, B>(
     ctx: &egui::Context,
@@ -42,32 +33,33 @@ pub(super) fn window<P, B>(
     keep_centred(ctx);
     let size = SIZE.min(ctx.content_rect().size() - vec2(16.0, 16.0)).max(vec2(320.0, 300.0));
     let shown = Modal::new(Id::unique(title)).frame(Frame::NONE).show(ctx, |ui| {
+        let colours = first_screens::of(ui.ctx());
         let (all, _) = ui.allocate_exact_size(size, Sense::hover());
         let (bar, lilac) = all.split_top_bottom_at_y(all.top() + BAR);
-        ui.painter().rect_filled(bar, CornerRadius::ZERO, Color32::from_gray(225));
+        ui.painter().rect_filled(bar, CornerRadius::ZERO, colours.title_bar);
         let at = bar.left_center() + vec2(8.0, 0.0);
         let font = FontId::proportional(13.0);
-        ui.painter().text(at, Align2::LEFT_CENTER, title, font, Color32::BLACK);
+        ui.painter().text(at, Align2::LEFT_CENTER, title, font, colours.title);
         shade(ui, lilac);
-        let edge = Stroke::new(1.0, Color32::from_gray(120));
+        let edge = Stroke::new(1.0, colours.window_edge);
         ui.painter().rect_stroke(all, CornerRadius::ZERO, edge, StrokeKind::Inside);
 
         let white = Rect::from_min_max(
             lilac.min + vec2(ASIDE, OVER + CAPTION),
             lilac.max - vec2(ASIDE, UNDER),
         );
-        let line = Stroke::new(1.5, Color32::BLACK);
-        ui.painter().rect(white, CornerRadius::ZERO, Color32::WHITE, line, StrokeKind::Inside);
+        let line = Stroke::new(1.5, colours.panel_edge);
+        ui.painter().rect(white, CornerRadius::ZERO, colours.panel, line, StrokeKind::Inside);
         let font = FontId::proportional(16.0);
-        let words = ui.painter().layout_no_wrap(caption.to_string(), font, WORDS);
+        let words = ui.painter().layout_no_wrap(caption.to_string(), font, colours.lilac_words);
         let (left, top) = (white.left() + 0.75, white.top() - CAPTION);
         let end = left + words.size().x + 22.0;
         let foot = white.top() + 1.5;
         let tab = vec![pos2(left, foot), pos2(left, top), pos2(end, top), pos2(end + 12.0, foot)];
-        ui.painter().add(PathShape::convex_polygon(tab.clone(), Color32::WHITE, Stroke::NONE));
+        ui.painter().add(PathShape::convex_polygon(tab.clone(), colours.panel, Stroke::NONE));
         ui.painter().add(PathShape::line(tab, line));
         let at = pos2(left + 10.0, top + (CAPTION - words.size().y) / 2.0);
-        ui.painter().galley(at, words, WORDS);
+        ui.painter().galley(at, words, colours.lilac_words);
 
         let inside = egui::UiBuilder::new().max_rect(white.shrink(2.0));
         let panel = ui.scope_builder(inside, |ui| {
@@ -101,12 +93,14 @@ pub(super) fn name_tab(ui: &mut Ui, width: f32, caption: &str) -> (Rect, Id) {
     let (left, right) = (strip.left() + 0.75, strip.left() + width);
     // The panel's lower edge is 9 above the strip.
     let (top, foot) = (strip.top() - 10.5, strip.top() + 51.0);
-    let line = Stroke::new(1.5, Color32::BLACK);
+    let colours = first_screens::of(ui.ctx());
+    let line = Stroke::new(1.5, colours.panel_edge);
     let tab = vec![pos2(left, top), pos2(right, top), pos2(right - 16.0, foot), pos2(left, foot)];
-    ui.painter().add(PathShape::convex_polygon(tab, Color32::WHITE, line));
+    ui.painter().add(PathShape::convex_polygon(tab, colours.panel, line));
     let words = Rect::from_min_max(pos2(left + 10.0, top + 5.0), pos2(right - 20.0, top + 27.0));
     let label = ui.scope_builder(egui::UiBuilder::new().max_rect(words), |ui| {
-        ui.add(Label::new(RichText::new(caption).size(15.0).color(WORDS)).truncate()).id
+        ui.add(Label::new(RichText::new(caption).size(15.0).color(colours.lilac_words)).truncate())
+            .id
     });
     let field = pos2(left + 9.0, strip.top() + 18.0);
     (Rect::from_min_max(field, pos2(right - 24.0, foot - 6.0)), label.inner)
@@ -114,8 +108,10 @@ pub(super) fn name_tab(ui: &mut Ui, width: f32, caption: &str) -> (Rect, Id) {
 
 /// Lilac, darkest in the middle.
 pub(super) fn shade(ui: &Ui, rect: Rect) {
+    let colours = first_screens::of(ui.ctx());
+    let (ends, middle) = (colours.lilac, colours.lilac_middle);
     let mut mesh = Mesh::default();
-    for (row, (y, colour)) in [(rect.top(), LIGHT), (rect.center().y, DARK), (rect.bottom(), LIGHT)]
+    for (row, (y, colour)) in [(rect.top(), ends), (rect.center().y, middle), (rect.bottom(), ends)]
         .into_iter()
         .enumerate()
     {
@@ -151,11 +147,16 @@ pub(super) fn button(ui: &mut Ui, name: &str, width: f32, lean: Lean) -> bool {
         rect.right_bottom() - vec2(right, 0.0),
         rect.left_bottom(),
     ];
-    let face = if response.hovered() { LIT } else { FACE };
+    let colours = first_screens::of(ui.ctx());
+    let face = if response.hovered() { colours.button_lit } else { colours.button };
     let edge = if response.has_focus() { 3.0 } else { 1.5 };
-    ui.painter().add(PathShape::convex_polygon(shape, face, Stroke::new(edge, EDGE)));
+    ui.painter().add(PathShape::convex_polygon(
+        shape,
+        face,
+        Stroke::new(edge, colours.button_edge),
+    ));
     let font = FontId::proportional(15.0);
     let words = name.to_uppercase();
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, words, font, WORDS);
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, words, font, colours.lilac_words);
     response.clicked()
 }

@@ -2,11 +2,12 @@
 //! arrow button at each end.
 
 use egui::{
-    Color32, CornerRadius, Pos2, Rect, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
-    WidgetInfo, pos2, vec2,
+    CornerRadius, Pos2, Rect, Role, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2,
+    vec2,
 };
 
 use super::geometry::StageLayout;
+use crate::app::colours::page_editor;
 
 /// A scroll bar's width.
 pub const BAR: f32 = 17.0;
@@ -14,11 +15,6 @@ pub const BAR: f32 = 17.0;
 const SHORTEST: f32 = 12.0;
 /// How far a press on an arrow button scrolls.
 const ARROW_STEP: f32 = 24.0;
-
-const TRACK: Color32 = Color32::from_gray(240);
-const FACE: Color32 = Color32::WHITE;
-const EDGE: Color32 = Color32::from_gray(174);
-const ARROW: Color32 = Color32::from_gray(80);
 
 /// Show the scroll bars this layout needs along the right and bottom of `room`. Returns the
 /// scroll they are at now.
@@ -35,7 +31,8 @@ pub(super) fn bars(ui: &mut Ui, room: Rect, laid: &StageLayout) -> Vec2 {
     }
     if laid.bars == [true, true] {
         let corner = Rect::from_min_max(view.max, room.max);
-        ui.painter().rect_filled(corner, CornerRadius::ZERO, TRACK);
+        let track = page_editor::of(ui.ctx()).track;
+        ui.painter().rect_filled(corner, CornerRadius::ZERO, track);
     }
     scroll
 }
@@ -100,19 +97,20 @@ fn bar(ui: &mut Ui, down: bool, rect: Rect, shown: f32, reach: f32, at: f32) -> 
     let at = at.clamp(0.0, reach);
 
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::ZERO, TRACK);
-    let edge = Stroke::new(1.0, EDGE);
+    let colours = page_editor::of(ui.ctx());
+    painter.rect_filled(rect, CornerRadius::ZERO, colours.track);
+    let edge = Stroke::new(1.0, colours.thumb_edge);
     let thumb = thumb_at(at);
     let ends = [part(start, start + button), part(end - button, end)];
     for face in [part(thumb, thumb + length), ends[0], ends[1]] {
-        painter.rect(face, CornerRadius::same(1), FACE, edge, StrokeKind::Inside);
+        painter.rect(face, CornerRadius::same(1), colours.thumb, edge, StrokeKind::Inside);
     }
     for (face, way) in ends.into_iter().zip([-1.0, 1.0]) {
         let turn = |x: f32, y: f32| if down { vec2(y, x) } else { vec2(x, y) };
         let middle = face.center();
         let arrow = [turn(-2.0 * way, -4.0), turn(2.0 * way, 0.0), turn(-2.0 * way, 4.0)];
         let arrow = arrow.map(|corner| middle + corner).to_vec();
-        painter.add(Shape::line(arrow, Stroke::new(1.0, ARROW)));
+        painter.add(Shape::line(arrow, Stroke::new(1.0, colours.arrow)));
     }
     at
 }
