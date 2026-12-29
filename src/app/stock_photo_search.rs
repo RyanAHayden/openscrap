@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use egui::{
-    Align, Button, Color32, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, TextEdit, Ui,
-    UiBuilder, WidgetInfo, vec2,
+    Align, Button, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, TextEdit, Ui, UiBuilder,
+    WidgetInfo, vec2,
 };
 
 use super::clipart_search::draw_badge;
@@ -209,7 +209,7 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
         let place = Rect::from_center_size(inside.center(), vec2(inside.width() - 40.0, 100.0));
         ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(says).size(13.0).color(Color32::BLACK));
+                ui.label(RichText::new(says).size(13.0).strong());
                 if let Some((_, failed)) = failed
                     && again(ui)
                 {
@@ -238,7 +238,7 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
                 {
                     task = Some(failed);
                 }
-                let says = RichText::new(says).size(12.0).color(Color32::BLACK);
+                let says = RichText::new(says).size(12.0).strong();
                 ui.add(egui::Label::new(says).truncate());
             });
         });

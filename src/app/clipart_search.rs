@@ -226,7 +226,7 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
         let place = Rect::from_center_size(inside.center(), vec2(inside.width() - 40.0, 100.0));
         ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(says).size(13.0).color(Color32::BLACK));
+                ui.label(RichText::new(says).size(13.0).strong());
                 if let Some((_, failed)) = failed
                     && again(ui)
                 {
@@ -255,7 +255,7 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
                 {
                     task = Some(failed);
                 }
-                let says = RichText::new(says).size(12.0).color(Color32::BLACK);
+                let says = RichText::new(says).size(12.0).strong();
                 ui.add(egui::Label::new(says).truncate());
             });
         });

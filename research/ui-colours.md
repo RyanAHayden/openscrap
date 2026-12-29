@@ -96,6 +96,13 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 - Test: `tests/app_dark_mode_text.rs`.
 - Dark also puts egui's own dark look under that background and those words.
 - Light is egui's own light look, untouched.
+- `src/app/colours/windows.rs` (F94d): a light set and a dark set for the windows. `colours::windows::of(ctx)` gives the one in use.
+  - Main values: face (window) light 245, dark 45; field light white, dark 28; words light black, dark 230; picked row light blue 48,150,250, dark 20,66,122; edge light 160, dark 120.
+- Decisions:
+  - Checkers behind previews stay white and grey in dark. A preview keeps its true colours.
+  - Swatches are unchanged. The blue tint over a picked picture is unchanged.
+  - Disabled words are fainter on purpose: at least 3:1 contrast. Other words are at least 4.5:1.
+- Test: `tests/app_dark_mode_windows.rs` checks contrast in each window, known light colours, and that previews and a swatch are pixel-equal in both looks. It needs F94b's dark window frames on main.
 
 ### What does not change
 
@@ -106,9 +113,10 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 
 - Done (F94b): the menus, toolbars, status bar, rulers and the frames of the plain windows.
 - Done (F94e): Help, About and the wave under wrong words.
+- Done (F94d): Preferences, Page Settings, the picture picker, Customize, the font list, Image Effects, the Drag and Drop Assistant and Text Properties.
 - Not done: the stage, the first screens, and what is inside the other windows. They still have fixed light colours.
 - The Spelling window, its Preferences page, Clipart Search, Stock Photo Search and the template windows are among them. They wait until the rest of F94e is done.
-- In dark, black words inside plain windows (e.g. Preferences) are now on a dark face, so they are hard
-  to read until F94c to F94f land.
+- In dark, black words inside the plain windows not done yet are on a dark face, so they are hard
+  to read until F94c, F94e and F94f land.
 - Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
-- F94c to F94f are queued to fix the rest part by part.
+- F94c, F94e and F94f are queued to fix the rest part by part.

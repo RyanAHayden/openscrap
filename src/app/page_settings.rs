@@ -13,10 +13,10 @@ use egui::{
 
 use super::open::Picture;
 use super::page_dialogs::{self, PageDialog};
-use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::plain_window::{buttons, window as plain_window};
 use super::preferences::BlankPage;
 use super::save::{self, Dialog, Sign};
-use super::{App, colour_button, drop, help, picture_picker};
+use super::{App, colour_button, colours, drop, help, picture_picker};
 use crate::editor::{BackgroundPicture, PageSettings};
 use crate::gallery;
 use crate::model::{CM_PER_INCH, Paper, Resolution, Rgba, SizeUnit, stated_length};
@@ -396,8 +396,9 @@ fn window(
     answer.or(key).filter(|_| live)
 }
 
+/// The words of a window: black, and light in Dark Mode. egui's strong colour is that in each look.
 pub(super) fn words(text: &str) -> RichText {
-    RichText::new(text).size(12.0).color(Color32::BLACK)
+    RichText::new(text).size(12.0).strong()
 }
 
 pub(super) fn tab_button(ui: &mut Ui, name: &str, shown: bool) -> Response {
@@ -410,7 +411,8 @@ pub(super) fn tab_button(ui: &mut Ui, name: &str, shown: bool) -> Response {
 /// Some settings with a line round them and a title over them.
 pub(super) fn group<T>(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
     ui.label(words(title));
-    let frame = Frame::new().stroke(Stroke::new(1.0, EDGE)).inner_margin(Margin::same(9));
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).edge);
+    let frame = Frame::new().stroke(edge).inner_margin(Margin::same(9));
     let shown = frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         contents(ui)
@@ -490,7 +492,7 @@ fn preview(app: &App, ui: &Ui, at: Rect, settings: &Settings) {
             }
         }
     }
-    let edge = Stroke::new(1.0, Color32::from_gray(120));
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).preview_edge);
     ui.painter().rect_stroke(page, CornerRadius::ZERO, edge, StrokeKind::Outside);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
 }

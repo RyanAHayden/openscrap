@@ -25,11 +25,11 @@ use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
 use super::picture_properties::preview::Preview;
 use super::picture_properties::{self, Properties};
-use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::plain_window::{buttons, window as plain_window};
 use super::save::{self, Dialog};
 use super::stock_photo_search::{self, StockPhotos};
 use super::text_properties::Properties as TextProperties;
-use super::{App, icons};
+use super::{App, colours, icons};
 use crate::builtin_content::{Content, ContentRoot};
 use crate::gallery::{self, ContentKind, GallerySet, PictureFormat};
 use crate::model::ItemId;
@@ -47,7 +47,6 @@ const SHORTCUTS_WIDE: f32 = 113.0;
 const FOOT: f32 = 37.0;
 /// The tabs, and the room under them.
 const TABS: f32 = 34.0;
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 
 /// Where pictures to add are looked for.
 #[derive(Debug, Clone)]
@@ -756,16 +755,16 @@ fn tabs(ui: &mut Ui, row: Rect, shown: &View, other: &View) -> bool {
     let own = if matches!(own, View::Folders { .. }) { "Folders" } else { "Gallery" };
     let mut clicked = false;
     let line = row.bottom() - 9.0;
-    ui.painter().hline(row.x_range(), line, Stroke::new(1.0, EDGE));
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    ui.painter().hline(row.x_range(), line, edge);
     for (at, name) in [own, online.online().unwrap_or_default()].into_iter().enumerate() {
         let here = (at == 1) == shown.online().is_some();
         let left = row.left() + 114.0 * at as f32;
         let place = Rect::from_min_max(pos2(left, row.top()), pos2(left + 110.0, line));
         let response = ui.interact(place, ui.scope_id().with(name), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Tab, true, here, name));
-        let grey = if here || response.hovered() { 255 } else { 232 };
-        let edge = Stroke::new(1.0, EDGE);
-        let face = Color32::from_gray(grey);
+        let face = if here || response.hovered() { colours.front } else { colours.back };
         ui.painter().rect(place, CornerRadius::ZERO, face, edge, StrokeKind::Inside);
         if here {
             // Open to what is under it.
@@ -780,13 +779,15 @@ fn tabs(ui: &mut Ui, row: Rect, shown: &View, other: &View) -> bool {
 }
 
 fn label(ui: &Ui, at: egui::Pos2, align: Align2, text: &str) {
-    ui.painter().text(at, align, text, FontId::proportional(12.0), Color32::BLACK);
+    let ink = colours::windows::of(ui.ctx()).words;
+    ui.painter().text(at, align, text, FontId::proportional(12.0), ink);
 }
 
-/// A white box with an edge; what is put in it is a little inside.
+/// A white box with an edge, a dark one in Dark Mode; what is put in it is a little inside.
 pub(super) fn white(ui: &Ui, at: Rect) -> Rect {
-    let edge = Stroke::new(1.0, EDGE);
-    ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    ui.painter().rect(at, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     at.shrink(2.0)
 }
 
@@ -886,7 +887,8 @@ fn folders_view(
 
     let lists = all.with_min_y(row.bottom() + 9.0);
     let bar = lists.with_max_x(lists.left() + SHORTCUTS_WIDE);
-    ui.painter().rect_stroke(bar, CornerRadius::ZERO, Stroke::new(1.0, EDGE), StrokeKind::Inside);
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).edge);
+    ui.painter().rect_stroke(bar, CornerRadius::ZERO, edge, StrokeKind::Inside);
     for (at, (name, icon, to)) in shortcuts.iter().enumerate() {
         let size = vec2(bar.width() - 4.0, 60.0);
         let button = Rect::from_min_size(bar.min + vec2(2.0, 2.0 + 60.0 * at as f32), size);
@@ -921,15 +923,16 @@ fn shortcut(
     let sense = if there { Sense::click() } else { Sense::hover() };
     let response = ui.interact(at, ui.scope_id().with(name), sense);
     response.widget_info(|| WidgetInfo::selected(Role::Button, there, shown, name));
+    let colours = colours::windows::of(ui.ctx());
     if shown || response.hovered() && there {
-        let face = Color32::from_gray(if shown { 255 } else { 235 });
-        let edge = Stroke::new(1.0, EDGE);
+        let face = if shown { colours.front } else { colours.place_hovered };
+        let edge = Stroke::new(1.0, colours.edge);
         ui.painter().rect(at, CornerRadius::ZERO, face, edge, StrokeKind::Inside);
     }
     focus_line(ui, &response, at);
     let place = Rect::from_center_size(at.center_top() + vec2(0.0, 22.0), vec2(32.0, 32.0));
     icons::draw(ui.painter(), place, icon, there);
-    let ink = Color32::from_gray(if there { 0 } else { 130 });
+    let ink = if there { colours.words } else { colours.missing };
     let font = FontId::proportional(12.0);
     ui.painter().text(at.center_bottom() - vec2(0.0, 11.0), Align2::CENTER_CENTER, name, font, ink);
     response
@@ -937,7 +940,7 @@ fn shortcut(
 
 fn focus_line(ui: &Ui, response: &Response, at: Rect) {
     if response.has_focus() {
-        let line = Stroke::new(1.0, Color32::BLACK);
+        let line = Stroke::new(1.0, colours::windows::of(ui.ctx()).words);
         ui.painter().rect_stroke(at.shrink(1.0), CornerRadius::ZERO, line, StrokeKind::Inside);
     }
 }
@@ -963,8 +966,8 @@ fn files(
         let text = picker.unread.as_ref().map(|why| format!("This folder cannot be shown.\n{why}"));
         ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
             ui.centered_and_justified(|ui| {
-                let text = RichText::new(text.unwrap_or(none)).size(13.0).color(Color32::BLACK);
-                ui.label(text);
+                let ink = colours::windows::of(ui.ctx()).words;
+                ui.label(RichText::new(text.unwrap_or(none)).size(13.0).color(ink));
             });
         });
         return None;
@@ -1059,20 +1062,21 @@ pub(super) fn tile(
             icons::draw(painter, at, *icon, true);
         }
     }
-    let edge = Stroke::new(1.0, Color32::from_gray(235));
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.picture_edge);
     painter.rect_stroke(frame, CornerRadius::ZERO, edge, StrokeKind::Outside);
     let strong = picked && !quiet;
     if strong {
         let tint = Color32::from_rgba_unmultiplied(48, 150, 250, 130);
         painter.rect_filled(frame, CornerRadius::ZERO, tint);
     }
-    let ink = if strong { Color32::WHITE } else { Color32::BLACK };
+    let ink = if strong { colours.picked_words } else { colours.words };
     let mut words = LayoutJob::simple_singleline(name.to_string(), FontId::proportional(12.0), ink);
     words.wrap = TextWrapping::truncate_at_width(place.width() - 10.0);
     let words = painter.layout_job(words);
     let name = Align2::CENTER_CENTER.anchor_size(name_at, words.size());
     if picked {
-        let face = if quiet { Color32::from_gray(225) } else { PICKED };
+        let face = if quiet { colours.hovered } else { colours.picked };
         painter.rect_filled(name.expand2(vec2(5.0, 1.0)), CornerRadius::ZERO, face);
     }
     focus_line(ui, &response, hot.expand(3.0));

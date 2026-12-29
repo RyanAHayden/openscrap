@@ -210,7 +210,9 @@ fn main_dictionaries(ui: &mut Ui, page: &mut Page) {
                 }
             }
             if page.main.is_empty() {
-                ui.label(words("No dictionary was found for your language. Add one."));
+                // The list is white in Dark Mode too, for now.
+                let none = words("No dictionary was found for your language. Add one.");
+                ui.label(none.color(Color32::BLACK));
             }
         });
     });
