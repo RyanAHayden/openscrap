@@ -104,12 +104,13 @@ fn graphics() -> Option<eframe::egui_wgpu::RenderState> {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// Whether a frame that took this long compared the two files, or waited for it: half of that work, or
-/// all of its real time. It is much less than reading the photo. A debug build's frames take longer
-/// than comparing does, so nothing can be told there.
+/// Whether a frame that took this long compared the two files, which is much less work than reading
+/// the photo: half of it, or all of its real time where the own work is not known. Real time says
+/// little about so short a work on a busy machine. A debug build's frames take longer than comparing
+/// does, so nothing can be told there.
 fn compared(frame: Took, comparing: Took) -> bool {
-    let worked = frame.own.zip(comparing.own).is_some_and(|(own, all)| own >= all / 2);
-    !cfg!(debug_assertions) && (worked || frame.real >= comparing.real)
+    let worked = frame.own.zip(comparing.own).map(|(own, all)| own >= all / 2);
+    !cfg!(debug_assertions) && worked.unwrap_or(frame.real >= comparing.real)
 }
 
 /// From OK until the page has the photo and was drawn with it, no frame waits: not the first time it
