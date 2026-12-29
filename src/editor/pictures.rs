@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::Editor;
+use super::{Editor, compared};
 use crate::app::open::double_clicked;
 use crate::gallery;
 use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
@@ -181,10 +181,55 @@ impl Editor {
     /// the project has a folder; [`Editor::images`] is not told yet.
     pub(super) fn copy_in(&self, file: &Path) -> Result<(String, Option<PathBuf>), String> {
         let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
-        let source = |name: &str| format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1]);
-        let folder = self.folder().map(|folder| folder.join("Resources"));
-        let folder =
-            folder.map(|resources| PICTURES.iter().fold(resources, |f, part| f.join(part)));
+        let folder = self.pictures_folder();
+        for (name, taken) in self.names_for(file) {
+            if let Some(other) = taken {
+                if !same_contents(file, &other) {
+                    continue;
+                }
+                return Ok((source_of(&name), folder.is_none().then_some(other)));
+            }
+            if let Some(folder) = &folder {
+                copy(file, &folder.join(&name)).map_err(|why| {
+                    format!("The picture could not be copied to {}: {why}", folder.display())
+                })?;
+            }
+            return Ok((source_of(&name), folder.is_none().then(|| file.clone())));
+        }
+        unreachable!("the numbers do not end")
+    }
+
+    /// The long files this one has to be compared with before it can be taken in, and was not yet:
+    /// [`Editor::compare_files`] does that, on any thread. Taking it in is quick then.
+    pub(crate) fn not_compared(&self, file: &Path) -> Vec<PathBuf> {
+        let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        let mut others = Vec::new();
+        for other in self.names_for(file).map_while(|(_, taken)| taken) {
+            match compared::known(file, &other) {
+                Some(true) => break,
+                Some(false) => {}
+                None => others.push(other),
+            }
+        }
+        others
+    }
+
+    /// Compare a picture file with one the project has, and remember whether they are the same.
+    pub(crate) fn compare_files(file: &Path, other: &Path) {
+        let file = std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        compared::compare(&file, other);
+    }
+
+    /// The folder the project's pictures are in; `None` when it was never saved.
+    fn pictures_folder(&self) -> Option<PathBuf> {
+        let resources = self.folder()?.join("Resources");
+        Some(PICTURES.iter().fold(resources, |folder, part| folder.join(part)))
+    }
+
+    /// The names this file can get in the project, its own first and then with numbers, each with
+    /// the file that has it already. They do not end.
+    fn names_for(&self, file: &Path) -> impl Iterator<Item = (String, Option<PathBuf>)> {
+        let folder = self.pictures_folder();
         // Every name in use, and the file that has it.
         let mut used: Vec<(String, PathBuf)> = Vec::new();
         match &folder {
@@ -201,28 +246,23 @@ impl Editor {
         }
         let (stem, end) = safe_name(file);
         let names = std::iter::once(format!("{stem}{end}"))
-            .chain((1..).map(|number| format!("{stem}_{number}{end}")));
-        for name in names {
+            .chain((1..).map(move |number| format!("{stem}_{number}{end}")));
+        names.map(move |name| {
             // Windows takes names in capitals or not for the same one.
             let taken = used.iter().find(|(other, _)| other.to_lowercase() == name.to_lowercase());
-            // A page added from a theme or another scrapbook may show one that waits elsewhere.
-            let waits = || Some((name.clone(), self.images.resolve(&source(&name))?));
-            let taken = taken.cloned().or_else(waits);
             if let Some((name, other)) = taken {
-                if !same_contents(file, &other) {
-                    continue;
-                }
-                return Ok((source(&name), folder.is_none().then_some(other)));
+                return (name.clone(), Some(other.clone()));
             }
-            if let Some(folder) = &folder {
-                copy(file, &folder.join(&name)).map_err(|why| {
-                    format!("The picture could not be copied to {}: {why}", folder.display())
-                })?;
-            }
-            return Ok((source(&name), folder.is_none().then(|| file.clone())));
-        }
-        unreachable!("the numbers do not end")
+            // A page added from a theme or another scrapbook may show one that waits elsewhere.
+            let waits = self.images.resolve(&source_of(&name));
+            (name, waits)
+        })
     }
+}
+
+/// How a project's pages name the picture of this file name.
+fn source_of(name: &str) -> String {
+    format!("{}\\{}\\{name}", PICTURES[0], PICTURES[1])
 }
 
 /// A file's name and its ending with the dot, without what a project file or Windows cannot have
@@ -239,10 +279,7 @@ pub(super) fn safe_name(file: &Path) -> (String, String) {
 
 /// Whether two files hold the same bytes.
 pub(super) fn same_contents(one: &Path, other: &Path) -> bool {
-    let size = |file: &Path| fs::metadata(file).ok().filter(fs::Metadata::is_file).map(|m| m.len());
-    let sizes = size(one).zip(size(other));
-    sizes.is_some_and(|(a, b)| a == b)
-        && fs::read(one).ok().zip(fs::read(other).ok()).is_some_and(|(a, b)| a == b)
+    compared::compare(one, other)
 }
 
 /// Copy a file to a name nothing has yet. One that fails leaves nothing.

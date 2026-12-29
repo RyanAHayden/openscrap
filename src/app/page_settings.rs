@@ -366,7 +366,7 @@ fn apply(app: &mut App, ctx: &egui::Context, mut settings: Box<Settings>, fit: b
     let Some(done) = settings.done(fit) else { return back_to(app, settings) };
     let read = match (&settings.picture, &settings.reader) {
         (Some(BackgroundPicture::File(file)), Some(reader)) => {
-            let Some(read) = reader.whole(ctx, file, asked, &mut app.editor.images) else {
+            let Some(read) = reader.whole(ctx, file, asked, &mut app.editor) else {
                 settings.waiting = Some(fit);
                 return app.save.keep(Dialog::Page(PageDialog::Settings(settings)));
             };

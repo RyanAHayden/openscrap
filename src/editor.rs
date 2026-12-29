@@ -116,6 +116,7 @@ mod align;
 mod arrange;
 mod bend;
 mod clipboard;
+mod compared;
 mod geometry;
 mod groups;
 mod input;
