@@ -57,6 +57,8 @@ pub(super) struct Filled {
 pub(crate) struct NextCard {
     /// It comes here, and the renderer it is to follow.
     coming: Option<(Receiver<Filled>, u64)>,
+    /// Whether that one gets no pictures, only room: it is right for any page.
+    bare: bool,
     /// Whether one failed to come: then the window starts anew itself.
     failed: bool,
 }
@@ -72,9 +74,11 @@ impl NextCard {
         self.coming.as_ref().is_some_and(|(_, after)| *after == gpu.renderers())
     }
 
-    /// Another page is shown: the one on its way has the pictures of the page before.
-    pub(crate) fn forget(&mut self) {
-        self.coming = None;
+    /// Another page is shown: one on its way with the pictures of the page before is of no use.
+    pub(crate) fn another_page(&mut self) {
+        if !self.bare {
+            self.coming = None;
+        }
     }
 
     /// Have a new renderer filled with these pictures, unless one is on its way. `wake` is called when
@@ -88,6 +92,7 @@ impl NextCard {
         if self.failed || self.is_coming(gpu) {
             return;
         }
+        self.bare = wanted.pictures.is_empty() && wanted.others.iter().all(Vec::is_empty);
         let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
         let (done, coming) = channel();
         let work = move || {
@@ -277,6 +282,32 @@ mod tests {
             assert_eq!(next.take(&mut gpu), Some(!late));
             assert_eq!(next.take(&mut gpu), None);
             assert!(!next.failed());
+        }
+    }
+
+    /// Turning pages quickly has one made, not one for each page.
+    #[test]
+    fn only_room_is_right_for_the_next_page_too() {
+        let mut gpu = match Gpu::headless() {
+            Ok(gpu) => gpu,
+            Err(e) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none() => {
+                return eprintln!("skipped: {e} (set OPENSCRAP_REQUIRE_GPU=1 to fail)");
+            }
+            Err(e) => panic!("{e}"),
+        };
+        let of_a_page = || ForNextCard {
+            pictures: vec![picture(20, 20)],
+            others: Default::default(),
+            wide: false,
+        };
+        for (wanted, stays) in [(ForNextCard::only_room(), true), (of_a_page(), false)] {
+            let mut next = NextCard::default();
+            let (wake, woken) = channel();
+            next.begin(&gpu, wanted, move || wake.send(()).unwrap());
+            next.another_page();
+            assert_eq!(next.is_coming(&gpu), stays);
+            woken.recv_timeout(Duration::from_secs(60)).expect("the window is told");
+            assert_eq!(next.take(&mut gpu), stays.then_some(true));
         }
     }
 

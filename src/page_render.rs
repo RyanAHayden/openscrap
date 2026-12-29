@@ -189,6 +189,10 @@ fn draw_page(
                     let units = text_units(&text, w, h, text_layouts);
                     draw_text(&mut s, t, p, &text, &units, images);
                 }
+                // Only its shadow waits.
+                ItemKind::Paper { paper: Paper::Solid(c) } => {
+                    s.fill(Fill::NonZero, t, color(*c), None, &KRect::new(0.0, 0.0, w, h));
+                }
                 _ => draw_stand_in(&mut s, t, (w, h), item.look.opacity),
             }
             images.end_item();

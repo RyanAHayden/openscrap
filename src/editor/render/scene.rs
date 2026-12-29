@@ -103,15 +103,17 @@ impl Editor {
         let change_left = left(view.changed_at).filter(|_| self.gesture.is_some());
         let moving = Moving { zooming: zoom_left.is_some(), changing: change_left.is_some() };
         let still = zoom_left.into_iter().chain(change_left).reduce(f64::max);
-        let fresh = last.is_some_and(|s| {
-            s.page == self.page
-                && s.pixels_per_inch == pixels_per_inch
-                && s.generation == generation
-                && s.sampling == sampling
-                && s.seen.same_in(part)
-                && !s.unfinished.again
-                && (s.moving == moving || !s.unfinished.rough)
-        });
+        // Another page can look the same, as a duplicate does.
+        let fresh = !self.images.is_new_page()
+            && last.is_some_and(|s| {
+                s.page == self.page
+                    && s.pixels_per_inch == pixels_per_inch
+                    && s.generation == generation
+                    && s.sampling == sampling
+                    && s.seen.same_in(part)
+                    && !s.unfinished.again
+                    && (s.moving == moving || !s.unfinished.rough)
+            });
         if last.is_none_or(|s| s.page != self.page) {
             view.fills = 0;
         }
@@ -166,7 +168,7 @@ impl Editor {
         part: Rect,
     ) {
         if self.images.is_new_page() {
-            view.next_card.forget();
+            view.next_card.another_page();
             view.waits_for_room = false;
             let bytes = page_render::picture_bytes(&self.page, pixels_per_inch, part);
             if bytes > FEW && !view.gpu.has_room_for(bytes) && !view.next_card.failed() {
@@ -215,6 +217,9 @@ impl Editor {
         let full = card.as_ref().is_some_and(|card| card.full);
         self.images.follow(moving.zooming, card);
         self.images.follow_change(moving.changing);
+        // Asked before the scene is made: its last picture may be new in this one.
+        let opening = self.images.is_new_page() || self.images.page_loads();
+        let opening = opening && !view.waits_for_room;
         let waker = ctx.clone();
         let wake = move || waker.request_repaint();
         // A large picture has its old colours until the new are worked out, then `wake` has the page
@@ -223,7 +228,6 @@ impl Editor {
         self.images.sampling = page_render::Sampling::default();
         self.images.look_at(None);
         let seen = self.images.seen_places();
-        let opening = self.images.page_loads() && !view.waits_for_room;
         let opening = opening.then(|| self.images.for_next_card());
         let next = (full && !moving.any()).then(|| self.images.for_next_card());
         let unfinished = self.images.unfinished();

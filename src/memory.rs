@@ -73,6 +73,13 @@ mod tests {
                 assert_eq!((*block, *block.add(size - 1)), (0, 0));
                 *block.add(size - 1) = 7;
                 assert_eq!(*block.add(size - 1), 7);
+                #[cfg(target_os = "linux")]
+                if size >= LARGE {
+                    let middle = block.add(size / 2);
+                    *middle = 7;
+                    empty(block, size);
+                    assert_eq!(*middle, 0, "its pages were not handed back");
+                }
                 InParts.dealloc(block, layout);
             }
         }
