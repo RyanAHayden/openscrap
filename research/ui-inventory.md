@@ -327,6 +327,11 @@ Measured on the original 2.0.7 under Wine: 1580 x 980 desktop, crafty template, 
 - Selected object size: the unturned size, cut to whole pixels. Example: T34's 30 degree frame at 1120.56,115.58, 1038.4 x 519.2 shows 1120,115 and 1038x519.
 - Position and size change live during a drag.
 - With nothing selected: 0,0 and the page's size.
+- [openscrap's own decision (B45), not measured on the original] Objects off the page are drawn on the stage, and can be scrolled to.
+  - Fit All still fits the page only.
+  - A scroll bar shows only when the page or an object is out of view.
+  - The scroll range does not change during a drag.
+- The original draws turned frames past the page edge, onto the grey. See research/empty-frame-prompt.md (T30).
 
 ### Preferences (Edit > Preferences...) [seen R8: all eight pages]
 The left tree lists all eight pages. OK, Cancel and Help sit at the left under the tree. Each page's title is drawn in a black-to-grey bar.

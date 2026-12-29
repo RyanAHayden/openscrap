@@ -266,6 +266,46 @@ fn as_one_page(page: &Page, corner: Pos2) -> Page {
     whole
 }
 
+/// While a turned object with a shadow is carried over the edge, it looks as it does at rest.
+#[test]
+fn a_turned_object_with_a_shadow_is_whole_during_the_drag() {
+    let Some(rs) = card() else { return };
+    let (page, images) = busy_page();
+    let id = page.items()[2].id;
+    let shared = editor(page);
+    shared.borrow_mut().images = images.clone();
+    let mut window = Window::new(&shared, Some(&rs));
+    let from = window.middle_of(id);
+    window.carry(from, from + vec2(63.0, 41.0));
+    let mut shown = window.shown("turned-drag");
+    let now = shared.borrow().page.clone();
+    let place = now.placement(id).unwrap();
+    assert!(place != busy_page().0.placement(id).unwrap(), "the drag changed nothing");
+    let mut gpu = Gpu::new(rs.device.clone(), rs.queue.clone()).unwrap();
+    let whole = as_one_page(&now, window.at((0.0, 0.0)));
+    let mut wanted = render_page(&mut gpu, &whole, &mut images.clone(), f64::from(SCALE)).unwrap();
+    // Not looked at: its outline and handles, and the harness's rim round the editor.
+    let middle = window.middle_of(id);
+    let stage = shared.borrow().stage();
+    let (sin, cos) = (place.rotation as f32).to_radians().sin_cos();
+    let half = vec2(place.size.width as f32, place.size.height as f32) * SCALE / 2.0;
+    for (x, y, pixel) in shown.enumerate_pixels_mut() {
+        let at = pos2(x as f32 + 0.5, y as f32 + 0.5);
+        let off = at - middle;
+        let across = (off.x * cos + off.y * sin).abs() - half.x;
+        let down = (off.y * cos - off.x * sin).abs() - half.y;
+        // Its shadow reaches further than the outline.
+        let on_outline = across.max(down).abs() < 2.0;
+        let on_handle = shared.borrow().handles().iter().any(|(_, p)| (*p - at).length() < 8.0);
+        if on_outline || on_handle || !stage.contains(at) {
+            *pixel = Pixel([0, 0, 0, 255]);
+            wanted.put_pixel(x, y, *pixel);
+        }
+    }
+    let most = apart(&shown, &wanted);
+    assert!(most <= 8, "{most} from what the stage should show");
+}
+
 /// The largest difference of a colour.
 fn apart(a: &RgbaImage, b: &RgbaImage) -> u8 {
     assert_eq!(a.dimensions(), b.dimensions());
@@ -363,7 +403,10 @@ fn zooming_keeps_its_place_and_fit_all_shows_the_page_with_an_object_far_off() {
     shared.borrow_mut().fit_all();
     window.harness.run();
     let page = Rect::from_min_max(window.at((0.0, 0.0)), window.at((5.0, 4.0)));
-    let window = Rect::from_min_size(Pos2::ZERO, vec2(WINDOW.0, WINDOW.1));
-    assert!(window.contains_rect(page), "{page:?}");
-    assert!((page.center() - window.center()).length() < 1.5, "{page:?}");
+    // The scroll bars for the object cover none of it.
+    let stage = shared.borrow().stage();
+    assert!(stage.width() < WINDOW.0 - 16.0 && stage.height() < WINDOW.1 - 16.0, "no bars");
+    assert!(stage.contains_rect(page), "{page:?} in {stage:?}");
+    let middle = pos2(WINDOW.0 / 2.0, WINDOW.1 / 2.0);
+    assert!((page.center() - middle).length() < 1.5, "{page:?}");
 }

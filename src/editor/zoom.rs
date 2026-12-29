@@ -166,13 +166,13 @@ impl Editor {
             self.points_per_inch *= before / pixels;
         }
         let page = Vec2::new(self.page.size.width as f32, self.page.size.height as f32);
-        if self.zoom == Zoom::FitAll {
-            self.points_per_inch = fit_scale(room.size(), page);
-        }
-        let page = page * self.points_per_inch;
         if self.gesture.is_none() {
             self.objects_box = self.box_of_objects();
         }
+        if self.zoom == Zoom::FitAll {
+            self.points_per_inch = self.whole_page_scale(room, page);
+        }
+        let page = page * self.points_per_inch;
         let objects = self.objects_box * self.points_per_inch;
         let (scroll, corner) = (self.scroll, self.zoomed_corner.take());
         let mut laid = lay_out_with_objects(room, page, objects, |before| {
@@ -191,6 +191,17 @@ impl Editor {
 }
 
 impl Editor {
+    /// The screen points per inch at which a page of this size (inches) just fits, and no scroll bar
+    /// for an object off it covers any of it.
+    fn whole_page_scale(&self, room: Rect, page: Vec2) -> f32 {
+        let scale = fit_scale(room.size(), page);
+        let objects = self.objects_box * scale;
+        let [across, down] = lay_out_with_objects(room, page * scale, objects, |_| Vec2::ZERO).bars;
+        let bar = |there: bool| if there { scroll::BAR } else { 0.0 };
+        // As much on the other side: the page stays in the middle.
+        fit_scale(room.size() - 2.0 * Vec2::new(bar(down), bar(across)), page)
+    }
+
     /// The upright box round all the page's objects, in inches from the page's corner.
     fn box_of_objects(&self) -> Rect {
         let boxes = self.page.items().iter().map(|item| {
