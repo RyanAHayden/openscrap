@@ -250,6 +250,31 @@ mod tests {
         assert_eq!(during, before);
     }
 
+    /// A duplicate looks the same as the page before: it is drawn as another page nevertheless, so that
+    /// room for its pictures is seen to once and not at every frame.
+    #[test]
+    fn another_page_that_looks_the_same_is_drawn_anew() {
+        let Some(mut editor) = editor() else { return };
+        for at in 0..12 {
+            let kind = ItemKind::Photo { source: format!("missing-{at}.jpg") };
+            editor.page.add(kind, Placement::new(1.0, 1.0, 2.0, 2.0));
+        }
+        let ctx = Context::default();
+        for _ in 0..3 {
+            frame(&ctx, &mut editor);
+        }
+        editor.images.another_page();
+        assert!(editor.images.is_new_page());
+        frame(&ctx, &mut editor);
+        assert!(!editor.images.is_new_page());
+        let began = Instant::now();
+        while editor.page_loads() {
+            assert!(began.elapsed() < Duration::from_secs(60), "it waits for ever");
+            frame(&ctx, &mut editor);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     /// A page that was changed is never shown as it was before.
     #[test]
     fn a_changed_page_is_drawn_anew_after_the_wait() {

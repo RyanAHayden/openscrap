@@ -55,6 +55,14 @@
 
   - The test is `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`.
   - It needs a graphics card. Each drag may be tried 3 times. Of 20 double-clicks at most two may have a frame of 16 ms or more.
+- The opening check (B44d1). Up to 3 tries of 5 openings each. It passes when one try has no frame of 16 ms or more:
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture opening
+  ```
+
+  - The test is `opening_a_heavy_page_is_smooth`.
+  - It needs a graphics card.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
 
@@ -70,7 +78,7 @@
   - It is ignored by default and needs a graphics card.
   - It draws the editor, not the app's menus and toolbars.
   - It uses 20 photos of 6000 x 4000: 7 with a shadow, 5 cut by a shape. The window is 3840 x 2160.
-  - Coming back at 300 % is printed, not checked.
+  - Coming back at 300 % is checked too.
 
 ## What the columns mean
 
@@ -175,9 +183,27 @@
 
 - Run with `OPENSCRAP_SPEED_FRAMES=20`. The machine was busy, load 46 to 80.
 - Before, each opening was timed as one frame.
-- Single hitches remain after B44d. The freeze is gone.
+- Single hitches remained after B44d. The freeze is gone. B44d1 fixed them: see "Opening a page, before and after B44d1".
 - Opening a scrapbook over one with 20 big photos: freeing the old photos' memory took 132 ms on the window's thread. Now 3 to 5 ms.
 - Zoom did not change much: 568 to 603 ms middle on main, 533 to 566 ms after, 20 frames.
+
+## Opening a page, before and after B44d1
+
+| what | before B44d1 (main) | after B44d1, before review fixes | after B44d1, final |
+|---|---|---|---|
+| Slowest frame, Open the page | 39.3 ms (check FAILED); 57.8 and 63.2 ms in two traced runs | 11.1, 12.2 and 10.8 ms | 12.8, 10.9 and 15.2 ms |
+| Middle frame, Open the page | not recorded | about 1.9 ms | not recorded |
+| Slowest frame, Come back at 300 % | 18.8 ms (one run, printed only) | 6.6, 6.1 and 6.1 ms | 7.4 and 5.8 ms |
+| Whole page | 3.2 to 3.5 s (one run) | 3.0 to 3.2 s | not recorded |
+
+- Before: 5 openings, load about 26 falling to 20. Traced runs at load 11 to 14.
+- Before the review fixes: 3 runs of the check, all passed. Load 9 to 13.
+- Final: 3 runs of the check, all passed at the first try. Load 18 to 22. Come back at 300 %: 2 runs, both passed.
+- Loads differ between the columns, so compare with care.
+- With only the first review fix in place, two runs gave 14.0 ms and 16.3 ms. The 16.3 ms run failed. In that frame, 8.0 ms went to putting the scene together, which normally takes 1 to 3 ms. The cause was not looked into.
+- The review fixes are listed in journal/2026-12-29-B44d1-no-long-frame-while-opening/README.md.
+- Cause and fix: journal/2026-12-29-B44d1-no-long-frame-while-opening/README.md.
+- The memory give-back and the room for pictures are the fix. Other cards and systems are not measured.
 
 ## Drag check, before and after B44c
 
@@ -301,9 +327,10 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 
 ## Slowest steps, first to last
 
-1. **Opening the page: done in B44d. What is left:**
-   - Single hitches. The 60-object run had a slowest frame of 129.0 ms, 86.6 ms of it on the card. An earlier run had one of 633 ms.
-   - The 60-object page is not under 16 ms a frame. For B44d1.
+1. **Opening the page: done in B44d. Single hitches fixed in B44d1. What is left:**
+   - Single hitches. The 60-object run had a slowest frame of 129.0 ms, 86.6 ms of it on the card. An earlier run had one of 633 ms. Fixed in B44d1: slowest 12.8, 10.9 and 15.2 ms in 3 final runs, load 18 to 22.
+   - Left in the slowest frames (9 to 11 ms): mostly the window waiting while a new page renderer, with its large room, is made beside it.
+   - The 60-object page was not under 16 ms a frame. Done in B44d1, see "Opening a page, before and after B44d1". The check passes when one of 3 tries is smooth.
    - In the editor check, photos are still coming in for 2.3 to 2.6 s after the page opens.
 2. **Zoom: done in B46, see "Zoom, before and after B46". Before, slowest 2.0 s, middle 510 ms.**
    - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They were made again at each notch of the wheel.

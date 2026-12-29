@@ -135,6 +135,12 @@ impl Gpu {
         self.atlas.as_ref().map(card)
     }
 
+    /// Whether so many bytes of pictures more surely have room on the graphics card, without it having
+    /// to be made larger.
+    pub(crate) fn has_room_for(&self, bytes: usize) -> bool {
+        self.atlas.as_ref().is_some_and(|atlas| atlas.has_room_for(bytes))
+    }
+
     /// Whether this scene can be rendered without a new renderer. When not, render it with another
     /// `Gpu` on the same device, which takes long the first time, and [`Gpu::go_on_as`] that:
     /// rendering starts a new renderer too, but others who wait for this `Gpu` then wait for that.

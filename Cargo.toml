@@ -74,9 +74,10 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
 ] }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
-# Files dropped on the window on Wayland, which winit does not tell of. The same versions as winit's.
+# Files dropped on the window on Wayland, which winit does not tell of, and giving back the memory of large
+# photos (mm). The same versions as winit's.
 wayland-client = { version = "0.31", features = ["system", "dlopen"] }
-rustix = { version = "1.1", features = ["event", "fs", "pipe"] }
+rustix = { version = "1.1", features = ["event", "fs", "mm", "pipe"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }

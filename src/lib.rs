@@ -7,6 +7,7 @@ pub mod editor;
 pub mod effects;
 pub mod features;
 pub mod gallery;
+mod memory;
 pub mod model;
 pub mod online_search;
 pub mod page_render;
@@ -18,6 +19,9 @@ pub mod system_fonts;
 pub mod template;
 pub mod terminal;
 pub mod text_metrics;
+
+#[global_allocator]
+static MEMORY: memory::InParts = memory::InParts;
 
 /// The program's name, as shown to the user.
 pub const NAME: &str = "openscrap";

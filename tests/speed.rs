@@ -4,8 +4,8 @@
 //! mouse, and prints how long the frames took and what the time went to. The numbers and what they
 //! say are in research/performance.md.
 //!
-//! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
-//! `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, with
+//! It needs a graphics card, so it only runs when asked to. All it checks is that the page opens
+//! smoothly, in `opening_a_heavy_page_is_smooth`, a drag, in `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, with
 //! shadows, zoomed in and for a double-click in `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`,
 //! and changing what has a shadow, in `resizing_and_turning_with_a_shadow_is_smooth`; add one of those
 //! names to run it alone.
@@ -332,6 +332,32 @@ impl Window {
         }
     }
 
+    /// Open the heavy page over the empty one, as often as this: every frame until it is whole.
+    fn openings(&mut self, empty: &Path, heavy: &Path, times: usize) -> Vec<Timed> {
+        let open = |file: &Path| {
+            let file = file.to_path_buf();
+            move |app: &mut App| {
+                app.editor.show_instead(Editor::open(&file, Extras::none()).unwrap());
+            }
+        };
+        let mut timed = Vec::new();
+        for _ in 0..times {
+            self.frame_after(open(empty), Vec::new());
+            self.rest();
+            let began = Instant::now();
+            timed.push(self.frame_after(open(heavy), Vec::new()));
+            while self.app.editor.page_loads() {
+                timed.push(self.frame(Vec::new()));
+            }
+            println!("The page was whole after {:.0} ms", ms(began.elapsed()));
+            let editor = &mut self.app.editor;
+            assert_eq!(editor.page.len(), OBJECTS);
+            assert!(editor.images.missing(&editor.page).is_empty());
+            self.rest();
+        }
+        timed
+    }
+
     fn button(&self, at: Pos2, pressed: bool) -> Event {
         Event::PointerButton {
             pos: at,
@@ -571,12 +597,6 @@ fn the_speed_of_a_heavy_page() {
     let folder = folder();
     let heavy = save(&folder, "Heavy.sbm", heavy_page());
     let empty = save(&folder, "Empty.sbm", Page::new(Size::new(11.0, 8.5)));
-    let open = |file: &Path| {
-        let file = file.to_path_buf();
-        move |app: &mut App| {
-            app.editor.show_instead(Editor::open(&file, Extras::none()).unwrap());
-        }
-    };
     let mut report = String::new();
 
     let mut window = Window::new();
@@ -596,22 +616,7 @@ fn the_speed_of_a_heavy_page() {
     println!("|---|---|---|---|---|---|---|---|---|---|");
     window.rest();
 
-    let mut opening = Vec::new();
-    for _ in 0..OPENINGS.min(frames) {
-        window.frame_after(open(&empty), Vec::new());
-        window.rest();
-        let began = Instant::now();
-        opening.push(window.frame_after(open(&heavy), Vec::new()));
-        // Every frame until the page is whole.
-        while window.app.editor.page_loads() {
-            opening.push(window.frame(Vec::new()));
-        }
-        println!("The page was whole after {:.0} ms", ms(began.elapsed()));
-        let editor = &mut window.app.editor;
-        assert_eq!(editor.page.len(), OBJECTS);
-        assert!(editor.images.missing(&editor.page).is_empty());
-        window.rest();
-    }
+    let opening = window.openings(&empty, &heavy, OPENINGS.min(frames));
     row(&mut report, "Open the page", opening);
 
     // Photos somewhere in the middle of the stack: with no shape or shadow, upright; and ten of all
@@ -707,6 +712,30 @@ fn the_speed_of_a_heavy_page() {
 
     let build = if cfg!(debug_assertions) { "debug" } else { "release" };
     fs::write(folder.join(format!("{build}.md")), report).unwrap();
+}
+
+/// Opening the page keeps every frame shorter than a screen's own at 60 a second. One of three tries of
+/// five openings must be smooth, as other programs hold up a frame now and then.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn opening_a_heavy_page_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Opened.sbm", heavy_page());
+    let empty = save(&folder, "Closed.sbm", Page::new(Size::new(11.0, 8.5)));
+    let mut window = Window::new();
+    window.rest();
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let mut slowest = f64::MAX;
+    for _ in 0..3 {
+        let timed = window.openings(&empty, &heavy, OPENINGS);
+        slowest = slowest.min(ms(timed.iter().map(|frame| frame.whole).max().unwrap()));
+        row(&mut String::new(), "Open the page", timed);
+        if slowest < 16.0 {
+            break;
+        }
+    }
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slowest < 16.0, "the slowest frame took too long: {slowest:.1} ms");
 }
 
 /// Dragging one object, and ten together, keeps every frame shorter than a screen's own at 60 a

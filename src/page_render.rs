@@ -64,6 +64,7 @@ mod pictures;
 mod recolour;
 mod reshaped;
 mod ribbon;
+mod room;
 mod shadow;
 mod steps;
 mod text;
@@ -83,6 +84,7 @@ pub(crate) use next_card::{ForNextCard, NextCard};
 pub use pictures::*;
 pub use recolour::screen_scene;
 pub use ribbon::{nearest_on_ribbon, ribbon_path, smooth_ribbon_path};
+pub(crate) use room::picture_bytes;
 pub use shadow::shadow_offset;
 pub use steps::{Step, StepTimes, take_step_times};
 
@@ -186,6 +188,10 @@ fn draw_page(
                     text.style.fill = TextFill::Solid;
                     let units = text_units(&text, w, h, text_layouts);
                     draw_text(&mut s, t, p, &text, &units, images);
+                }
+                // Only its shadow waits.
+                ItemKind::Paper { paper: Paper::Solid(c) } => {
+                    s.fill(Fill::NonZero, t, color(*c), None, &KRect::new(0.0, 0.0, w, h));
                 }
                 _ => draw_stand_in(&mut s, t, (w, h), item.look.opacity),
             }
