@@ -221,6 +221,11 @@ pub struct Editor {
     zoom: Zoom,
     /// How far right and down the page is scrolled, in screen points.
     scroll: Vec2,
+    /// Where a zoom since the last frame wants the page's top-left corner, in place of `scroll`.
+    zoomed_corner: Option<Pos2>,
+    /// The box round the page's objects, in inches, for the scroll bars: a drag leaves it as it is,
+    /// so that nothing scrolls under the pointer.
+    objects_box: Rect,
     /// Where the page was seen last frame, scroll bars left out.
     stage: Rect,
     /// The screen's pixels per point, once drawn.
@@ -287,6 +292,8 @@ impl Editor {
             ruler_room: 0.0,
             zoom: Zoom::Unset,
             scroll: Vec2::ZERO,
+            zoomed_corner: None,
+            objects_box: Rect::NOTHING,
             stage: Rect::ZERO,
             pixels_per_point: None,
             pointer_on_page: None,
@@ -606,7 +613,8 @@ impl Editor {
         self.handle_wheel(&response);
         self.lay_out(ui, room);
         let painter = ui.painter_at(self.stage);
-        painter.rect_filled(self.stage, CornerRadius::ZERO, self.stage_colour(ui.ctx()));
+        let stage = self.stage_colour(ui.ctx());
+        painter.rect_filled(self.stage, CornerRadius::ZERO, stage);
         let page_size =
             vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
         let page_rect = Rect::from_min_size(self.origin, page_size);
@@ -623,7 +631,7 @@ impl Editor {
 
         // The page with its pictures, through vello, when the editor has a GPU; else egui's
         // painter draws plain stand-ins.
-        let on_gpu = self.paint_page_texture(&painter);
+        let on_gpu = self.paint_page_texture(&painter, stage);
         if !on_gpu {
             painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
         }

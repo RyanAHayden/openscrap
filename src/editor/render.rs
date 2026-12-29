@@ -26,8 +26,8 @@ pub(super) struct PageView {
     texture: Option<(wgpu::Texture, egui::TextureId)>,
     /// The page's scene, made again only when the page, the zoom or a picture changes.
     scene: Option<PageScene>,
-    /// The page pixel at the texture's top-left corner, once that scene is rendered into it.
-    shown: Option<(u32, u32)>,
+    /// The part of the stage that scene is rendered into the texture for, once it is.
+    shown: Option<screen::Part>,
     /// Which of its renderers the graphics card drew the page with last
     /// ([`page_render::Gpu::renderers`]).
     drawn_with: Option<u64>,
