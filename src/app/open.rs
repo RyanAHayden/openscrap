@@ -587,8 +587,7 @@ pub(super) fn thumbnail(
     let edge = Stroke::new(1.0, colours.thumbnail_edge);
     painter.rect_stroke(frame, CornerRadius::ZERO, edge, StrokeKind::Outside);
     if picked {
-        let tint = Color32::from_rgba_unmultiplied(48, 150, 250, 130);
-        painter.rect_filled(frame, CornerRadius::ZERO, tint);
+        painter.rect_filled(frame, CornerRadius::ZERO, colours.picked_tint);
     }
 
     let ink = if picked { colours.picked_words } else { colours.words };

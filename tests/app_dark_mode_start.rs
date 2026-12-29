@@ -344,6 +344,8 @@ fn light_is_as_it_was() {
     let mut h = builder().build_ui(|ui| app.borrow_mut().ui(ui));
     h.run();
     assert_eq!(stage_of(&h, &app), grey(220));
+    let tint = Color32::from_rgba_unmultiplied(48, 150, 250, 130);
+    assert_eq!(first_screens::LIGHT.picked_tint, tint);
     let shown = words_from(&h, "Page 1");
     assert_eq!(colours_of(&shown, "Page 1"), (black, white));
     assert_eq!(colours_of(&shown, "Page 2"), (black, grey(245)));

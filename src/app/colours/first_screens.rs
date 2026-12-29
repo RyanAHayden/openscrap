@@ -22,6 +22,8 @@ pub struct FirstScreens {
     /// The round sign beside a message: a question or information, and a warning.
     pub sign: Color32,
     pub warning: Color32,
+    /// The mark on it.
+    pub mark: Color32,
 
     /// The lilac at the top and bottom, and in the middle.
     pub lilac: Color32,
@@ -49,6 +51,8 @@ pub struct FirstScreens {
     /// The thin frame round a thumbnail, and the line round the one that has the keyboard.
     pub thumbnail_edge: Color32,
     pub thumbnail_focus: Color32,
+    /// Over the picture of the picked thumbnail.
+    pub picked_tint: Color32,
     /// Behind the name of the picked thumbnail, and the name on it.
     pub picked: Color32,
     pub picked_words: Color32,
@@ -62,6 +66,9 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
+/// It lies on a picture, which is the same in both looks.
+const PICKED_TINT: Color32 = Color32::from_rgba_unmultiplied_const(48, 150, 250, 130);
+
 pub static LIGHT: FirstScreens = FirstScreens {
     title_bar: grey(225),
     title: Color32::BLACK,
@@ -72,6 +79,7 @@ pub static LIGHT: FirstScreens = FirstScreens {
     words: Color32::BLACK,
     sign: rgb(52, 101, 164),
     warning: rgb(214, 110, 20),
+    mark: Color32::WHITE,
     lilac: rgb(235, 215, 247),
     lilac_middle: rgb(186, 157, 214),
     panel: Color32::WHITE,
@@ -89,6 +97,7 @@ pub static LIGHT: FirstScreens = FirstScreens {
     note_focus: rgb(134, 66, 184),
     thumbnail_edge: grey(225),
     thumbnail_focus: Color32::BLACK,
+    picked_tint: PICKED_TINT,
     picked: rgb(48, 150, 250),
     picked_words: Color32::WHITE,
 };
@@ -103,6 +112,7 @@ pub static DARK: FirstScreens = FirstScreens {
     words: grey(230),
     sign: rgb(52, 101, 164),
     warning: rgb(176, 84, 10),
+    mark: Color32::WHITE,
     lilac: rgb(70, 54, 84),
     lilac_middle: rgb(48, 34, 62),
     panel: grey(32),
@@ -120,6 +130,7 @@ pub static DARK: FirstScreens = FirstScreens {
     note_focus: rgb(210, 170, 240),
     thumbnail_edge: grey(70),
     thumbnail_focus: grey(230),
+    picked_tint: PICKED_TINT,
     picked: rgb(20, 66, 122),
     picked_words: Color32::WHITE,
 };

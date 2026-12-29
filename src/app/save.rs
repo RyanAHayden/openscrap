@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, Button, Color32, CornerRadius, Event, FontId, Frame, Id, Key, LayerId, Layout,
-    Margin, Modal, Modifiers, Order, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
+    Align, Align2, Button, CornerRadius, Event, FontId, Frame, Id, Key, LayerId, Layout, Margin,
+    Modal, Modifiers, Order, RichText, Sense, Stroke, TextEdit, Ui, ViewportCommand, vec2,
 };
 
 use super::adjust_to_fit::{self, AdjustToFit};
@@ -687,7 +687,7 @@ pub(super) fn message(
             };
             ui.painter().circle_filled(rect.center(), 15.0, fill);
             let font = FontId::proportional(20.0);
-            ui.painter().text(rect.center(), Align2::CENTER_CENTER, mark, font, Color32::WHITE);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, mark, font, colours.mark);
             ui.add_space(6.0);
             ui.vertical(|ui| {
                 ui.add_space(6.0);

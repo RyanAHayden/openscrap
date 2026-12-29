@@ -76,6 +76,17 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - About edge: grey 120 / 120.
   - Wave under wrong words: 214,30,30 / 255,105,105.
 - Test: `tests/app_dark_mode_text.rs`.
+- `src/app/colours/page_editor.rs` has the stage, the scroll bars and the page tabs. `colours::page_editor::of(ctx)` gives the one in use. Values are light / dark:
+  - Stage: 220 / 24. The dark stage is darker than the window (32), so object outlines stand out.
+  - The person's own stage colour from Preferences is used in both looks.
+  - The default grey (220,220,220) counts as "not picked", as the settings file has no line for it. So that exact grey cannot be picked in dark.
+  - The page icon in a tab is the same in both.
+- `src/app/colours/first_screens.rs` has the Welcome screen, the lilac windows, the thumbnails and the small boxes. `colours::first_screens::of(ctx)` gives the one in use.
+  - Lilac becomes dark purple. Panel and sheet are grey 32.
+  - The two Welcome notes stay coloured paper with black words, a little dimmer.
+  - The picked thumbnail's name is on a darker blue (20,66,122), and the warning sign a darker orange. Both because white words need 4.5:1.
+  - Thumbnail pictures and the sheet that stands for a missing one keep their colours.
+- Test: `tests/app_dark_mode_start.rs`.
 - Dark also puts egui's own dark look under that background and those words.
 - Light is egui's own light look, untouched.
 
@@ -87,8 +98,9 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 ### Known gap
 
 - Help, About and the wave under wrong words are done (F94e).
+- The stage, scroll bars, page tabs, first screens and small boxes are done (F94c).
 - The Spelling window, its Preferences page, Clipart Search, Stock Photo Search and the template windows are not. They wait until the rest of F94e is done.
-- Menus, toolbars, the status bar, the stage and the windows still have fixed light colours.
+- Menus, toolbars, the status bar and the windows still have fixed light colours. Menus, toolbars and the status bar are F94b, not on this branch.
 - In dark, the menu titles are black on dark grey, and hard to read.
 - Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
 - F94b to F94f are queued to fix this part by part.
