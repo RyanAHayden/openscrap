@@ -54,6 +54,10 @@ impl Editor {
     /// vello cannot start on that device.
     pub fn attach_gpu(&mut self, render_state: &egui_wgpu::RenderState) -> Result<(), String> {
         let gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
+        // Before the window is seen: no frame after it waits for the driver then.
+        if let Err(e) = page_render::copy_once(&gpu.device, &gpu.queue) {
+            eprintln!("page render: {e}");
+        }
         let egui = render_state.renderer.clone();
         let view = PageView {
             gpu,
