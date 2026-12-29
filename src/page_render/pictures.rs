@@ -12,6 +12,7 @@ use vello::peniko::{
 };
 
 use super::copies::Copies;
+use super::follow::Follow;
 use super::halves::Halves;
 use super::in_view::View;
 use super::loading::{Loading, What};
@@ -86,6 +87,8 @@ pub struct Images {
     pub(super) halves: Halves,
     /// What of the page is in view.
     pub(super) view: View,
+    /// What the scene for the screen waits for, stretched until it is there.
+    pub(super) follow: Follow,
     /// The pictures recoloured beside the window.
     pub(super) recolouring: Recolouring,
     /// The page being opened, and what is read for it beside the window.
@@ -273,6 +276,12 @@ impl Images {
 
     pub(super) fn keep_shadow(&mut self, key: String, shadow: ShadowPicture) {
         self.shadows.insert(key, (self.scenes, shadow));
+    }
+
+    /// The shadows kept whose names start so, and their names.
+    pub(super) fn shadows_of(&self, same: &str) -> impl Iterator<Item = (&String, &ShadowPicture)> {
+        let shadows = self.shadows.iter().filter(move |(name, _)| name.starts_with(same));
+        shadows.map(|(name, (_, shadow))| (name, shadow))
     }
 
     /// Whether any pixel of the picture lets the page through.

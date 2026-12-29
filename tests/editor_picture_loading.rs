@@ -267,6 +267,8 @@ fn photos_appear_when_they_are_read_and_an_export_has_them_all_at_once() {
 
     // Away and back, where the zoom has the photos bigger than their halves.
     window.frame(|editor| editor.zoom_to(300.0));
+    // Sharp a moment after the zoom.
+    window.until_loaded();
     let near_by = window.shown();
     window.frame(|editor| assert!(editor.show_page(0)));
     window.until_loaded();

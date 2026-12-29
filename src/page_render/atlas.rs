@@ -57,27 +57,55 @@ pub(super) struct Atlas {
     used: bool,
     /// The pictures in the atlas.
     held: HashSet<u64>,
+    /// Whether a drawing had no room in it. It was not made, and the places found here are no longer
+    /// the renderer's: from then on nothing can be added.
+    full: bool,
     /// The pictures of the last drawing, when a new atlas could not hold them all either.
     too_many: Option<Vec<u64>>,
 }
 
 impl Atlas {
+    /// The ids of the pictures in it.
+    pub(super) fn held(&self) -> &HashSet<u64> {
+        &self.held
+    }
+
     /// Tell of a drawing with these pictures. False when a picture would be left out (or that
-    /// cannot be ruled out) and a new renderer may do better.
+    /// cannot be ruled out) and a new renderer may do better: this one must not make it.
     pub(super) fn draw(&mut self, pictures: &[ImageData]) -> bool {
         let ids: Vec<u64> = pictures.iter().map(|picture| picture.data.id()).collect();
+        if self.full {
+            return ids.iter().all(|id| self.held.contains(id));
+        }
         let was_new = !std::mem::replace(&mut self.used, true);
+        let had = if was_new { None } else { Some(self.held.clone()) };
         let all_held = self.place(pictures, &ids);
         if all_held {
             self.too_many = None;
             return true;
         }
-        if was_new {
+        let Some(had) = had else {
             self.too_many = Some(ids);
             return true;
-        }
+        };
         // Drawn once more, as while the page is scrolled: a new renderer would not help.
-        self.too_many.as_ref() == Some(&ids)
+        if self.too_many.as_ref() == Some(&ids) {
+            return true;
+        }
+        // The drawing is not made, so the renderer still has what it had.
+        self.held = had;
+        self.full = true;
+        false
+    }
+
+    /// Whether all these are in it.
+    pub(super) fn holds(&self, pictures: &[ImageData]) -> bool {
+        pictures.iter().all(|picture| self.held.contains(&picture.data.id()))
+    }
+
+    /// Whether only pictures that are in it can be drawn: there was no room for others.
+    pub(super) fn is_full(&self) -> bool {
+        self.full
     }
 
     /// Find each picture its place, as the renderer will. Whether all surely have one.

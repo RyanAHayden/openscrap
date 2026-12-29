@@ -5,6 +5,8 @@ use vello::wgpu;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions, Scene};
 
 use super::atlas::{Atlas, pictures};
+use super::follow::OnCard;
+use super::next_card::Filled;
 use super::steps::{Step, during};
 
 /// An error when a device with these limits is too small for vello's shaders, naming what is
@@ -62,6 +64,8 @@ pub struct Gpu {
     renderer: Renderer,
     /// Which pictures the renderer still holds; `None` when that is not known.
     atlas: Option<Atlas>,
+    /// How many renderers there were before this one.
+    renderers: u64,
 }
 
 /// A new vello renderer, holding no pictures.
@@ -84,7 +88,7 @@ impl Gpu {
         check_limits(&device.limits())?;
         check_adapter(&device.adapter_info(), has_new_compiler())?;
         let renderer = new_renderer(&device)?;
-        Ok(Gpu { device, queue, renderer, atlas: Some(Atlas::default()) })
+        Ok(Gpu { device, queue, renderer, atlas: Some(Atlas::default()), renderers: 0 })
     }
 
     /// A device of its own, with no window: for export and tests. An error when this machine has
@@ -120,22 +124,36 @@ impl Gpu {
         })
     }
 
+    /// Which renderer this is, counted from the first: a new one holds none of the pictures.
+    pub(crate) fn renderers(&self) -> u64 {
+        self.renderers
+    }
+
+    /// The pictures the graphics card has; `None` when that is not known.
+    pub(crate) fn on_card(&self) -> Option<OnCard> {
+        let card = |atlas: &Atlas| OnCard { pictures: atlas.held().clone(), full: atlas.is_full() };
+        self.atlas.as_ref().map(card)
+    }
+
     /// Whether this scene can be rendered without a new renderer. When not, make one with
     /// [`new_renderer`], which takes long, and [`Gpu::start_over`] with it: rendering does the same,
     /// but others who wait for this `Gpu` then wait for that, too.
     pub(crate) fn has_room(&mut self, scene: &Scene) -> bool {
         let pictures = pictures(scene);
-        let fits = self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures));
-        if !fits {
-            // It was told of a drawing that was not made.
-            self.atlas = None;
-        }
-        fits
+        during(Step::Fit, || self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)))
+    }
+
+    /// Render with this new renderer from now on, and the pictures it has. Gives back the old one.
+    pub(super) fn go_on_with(&mut self, filled: Filled) -> Renderer {
+        let old = self.start_over(filled.renderer);
+        self.atlas = Some(filled.atlas);
+        old
     }
 
     /// Render with this new renderer from now on. Gives back the old one.
     pub(crate) fn start_over(&mut self, renderer: Renderer) -> Renderer {
         self.atlas = Some(Atlas::default());
+        self.renderers += 1;
         std::mem::replace(&mut self.renderer, renderer)
     }
 
@@ -159,6 +177,7 @@ impl Gpu {
         if !fits {
             self.atlas = None;
             self.renderer = during(Step::Card, || new_renderer(&self.device))?;
+            self.renderers += 1;
             self.atlas.insert(Atlas::default()).draw(&pictures);
         }
         let view = texture.create_view(&Default::default());

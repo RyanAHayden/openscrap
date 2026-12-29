@@ -67,6 +67,19 @@ impl Halves {
         self.used.insert(picture.data.id());
     }
 
+    /// The halves of this picture that are there.
+    pub(super) fn made_of(&self, picture: &ImageData) -> &[ImageData] {
+        self.made.get(&picture.data.id()).map_or(&[], Vec::as_slice)
+    }
+
+    /// Of each picture that has halves, the largest no longer than this.
+    pub(super) fn small_ones(&self, longest: u32) -> Vec<ImageData> {
+        let small = |halves: &Vec<ImageData>| {
+            halves.iter().find(|half| half.width.max(half.height) <= longest).cloned()
+        };
+        self.made.values().filter_map(small).collect()
+    }
+
     /// The picture halved this many times.
     fn of(&mut self, picture: &ImageData, times: usize) -> ImageData {
         if times == 0 {
@@ -97,21 +110,81 @@ impl Images {
     /// What to draw for a picture that `to_page` takes from its own pixels to the page's: itself or
     /// a smaller copy; and the transform from the pixels of that to the picture's own.
     pub(super) fn sized(&mut self, picture: &ImageData, to_page: Affine) -> (ImageData, Affine) {
-        let mut times = if self.halves.on { halvings(picture, to_page) } else { 0 };
+        let times = if self.halves.on { halvings(picture, to_page) } else { 0 };
+        if self.halves.on {
+            // Also those it is not drawn from now: another zoom needs them at once.
+            self.halves.keep(picture);
+        }
         let mut half = self.halves.of(picture, times);
-        if !self.copy_is_there(&half) {
+        if !self.copy_is_there(&half)
+            && let Some(limit) = self.copies.limit()
+        {
             // Until it is, a half that is small enough.
-            while !self.copies.small_enough(&half) {
-                times += 1;
-                half = self.halves.of(picture, times);
-            }
+            half = self.small_half(picture, limit);
         }
         let (image, back) = self.fitted(&half);
+        if self.halves.on {
+            self.note_wanted(&image);
+            if !self.card_takes(&image) {
+                return self.for_now(picture, &image);
+            }
+        }
         let whole = Affine::scale_non_uniform(
             f64::from(picture.width) / f64::from(half.width),
             f64::from(picture.height) / f64::from(half.height),
         );
         (image, whole * back)
+    }
+
+    /// The largest half of a picture that is no longer than this, or the picture when that is not.
+    pub(super) fn small_half(&mut self, picture: &ImageData, longest: u32) -> ImageData {
+        let mut times = 0;
+        loop {
+            let half = self.halves.of(picture, times);
+            if half.width.max(half.height) <= longest.max(1) {
+                return half;
+            }
+            times += 1;
+        }
+    }
+
+    /// What to draw for a shadow: itself, or a smaller copy when the page has too much picture; and the
+    /// transform from the pixels of that to the shadow's own. `None` when it is waited for. `sharp`:
+    /// the shadow this one is drawn in place of, when that is there.
+    pub(super) fn shadow_image(
+        &mut self,
+        shadow: &ImageData,
+        sharp: Option<&ImageData>,
+    ) -> Option<(ImageData, Affine)> {
+        if !self.halves.on {
+            return Some(self.fitted(shadow));
+        }
+        let (image, back) = self.shadow_sized(shadow)?;
+        // The room is for the sharp one.
+        let wanted = sharp.and_then(|sharp| self.shadow_sized(sharp));
+        self.note_wanted(wanted.as_ref().map_or(&image, |(wanted, _)| wanted));
+        if !self.can_draw_now(&image) && !self.card_takes(&image) {
+            return Some(self.for_now(shadow, &image));
+        }
+        Some((image, back))
+    }
+
+    fn shadow_sized(&mut self, shadow: &ImageData) -> Option<(ImageData, Affine)> {
+        let there = self.copy_is_there(shadow);
+        if !there && self.loading.on() {
+            return None;
+        }
+        Some(match self.copies.limit().filter(|_| !there) {
+            Some(limit) => {
+                let half = self.small_half(shadow, limit);
+                let back = Affine::scale_non_uniform(
+                    f64::from(shadow.width) / f64::from(half.width),
+                    f64::from(shadow.height) / f64::from(half.height),
+                );
+                (half, back)
+            }
+            None => self.fitted(shadow),
+        })
     }
 }
 

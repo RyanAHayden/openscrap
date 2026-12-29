@@ -29,8 +29,10 @@
 //! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
-//! [`halves`] (smaller pictures for the screen), [`in_view`] (what of the page is in view), [`loading`] (a page's pictures read beside the
-//! window),
+//! [`halves`] (smaller pictures for the screen), [`in_view`] (what of the page is in view),
+//! [`loading`] (a page's pictures read beside the window), [`follow`] (a zoomed page drawn from what
+//! is there until the sharp pictures and shadows are), [`next_card`] (a new vello renderer filled
+//! beside the window),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -47,6 +49,7 @@ mod atlas;
 mod bend;
 mod copies;
 mod fit;
+mod follow;
 mod fonts;
 mod frames;
 mod glyphs;
@@ -55,6 +58,7 @@ mod halves;
 mod in_view;
 mod ink;
 mod loading;
+mod next_card;
 mod pictures;
 mod recolour;
 mod ribbon;
@@ -65,12 +69,14 @@ mod text;
 pub use fit::{
     font_families, font_sample, journal_height, letters_height, text_fits, text_picture,
 };
+pub use follow::Unfinished;
 pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;
 pub(crate) use halves::all_halves;
 pub use in_view::SeenPlaces;
 pub use ink::text_ink;
+pub(crate) use next_card::{ForNextCard, NextCard};
 pub use pictures::*;
 pub use recolour::screen_scene;
 pub use ribbon::{nearest_on_ribbon, ribbon_path, smooth_ribbon_path};
@@ -139,6 +145,7 @@ fn draw_page(
     pixels_per_inch: f64,
 ) -> Scene {
     images.start_view();
+    images.start_following();
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);

@@ -64,7 +64,11 @@ pub(super) fn fitting_scene(
 ) -> Scene {
     images.copies.limit = None;
     let mut scene = draw(images);
-    let whole = atlas::pictures(&scene);
+    if images.only_from_card() {
+        // It has room for them. What the page needs once it is sharp is seen to then.
+        return scene;
+    }
+    let whole = images.pictures_of(&scene);
     if atlas::fits(&whole) {
         images.copies.last_limit = None;
         return scene;
@@ -80,12 +84,12 @@ pub(super) fn fitting_scene(
         images.copies.tried.retain(|side| *side != limit);
         images.copies.tried.push(limit);
         images.copies.used.clear();
-        // While the page is opened they are made beside the window.
-        if !images.loading.on() {
+        // For the screen they are made beside the window.
+        if !images.loading.on() && !images.loading.follows() {
             images.copies.make(&whole, limit);
         }
         scene = draw(images);
-        if atlas::fits(&atlas::pictures(&scene)) {
+        if atlas::fits(&images.pictures_of(&scene)) {
             break;
         }
     }
@@ -125,7 +129,7 @@ impl Copies {
     }
 
     /// Whether this picture needs no copy in the scene being made.
-    pub(super) fn small_enough(&self, image: &ImageData) -> bool {
+    fn small_enough(&self, image: &ImageData) -> bool {
         self.limit.is_none_or(|limit| image.width.max(image.height) <= limit)
     }
 
@@ -136,6 +140,13 @@ impl Copies {
         // Kept from the moment it comes.
         self.used.insert(key);
         self.made.contains_key(&key)
+    }
+
+    /// The copies there are of these pictures.
+    pub(super) fn made_of(&self, pictures: &[ImageData]) -> Vec<ImageData> {
+        let of = |id: u64| pictures.iter().any(|picture| picture.data.id() == id);
+        let made = self.made.iter().filter(|((id, _), _)| of(*id));
+        made.map(|(_, copy)| copy.clone()).collect()
     }
 
     /// Have this copy ready for the next scene.
@@ -179,6 +190,11 @@ impl Copies {
 }
 
 impl Images {
+    /// The pictures of a scene just made, those of one for the screen as they will be.
+    fn pictures_of(&mut self, scene: &Scene) -> Vec<ImageData> {
+        if self.for_screen() { self.wanted() } else { atlas::pictures(scene) }
+    }
+
     /// What to draw for this picture: itself, or a scaled-down copy when the page has too much
     /// picture; and the transform from the pixels of that to the picture's own.
     pub(super) fn fitted(&mut self, image: &ImageData) -> (ImageData, Affine) {

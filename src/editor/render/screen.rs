@@ -66,6 +66,7 @@ impl Editor {
                 eprintln!("page render: {e}");
                 return false;
             }
+            view.drawn_with = Some(view.gpu.renderers());
             view.shown = Some((x, y));
         }
         let Some((_, id)) = view.texture.as_ref() else { return false };
