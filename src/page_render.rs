@@ -26,13 +26,13 @@
 //!
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
 //! masks), [`recolour`] (changed colours worked out beside the window), [`shadow`] (a picture's or
-//! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
+//! a text's shadow), [`reshaped`] (a shadow while its object is resized, turned or bent), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
 //! [`halves`] (smaller pictures for the screen), [`in_view`] (what of the page is in view),
 //! [`loading`] (a page's pictures read beside the window), [`follow`] (a zoomed page drawn from what
 //! is there until the sharp pictures and shadows are), [`next_card`] (a new vello renderer filled
-//! beside the window),
+//! beside the window), [`first_copies`] (the graphics card made ready before the window is seen),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
 //! a page from them. Everything public is re-exported here.
@@ -48,6 +48,7 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Rgba, TextFill
 mod atlas;
 mod bend;
 mod copies;
+mod first_copies;
 mod fit;
 mod follow;
 mod fonts;
@@ -61,11 +62,13 @@ mod loading;
 mod next_card;
 mod pictures;
 mod recolour;
+mod reshaped;
 mod ribbon;
 mod shadow;
 mod steps;
 mod text;
 
+pub(crate) use first_copies::copy_once;
 pub use fit::{
     font_families, font_sample, journal_height, letters_height, text_fits, text_picture,
 };

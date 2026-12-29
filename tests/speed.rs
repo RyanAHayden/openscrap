@@ -5,9 +5,10 @@
 //! say are in research/performance.md.
 //!
 //! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
-//! `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, and with
-//! shadows, zoomed in and for a double-click in `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`;
-//! add one of those names to run it alone.
+//! `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, with
+//! shadows, zoomed in and for a double-click in `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`,
+//! and changing what has a shadow, in `resizing_and_turning_with_a_shadow_is_smooth`; add one of those
+//! names to run it alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -381,6 +382,42 @@ impl Window {
         (start, timed)
     }
 
+    /// Each frame of a drag from here, from the press until all is sharp after it. It is undone.
+    fn gesture(&mut self, from: Pos2, frames: usize) -> Vec<Timed> {
+        let was = self.app.editor.page.clone();
+        self.frame(vec![Event::PointerMoved(from)]);
+        let mut timed = vec![self.frame(vec![self.button(from, true)])];
+        let mut at = from;
+        for i in 1..=frames {
+            // Out and back again, each time to another place.
+            let out = (i as f32 / 30.0).sin() * 90.0;
+            at = from + vec2(6.0 + out.abs() + i as f32 / 50.0, 4.0 + out / 2.0);
+            timed.push(self.frame(vec![Event::PointerMoved(at)]));
+        }
+        timed.push(self.frame(vec![self.button(at, false)]));
+        assert!(self.app.editor.page != was);
+        for _ in 0..20 {
+            timed.push(self.frame(Vec::new()));
+        }
+        while self.app.editor.page_loads() {
+            timed.push(self.frame(Vec::new()));
+        }
+        self.app.editor.undo();
+        assert!(self.app.editor.page == was);
+        self.rest();
+        timed
+    }
+
+    /// Where to press to turn the selected object: just outside its lower right corner; and that corner.
+    fn turn_and_corner(&self) -> (Pos2, Pos2) {
+        let editor = &self.app.editor;
+        let corner = |(handle, _): &(Handle, Pos2)| *handle == Handle::Corner(2);
+        let corner = editor.handles().into_iter().find(corner).unwrap().1;
+        let out = (0..60).map(|i| corner + Vec2::splat(i as f32));
+        let turn = out.into_iter().find(|at| editor.handle_at(*at) == Some(Handle::Rotate));
+        (turn.expect("a place to turn it from"), corner)
+    }
+
     /// Double-click here and close the window with this title that it opens: each frame from the
     /// second press until the window is on the screen, and for a moment after.
     fn double_click_to(&mut self, title: &str, at: Pos2) -> Vec<Timed> {
@@ -605,12 +642,7 @@ fn the_speed_of_a_heavy_page() {
     for (what, id) in [("one object", one), ("a photo with a shadow", shadowed)] {
         window.app.editor.select(vec![id]);
         window.rest();
-        let editor = &window.app.editor;
-        let corner = |(handle, _): &(Handle, Pos2)| *handle == Handle::Corner(2);
-        let corner = editor.handles().into_iter().find(corner).unwrap().1;
-        let out = (0..60).map(|i| corner + Vec2::splat(i as f32));
-        let turn = out.into_iter().find(|at| editor.handle_at(*at) == Some(Handle::Rotate));
-        let turn = turn.expect("a place to turn it from");
+        let (turn, corner) = window.turn_and_corner();
         let timed = window.drag(corner, frames);
         row(&mut report, &format!("Resize {what}"), timed);
         let timed = window.drag(turn, frames);
@@ -812,6 +844,71 @@ fn a_heavy_page_is_smooth_with_shadows_and_zoomed_in() {
         slow.push(format!("{held_up} double-clicks held a frame up"));
     }
     row(&mut String::new(), "The slowest frame of each double-click", timed);
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
+}
+
+/// Resizing, turning and bending what has a shadow keeps every frame short, until the sharp shadow is
+/// there. One of three tries must be smooth, as other programs hold up a frame now and then.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn resizing_and_turning_with_a_shadow_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Shadowed.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    let items = window.app.editor.page.items();
+    let of = |wanted: fn(&ItemKind) -> bool| -> Vec<ItemId> {
+        items.iter().filter(|item| wanted(&item.kind)).map(|item| item.id).collect()
+    };
+    let photo = of(|kind| matches!(kind, ItemKind::Photo { .. }))[18];
+    let texts = of(|kind| matches!(kind, ItemKind::Text(_)));
+    let (caption, ribbon) = (texts[0], texts[5]);
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let gestures = [
+        ("Resize a photo", photo, "object resize", None),
+        ("Turn a photo", photo, "object rotate", None),
+        ("Resize a photo", photo, "object resize", Some(300.0)),
+        ("Turn a photo", photo, "object rotate", Some(300.0)),
+        ("Resize a caption", caption, "object resize", Some(100.0)),
+        ("Turn a caption", caption, "object rotate", Some(100.0)),
+        ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),
+    ];
+    let mut slow = Vec::new();
+    for (what, id, name, zoom) in gestures {
+        window.app.editor.fit_all();
+        window.rest();
+        window.app.editor.select(vec![id]);
+        if let Some(percent) = zoom {
+            let at = window.spot(id);
+            window.app.editor.zoom_about(at, percent);
+        }
+        window.rest();
+        let (turn, corner) = window.turn_and_corner();
+        let from = match name {
+            "object resize" => corner,
+            "object rotate" => turn,
+            _ => window.app.editor.control_dots()[1].1,
+        };
+        let zoom = zoom.map_or("Fit All".to_string(), |percent| format!("{percent} %"));
+        let what = format!("{what} with a shadow, {zoom}");
+        let mut slowest = f64::MAX;
+        for _ in 0..3 {
+            let timed = window.gesture(from, frames_wanted());
+            assert_eq!(window.app.editor.redo_name(), Some(name), "{what}");
+            slowest = slowest.min(ms(timed.iter().map(|frame| frame.whole).max().unwrap()));
+            let late = timed.iter().filter(|frame| ms(frame.whole) >= 16.0).count();
+            row(&mut String::new(), &what, timed);
+            println!("{what}: {late} frames of 16 ms or more");
+            if slowest < 16.0 {
+                break;
+            }
+        }
+        if slowest >= 16.0 {
+            slow.push(format!("{what}: {slowest:.1} ms"));
+        }
+    }
     println!("Load after: {}", first_line_with("/proc/loadavg", ""));
     assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
 }

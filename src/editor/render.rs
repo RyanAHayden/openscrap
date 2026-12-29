@@ -35,6 +35,8 @@ pub(super) struct PageView {
     next_card: page_render::NextCard,
     /// When the page was last zoomed (egui's time).
     zoomed_at: Option<f64>,
+    /// When the page last changed.
+    changed_at: Option<f64>,
     /// The part of the page in view, in its pixels, and when it last changed.
     part: Option<vello::kurbo::Rect>,
     moved_at: Option<f64>,
@@ -54,6 +56,10 @@ impl Editor {
     /// vello cannot start on that device.
     pub fn attach_gpu(&mut self, render_state: &egui_wgpu::RenderState) -> Result<(), String> {
         let gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
+        // Before the window is seen: no frame after it waits for the driver then.
+        if let Err(e) = page_render::copy_once(&gpu.device, &gpu.queue) {
+            eprintln!("page render: {e}");
+        }
         let egui = render_state.renderer.clone();
         let view = PageView {
             gpu,
@@ -64,6 +70,7 @@ impl Editor {
             drawn_with: None,
             next_card: page_render::NextCard::default(),
             zoomed_at: None,
+            changed_at: None,
             part: None,
             moved_at: None,
             fills: 0,

@@ -10,8 +10,8 @@ use crate::editor::Editor;
 use crate::model::Page;
 use crate::page_render;
 
-/// So many seconds after its last step a zoom or a scroll is over, and the page gets sharp: longer
-/// than from one notch of a wheel that is turned to the next.
+/// So many seconds after its last step a zoom, a scroll or a drag that is held still is over, and the
+/// page gets sharp: longer than from one notch of a wheel that is turned to the next.
 const ZOOM_OVER: f64 = 0.15;
 /// How often a graphics card is filled anew for a page that stays as it is. One to three times do; were
 /// it never enough, the page would keep the machine busy for ever.
@@ -27,11 +27,26 @@ pub(super) struct PageScene {
     sampling: page_render::Sampling,
     /// What was in view.
     seen: page_render::SeenPlaces,
-    /// Whether it was made while the page was zoomed.
-    zooming: bool,
+    /// Whether it was made while the page was zoomed or an object changed.
+    moving: Moving,
     unfinished: page_render::Unfinished,
     /// What it lacks that the graphics card has no room for, unless it starts anew.
     next: Option<page_render::ForNextCard>,
+}
+
+/// What goes on while a scene is made: what can wait is done after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Moving {
+    /// The page is zoomed.
+    zooming: bool,
+    /// An object is resized, turned or bent.
+    changing: bool,
+}
+
+impl Moving {
+    fn any(self) -> bool {
+        self.zooming || self.changing
+    }
 }
 
 impl PageScene {
@@ -71,9 +86,16 @@ impl Editor {
         if last.is_some_and(|s| s.pixels_per_inch != pixels_per_inch && s.page == self.page) {
             view.zoomed_at = Some(now);
         }
-        // How long until the zoom counts as over, unless it goes on.
-        let still = view.zoomed_at.map(|at| at + ZOOM_OVER - now).filter(|still| *still > 0.0);
-        let zooming = still.is_some();
+        if last.is_some_and(|s| s.page != self.page) {
+            view.changed_at = Some(now);
+        }
+        // How long until the zoom counts as over, unless it goes on; and a change of an object, which
+        // is over when it is let go, too.
+        let left = |at: Option<f64>| at.map(|at| at + ZOOM_OVER - now).filter(|left| *left > 0.0);
+        let zoom_left = left(view.zoomed_at);
+        let change_left = left(view.changed_at).filter(|_| self.gesture.is_some());
+        let moving = Moving { zooming: zoom_left.is_some(), changing: change_left.is_some() };
+        let still = zoom_left.into_iter().chain(change_left).reduce(f64::max);
         let fresh = last.is_some_and(|s| {
             s.page == self.page
                 && s.pixels_per_inch == pixels_per_inch
@@ -81,21 +103,21 @@ impl Editor {
                 && s.sampling == sampling
                 && s.seen.same_in(part)
                 && !s.unfinished.again
-                && (s.zooming == zooming || !s.unfinished.rough)
+                && (s.moving == moving || !s.unfinished.rough)
         });
         if last.is_none_or(|s| s.page != self.page) {
             view.fills = 0;
         }
         if !fresh {
-            let mut made = self.make_scene(view, ctx, pixels_per_inch, part, zooming);
+            let mut made = self.make_scene(view, ctx, pixels_per_inch, part, moving);
             if !view.gpu.has_room(&made.scene) && !view.next_card.failed() {
                 // Drawn from what is there, until the next has the rest.
-                made = self.make_scene(view, ctx, pixels_per_inch, part, zooming);
+                made = self.make_scene(view, ctx, pixels_per_inch, part, moving);
             }
             view.scene = Some(made);
             view.shown = None;
         }
-        if zooming || view.part.replace(part) != Some(part) {
+        if moving.any() || view.part.replace(part) != Some(part) {
             view.moved_at = Some(now);
             view.fills = 0;
         }
@@ -127,7 +149,7 @@ impl Editor {
         ctx: &egui::Context,
         pixels_per_inch: f64,
         part: Rect,
-        zooming: bool,
+        moving: Moving,
     ) -> PageScene {
         let (generation, sampling) = (self.images.generation(), self.sampling());
         // Only on the screen: thumbnails and other pictures of a page are drawn as always.
@@ -138,7 +160,8 @@ impl Editor {
         let card =
             view.gpu.on_card().filter(|card| same && !(card.full && view.next_card.failed()));
         let full = card.as_ref().is_some_and(|card| card.full);
-        self.images.follow(zooming, card);
+        self.images.follow(moving.zooming, card);
+        self.images.follow_change(moving.changing);
         let waker = ctx.clone();
         let wake = move || waker.request_repaint();
         // A large picture has its old colours until the new are worked out, then `wake` has the page
@@ -147,7 +170,7 @@ impl Editor {
         self.images.sampling = page_render::Sampling::default();
         self.images.look_at(None);
         let seen = self.images.seen_places();
-        let next = (full && !zooming).then(|| self.images.for_next_card());
+        let next = (full && !moving.any()).then(|| self.images.for_next_card());
         let unfinished = self.images.unfinished();
         let next = next.filter(|_| unfinished.rough);
         let page = self.page.clone();
@@ -158,7 +181,7 @@ impl Editor {
             generation,
             sampling,
             seen,
-            zooming,
+            moving,
             unfinished,
             next,
         }
