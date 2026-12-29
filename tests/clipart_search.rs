@@ -42,6 +42,9 @@ struct Served {
     commons_refuses: Option<u32>,
     /// Whether Commons sends no originals.
     no_originals: bool,
+    /// Commons is busy for questions with this in them. It answers the first, and holds the others
+    /// back until this changes.
+    stuck: Option<&'static str>,
     /// Whether nothing works.
     down: bool,
     /// How long a picture for the page takes to come.
@@ -92,17 +95,27 @@ impl Drop for Internet {
 }
 
 /// Answer one request, and close.
-fn answer(mut stream: TcpStream, state: &Mutex<Served>, address: &str) {
+fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
     let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
     let Some(first) = lines.next() else { return };
     // The rest is read too: closing before that would cut the answer off.
     lines.take_while(|line| !line.is_empty()).for_each(drop);
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
     let (busy, refuses, down, slow) = {
-        let mut state = state.lock().unwrap();
+        let mut state = shared.lock().unwrap();
         state.asked.push(path.clone());
-        let busy = path.starts_with("/commons") && state.busy > 0;
-        state.busy -= u32::from(busy);
+        let stuck = state.stuck.filter(|it| path.starts_with("/commons") && path.contains(it));
+        if let Some(stuck) = stuck {
+            let first = state.asked.iter().filter(|one| one.contains(stuck)).count() == 1;
+            while !first && state.stuck == Some(stuck) {
+                drop(state);
+                std::thread::sleep(Duration::from_millis(1));
+                state = shared.lock().unwrap();
+            }
+        }
+        let counted = path.starts_with("/commons") && state.busy > 0;
+        state.busy -= u32::from(counted);
+        let busy = counted || stuck.is_some();
         let refuses = if path.starts_with("/openverse") {
             state.refuses
         } else if path.starts_with("/full/") {
@@ -455,46 +468,46 @@ fn the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed(
     let internet = Internet::new();
     let folder = Folder::new();
     let app = folder.app(internet.services());
-    let mut slow = http();
-    slow.pause = Duration::from_millis(200);
-    app.borrow_mut().pictures.clipart =
-        Clipart::new(slow, internet.services(), folder.0.join("downloads"));
     let mut h = window(&app);
     let waits = |h: &Harness<'_>| says(h, "is busy.\nTrying again");
-    // Longer than any pause but the last ones.
-    let still = |internet: &Internet, words: &str| {
-        let asked = internet.asked(words).len();
-        std::thread::sleep(Duration::from_millis(700));
-        assert_eq!(internet.asked(words).len(), asked, "{words} is still asked for");
+    // The search is stopped while its second question is held back, so that none is on its way
+    // unseen.
+    let stuck = |words| internet.set(|served| served.stuck = Some(words));
+    let held = |words| internet.asked(words).len() == 2;
+    // Then Commons says once more that it is busy. A search that goes on asks again in 5 ms.
+    let stopped = |words| {
+        internet.set(|served| served.stuck = None);
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(internet.asked(words).len(), 2, "{words} is still asked for");
     };
-    internet.set(|served| (served.busy, served.refuses) = (1000, Some(49509)));
+    stuck("xyzzy");
     open(&mut h);
     find(&mut h, "xyzzy");
-    until(&mut h, "it says so", waits);
+    until(&mut h, "it says so", |h| waits(h) && held("xyzzy"));
     assert!(h.query_by_role_and_label(Role::Button, "Try Again").is_none(), "it does so itself");
 
     // A new search takes its place.
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     find(&mut h, "flower");
-    until(&mut h, "it is asked", |_| !internet.asked("flower").is_empty());
-    still(&internet, "xyzzy");
-    internet.set(|served| served.busy = 0);
     until(&mut h, "found", |h| says(h, "19 found"));
+    stopped("xyzzy");
 
     // Load More says so too. Closing the window stops it, and it can be asked again.
-    internet.set(|served| served.busy = 1000);
+    stuck("gsroffset=20");
     press(&mut h, "Load More");
-    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    let waits_below = |h: &Harness<'_>| says(h, "is busy. Trying again");
+    until(&mut h, "it says so", |h| waits_below(h) && held("gsroffset=20"));
     press(&mut h, "Cancel");
-    still(&internet, "gsroffset=20");
+    stopped("gsroffset=20");
     open(&mut h);
     assert!(says(&h, "19 found") && enabled(&h, "Load More"));
 
     // A search that was stopped found nothing, but does not say that there is nothing.
+    stuck("pot");
     find(&mut h, " pot");
-    until(&mut h, "it says so", waits);
+    until(&mut h, "it says so", |h| waits(h) && held("pot"));
     press(&mut h, "Cancel");
-    still(&internet, "pot");
+    stopped("pot");
     open(&mut h);
     assert!(says(&h, "Type what you are looking for"));
 }
