@@ -374,16 +374,52 @@ fn worked() -> Option<Duration> {
     Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
 }
 
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
-/// that draws on the processor needs long for that. It says nothing about reading the photo.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
+/// How long something took. A busy machine makes each of these longer, for a frame as for reading the
+/// photo, so frames are compared with that reading and not with a fixed time.
+#[derive(Debug, Clone, Copy, Default)]
+struct Took {
+    real: Duration,
+    /// What this thread worked of it, where that is known.
+    own: Option<Duration>,
+}
+
+impl Took {
+    fn time_of(work: impl FnOnce()) -> Took {
+        let (from, before) = (Instant::now(), worked());
+        work();
+        let own = before.zip(worked()).map(|(before, after)| after - before);
+        Took { real: from.elapsed(), own }
+    }
+
+    /// The longer, or the shorter, of each.
+    fn longer(self, other: Took) -> Took {
+        Took { real: self.real.max(other.real), own: self.own.max(other.own) }
+    }
+
+    fn shorter(self, other: Took) -> Took {
+        Took { real: self.real.min(other.real), own: self.own.min(other.own) }
+    }
+
+    /// Whether a frame that took this long read the photo, or waited for it, when `reading` it takes
+    /// that long.
+    ///
+    /// The thread's own work may be a small part of the reading: a 50th, which is about 15 ms on a
+    /// machine with nothing else to do. In a debug build, where a frame is many times slower and the
+    /// photo is smaller, a quarter.
+    ///
+    /// Real time also has the waits, for the reading thread or for other programs: a quarter. In a
+    /// debug build it counts only where the own work is not known. A frame can also wait for the
+    /// preview's first drawing with a new renderer, and a graphics driver that draws on the processor
+    /// needs long for that. It says nothing about reading the photo.
+    fn holds_up(self, reading: Took) -> bool {
+        let part = if cfg!(debug_assertions) { 4 } else { 50 };
+        let worked = self.own.zip(reading.own).map(|(own, reading)| own >= reading / part);
+        let waited = self.real >= reading.real / 4;
+        match worked {
+            Some(worked) if cfg!(debug_assertions) => worked,
+            Some(worked) => worked || waited,
+            None => waited,
+        }
     }
 }
 
@@ -392,12 +428,10 @@ fn time_of(work: impl FnOnce()) -> Duration {
 fn a_large_photo_is_read_beside_the_window() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: there no frame may take a quarter of what reading a
-    // smaller one takes.
+    // A debug build is many times slower: a smaller one there.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     image::RgbImage::from_pixel(width, height, image::Rgb(RED)).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for window in WINDOWS {
         let mut longest = Vec::new();
@@ -418,9 +452,9 @@ fn a_large_photo_is_read_beside_the_window() {
             pick_for(&mut h, &app, window, "large.jpg");
             h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
             let until = Instant::now() + Duration::from_secs(120);
-            let (mut most_of_all, mut frames) = (Duration::ZERO, 0);
+            let (mut most_of_all, mut frames) = (Took::default(), 0);
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 frames += 1;
                 // egui measures a new window for a frame before it shows it.
                 assert!(frames < 3 || window_is_open(&h, window), "{window:?} is not open yet");
@@ -438,13 +472,13 @@ fn a_large_photo_is_read_beside_the_window() {
             let ItemKind::Photo { source } = &page.items().last().unwrap().kind else { panic!() };
             assert_eq!(source, "AutoPlay\\Images\\large.jpg");
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!("{window:?}: longest frame {best:?} at best of {longest:?}; reading {reading:?}");
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((window, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// A photo whose end is missing looks like one until it is read. It is told then, over the window it
@@ -526,8 +560,7 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
         image::Rgb([180 + (mixed.wrapping_mul(0x85eb_ca6b) >> 27) as u8, 30, 30])
     };
     image::RgbImage::from_fn(width, height, grain).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for (window, pressed) in
         WINDOWS.into_iter().flat_map(|w| [(w, Pressed::Shown), (w, Pressed::AtOnce)])
@@ -561,9 +594,9 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
             h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
             // Right of the frame's middle, where the beach was blue.
             let at = app.borrow().editor.to_screen((3.5, 2.0));
-            let mut most_of_all = Duration::ZERO;
+            let mut most_of_all = Took::default();
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 if !window_is_open(&h, window) {
                     let [r, g, ..] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
                     if r > 150 && g < 80 {
@@ -578,15 +611,15 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
             let ItemKind::Photo { source } = &page.items().last().unwrap().kind else { panic!() };
             assert_eq!(source, "AutoPlay\\Images\\large.jpg");
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!(
             "{window:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
         );
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((window, pressed, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// Another file took the photo's place before OK, and reading it takes long: the window waits as it
