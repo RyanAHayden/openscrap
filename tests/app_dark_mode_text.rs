@@ -1,9 +1,12 @@
-//! Dark Mode in what is there to be read: openscrap Help, the About box and the marks under wrong
-//! words. Dark, every word is easy to read on what is behind it; light, the colours are the ones
+//! Dark Mode in what is there to be read: openscrap Help, the About box, the marks under wrong
+//! words, the Spelling window and its page in Preferences, Clipart Search, Stock Photos, and the
+//! windows of Export and Import Template. Dark, every word is easy to read on what is behind it; light, the colours are the ones
 //! from before there was a Dark Mode. What was decided is in research/ui-colours.md, "Dark mode".
 
 use std::cell::RefCell;
 use std::fs;
+use std::io::{BufRead, BufReader, Cursor, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
@@ -12,10 +15,14 @@ use egui::epaint::ColorMode;
 use egui::{Color32, Key, Rect, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use openscrap::app::{App, colours, object, preferences};
+use openscrap::app::clipart_search::Clipart;
+use openscrap::app::open::Browsing;
+use openscrap::app::stock_photo_search::StockPhotos;
+use openscrap::app::{App, colours, edit, file, object, preferences};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{Page, Size};
+use openscrap::online_search::{Http, clipart, photos};
 
 /// A folder with the settings file and a small dictionary, gone when the test ends.
 struct Folder(PathBuf);
@@ -128,6 +135,10 @@ fn words(h: &Harness<'_>, known: &str) -> Vec<(String, Color32, Color32)> {
         let Shape::Text(text) = shape else { continue };
         let middle = shape.visual_bounding_rect().center();
         if !window.contains(middle) || !clip.contains(middle) || text.galley.text().is_empty() {
+            continue;
+        }
+        // What cannot be used now is fainter on purpose.
+        if text.opacity_factor < 1.0 {
             continue;
         }
         for section in &text.galley.job.sections {
@@ -297,4 +308,274 @@ fn they_are_drawn() {
     for (one, other) in light.iter().zip(dark) {
         assert_ne!(one, other);
     }
+}
+
+/// Services on this computer that find two pictures of a flower, and nothing else.
+fn internet() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let own = address.clone();
+    // It ends with the tests.
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let own = own.clone();
+            std::thread::spawn(move || answer(stream, &own));
+        }
+    });
+    address
+}
+
+fn answer(mut stream: TcpStream, own: &str) {
+    let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map_while(Result::ok);
+    let Some(first) = lines.next() else { return };
+    // The rest is read too: closing before that would cut the answer off.
+    lines.take_while(|line| !line.is_empty()).for_each(drop);
+    let body = if first.contains("/small/") {
+        let mut bytes = Cursor::new(Vec::new());
+        let picture = image::RgbImage::from_pixel(250, 125, image::Rgb([220, 30, 40]));
+        picture.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        bytes.into_inner()
+    } else if first.contains("gsrsearch=flower") {
+        let page = |n: u32| {
+            format!(
+                r#"{{"title":"File:Flower {n}.png","index":{n},"imageinfo":[{{"width":3000,
+                "height":2000,"url":"{own}/full/{n}.png","thumburl":"{own}/small/250px-{n}.png",
+                "mime":"image/{}","extmetadata":{{"License":{{"value":"cc0"}}}}}}]}}"#,
+                // Clipart is a drawing and a photo is not.
+                if first.contains("/clipart") { "png" } else { "jpeg" }
+            )
+        };
+        format!(r#"{{"query":{{"pages":[{},{}]}}}}"#, page(1), page(2)).into_bytes()
+    } else {
+        br#"{"batchcomplete":true}"#.to_vec()
+    };
+    let size = body.len();
+    let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n");
+    let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
+}
+
+/// The searches ask this address.
+fn ask(app: &RefCell<App>, folder: &Folder, address: &str) {
+    let mut http = Http::default();
+    http.pause = Duration::from_millis(5);
+    let downloads = folder.0.join("downloads");
+    let (commons, openverse) = (format!("{address}/clipart"), format!("{address}/openverse"));
+    let services = clipart::Services { commons, openverse: openverse.clone() };
+    let pictures = &mut app.borrow_mut().pictures;
+    pictures.clipart = Clipart::new(http.clone(), services, downloads.clone());
+    let commons = format!("{address}/photos");
+    let services = photos::Services { commons, openverse, ..Default::default() };
+    pictures.photos = StockPhotos::new(http, services, downloads);
+}
+
+/// One look of the app on its way through the windows.
+struct Tour<'a> {
+    h: Harness<'a>,
+    dark: bool,
+    /// Where pictures go, if they can be drawn here.
+    shots: Option<PathBuf>,
+}
+
+impl Tour<'_> {
+    fn click(&mut self, role: Role, name: &str) {
+        self.h.get_by_role_and_label(role, name).click();
+        self.h.run();
+    }
+
+    fn escape(&mut self, times: usize) {
+        for _ in 0..times {
+            press(&mut self.h, Key::Escape);
+        }
+    }
+
+    fn until(&mut self, text: &str) {
+        let from = Instant::now();
+        while self.h.query_by_label_contains(text).is_none() {
+            assert!(from.elapsed() < Duration::from_secs(60), "never: {text}");
+            std::thread::sleep(Duration::from_millis(5));
+            self.h.run();
+        }
+    }
+
+    /// Take a picture. Dark, all words in the window with `known` in it are easy to read; light,
+    /// these have these colours.
+    fn see(&mut self, name: &str, known: &str, wanted: &[(&str, Color32, Color32)]) {
+        self.h.remove_cursor();
+        self.h.run();
+        if let Some(shots) = &self.shots {
+            let look = if self.dark { "dark" } else { "light" };
+            let picture = self.h.render().unwrap();
+            picture.save(shots.join(format!("{name}-{look}.png"))).unwrap();
+        }
+        let shown = words(&self.h, known);
+        if self.dark {
+            easy_to_read(&shown);
+        }
+        for (text, ink, face) in wanted {
+            // The wrong word is one of the parts of its text.
+            let mut same = shown.iter().filter(|(word, ..)| word == text).peekable();
+            assert!(same.peek().is_some(), "{name}: {text:?} is not in {shown:?}");
+            if !self.dark {
+                let right = same.any(|(_, i, f)| (i, f) == (ink, face));
+                assert!(right, "{name}: {text:?} in {shown:?}");
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// What the file window of Import Template gives.
+    static PACK: RefCell<PathBuf> = RefCell::default();
+}
+
+/// A gallery pack with one picture.
+fn pack(folder: &Path) -> PathBuf {
+    let file = folder.join("Sea.smb");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&file).unwrap());
+    let list = "[Information]\r\nFormat=1\r\n[GalleryFiles]\r\n\
+        Embellishments\\Sea\\*.* = #GALLERY#\\Images\\Embellishments\\Sea\r\n";
+    for (name, bytes) in [("install.ini", list), ("Embellishments/Sea/shell.png", "shell")] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(bytes.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    file
+}
+
+fn tour(dark: bool) {
+    let (black, white) = (Color32::BLACK, Color32::WHITE);
+    let (face, blue) = (Color32::from_gray(245), Color32::from_rgb(48, 150, 250));
+    let red = Color32::from_rgb(200, 20, 20);
+    let folder = Folder::new();
+    let app = folder.start(dark);
+    ask(&app, &folder, &internet());
+    {
+        let mut app = app.borrow_mut();
+        app.save.folder = Some(folder.0.join("documents/Projects"));
+        app.pictures.pictures = None;
+        app.pictures.documents = Some(folder.0.clone());
+        app.help.open_file = |_| Ok(());
+    }
+    let (mut builder, mut shots) = (builder(), None);
+    if let Some(renderer) = renderer() {
+        builder = builder.renderer(renderer);
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dark-mode-text-shots");
+        fs::create_dir_all(&dir).unwrap();
+        shots = Some(dir);
+    }
+    let h = builder.build_ui(|ui| app.borrow_mut().ui(ui));
+    let mut t = Tour { h, dark, shots };
+    t.h.run();
+
+    // The Spelling window: a wrong word with a suggestion, and one with none.
+    misspell(&mut t.h, &app);
+    t.click(Role::Button, "Spelling");
+    let known = "Not in dictionary:";
+    let text = "summer sumer day";
+    let wanted = [
+        (known, black, face),
+        (text, black, white),
+        (text, red, white),
+        ("summer", white, blue),
+        ("Suggestions:", black, face),
+    ];
+    t.see("spelling", known, &wanted);
+    t.escape(2);
+    misspell(&mut t.h, &app);
+    t.h.event(egui::Event::Text(" qqqqqqqqqq ".to_string()));
+    t.h.run();
+    t.click(Role::Button, "Spelling");
+    t.click(Role::Button, "Ignore");
+    t.see("spelling-none", known, &[("(no suggestions)", black, white)]);
+    t.escape(2);
+
+    // Its page in Preferences, with a dictionary and with none.
+    assert!(edit::PREFERENCES.run(&mut app.borrow_mut()));
+    t.h.run();
+    t.click(Role::ListBoxOption, "Spell Checker");
+    let known = "Main Dictionaries";
+    let wanted =
+        [(known, black, face), ("en_US", white, blue), ("Capitalize sentences", black, face)];
+    t.see("spell-checker", known, &wanted);
+    t.click(Role::Button, "Delete");
+    let none = "No dictionary was found for your language. Add one.";
+    t.see("spell-checker-none", known, &[(none, black, white)]);
+    t.escape(1);
+
+    // The searches: before one, with nothing found, and with pictures.
+    for (command, tab, name) in [
+        (&object::EMBELLISHMENT, "Clipart Search", "clipart-search"),
+        (&object::PHOTO, "Stock Photos", "stock-photos"),
+    ] {
+        assert!(command.run(&mut app.borrow_mut()));
+        t.h.run();
+        t.click(Role::Tab, tab);
+        t.see(name, tab, &[]);
+        t.h.get_by_role(Role::TextInput).type_text("xyzzy");
+        t.h.run();
+        press(&mut t.h, Key::Enter);
+        t.until("Nothing was found");
+        let nothing = "Nothing was found for \"xyzzy\".\nTry another word, in English.";
+        t.see(&format!("{name}-nothing"), tab, &[(nothing, black, white)]);
+        t.h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+        t.h.get_by_role(Role::TextInput).type_text("flower");
+        t.h.run();
+        press(&mut t.h, Key::Enter);
+        t.until("2 found");
+        // The small pictures come from another thread.
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_millis(10));
+            t.h.run();
+        }
+        let badge = ("CC0", white, Color32::from_rgb(40, 110, 60));
+        t.see(&format!("{name}-found"), tab, &[("Flower 1", black, white), badge]);
+        t.escape(1);
+    }
+
+    // Export Template, and what it says and asks.
+    let details = "Optional Details";
+    for again in [false, true] {
+        assert!(file::EXPORT_TEMPLATE.run(&mut app.borrow_mut()));
+        t.h.run();
+        if !again {
+            let wanted = [("Template name:", black, face), (details, black, face)];
+            t.see("export-template", details, &wanted);
+        }
+        t.click(Role::Button, "OK");
+        if again {
+            let asks = "The template \"My Scrapbook\" already exists. Do you want to overwrite it?";
+            t.see("export-template-again", asks, &[(asks, black, face)]);
+            t.escape(2);
+        } else {
+            let folder = "Open templates folder";
+            t.see("export-template-done", folder, &[(folder, black, face)]);
+            t.click(Role::Button, "OK");
+        }
+    }
+
+    // Import Template: what came of it, and its details.
+    app.borrow_mut().templates.browse = |_, _| {
+        let (tell, answer) = std::sync::mpsc::channel();
+        tell.send(Some(PACK.with_borrow(Clone::clone))).unwrap();
+        Browsing::new(answer)
+    };
+    PACK.set(pack(&folder.0));
+    assert!(file::IMPORT_TEMPLATE.run(&mut app.borrow_mut()));
+    t.h.run();
+    let says = "1 file(s) were added. Details shows where each is.";
+    t.see("import-template", says, &[(says, black, face)]);
+    t.click(Role::Button, "Details...");
+    let shell = t.h.query_by_label_contains("shell.png");
+    assert!(shell.is_some(), "the details are shown");
+    t.see("import-template-details", "Import Details", &[]);
+}
+
+#[test]
+fn the_text_windows_are_easy_to_read_in_dark() {
+    tour(true);
+}
+
+#[test]
+fn the_text_windows_are_as_they_were_in_light() {
+    tour(false);
 }
