@@ -4,6 +4,8 @@
 //!
 //! What was decided is in `research/ui-colours.md`, "Dark mode".
 
+pub mod first_screens;
+pub mod page_editor;
 pub mod text;
 
 use egui::{Color32, Context, Stroke, Theme, Ui, Visuals};

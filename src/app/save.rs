@@ -10,6 +10,7 @@ use egui::{
 };
 
 use super::adjust_to_fit::{self, AdjustToFit};
+use super::colours::first_screens;
 use super::drop::{self, Dropped};
 use super::eraser;
 use super::image_effects::{self, MenuEffect};
@@ -634,20 +635,21 @@ pub(super) enum Sign {
 
 /// A box in the middle of the window with a title bar, over everything.
 pub(super) fn boxed<T>(ctx: &egui::Context, title: &str, contents: impl FnOnce(&mut Ui) -> T) -> T {
+    let colours = first_screens::of(ctx);
     let frame = Frame::new()
-        .fill(Color32::from_gray(245))
-        .stroke(Stroke::new(1.0, Color32::from_gray(120)))
+        .fill(colours.face)
+        .stroke(Stroke::new(1.0, colours.window_edge))
         .corner_radius(CornerRadius::ZERO);
     let shown = Modal::new(Id::unique(title)).frame(frame).show(ctx, |ui| {
         ui.set_width(350.0);
         ui.spacing_mut().item_spacing.y = 0.0;
         // Buttons and the field have an edge, as in the original.
-        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_gray(160));
+        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, colours.field_edge);
         let (bar, _) = ui.allocate_exact_size(vec2(350.0, 26.0), Sense::hover());
-        ui.painter().rect_filled(bar, CornerRadius::ZERO, Color32::from_gray(225));
+        ui.painter().rect_filled(bar, CornerRadius::ZERO, colours.title_bar);
         let font = FontId::proportional(13.0);
         let at = bar.left_center() + vec2(8.0, 0.0);
-        ui.painter().text(at, Align2::LEFT_CENTER, title, font, Color32::BLACK);
+        ui.painter().text(at, Align2::LEFT_CENTER, title, font, colours.title);
         Frame::new().inner_margin(Margin::same(14)).show(ui, contents).inner
     });
     shown.inner
@@ -677,10 +679,11 @@ pub(super) fn message(
     boxed(ctx, title, |ui| {
         ui.horizontal(|ui| {
             let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
+            let colours = first_screens::of(ui.ctx());
             let (mark, fill) = match sign {
-                Sign::Question => ("?", Color32::from_rgb(52, 101, 164)),
-                Sign::Warning => ("!", Color32::from_rgb(214, 110, 20)),
-                Sign::Information => ("i", Color32::from_rgb(52, 101, 164)),
+                Sign::Question => ("?", colours.sign),
+                Sign::Warning => ("!", colours.warning),
+                Sign::Information => ("i", colours.sign),
             };
             ui.painter().circle_filled(rect.center(), 15.0, fill);
             let font = FontId::proportional(20.0);
@@ -688,7 +691,7 @@ pub(super) fn message(
             ui.add_space(6.0);
             ui.vertical(|ui| {
                 ui.add_space(6.0);
-                ui.label(RichText::new(text).size(13.0).color(Color32::BLACK));
+                ui.label(RichText::new(text).size(13.0).color(colours.words));
             });
         });
         let picked = button_row(ui, buttons, fresh);
@@ -725,7 +728,8 @@ pub(super) fn line(
     let escape = !fresh && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
     let enter = !fresh && ctx.input(|input| input.key_pressed(Key::Enter));
     let picked = boxed(ctx, title, |ui| {
-        let label = ui.label(RichText::new(label).size(13.0).color(Color32::BLACK));
+        let ink = first_screens::of(ui.ctx()).words;
+        let label = ui.label(RichText::new(label).size(13.0).color(ink));
         ui.add_space(4.0);
         let mut field = TextEdit::singleline(text).desired_width(f32::INFINITY).show(ui);
         if fresh {

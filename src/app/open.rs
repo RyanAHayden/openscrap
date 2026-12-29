@@ -16,6 +16,7 @@ use egui::{
 };
 
 use super::artwork::{self, Lean};
+use super::colours::first_screens;
 use super::save::{self, Dialog, Next};
 use super::{App, menus, refusal, thumbnails};
 use crate::editor::Editor;
@@ -426,7 +427,8 @@ fn list(ui: &mut Ui, chooser: &mut Chooser, columns: usize) -> Option<Answer> {
     if chooser.scrapbooks.is_empty() {
         ui.centered_and_justified(|ui| {
             let text = "No saved scrapbooks yet. Browse opens one from another folder.";
-            ui.label(RichText::new(text).size(13.0).color(Color32::BLACK));
+            let ink = first_screens::of(ui.ctx()).words;
+            ui.label(RichText::new(text).size(13.0).color(ink));
         });
         return None;
     }
@@ -572,6 +574,7 @@ pub(super) fn thumbnail(
     let enabled = ui.is_enabled();
     response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, enabled, picked, name));
 
+    let colours = first_screens::of(ui.ctx());
     let painter = ui.painter();
     match picture {
         Picture::Shown(texture) => {
@@ -581,24 +584,24 @@ pub(super) fn thumbnail(
         }
         _ => blank_page(painter, frame.shrink(12.0)),
     }
-    let edge = Stroke::new(1.0, Color32::from_gray(225));
+    let edge = Stroke::new(1.0, colours.thumbnail_edge);
     painter.rect_stroke(frame, CornerRadius::ZERO, edge, StrokeKind::Outside);
     if picked {
         let tint = Color32::from_rgba_unmultiplied(48, 150, 250, 130);
         painter.rect_filled(frame, CornerRadius::ZERO, tint);
     }
 
-    let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+    let ink = if picked { colours.picked_words } else { colours.words };
     let mut words = LayoutJob::simple_singleline(name.to_string(), FontId::proportional(12.0), ink);
     words.wrap = TextWrapping::truncate_at_width(ACROSS - 14.0);
     let words = painter.layout_job(words);
     let name = Align2::CENTER_CENTER.anchor_size(name_at, words.size());
     if picked {
         let box_ = name.expand2(vec2(5.0, 1.0));
-        painter.rect_filled(box_, CornerRadius::ZERO, Color32::from_rgb(48, 150, 250));
+        painter.rect_filled(box_, CornerRadius::ZERO, colours.picked);
     }
     if response.has_focus() {
-        let edge = Stroke::new(1.0, Color32::BLACK);
+        let edge = Stroke::new(1.0, colours.thumbnail_focus);
         painter.rect_stroke(hot.expand(3.0), CornerRadius::ZERO, edge, StrokeKind::Outside);
     }
     painter.galley(name.min, words, ink);
