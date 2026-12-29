@@ -4,6 +4,7 @@ Goal: openscrap: a standalone clean-room Rust digital scrapbooking app that open
 
 ### Next
 
+- [ ] **T69** (follow-up, critical) make the test `the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed` robust: it failed under load in T62's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-29) | test: the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed
 - [ ] **B64a** OK with a large picture just dropped on the page freezes the window.…: the rest of B64 | files: src/app/drop.rs, src/editor/pictures.rs, tests/app_add_pictures.rs
 - [ ] **T65** (follow-up, critical) make the test `a_background_that_changed_is_read_again_at_ok` robust: it failed under load in B45's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-29) | test: a_background_that_changed_is_read_again_at_ok
 - [~] **V2a** Release: bump the version where the project keeps it, per the…: the rest of V2 BLOCKED: BLOCKED: Push the openscrap 0.2.0 release tag; tasks may not: git push origin v0.2.0: no git push here (asked 2026-12-29 10:27) BLOCKED: BLOCKED: The openscrap 0.2.0 release is ready, but this setup cannot publish it. How should it get published? [I'll push it myself from my own machine (recommended) / Set up this machine so an agent can push it / Hold the release for now] (asked 2026-12-29 10:47)
