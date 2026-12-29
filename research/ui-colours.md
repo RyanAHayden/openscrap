@@ -126,6 +126,7 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - Print Preview's sheet stays white in both looks, and what is said on a sheet that cannot be drawn stays black.
   - The crop box, Red Eye's selection box and the eraser's brush outline and brush preview are the same in both looks. They lie on a picture, so they are black and white, and show on any.
 - Test: `tests/app_dark_mode_last.rs` (F94f, 3 tests). Words are 4.5:1 or more in each window in dark, and 3:1 or more for greyed ones. It failed on the old source in dark and passes now. Pictures of the crop, Red Eye, eraser and preview sheet are pixel-equal in both looks.
+- Test: `tests/app_dark_mode_publish.rs` (T64, 5 tests). Print, Print Setup and the Publish windows (images, PDF, HTML) in dark: words 4.5:1 or more, greyed words 3:1 or more. Nothing had to change.
 
 ### What does not change
 
@@ -140,5 +141,5 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 - Done (F94c): the stage, scroll bars, page tabs, first screens and small boxes.
 - Done (F94f): what is inside the other windows, the last of them. Parts with one window's colours are in `parts.rs`.
 - Left, two preview edges only: the edge line in Photo Properties (`src/app/picture_properties.rs`) and Adjust to Fit (`src/app/adjust_to_fit.rs`) is a fixed grey 120. It is the same in both looks. Plan C15 takes it from `windows.preview_edge`.
-- Not checked in dark yet: Print, Print Setup and the Publish windows (images, PDF, HTML). No fixed colours were found in them, but no test opens them. Plan T64 adds that check.
+- Done (T64): Print, Print Setup and the Publish windows (images, PDF, HTML). Nothing had to change.
 - Fixed colours kept on purpose: checkers, pictures' white tint, the page icon in Open, Welcome's paper notes and shadows, the licence badge, the extras' badge, and the crash message window.
