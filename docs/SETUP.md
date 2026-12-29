@@ -114,6 +114,9 @@ What the machine that runs the merge gate needs outside this repo.
   gh run watch RUN_ID --exit-status
   ```
 
+  - A run that fails after about 15 minutes with "The job was not acquired by Runner" never started, because GitHub
+    had no Mac free. Start it again.
+
 - **Get the pictures:**
 
   ```
