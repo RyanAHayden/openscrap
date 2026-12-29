@@ -3,10 +3,11 @@
 //! position and size, all in page pixels (`research/ui-inventory.md`, section 5).
 
 use egui::{
-    Align2, Color32, CornerRadius, Id, Popup, PopupCloseBehavior, Rect, RectAlign, Response, Role,
-    Sense, Shape, Stroke, Style, Ui, WidgetInfo, pos2, vec2,
+    Align2, CornerRadius, Id, Popup, PopupCloseBehavior, Rect, RectAlign, Response, Role, Sense,
+    Shape, Stroke, Style, Ui, WidgetInfo, pos2, vec2,
 };
 
+use super::colours;
 use super::commands::Command;
 use super::icons::{self, Icon};
 use super::menus::{FONT, menu_look, rows};
@@ -21,9 +22,6 @@ pub const IDLE: &str = "Press F1 for Help";
 /// What it says then when this machine's graphics cannot run the page renderer.
 pub const NO_PICTURES: &str = "Pictures cannot be drawn with this computer's graphics";
 
-const FACE: Color32 = Color32::from_gray(245);
-const EDGE: Color32 = Color32::from_gray(174);
-const ARROW: Color32 = Color32::from_gray(100);
 /// A cell's width.
 const CELL: f32 = 89.0;
 
@@ -72,8 +70,10 @@ pub fn explain(at: &Response, command: &'static Command) {
 /// Show the status bar here. Returns the command picked from the zoom list, if any.
 pub(super) fn show(app: &App, ui: &mut Ui, bar: Rect) -> Option<&'static Command> {
     let cells = cells(&app.editor);
-    ui.painter().rect_filled(bar, CornerRadius::ZERO, FACE);
-    ui.painter().hline(bar.x_range(), bar.top() + 0.5, Stroke::new(1.0, EDGE));
+    let colours = colours::of(ui.ctx());
+    ui.painter().rect_filled(bar, CornerRadius::ZERO, colours.bars.face);
+    let edge = Stroke::new(1.0, colours.bars.line);
+    ui.painter().hline(bar.x_range(), bar.top() + 0.5, edge);
 
     let mut left = bar.right();
     let mut cell = || {
@@ -93,7 +93,7 @@ pub(super) fn show(app: &App, ui: &mut Ui, bar: Rect) -> Option<&'static Command
     say(ui, room, "help", help);
     let at = pos2(bar.left() + 3.0, bar.center().y);
     let painter = ui.painter_at(room);
-    painter.text(at, Align2::LEFT_CENTER, help, FONT, Color32::BLACK);
+    painter.text(at, Align2::LEFT_CENTER, help, FONT, colours.words);
     picked
 }
 
@@ -109,7 +109,8 @@ fn text_cell(ui: &mut Ui, cell: Rect, name: &str, icon: Icon, text: &str) {
     say(ui, cell, name, text);
     let painter = ui.painter_at(cell);
     let line = (cell.top() + 2.0)..=(cell.bottom() - 2.0);
-    painter.vline(cell.left() + 0.5, line, Stroke::new(1.0, EDGE));
+    let edge = Stroke::new(1.0, colours::of(ui.ctx()).bars.line);
+    painter.vline(cell.left() + 0.5, line, edge);
     draw(ui, cell, 6.0, icon, text);
 }
 
@@ -120,7 +121,7 @@ fn draw(ui: &Ui, cell: Rect, inset: f32, icon: Icon, text: &str) {
     let corner = pos2(cell.left() + inset, (middle - SIZE / 2.0).round());
     icons::draw(&painter, Rect::from_min_size(corner, vec2(SIZE, SIZE)), icon, true);
     let at = pos2(corner.x + SIZE + 3.0, middle);
-    painter.text(at, Align2::LEFT_CENTER, text, FONT, Color32::BLACK);
+    painter.text(at, Align2::LEFT_CENTER, text, FONT, colours::of(ui.ctx()).words);
 }
 
 /// The zoom, which opens the zoom list above it.
@@ -131,7 +132,8 @@ fn zoom_cell(app: &App, ui: &mut Ui, cell: Rect, text: &str) -> Option<&'static 
     draw(ui, cell, 14.0, icons::magnifier, text);
     let tip = pos2(cell.right() - 11.0, cell.center().y + 2.0);
     let arrow = vec![tip, tip + vec2(-4.0, -6.0), tip + vec2(4.0, -6.0)];
-    ui.painter().add(Shape::convex_polygon(arrow, ARROW, Stroke::NONE));
+    let ink = colours::of(ui.ctx()).bars.zoom_arrow;
+    ui.painter().add(Shape::convex_polygon(arrow, ink, Stroke::NONE));
 
     let mut picked = None;
     Popup::menu(&response)
