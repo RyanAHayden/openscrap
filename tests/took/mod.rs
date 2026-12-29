@@ -48,8 +48,8 @@ impl Took {
     /// Whether a frame that took this long read a large picture, or waited for it, when `reading` it
     /// takes that long.
     ///
-    /// The thread's own work may be a small part of the reading: a 50th, which is about 15 ms on a
-    /// machine with nothing else to do. In a debug build, where a frame is many times slower and the
+    /// The thread's own work may be a small part of the reading: a 50th, which was 10 to 15 ms where
+    /// it was measured. In a debug build, where a frame is many times slower and the
     /// picture is smaller, a quarter.
     ///
     /// Real time also has the waits, for the reading thread or for other programs: a quarter. In a
