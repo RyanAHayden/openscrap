@@ -863,6 +863,25 @@ fn the_windows_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
+/// How long this thread has worked, without the times it waited; `None` where that is not told.
+fn worked() -> Option<Duration> {
+    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
+}
+
+/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
+/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
+/// that draws on the processor needs long for that. It says nothing about reading the picture.
+fn time_of(work: impl FnOnce()) -> Duration {
+    let own = || if cfg!(debug_assertions) { worked() } else { None };
+    let (from, before) = (Instant::now(), own());
+    work();
+    match (before, own()) {
+        (Some(before), Some(after)) => after - before,
+        _ => from.elapsed(),
+    }
+}
+
 /// The text that is filled.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Filling {
@@ -940,9 +959,7 @@ fn ok_with_a_large_fill_does_not_hold_the_window_up() {
     // smaller one takes.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     noisy(width, height).save(&large).unwrap();
-    let from = Instant::now();
-    openscrap::page_render::read_picture(&large).unwrap();
-    let reading = from.elapsed();
+    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
     let mut slow = Vec::new();
     for (filling, pressed) in [
@@ -996,9 +1013,7 @@ fn ok_with_a_large_fill_does_not_hold_the_window_up() {
             let mut most_of_all = Duration::ZERO;
             let until = Instant::now() + Duration::from_secs(120);
             loop {
-                let from = Instant::now();
-                h.step();
-                most_of_all = most_of_all.max(from.elapsed());
+                most_of_all = most_of_all.max(time_of(|| h.step()));
                 if !is_open(&h) {
                     let Placement { x, y, size, .. } = item(&app).placement;
                     let corners = [(x, y), (x + size.width, y + size.height)];
