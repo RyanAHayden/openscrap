@@ -4,7 +4,7 @@
 - Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
 - Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
 - Zoom: done in B46. Middle about 6 ms, slowest about 10 ms. One open point, see "Zoom, before and after B46".
-- Still hitching: resizing or turning a photo with a shadow at Fit All. Filed as B51.
+- Resizing or turning a photo with a shadow no longer hitches (B51).
 - Zoomed-in pages with many large photos: done in F96. Only pictures in view count now.
 - B44b and B44c are done. B44d: opening is done. B44a1 does the full run.
 
@@ -217,7 +217,7 @@ How it works now:
 Open point:
 
 - Filling the card can still make a late frame on a loaded machine. Earlier runs that day saw single frames of 90 to 600 ms, once 1300 ms. The last two runs did not. Not proven gone.
-- Resizing and turning a photo with a shadow still make the shadow on the App window's thread. That is task B51.
+- Resizing and turning a photo with a shadow still made the shadow on the App window's thread. Done in B51.
 
 ## The table after B46
 
@@ -251,7 +251,7 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
   - Double-click to Properties, 20 double-clicks: middle slowest frame 3.3 to 5.5 ms. Worst 25.1 ms and 40.9 ms, and once 5911 ms, not seen again in 5 more runs.
   - The machine was swapping (34 GB), load up to 50.
 - Hitch at the 20th double-click: 37 to 60 ms in 3 of 5 runs, when the card's picture room is full and a new renderer is made (B59).
-- Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card (B51).
+- Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card. Fixed in B51.
 - Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
 
 ## The driver's first copies (B63)
@@ -269,6 +269,32 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Cost: start 113 to 135 ms longer the first time with an empty shader folder, 11 to 20 ms after that.
 - Only checked on the AMD Radeon 8060S with Mesa 26.3.1. Other drivers and cards not checked.
 
+## Resize, turn and bend with a shadow, before and after B51
+
+- Test: `resizing_and_turning_with_a_shadow_is_smooth` in tests/speed.rs. It fails when a frame takes 16 ms or more.
+- Run it:
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture resizing
+  ```
+
+- Speed tests must run one at a time. They share page files, so two at once can fail for no real reason.
+- At a load of about 130 the check fails with this change too (20 to 108 ms). The drag check without a shadow fails too at that load (27 to 38 ms). The machine is what is late then.
+- Slowest frame in ms. Before: best of three tries on main's drawing code. After: three runs at load 37 to 53, each passed.
+
+| what | before, load 56 to 74 | before, load 25 | after, run 1 | after, run 2 | after, run 3 |
+|---|---|---|---|---|---|
+| Resize a photo with a shadow, Fit All | 89.4 | 54.6 | 9.0 | 7.9 | 9.7 |
+| Turn a photo with a shadow, Fit All | 89.5 | 46.4 | 5.4 | 6.6 | 7.5 |
+| Resize a photo with a shadow, 300 % | 277.4 | 180.1 | 11.7 | 9.9 | 10.7 |
+| Turn a photo with a shadow, 300 % | 268.7 | 159.7 | 7.2 | 13.8 | 8.3 |
+| Resize a caption with a shadow, 100 % | 108.8 | 56.9 | 5.8 | 9.4 | 7.3 |
+| Turn a caption with a shadow, 100 % | 93.6 | 62.4 | 3.9 | 9.8 | 9.8 |
+| Bend a ribbon text with a shadow, 100 % | 125.6 | 57.8 | 7.2 | 9.7 | 9.4 |
+
+- Middle frame, photo at Fit All: 12 to 13 ms before. 5.0 ms (resize) and 4.4 ms (turn) after, in the table run.
+- Logs: target/b51-before.log, target/b51-before-calm.log, target/b51-final-4.log to target/b51-final-6.log, target/b51-table.log.
+
 ## Slowest steps, first to last
 
 1. **Opening the page: done in B44d. What is left:**
@@ -281,11 +307,10 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
    - At the slowest frame, fitting takes 1.06 s. Pictures are copied again for the zoomed-in page.
      For F96: done. Only pictures in view count now.
    - One jump of the zoom to 400 % on the 60-object page, and back to Fit All, holds the window 2.5 to 5.6 s (B57). Nearly all of it is the window's own work. For B58.
-3. **Resize or turn of a photo with a shadow at Fit All, slowest 60.0 ms and 45.6 ms.**
-   - Middle frames are 14.3 and 12.2 ms. The slow frames are mostly the card.
-   - Cause not proven. The page renderer may start anew when the shadows of earlier frames fill the graphics card's room.
-   - At 300 % (a temporary measurement, 60 frames): a resize has middle 166 ms, slowest 1518 ms, once, when a new copy size is first needed.
-   - For B51.
+3. **Done in B51: resize, turn and bend with a shadow. See "Resize, turn and bend with a shadow, before and after B51".**
+   - Before: slowest 60.0 ms and 45.6 ms at Fit All. Middle frames 14.3 and 12.2 ms. The slow frames were mostly the card.
+   - Before: cause not proven. The page renderer may have started anew when the shadows of earlier frames filled the graphics card's room.
+   - Before, at 300 % (a temporary measurement, 60 frames): a resize had middle 166 ms, slowest 1518 ms, once, when a new copy size was first needed.
 
 ## Fast enough now
 
