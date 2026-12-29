@@ -22,6 +22,7 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Resolution, Si
 use crate::page_render::{self, Images, Picture, picture_from_rgba};
 use crate::project::PictureKind;
 
+mod fill;
 mod shape;
 
 use shape::ShapeFile;
@@ -68,6 +69,8 @@ struct State {
     /// The whole picture as it was read from its file, for the page to get at OK, and how the file
     /// was then. With its halves, so that the page's first drawing does not have to make them.
     whole: Option<(Picture, Vec<ImageData>, Stamp)>,
+    /// The name a text's style has for the picture, when its letters are filled with it.
+    fill: Option<String>,
     /// The shape that was just picked.
     shape: ShapeFile,
     /// The picture's file, for a stand-in without a GPU.
@@ -161,7 +164,15 @@ impl Preview {
         // Before the reading: a change during it is seen, too.
         let stamp = stamp(file)?;
         let picture = page_render::read_picture(file)?;
-        self.use_picture(&picture, Some(file.to_path_buf()));
+        let fill = self.state().fill.clone();
+        match fill {
+            // Its own pixels say how large it is in the letters: a smaller copy would not do.
+            Some(name) => {
+                let picture = picture.clone();
+                self.change(true, move |images| images.picture_added(&name, None, picture));
+            }
+            None => self.use_picture(&picture, Some(file.to_path_buf())),
+        }
         let halves = page_render::all_halves(&picture.data);
         self.state().whole = Some((picture, halves, stamp));
         Ok(())
@@ -255,7 +266,7 @@ impl Preview {
     }
 
     /// Whether to keep showing what was drawn last.
-    pub(super) fn hold(&self, held: bool) {
+    pub(in crate::app) fn hold(&self, held: bool) {
         self.state().held = held;
     }
 

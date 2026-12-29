@@ -859,3 +859,262 @@ fn the_windows_are_drawn() {
         shot(&mut h, "fonts");
     }
 }
+
+/// Other programs can hold a frame up, not in each of a few tries.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// How long this thread has worked, without the times it waited; `None` where that is not told.
+fn worked() -> Option<Duration> {
+    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
+}
+
+/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
+/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
+/// that draws on the processor needs long for that. It says nothing about reading the picture.
+fn time_of(work: impl FnOnce()) -> Duration {
+    let own = || if cfg!(debug_assertions) { worked() } else { None };
+    let (from, before) = (Instant::now(), own());
+    work();
+    match (before, own()) {
+        (Some(before), Some(after)) => after - before,
+        _ => from.elapsed(),
+    }
+}
+
+/// The text that is filled.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Filling {
+    NewCaption,
+    /// A caption the page has.
+    Caption,
+    NewJournal,
+}
+
+/// When OK is pressed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pressed {
+    /// Once the preview shows the picture.
+    Shown,
+    /// In the first frames, while the picture is still being read.
+    AtOnce,
+}
+
+/// OK, and a few frames.
+fn press_soon(h: &mut Harness<'_>) {
+    h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+/// Fill the letters with this picture, and go on without waiting for it.
+fn pick_fill(h: &mut Harness<'_>, name: &str) {
+    choose(h, "Style:", "Solid Color", "Image/Pattern");
+    h.get_by_role_and_label(Role::ListBoxOption, name).click();
+    h.run();
+    press_soon(h);
+}
+
+/// Frames until this is so.
+fn wait(h: &mut Harness<'_>, what: &str, mut done: impl FnMut(&mut Harness<'_>) -> bool) {
+    let until = Instant::now() + Duration::from_secs(120);
+    while !done(h) {
+        assert!(Instant::now() < until, "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+}
+
+/// Grey-green with a little noise, so that its file is as long as a real one.
+fn noisy(width: u32, height: u32) -> image::RgbImage {
+    image::RgbImage::from_fn(width, height, |x, y| {
+        let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        let noise = (mixed.wrapping_mul(0x85eb_ca6b) >> 28) as u8;
+        image::Rgb([GREEN[0] + noise, GREEN[1] + noise, GREEN[2] + noise])
+    })
+}
+
+/// Whether letters filled with [`noisy`] show here.
+fn is_filled(h: &mut Harness<'_>, place: Rect) -> bool {
+    let picture = h.render().unwrap();
+    let mut count = 0;
+    for y in place.top() as u32..(place.bottom() as u32).min(picture.height()) {
+        for x in place.left() as u32..(place.right() as u32).min(picture.width()) {
+            let [r, g, b, _] = picture.get_pixel(x, y).0;
+            // Small letters are mixed with the white round them.
+            count += u32::from(g > r.saturating_add(40) && g > b.saturating_add(30));
+        }
+    }
+    count > 20
+}
+
+/// From OK until the page shows the letters filled with a new picture, no frame waits for the
+/// picture: its file is not read again.
+#[test]
+fn ok_with_a_large_fill_does_not_hold_the_window_up() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    // A debug build is many times slower: there no frame may take a quarter of what reading a
+    // smaller one takes.
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    noisy(width, height).save(&large).unwrap();
+    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let mut slow = Vec::new();
+    for (filling, pressed) in [
+        (Filling::NewCaption, Pressed::Shown),
+        (Filling::NewCaption, Pressed::AtOnce),
+        (Filling::Caption, Pressed::Shown),
+        (Filling::Caption, Pressed::AtOnce),
+        (Filling::NewJournal, Pressed::Shown),
+        (Filling::NewJournal, Pressed::AtOnce),
+    ] {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let made = std::panic::catch_unwind(|| {
+                egui_kittest::wgpu::create_render_state(
+                    egui_kittest::wgpu::default_wgpu_setup(),
+                    egui_wgpu::RendererOptions::PREDICTABLE,
+                )
+            });
+            let Ok(made) = made else {
+                assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
+                eprintln!("skipped: no wgpu adapter on this machine");
+                return;
+            };
+            let folder = Folder::new();
+            let set = folder.0.join("content/Gallery/Images/Paper Scraps/Brick");
+            fs::copy(&large, set.join("large.jpg")).unwrap();
+            let app = folder.app();
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = Harness::builder()
+                .with_size(vec2(1000.0, 720.0))
+                .with_max_steps(200)
+                .with_step_dt(1.0 / 60.0)
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            let command = match filling {
+                Filling::NewJournal => &object::JOURNAL_TEXT,
+                Filling::NewCaption | Filling::Caption => &object::CAPTION,
+            };
+            run(&mut h, &app, command);
+            if filling == Filling::Caption {
+                press(&mut h, "OK");
+                run(&mut h, &app, &object::PROPERTIES);
+            }
+            pick_fill(&mut h, "large");
+            if pressed == Pressed::Shown {
+                let at = preview(&h).shrink(2.0);
+                wait(&mut h, "the preview shows the picture", |h| is_filled(h, at));
+            }
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            let mut most_of_all = Duration::ZERO;
+            let until = Instant::now() + Duration::from_secs(120);
+            loop {
+                most_of_all = most_of_all.max(time_of(|| h.step()));
+                if !is_open(&h) {
+                    let Placement { x, y, size, .. } = item(&app).placement;
+                    let corners = [(x, y), (x + size.width, y + size.height)];
+                    let [from, to] = corners.map(|at| app.borrow().editor.to_screen(at));
+                    if is_filled(&mut h, Rect::from_min_max(from, to)) {
+                        break;
+                    }
+                }
+                assert!(Instant::now() < until, "{filling:?}: the page never shows the picture");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            assert_eq!(text(&app).style.fill_image, "AutoPlay\\Images\\large.jpg");
+        }
+        let best = *longest.iter().min().unwrap();
+        println!(
+            "{filling:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
+        );
+        if best >= most {
+            slow.push((filling, pressed, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// A large picture whose end is missing looks like one until it is read. OK tells it, whether it was
+/// read by then or not. The window stays and the page is as it was.
+#[test]
+fn a_large_broken_fill_is_told_at_ok() {
+    let folder = Folder::new();
+    let broken = folder.0.join("content/Gallery/Images/Paper Scraps/Brick/broken.png");
+    noisy(1200, 800).save(&broken).unwrap();
+    let bytes = fs::read(&broken).unwrap();
+    fs::write(&broken, &bytes[..bytes.len() / 2]).unwrap();
+    let app = folder.app();
+    let mut h = harness(&app);
+    let before = shown(&app);
+    run(&mut h, &app, &object::CAPTION);
+    pick_fill(&mut h, "broken");
+    // The second time it was read before.
+    for _ in 0..2 {
+        press_soon(&mut h);
+        wait(&mut h, "it is told", |h| {
+            h.query_by_label_contains("The text could not be added.").is_some()
+        });
+        press(&mut h, "OK");
+        assert!(is_open(&h));
+        assert_eq!(shown(&app), before);
+    }
+    // Another one can be picked instead.
+    press(&mut h, "Select Image...");
+    h.get_by_role_and_label(Role::ListBoxOption, "brick").click();
+    h.run();
+    press(&mut h, "OK");
+    press(&mut h, "OK");
+    assert!(!is_open(&h));
+    assert_eq!(text(&app).style.fill_image, IMAGE);
+}
+
+/// Another file took the picture's place before OK, and reading it takes long: the window waits as it
+/// was and can be cancelled. When it is there, the letters get what is in the file now.
+#[cfg(unix)]
+#[test]
+fn a_fill_that_changed_is_read_again_at_ok() {
+    let folder = Folder::new();
+    let file = folder.0.join("content/Gallery/Images/Paper Scraps/Brick/own.png");
+    // A pipe: reading it waits until something is written.
+    let to_pipe = || {
+        fs::remove_file(&file).unwrap();
+        assert!(std::process::Command::new("mkfifo").arg(&file).status().unwrap().success());
+    };
+    noisy(300, 200).save(&file).unwrap();
+    let app = folder.app();
+    let mut h = harness(&app);
+    let before = shown(&app);
+    run(&mut h, &app, &object::CAPTION);
+    pick_fill(&mut h, "own");
+    to_pipe();
+    press_soon(&mut h);
+    assert!(is_open(&h), "it waits");
+    // What is typed or pressed now changes nothing.
+    h.key_press(Key::Enter);
+    h.step();
+    assert!(is_open(&h), "it still waits");
+    h.key_press(Key::Escape);
+    h.step();
+    h.step();
+    assert!(!is_open(&h), "it is cancelled");
+    // The reader can be gone before it is written: it has seen then that this is no picture.
+    drop(fs::write(&file, "no picture"));
+    h.run();
+    assert_eq!(shown(&app), before, "nothing after Cancel");
+
+    fs::remove_file(&file).unwrap();
+    noisy(300, 200).save(&file).unwrap();
+    run(&mut h, &app, &object::CAPTION);
+    pick_fill(&mut h, "own");
+    noisy(900, 700).save(&file).unwrap();
+    press_soon(&mut h);
+    wait(&mut h, "the window closes", |h| !is_open(h));
+    let source = text(&app).style.fill_image;
+    let read = app.borrow_mut().editor.images.get(&source).unwrap();
+    assert_eq!((read.width, read.height), (900, 700));
+}
