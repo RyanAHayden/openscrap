@@ -5,20 +5,20 @@ use std::ops::Range;
 
 use egui::text::{CCursorRange, LayoutJob, TextFormat};
 use egui::{
-    Button, Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Role, ScrollArea, Sense,
-    Stroke, StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, vec2,
+    Button, CornerRadius, FontId, Id, Key, Modifiers, Rect, Role, ScrollArea, Sense, Stroke,
+    StrokeKind, TextEdit, Ui, UiBuilder, WidgetInfo, vec2,
 };
 
 use super::super::App;
+use super::super::colours;
 use super::super::page_settings::words as label;
-use super::super::plain_window::{EDGE, window as plain_window};
+use super::super::plain_window::window as plain_window;
 use super::as_you_type::{InText, Picked};
 use super::{add_word, no_dictionary, prepare, words};
 
 const WINDOW: egui::Vec2 = vec2(440.0, 330.0);
 /// How wide the buttons are.
 const BUTTON: f32 = 96.0;
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 /// How much of the text is shown before and after the wrong word, in letters.
 const AROUND: usize = 60;
 
@@ -198,16 +198,17 @@ fn draw(ctx: &egui::Context, text: &str, check: &mut Check, fresh: bool) -> Opti
 fn word(ui: &mut Ui, text: &str, check: &mut Check) -> Option<Answer> {
     let mut answer = None;
     ui.label(label("Not in dictionary:"));
-    let edge = Stroke::new(1.0, EDGE);
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
     let width = ui.available_width();
     let (at, _) = ui.allocate_exact_size(vec2(width, 62.0), Sense::hover());
-    ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    ui.painter().rect(at, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     let inside = UiBuilder::new().max_rect(at.shrink(5.0));
     ui.scope_builder(inside, |ui| {
         ScrollArea::vertical()
             .id_salt("in its text")
             .auto_shrink(false)
-            .show(ui, |ui| ui.label(around(text, &check.at)));
+            .show(ui, |ui| ui.label(around(ui, text, &check.at)));
     });
     ui.add_space(4.0);
     let name = ui.label(label("Change to:"));
@@ -223,7 +224,7 @@ fn word(ui: &mut Ui, text: &str, check: &mut Check) -> Option<Answer> {
     ui.add_space(4.0);
     ui.label(label("Suggestions:"));
     let at = Rect::from_min_max(ui.cursor().min, ui.max_rect().max);
-    ui.painter().rect(at, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    ui.painter().rect(at, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     ui.scope_builder(UiBuilder::new().max_rect(at.shrink(3.0)), |ui| {
         ScrollArea::vertical().id_salt("suggestions").auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -249,12 +250,13 @@ fn word(ui: &mut Ui, text: &str, check: &mut Check) -> Option<Answer> {
 pub(super) fn row(ui: &mut Ui, name: &str, picked: bool) -> egui::Response {
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::click());
     response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, picked, name));
-    let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+    let colours = colours::windows::of(ui.ctx());
+    let ink = if picked { colours.picked_words } else { colours.words };
     if picked {
-        ui.painter().rect_filled(row, CornerRadius::ZERO, PICKED);
+        ui.painter().rect_filled(row, CornerRadius::ZERO, colours.picked);
     }
     if response.has_focus() {
-        let edge = Stroke::new(1.0, Color32::BLACK);
+        let edge = Stroke::new(1.0, colours.words);
         ui.painter().rect_stroke(row, CornerRadius::ZERO, edge, StrokeKind::Inside);
     }
     let from = row.left_center() + vec2(6.0, 0.0);
@@ -265,19 +267,21 @@ pub(super) fn row(ui: &mut Ui, name: &str, picked: bool) -> egui::Response {
 }
 
 /// The text round the wrong word, which is red.
-fn around(text: &str, at: &Range<usize>) -> LayoutJob {
+fn around(ui: &Ui, text: &str, at: &Range<usize>) -> LayoutJob {
     let (before, after) = (&text[..at.start], &text[at.end..]);
     let from = before.char_indices().rev().nth(AROUND - 1).map_or(0, |(at, _)| at);
     let to = after.char_indices().nth(AROUND).map_or(after.len(), |(at, _)| at);
+    let ink = colours::windows::of(ui.ctx()).words;
+    let wrong = colours::text::of(ui.ctx()).wrong_ink;
     let font = FontId::proportional(13.0);
     let mut job = LayoutJob::default();
     let mut add = |words: &str, ink| {
         job.append(words, 0.0, TextFormat::simple(font.clone(), ink));
     };
-    add(if from > 0 { "..." } else { "" }, Color32::BLACK);
-    add(&before[from..], Color32::BLACK);
-    add(&text[at.clone()], Color32::from_rgb(200, 20, 20));
-    add(&after[..to], Color32::BLACK);
-    add(if to < after.len() { "..." } else { "" }, Color32::BLACK);
+    add(if from > 0 { "..." } else { "" }, ink);
+    add(&before[from..], ink);
+    add(&text[at.clone()], wrong);
+    add(&after[..to], ink);
+    add(if to < after.len() { "..." } else { "" }, ink);
     job
 }

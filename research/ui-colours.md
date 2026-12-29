@@ -84,15 +84,18 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
     Greyed icons are darker greys. Each icon has an ink of 3:1 or more on every bar face, and on the
     picked row.
   - `plain_window::EDGE` is still the light edge, for windows whose contents have only the light look.
-    F94d to F94f replace it with `bars.field_edge`.
+    F94d to F94f replace it with `bars.field_edge`. The Spelling window and its page no longer use it.
+    Only Red Eye (`src/app/red_eye.rs`) and the eraser (`src/app/eraser.rs`) still do.
   - Test: `tests/app_dark_mode_bars.rs`.
-- `src/app/colours/text.rs` has the colours of Help, About and the wave under wrong words. `colours::text::of(ctx)` gives the one in use. Values are light / dark:
+- `src/app/colours/text.rs` has the colours of Help, About, the wave under wrong words, and the Spelling window, its Spell Checker page and the template windows. `colours::text::of(ctx)` gives the one in use. The Spelling window, Spell Checker page and template windows otherwise use the `windows` and `first_screens` sets. Values are light / dark:
   - About name: grey 20 / 245.
   - Ink (headings, text): grey 30 / 230.
   - Soft (version line): grey 60 / 205.
   - Quiet (shortcuts, help lines): grey 95 / 170.
   - About edge: grey 120 / 120.
   - Wave under wrong words: 214,30,30 / 255,105,105.
+  - Wrong word in the Spelling window (`wrong_ink`): 200,20,20 / 255,105,105.
+  - Line round Optional Details (`details_edge`): grey 180 / 110.
 - Test: `tests/app_dark_mode_text.rs`.
 - `src/app/colours/page_editor.rs` has the stage, the scroll bars and the page tabs. `colours::page_editor::of(ctx)` gives the one in use. Values are light / dark:
   - Stage: 220 / 24. The dark stage is darker than the window (32), so object outlines stand out.
@@ -123,12 +126,11 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 ### Known gap
 
 - Done (F94b): the menus, toolbars, status bar, rulers and the frames of the plain windows.
-- Done (F94e): Help, About and the wave under wrong words.
+- Done (F94e): Help, About, the wave under wrong words, the Spelling window, its page in Preferences, Clipart Search, Stock Photo Search and the template windows.
 - Done (F94d): Preferences, Page Settings, the picture picker, Customize, the font list, Image Effects, the Drag and Drop Assistant and Text Properties.
 - Done (F94c): the stage, scroll bars, page tabs, first screens and small boxes.
 - Not done: what is inside the other windows. It still has fixed light colours.
-- The Spelling window, its Preferences page, Clipart Search, Stock Photo Search and the template windows are among them. They wait until the rest of F94e is done.
-- In dark, black words inside the plain windows not done yet, small boxes (e.g. Export Template) and
-  Import Pages are on a dark face, so they are hard to read until F94e and F94f land.
+- In dark, black words inside the windows not done yet (e.g. Import Pages) are on a dark face, so they are
+  hard to read until F94f lands.
 - Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
-- F94e and F94f are queued to fix the rest part by part.
+- F94f is queued to fix the rest.

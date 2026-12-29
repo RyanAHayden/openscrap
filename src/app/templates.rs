@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use egui::{
-    Align2, Checkbox, Color32, CornerRadius, FontId, Id, Key, Modifiers, RichText, ScrollArea,
-    Sense, Stroke, StrokeKind, TextEdit, Ui, pos2, vec2,
+    Align2, Checkbox, CornerRadius, FontId, Id, Key, Modifiers, RichText, ScrollArea, Sense,
+    Stroke, StrokeKind, TextEdit, Ui, pos2, vec2,
 };
 
+use super::colours::{first_screens, text};
 use super::open::Browsing;
 use super::save::{self, Dialog, Sign};
 use super::{App, help, thumbnails};
@@ -441,8 +442,9 @@ fn import_pack(app: &App, file: &Path, overwrite: bool) -> Result<TemplateDialog
     Ok(TemplateDialog::Imported { text, details, shown: false })
 }
 
+/// Black, and light in Dark Mode: egui's strong colour is that in each look.
 fn label(text: &str) -> RichText {
-    RichText::new(text).size(13.0).color(Color32::BLACK)
+    RichText::new(text).size(13.0).strong()
 }
 
 /// What Export Template asks. Returns the place of the button picked: OK, Cancel or Help.
@@ -484,7 +486,8 @@ fn form(ctx: &egui::Context, choices: &mut Choices, fresh: bool) -> Option<usize
 fn details(ui: &mut Ui, choices: &mut Choices) {
     ui.add_space(12.0);
     let top = ui.cursor().min;
-    let edge = Stroke::new(1.0, Color32::from_gray(180));
+    let colours = first_screens::of(ui.ctx());
+    let edge = Stroke::new(1.0, text::of(ui.ctx()).details_edge);
     let frame = egui::Frame::new().inner_margin(egui::Margin { top: 14, ..10.into() });
     let shown = frame.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
@@ -513,11 +516,11 @@ fn details(ui: &mut Ui, choices: &mut Choices) {
     let title = painter.layout_no_wrap(
         "Optional Details".to_string(),
         FontId::proportional(13.0),
-        Color32::BLACK,
+        colours.words,
     );
     let at = Align2::LEFT_CENTER.anchor_size(pos2(top.x + 10.0, around.top()), title.size());
-    painter.rect_filled(at.expand2(vec2(3.0, 0.0)), CornerRadius::ZERO, Color32::from_gray(245));
-    painter.galley(at.min, title, Color32::BLACK);
+    painter.rect_filled(at.expand2(vec2(3.0, 0.0)), CornerRadius::ZERO, colours.face);
+    painter.galley(at.min, title, colours.words);
 }
 
 /// Say this. Returns the place of the button picked; Enter and Escape are the first.
