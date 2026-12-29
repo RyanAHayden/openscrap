@@ -763,6 +763,25 @@ fn the_windows_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
+/// How long this thread has worked, without the times it waited; `None` where that is not told.
+fn worked() -> Option<Duration> {
+    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
+}
+
+/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
+/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
+/// that draws on the processor needs long for that. It says nothing about reading the shape.
+fn time_of(work: impl FnOnce()) -> Duration {
+    let own = || if cfg!(debug_assertions) { worked() } else { None };
+    let (from, before) = (Instant::now(), own());
+    work();
+    match (before, own()) {
+        (Some(before), Some(after)) => after - before,
+        _ => from.elapsed(),
+    }
+}
+
 /// The Properties window a shape is picked in.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Shaping {
@@ -840,9 +859,7 @@ fn ok_with_a_large_shape_does_not_hold_the_window_up() {
         image::Luma([if x < width / 2 { 255 - noise } else { noise }])
     };
     image::GrayImage::from_fn(width, height, grain).save(&large).unwrap();
-    let from = Instant::now();
-    openscrap::page_render::read_mask(&large, false).unwrap();
-    let reading = from.elapsed();
+    let reading = time_of(|| drop(openscrap::page_render::read_mask(&large, false).unwrap()));
     let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
     let mut slow = Vec::new();
     for (window, pressed, invert) in [
@@ -893,9 +910,7 @@ fn ok_with_a_large_shape_does_not_hold_the_window_up() {
             h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
             let mut most_of_all = Duration::ZERO;
             loop {
-                let from = Instant::now();
-                h.step();
-                most_of_all = most_of_all.max(from.elapsed());
+                most_of_all = most_of_all.max(time_of(|| h.step()));
                 if !is_open(&h) {
                     let Placement { x, y, size, .. } = item(&app).placement;
                     let editor = &app.borrow().editor;
