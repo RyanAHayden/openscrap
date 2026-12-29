@@ -28,6 +28,18 @@ pub(super) struct PageView {
     scene: Option<PageScene>,
     /// The page pixel at the texture's top-left corner, once that scene is rendered into it.
     shown: Option<(u32, u32)>,
+    /// Which of its renderers the graphics card drew the page with last
+    /// ([`page_render::Gpu::renderers`]).
+    drawn_with: Option<u64>,
+    /// The renderer that follows this one when its room for pictures is full.
+    next_card: page_render::NextCard,
+    /// When the page was last zoomed (egui's time).
+    zoomed_at: Option<f64>,
+    /// The part of the page in view, in its pixels, and when it last changed.
+    part: Option<vello::kurbo::Rect>,
+    moved_at: Option<f64>,
+    /// How often a renderer was filled since then, or since the page changed.
+    fills: u32,
 }
 
 impl std::fmt::Debug for PageView {
@@ -43,7 +55,19 @@ impl Editor {
     pub fn attach_gpu(&mut self, render_state: &egui_wgpu::RenderState) -> Result<(), String> {
         let gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
         let egui = render_state.renderer.clone();
-        let view = PageView { gpu, egui, texture: None, scene: None, shown: None };
+        let view = PageView {
+            gpu,
+            egui,
+            texture: None,
+            scene: None,
+            shown: None,
+            drawn_with: None,
+            next_card: page_render::NextCard::default(),
+            zoomed_at: None,
+            part: None,
+            moved_at: None,
+            fills: 0,
+        };
         self.view = Some(Arc::new(Mutex::new(view)));
         Ok(())
     }
@@ -68,9 +92,12 @@ impl Editor {
         }
     }
 
-    /// Whether the page shown still waits for a picture, or for something made from one.
+    /// Whether the page shown still waits for a picture, or for something made from one: a shadow
+    /// or a picture stretched by a zoom gets sharp a moment later.
     pub fn page_loads(&self) -> bool {
-        self.images.page_loads()
+        let view = self.view.as_ref().and_then(|view| view.lock().ok());
+        let rough = view.and_then(|view| view.scene.as_ref().map(PageScene::is_rough));
+        self.images.page_loads() || rough == Some(true)
     }
 
     /// Have the page drawn anew, whatever was drawn before.

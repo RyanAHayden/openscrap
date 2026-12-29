@@ -18,6 +18,7 @@ use super::fonts::TextLayouts;
 use super::glyphs::{EM, Letters, Rule};
 use super::pictures::Images;
 use super::ribbon::{ribbon_units, smooth_ribbon_path};
+use super::shadow::ink_box;
 use super::{PAPER_TILE_DPI, POINTS_PER_INCH, color};
 
 /// How far an outline, of any width, moves journal text right and down, in letter pixels.
@@ -245,6 +246,14 @@ pub(super) fn draw_text(
     let image = (style.fill == TextFill::Image && !style.fill_image.is_empty())
         .then(|| images.get(&style.fill_image))
         .flatten();
+    let around = outline_stroke(text);
+    if let Some(pic) = &image
+        && let Some(ink) = ink_box(t, around.as_ref(), units)
+        && !images.in_view(ink)
+    {
+        images.halves.keep(&pic.data);
+        return;
+    }
     let image = image.map(|pic| {
         let alpha = f32::from(text.colour.a) / 255.0;
         let place = image_place(text, p, units);

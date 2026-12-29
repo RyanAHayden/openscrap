@@ -1,8 +1,9 @@
 //! Opening a page beside the window: what a page that was just opened is drawn from is read and made
 //! on threads of its own, several at once. Until a picture is there a light stand-in is drawn for
 //! it. This is only for the screen, and only until the page is whole: a picture changed or added
-//! later is read when it is drawn, so that it does not flicker. Everything else that draws a page (an
-//! export, a print, a thumbnail) waits for each picture.
+//! later is read when it is drawn, so that it does not flicker. The sharp shadows and the scaled-down
+//! copies a zoomed page waits for are made here too ([`super::follow`]). Everything else that draws a
+//! page (an export, a print, a thumbnail) waits for each picture.
 
 use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -101,6 +102,8 @@ pub(super) struct Loading {
     item_waits: bool,
     /// Whether something of the page is not there.
     page_waits: bool,
+    /// Whether a thread failed: then nothing of this page is made beside the window any more.
+    failed: bool,
     jobs: Vec<Job>,
 }
 
@@ -127,6 +130,7 @@ impl Loading {
     /// Another page is shown.
     pub(super) fn another_page(&mut self) {
         self.state = State::New;
+        self.failed = false;
     }
 
     pub(super) fn start_screen(&mut self, page: &Page, wake: Wake) {
@@ -162,6 +166,26 @@ impl Loading {
     /// Whether the scene being made is for the screen, of a page that is not whole yet.
     pub(super) fn on(&self) -> bool {
         self.wake.is_some() && self.state == State::Loading
+    }
+
+    /// Whether what is being drawn can be drawn stretched until the sharp one is made beside the
+    /// window: on the screen, and not in an item the page still waits for.
+    pub(super) fn follows(&self) -> bool {
+        self.wake.is_some() && !self.failed && self.item.is_none()
+    }
+
+    /// The page is zoomed: the sharper shadows and copies that are on their way are for a zoom that
+    /// is over.
+    pub(super) fn drop_sharper(&mut self) {
+        if self.state == State::Whole {
+            self.jobs.retain(|job| !matches!(job.what, What::Shadow(_) | What::Copy(..)));
+        }
+    }
+
+    /// The thread for something failed: what is missing is made while the page is drawn.
+    fn give_up(&mut self) {
+        self.state = State::Whole;
+        self.failed = true;
     }
 
     /// Something of the page is not there: have it made by [`Images::start_loading`], unless it is
@@ -237,6 +261,11 @@ impl Images {
         false
     }
 
+    /// Whether something the page is drawn from is still read or made beside the window.
+    pub(crate) fn makes_more(&self) -> bool {
+        !self.loading.jobs.is_empty()
+    }
+
     /// Start reading and making what the scene from [`super::screen_scene`] has no picture for. To be
     /// called once that is drawn: the threads take so much memory at once that the graphics card's
     /// driver waits for its own.
@@ -252,8 +281,7 @@ impl Images {
             started.is_ok()
         });
         if failed {
-            // What is missing is made while the page is drawn.
-            self.loading.state = State::Whole;
+            self.loading.give_up();
             self.redraw();
         }
     }
@@ -285,8 +313,7 @@ impl Images {
             (_, Ok(made)) => {
                 self.take_prepared(made);
             }
-            // Its thread failed: from now on what is missing is made while the page is drawn.
-            (_, Err(_)) => self.loading.state = State::Whole,
+            (_, Err(_)) => self.loading.give_up(),
         }
     }
 
@@ -389,29 +416,33 @@ impl Images {
         false
     }
 
-    /// Have an item's shadow made beside the window, when it is one the page still waits for. False
-    /// when it must be made now.
-    pub(super) fn shadow_beside(
+    /// Whether the item being drawn is one the page still waits for: its shadow is made beside the
+    /// window.
+    pub(super) fn item_waits_for_shadow(&self) -> bool {
+        self.loading.item.is_some() && self.loading.on()
+    }
+
+    /// Have a shadow made beside the window.
+    pub(super) fn want_shadow(
         &mut self,
         name: &str,
         make: impl FnOnce() -> ShadowPicture + Send + 'static,
-    ) -> bool {
-        if self.loading.item.is_none() || !self.loading.on() {
-            return false;
-        }
+    ) {
         self.loading.item_waits = true;
         self.loading.want(What::Shadow(name.to_string()), move || Made::Shadow(make()));
-        true
     }
 
     /// Whether this can be drawn: false when the page has too much picture and waits for the
     /// scaled-down copy.
     pub(super) fn copy_is_there(&mut self, image: &ImageData) -> bool {
-        if !self.loading.on() || self.copies.is_there(image) {
+        let opening = self.loading.on();
+        if !(opening || self.loading.follows()) || self.copies.is_there(image) {
             return true;
         }
+        self.note_rough();
         self.loading.page_waits = true;
-        if !self.loading.more_to_come()
+        if (opening || !self.zooming())
+            && !self.loading.more_to_come()
             && let Some(limit) = self.copies.limit()
         {
             let image = image.clone();

@@ -5,8 +5,9 @@
 //! say are in research/performance.md.
 //!
 //! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
-//! `dragging_on_a_heavy_page_is_smooth`, and with shadows, zoomed in and for a double-click in
-//! `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`; add one of those names to run it alone.
+//! `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, and with
+//! shadows, zoomed in and for a double-click in `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`;
+//! add one of those names to run it alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -37,6 +38,7 @@ use openscrap::page_render::{Step, StepTimes, take_step_times};
 use vello::wgpu;
 
 const WINDOW: (u32, u32) = (3840, 2160);
+const MIDDLE: Pos2 = pos2(WINDOW.0 as f32 / 2.0, WINDOW.1 as f32 / 2.0);
 const PHOTO: (u32, u32) = (6000, 4000);
 const PHOTOS: usize = 40;
 const OBJECTS: usize = 60;
@@ -413,6 +415,54 @@ impl Window {
         self.frame(vec![Event::PointerMoved(at), wheel])
     }
 
+    /// Zoom with the wheel in the middle of the window, 20 notches in and 20 out and so on, one each
+    /// frame.
+    fn zoom(&mut self, frames: usize) -> Vec<Timed> {
+        self.held = Modifiers::COMMAND;
+        self.frame(vec![Event::ModifiersChanged(self.held)]);
+        let timed = (0..frames).map(|i| {
+            let before = self.app.editor.zoom_percent();
+            let notch = if i / 20 % 2 == 0 { 1.0 } else { -1.0 };
+            let timed = self.wheel(MIDDLE, MouseWheelUnit::Line, vec2(0.0, notch));
+            assert!(self.app.editor.zoom_percent() != before);
+            timed
+        });
+        let timed = timed.collect();
+        self.held = Modifiers::NONE;
+        self.frame(vec![Event::ModifiersChanged(self.held)]);
+        timed
+    }
+
+    /// The frames after a zoom of 20 notches until all is sharp, as often as this, from Fit All.
+    fn get_sharp(&mut self, times: usize) -> Vec<Timed> {
+        let mut timed = Vec::new();
+        for _ in 0..times {
+            self.app.editor.fit_all();
+            self.rest();
+            self.zoom(20);
+            timed.push(self.frame(Vec::new()));
+            while self.app.editor.page_loads() {
+                timed.push(self.frame(Vec::new()));
+            }
+        }
+        timed
+    }
+
+    /// Scroll down and up, turning round every so many frames. The frames in which the page moved.
+    fn scroll(&mut self, frames: usize, turn: usize) -> Vec<Timed> {
+        let mut timed = Vec::new();
+        for i in 0..frames {
+            let before = self.app.editor.to_screen((0.0, 0.0));
+            let down = if i / turn % 2 == 0 { -40.0 } else { 40.0 };
+            let frame = self.wheel(MIDDLE, MouseWheelUnit::Point, vec2(0.0, down));
+            if self.app.editor.to_screen((0.0, 0.0)) != before {
+                timed.push(frame);
+            }
+        }
+        assert!(timed.len() * 10 >= frames * 9, "only {} frames scrolled", timed.len());
+        timed
+    }
+
     /// A point of the screen where a click selects this item.
     fn spot(&self, id: ItemId) -> Pos2 {
         let editor = &self.app.editor;
@@ -567,34 +617,16 @@ fn the_speed_of_a_heavy_page() {
         row(&mut report, &format!("Turn {what}"), timed);
     }
 
-    let middle = pos2(WINDOW.0 as f32 / 2.0, WINDOW.1 as f32 / 2.0);
-    window.held = Modifiers::COMMAND;
-    window.frame(vec![Event::ModifiersChanged(window.held)]);
-    let timed = (0..frames).map(|i| {
-        let before = window.app.editor.zoom_percent();
-        let notch = if i / 20 % 2 == 0 { 1.0 } else { -1.0 };
-        let timed = window.wheel(middle, MouseWheelUnit::Line, vec2(0.0, notch));
-        assert!(window.app.editor.zoom_percent() != before);
-        timed
-    });
-    let timed = timed.collect();
-    window.held = Modifiers::NONE;
-    window.frame(vec![Event::ModifiersChanged(window.held)]);
+    let timed = window.zoom(frames);
     row(&mut report, "Zoom", timed);
+    row(&mut report, "Get sharp after a zoom", window.get_sharp(5));
 
-    window.app.editor.zoom_to(100.0);
-    window.rest();
-    let timed = (0..frames).map(|i| {
-        let before = window.app.editor.to_screen((0.0, 0.0));
-        // The page is a little higher than the window: up and down in it.
-        let down = if i / 15 % 2 == 0 { -40.0 } else { 40.0 };
-        let timed = window.wheel(middle, MouseWheelUnit::Point, vec2(0.0, down));
-        (timed, window.app.editor.to_screen((0.0, 0.0)) != before)
-    });
-    let timed: Vec<(Timed, bool)> = timed.collect();
-    let moved: Vec<Timed> = timed.iter().filter(|(_, moved)| *moved).map(|(t, _)| *t).collect();
-    assert!(moved.len() * 10 >= frames * 9, "only {} frames scrolled", moved.len());
-    row(&mut report, "Scroll at 100%", moved);
+    for (percent, step) in [(100.0, 15), (300.0, 60)] {
+        window.app.editor.zoom_to(percent);
+        window.rest();
+        let timed = window.scroll(frames, step);
+        row(&mut report, &format!("Scroll at {percent}%"), timed);
+    }
     window.app.editor.fit_all();
     window.rest();
 
@@ -678,6 +710,33 @@ fn dragging_on_a_heavy_page_is_smooth() {
     }
     println!("Load after: {}", first_line_with("/proc/loadavg", ""));
     assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
+}
+
+/// Zooming with the wheel keeps every frame shorter than a screen's own at 60 a second.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn zooming_on_a_heavy_page_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Zoomed.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let timed = window.zoom(frames_wanted());
+    let slowest = ms(timed.iter().map(|frame| frame.whole).max().unwrap());
+    let print = |what: &str, timed: Vec<Timed>| {
+        let late = timed.iter().filter(|frame| ms(frame.whole) >= 16.0).count();
+        row(&mut String::new(), what, timed);
+        println!("{what}: {late} frames of 16 ms or more");
+    };
+    print("Zoom", timed);
+    // Not checked: a frame may be late while the graphics card is given sharper pictures.
+    print("Get sharp after a zoom", window.get_sharp(5));
+    window.app.editor.zoom_to(300.0);
+    window.rest();
+    print("Scroll at 300%", window.scroll(frames_wanted(), 60));
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slowest < 16.0, "the slowest frame took too long: {slowest:.1} ms");
 }
 
 /// The same for what [`dragging_on_a_heavy_page_is_smooth`] leaves out: objects with a shadow, and

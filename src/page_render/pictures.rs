@@ -12,7 +12,9 @@ use vello::peniko::{
 };
 
 use super::copies::Copies;
+use super::follow::Follow;
 use super::halves::Halves;
+use super::in_view::View;
 use super::loading::{Loading, What};
 use super::recolour::Recolouring;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
@@ -83,6 +85,10 @@ pub struct Images {
     pub(super) copies: Copies,
     /// Smaller pictures for the screen.
     pub(super) halves: Halves,
+    /// What of the page is in view.
+    pub(super) view: View,
+    /// What the scene for the screen waits for, stretched until it is there.
+    pub(super) follow: Follow,
     /// The pictures recoloured beside the window.
     pub(super) recolouring: Recolouring,
     /// The page being opened, and what is read for it beside the window.
@@ -301,6 +307,12 @@ impl Images {
 
     pub(super) fn keep_shadow(&mut self, key: String, shadow: ShadowPicture) {
         self.shadows.insert(key, (self.scenes, shadow));
+    }
+
+    /// The shadows kept whose names start so, and their names.
+    pub(super) fn shadows_of(&self, same: &str) -> impl Iterator<Item = (&String, &ShadowPicture)> {
+        let shadows = self.shadows.iter().filter(move |(name, _)| name.starts_with(same));
+        shadows.map(|(name, (_, shadow))| (name, shadow))
     }
 
     /// Whether any pixel of the picture lets the page through.
@@ -602,6 +614,13 @@ pub(super) fn draw_with_look(
     let eraser = look.eraser.as_ref().and_then(|m| images.mask(m));
     let shape = look.shape.as_ref().and_then(|m| images.mask(m));
     let frame = KRect::new(0.0, 0.0, w, h);
+    if !images.in_view(t.transform_rect_bbox(frame)) {
+        // For when it is scrolled into view.
+        for picture in [content.picture(), eraser.as_ref(), shape.as_ref()].into_iter().flatten() {
+            images.halves.keep(&picture.data);
+        }
+        return;
+    }
     // Each mask is a layer around what it cuts: the content (and the eraser) inside the shape's.
     if shape.is_some() {
         s.push_layer(Fill::NonZero, Mix::Normal, 1.0, t, &frame);
