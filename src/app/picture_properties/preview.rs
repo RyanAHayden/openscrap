@@ -22,6 +22,10 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Resolution, Si
 use crate::page_render::{self, Images, Picture, picture_from_rgba};
 use crate::project::PictureKind;
 
+mod shape;
+
+use shape::ShapeFile;
+
 /// The longest side of the copy that is drawn, in pixels.
 const SIDE: u32 = 900;
 /// The room round the picture, for its shadow, in points.
@@ -55,6 +59,8 @@ struct State {
     slow: bool,
     /// It is being done.
     busy: bool,
+    /// Nothing new is drawn: what was drawn last stays.
+    held: bool,
     /// The picture's file is being read, beside the window.
     reading: bool,
     /// Why it could not be read.
@@ -62,6 +68,8 @@ struct State {
     /// The whole picture as it was read from its file, for the page to get at OK, and how the file
     /// was then. With its halves, so that the page's first drawing does not have to make them.
     whole: Option<(Picture, Vec<ImageData>, Stamp)>,
+    /// The shape that was just picked.
+    shape: ShapeFile,
     /// The picture's file, for a stand-in without a GPU.
     file: Option<PathBuf>,
     /// The size in pixels of the checkers that were made.
@@ -224,7 +232,7 @@ impl Preview {
         self.state().file = file;
     }
 
-    /// Cut it by the mask in this file, as its [`SHAPE`] or its [`ERASER`].
+    /// Cut it by the mask in this file, which the page has already, as its [`SHAPE`] or its [`ERASER`].
     pub(super) fn use_mask(&self, name: &str, file: &Path) {
         let (name, file) = (name.to_string(), file.to_path_buf());
         self.change(true, move |images| images.file_added(&name, Some(file)));
@@ -244,6 +252,11 @@ impl Preview {
     pub(in crate::app) fn use_fill(&self, name: &str, file: Option<PathBuf>) {
         let name = name.to_string();
         self.change(file.is_some(), move |images| images.file_added(&name, file));
+    }
+
+    /// Whether to keep showing what was drawn last.
+    pub(super) fn hold(&self, held: bool) {
+        self.state().held = held;
     }
 
     /// Draw it here. Gives back where its frame is.
@@ -307,7 +320,8 @@ impl Preview {
         let Some(drawer) = editor.page_drawer() else { return (frame, false) };
         let drawing = Drawing { page, pixels, sharp: ui.pixels_per_point(), drawer };
         let mut state = self.state();
-        if !state.busy && !state.reading {
+        let reading = state.reading || state.shape.reading;
+        if !state.busy && !reading && !state.held {
             if state.slow {
                 self.draw_beside(&mut state, ui.ctx(), drawing);
             } else {
@@ -320,7 +334,7 @@ impl Preview {
                 ui.painter().image(texture.id(), at, whole, Color32::WHITE);
                 (frame, true)
             }
-            _ if state.busy || state.reading => {
+            _ if state.busy || reading || state.held => {
                 checkers(ui.painter(), at);
                 (frame, true)
             }

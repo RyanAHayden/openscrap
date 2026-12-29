@@ -257,6 +257,37 @@ impl Images {
         self.generation += 1;
     }
 
+    /// The file `mask` names is there now, in the project's `Resources` or, with `file`, at that
+    /// place until the project has a folder. `picture` is what [`read_mask`] gives for it. A
+    /// picture the page shows from the same file stays as it was read.
+    pub fn mask_added(&mut self, mask: &Mask, file: Option<PathBuf>, picture: Picture) {
+        let source = &mask.source;
+        let missing = matches!(self.cache.get(source), Some(None))
+            || self.masks.iter().any(|((name, _), found)| name == source && found.is_none());
+        if missing {
+            self.file_added(source, None);
+        }
+        if self.masks.keys().any(|(name, _)| name == source) {
+            // The file may have been changed since: what was made from it is of no use then.
+            self.masks.retain(|(name, _), _| name != source);
+            self.shadows.clear();
+        }
+        if let Some(file) = file {
+            self.outside.insert(source.clone(), file);
+        }
+        self.masks.insert((source.clone(), mask.invert), Some(picture));
+        self.generation += 1;
+    }
+
+    /// `source` is this mask from now on, as it is and inverted; `None` when it cannot be read.
+    pub(crate) fn masks_read(&mut self, source: &str, masks: Option<[Picture; 2]>) {
+        self.file_added(source, None);
+        let masks = masks.map_or([None, None], |masks| masks.map(Some));
+        for (invert, mask) in [false, true].into_iter().zip(masks) {
+            self.masks.insert((source.to_string(), invert), mask);
+        }
+    }
+
     /// The files added while the project has no folder, by the names the page has for them.
     pub fn outside(&self) -> &HashMap<String, PathBuf> {
         &self.outside
@@ -395,6 +426,16 @@ pub fn read_mask(path: &Path, invert: bool) -> Result<Picture, String> {
         p.0 = [v, v, v, 255];
     }
     Ok(picture_from_rgba(rgba))
+}
+
+/// What [`read_mask`] gives for the same file with the other `invert`.
+pub(crate) fn inverted_mask(mask: &Picture) -> Picture {
+    let mut pixels = mask.data.data.data().to_vec();
+    for [r, g, b, _] in pixels.as_chunks_mut::<4>().0 {
+        (*r, *g, *b) = (255 - *r, 255 - *g, 255 - *b);
+    }
+    let data = ImageData { data: Blob::from(pixels), ..mask.data.clone() };
+    Picture { data, ..*mask }
 }
 
 /// A picture from straight RGBA pixels.
