@@ -16,6 +16,7 @@ use egui::{
 use image::GrayImage;
 use image::imageops::FilterType;
 
+use super::colours::windows;
 use super::drop::checkers;
 use super::icons::{self, Icon};
 use super::image_effects::job::Job;
@@ -23,7 +24,7 @@ use super::image_effects::{self, NOT_FOUND, not_kept, small_picture};
 use super::open::Browsing;
 use super::page_settings::{group, words};
 use super::picture_view::PictureView;
-use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::plain_window::{buttons, window as plain_window};
 use super::publish_images::box_with_cancel;
 use super::save::{Dialog, replace_file};
 use super::shadow_settings::slider;
@@ -513,7 +514,7 @@ fn canvas(ui: &mut Ui, at: Rect, window: &mut Window) {
             brush_edge(ui, at, over, window.brush, view.scale());
         }
     }
-    let edge = Stroke::new(1.0, EDGE);
+    let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     if window.doing.as_ref().is_some_and(|doing| !matches!(doing, Doing::Pick(_))) {
         image_effects::working(ui, at);
@@ -589,7 +590,7 @@ fn tool(ui: &mut Ui, name: &str, icon: Icon, picked: bool) -> bool {
     let at = Rect::from_center_size(response.rect.center(), Vec2::splat(icons::SIZE));
     icons::draw(ui.painter(), at, icon, true);
     if picked {
-        let edge = Stroke::new(1.0, EDGE);
+        let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
         ui.painter().rect_stroke(response.rect, CornerRadius::same(2), edge, StrokeKind::Inside);
     }
     response.clicked()
@@ -640,6 +641,6 @@ fn sample(ui: &Ui, at: Rect, window: &mut Window) {
         let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         ui.painter().image(texture.id(), at, whole, Color32::WHITE);
     }
-    let edge = Stroke::new(1.0, EDGE);
+    let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
 }

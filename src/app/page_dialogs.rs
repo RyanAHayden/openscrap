@@ -5,10 +5,11 @@
 
 use egui::text::LayoutJob;
 use egui::{
-    Align, Button, Color32, CornerRadius, FontId, Frame, Key, Modifiers, Response, RichText,
-    ScrollArea, Sense, Shape, Stroke, TextFormat, Ui, pos2, vec2,
+    Align, Button, CornerRadius, FontId, Frame, Key, Modifiers, Response, RichText, ScrollArea,
+    Sense, Shape, Stroke, TextFormat, Ui, pos2, vec2,
 };
 
+use super::colours::{parts, windows};
 use super::new_scrapbook::{self, Answer, Themes};
 use super::page_settings::{self, Settings};
 use super::save::{self, Dialog, Sign};
@@ -315,24 +316,21 @@ fn show_organize(app: &mut App, ctx: &egui::Context, mut list: Organize, fresh: 
 
 /// The names of the pages, one selected.
 fn page_list(ui: &mut Ui, list: &mut Organize) {
-    let edge = Stroke::new(1.0, Color32::from_gray(160));
-    Frame::new().fill(Color32::WHITE).stroke(edge).inner_margin(2.0).show(ui, |ui| {
+    let colours = windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    Frame::new().fill(colours.field).stroke(edge).inner_margin(2.0).show(ui, |ui| {
         ScrollArea::vertical().max_height(LIST).min_scrolled_height(LIST).auto_shrink(false).show(
             ui,
             |ui| {
                 let follow = std::mem::take(&mut list.follow);
                 for (at, (_, name)) in list.pages.iter().enumerate() {
                     let picked = at == list.picked;
-                    let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+                    let ink = if picked { colours.picked_words } else { colours.words };
                     let text = RichText::new(name).size(13.0).color(ink);
                     let row = ui.add_sized(
                         vec2(ui.available_width(), 18.0),
                         Button::selectable(picked, text)
-                            .fill(if picked {
-                                Color32::from_rgb(48, 150, 250)
-                            } else {
-                                Color32::WHITE
-                            })
+                            .fill(if picked { colours.picked } else { colours.field })
                             .stroke(Stroke::NONE)
                             .corner_radius(CornerRadius::ZERO)
                             .truncate()
@@ -352,7 +350,8 @@ fn page_list(ui: &mut Ui, list: &mut Organize) {
 
 /// A button with an arrow up or down before its name, blue while it can be pressed.
 fn move_button(ui: &mut Ui, name: &str, up: bool, can: bool) -> Response {
-    let ink = if can { Color32::BLACK } else { Color32::from_gray(150) };
+    let parts = parts::of(ui.ctx());
+    let ink = if can { windows::of(ui.ctx()).words } else { parts.move_off };
     let mut words = LayoutJob::default();
     let format = TextFormat {
         font_id: FontId::proportional(13.0),
@@ -363,7 +362,7 @@ fn move_button(ui: &mut Ui, name: &str, up: bool, can: bool) -> Response {
     words.append(name, 18.0, format);
     let button = Button::new(words).min_size(vec2(104.0, 26.0)).sense(Sense::click());
     let response = ui.add_enabled(can, button);
-    let blue = if can { Color32::from_rgb(40, 120, 215) } else { Color32::from_gray(165) };
+    let blue = if can { parts.arrow } else { parts.arrow_off };
     let middle = response.rect.left_center() + vec2(13.0, 0.0);
     let y = |from: f32| middle.y + if up { from } else { -from };
     let head =

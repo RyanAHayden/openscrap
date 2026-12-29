@@ -7,13 +7,14 @@ use egui::{
     StrokeKind, Ui, WidgetInfo, vec2,
 };
 
+use super::colours::{parts, windows};
+
 /// The table's columns: twelve hues and the greys.
 const HUES: usize = 12;
 /// Each row's saturation and brightness.
 const ROWS: [(f32, f32); 6] =
     [(0.2, 1.0), (0.45, 1.0), (0.75, 0.95), (1.0, 0.8), (1.0, 0.55), (1.0, 0.3)];
 const SWATCH: f32 = 18.0;
-const EDGE: Color32 = Color32::from_gray(120);
 
 /// The table's colour in this row and column.
 fn ready(row: usize, column: usize) -> [u8; 3] {
@@ -61,7 +62,13 @@ pub(super) fn show(ui: &mut Ui, name: &str, rgb: &mut [u8; 3]) -> Response {
 }
 
 fn swatch(ui: &Ui, at: Rect, [r, g, b]: [u8; 3], marked: bool) {
-    let edge = if marked { Stroke::new(2.0, Color32::BLACK) } else { Stroke::new(1.0, EDGE) };
+    let parts = parts::of(ui.ctx());
+    let thin = windows::of(ui.ctx()).preview_edge;
+    let edge = if marked { Stroke::new(2.0, parts.ring) } else { Stroke::new(1.0, thin) };
     let fill = Color32::from_rgb(r, g, b);
     ui.painter().rect(at, CornerRadius::ZERO, fill, edge, StrokeKind::Inside);
+    if marked {
+        let inside = Stroke::new(1.0, parts.ring_inside);
+        ui.painter().rect_stroke(at.shrink(2.0), CornerRadius::ZERO, inside, StrokeKind::Inside);
+    }
 }

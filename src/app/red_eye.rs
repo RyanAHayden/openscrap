@@ -8,12 +8,13 @@ use egui::{
     Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 
+use super::colours::windows;
 use super::drop::checkers;
 use super::image_effects::job::Job;
 use super::image_effects::{self, MOST_KEPT, Made, NOT_FOUND, Shown};
 use super::page_settings::{group, words};
 use super::picture_view::PictureView;
-use super::plain_window::{EDGE, buttons, window as plain_window};
+use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::{App, help};
 use crate::effects::red_eye::{Area, RedEye, red_eye};
@@ -384,7 +385,7 @@ fn zoomed(ui: &mut Ui, at: Rect, window: &mut Window) {
         let view = PictureView::fit(at.shrink(2.0), part.picture.dimensions(), window.flips);
         view.draw(ui.painter(), part.small.id());
     }
-    let edge = Stroke::new(1.0, EDGE);
+    let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
 }
 
@@ -408,7 +409,7 @@ fn preview(ui: &mut Ui, at: Rect, window: &mut Window) {
             ui.painter().rect(square, none, fill, edge, StrokeKind::Inside);
         }
     }
-    let edge = Stroke::new(1.0, EDGE);
+    let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     if window.doing.is_some() {
         image_effects::working(ui, at);

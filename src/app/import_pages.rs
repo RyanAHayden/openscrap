@@ -9,12 +9,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use egui::{
-    Align, Color32, Key, Layout, Modifiers, Rect, Response, RichText, Stroke, Ui, UiBuilder,
-};
+use egui::{Align, Key, Layout, Modifiers, Rect, Response, RichText, Stroke, Ui, UiBuilder};
 use image::imageops::{self, FilterType};
 
 use super::artwork::{self, Lean};
+use super::colours::{parts, windows};
 use super::open::{self, Picture, Scrapbook};
 use super::page_dialogs::{self, PageDialog, ThemePictures};
 use super::save::{Dialog, Sign};
@@ -246,7 +245,7 @@ fn window(editor: &Editor, ctx: &egui::Context, import: &mut Import, live: bool)
         "Select Page(s)",
         |ui| {
             let (left, right) = ui.max_rect().split_left_right_at_x(ui.max_rect().left() + LEFT);
-            let line = Stroke::new(1.0, Color32::from_gray(150));
+            let line = Stroke::new(1.0, parts::of(ui.ctx()).divider);
             ui.painter().vline(right.left(), right.y_range(), line);
             let right = Rect::from_min_max(right.min + egui::vec2(2.0, 0.0), right.max);
             let columns = match import.side {
@@ -336,7 +335,8 @@ fn page_list(ui: &mut Ui, import: &mut Import, follow: Option<usize>, editor: &E
                 Some(Err(why)) => format!("This scrapbook could not be opened.\n{why}"),
             };
             ui.centered_and_justified(|ui| {
-                ui.label(RichText::new(text).size(13.0).color(Color32::BLACK));
+                let ink = windows::of(ui.ctx()).words;
+                ui.label(RichText::new(text).size(13.0).color(ink));
             });
             return false;
         }

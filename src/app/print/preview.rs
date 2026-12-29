@@ -8,6 +8,7 @@ use egui::{
 
 use super::Step;
 use crate::app::App;
+use crate::app::colours::{parts, windows};
 use crate::app::page_settings::words;
 use crate::model::Size;
 use crate::publish::images::without_empty_frames;
@@ -119,7 +120,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut seen: Preview, fresh:
     }
     let layout = app.printing.setup.layout();
     let room = ctx.content_rect();
-    let frame = Frame::new().fill(Color32::from_gray(245));
+    let frame = Frame::new().fill(windows::of(ctx).face);
     Modal::new(Id::unique("Print Preview")).frame(frame).show(ctx, |ui| {
         let (all, _) = ui.allocate_exact_size(room.size(), Sense::hover());
         let (bar, rest) = all.split_top_bottom_at_y(all.top() + BUTTONS);
@@ -131,7 +132,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut seen: Preview, fresh:
         ui.scope_builder(UiBuilder::new().max_rect(foot.shrink2(vec2(8.0, 4.0))), |ui| {
             ui.label(words(&seen.status()));
         });
-        ui.painter().rect_filled(stage, CornerRadius::ZERO, Color32::from_gray(150));
+        ui.painter().rect_filled(stage, CornerRadius::ZERO, parts::of(ctx).around_sheets);
         ui.scope_builder(UiBuilder::new().max_rect(stage), |ui| match &layout {
             Ok(layout) => sheets(app, ui, &seen, layout),
             Err(why) => drop(ui.label(words(why))),
@@ -159,7 +160,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut seen: Preview, fresh:
 fn button_row(ui: &mut Ui, seen: &Preview) -> Option<Answer> {
     let mut clicked = None;
     ui.horizontal(|ui| {
-        ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_gray(160));
+        let edge = Stroke::new(1.0, windows::of(ui.ctx()).edge);
+        ui.visuals_mut().widgets.inactive.bg_stroke = edge;
         for (answer, name) in [
             (Answer::Print, "Print..."),
             (Answer::Next, "Next Page"),
@@ -197,7 +199,7 @@ fn sheets(app: &mut App, ui: &mut Ui, seen: &Preview, layout: &Layout) {
             let left = corner.x + across as f32 * (size.x + GAP);
             let paper = Rect::from_min_size(pos2(left, corner.y), size);
             ui.painter().rect_filled(paper, CornerRadius::ZERO, Color32::WHITE);
-            let edge = Stroke::new(1.0, Color32::from_gray(90));
+            let edge = Stroke::new(1.0, parts::of(ui.ctx()).sheet_edge);
             ui.painter().rect_stroke(paper, CornerRadius::ZERO, edge, StrokeKind::Outside);
             let place = layout.place(seen.pages[index]).map(|inches| inches as f32 * scale);
             let [x, y, width, height] = place;
@@ -211,7 +213,9 @@ fn sheets(app: &mut App, ui: &mut Ui, seen: &Preview, layout: &Layout) {
                 Err(why) => {
                     painter.rect_filled(page, CornerRadius::ZERO, Color32::from_gray(225));
                     let at = UiBuilder::new().max_rect(page.shrink(8.0));
-                    ui.scope_builder(at, |ui| ui.label(words(&why)));
+                    // The sheet is as light in Dark Mode.
+                    let why = words(&why).color(Color32::BLACK);
+                    ui.scope_builder(at, |ui| ui.label(why));
                 }
             }
             // For screen readers: the page and where it lies on the paper.

@@ -83,9 +83,8 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
     and blue, red and brown are lighter. Lines on a white sheet (Journal Text, Page Settings) stay dark.
     Greyed icons are darker greys. Each icon has an ink of 3:1 or more on every bar face, and on the
     picked row.
-  - `plain_window::EDGE` is still the light edge, for windows whose contents have only the light look.
-    F94d to F94f replace it with `bars.field_edge`. The Spelling window and its page no longer use it.
-    Only Red Eye (`src/app/red_eye.rs`) and the eraser (`src/app/eraser.rs`) still do.
+  - `plain_window::EDGE` is gone (F94f). Red Eye and the eraser take the edges of their
+    previews and buttons from `windows.edge`, the same greys as `bars.field_edge`.
   - Test: `tests/app_dark_mode_bars.rs`.
 - `src/app/colours/text.rs` has the colours of Help, About, the wave under wrong words, and the Spelling window, its Spell Checker page and the template windows. `colours::text::of(ctx)` gives the one in use. The Spelling window, Spell Checker page and template windows otherwise use the `windows` and `first_screens` sets. Values are light / dark:
   - About name: grey 20 / 245.
@@ -117,6 +116,16 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - Swatches are unchanged. The blue tint over a picked picture is unchanged.
   - Disabled words are fainter on purpose: at least 3:1 contrast. Other words are at least 4.5:1.
 - Test: `tests/app_dark_mode_windows.rs` checks contrast in each window, known light colours, and that previews and a swatch are pixel-equal in both looks. It needs F94b's dark window frames on main.
+- `src/app/colours/parts.rs` (F94f, new): colours used in one window only. `colours::parts::of(ctx)` gives the one in use. Values are light / dark:
+  - Ring round a picked or pointed colour (colour button): black / grey 230. A thin line inside it is transparent / black, so the ring shows on a white swatch in dark.
+  - Divider in Import Page: grey 150 / 90.
+  - Move Up and Move Down (Organize Pages): arrow 40,120,215 / 110,175,255. Arrow that cannot be pressed: grey 165 / 120. Its words: grey 150 / 230. Egui fades the words, so they are set brighter in dark.
+  - Print Preview, round the sheets: grey 150 / 24. Sheet edge: grey 90 / 90.
+  - Shadow Settings, dial edge under the pointer: grey 60 / 200. Dial dot: 44,104,190 / 100,165,245.
+- Decisions:
+  - Print Preview's sheet stays white in both looks, and what is said on a sheet that cannot be drawn stays black.
+  - The crop box, Red Eye's selection box and the eraser's brush outline and brush preview are the same in both looks. They lie on a picture, so they are black and white, and show on any.
+- Test: `tests/app_dark_mode_last.rs` (F94f, 3 tests). Words are 4.5:1 or more in each window in dark, and 3:1 or more for greyed ones. It failed on the old source in dark and passes now. Pictures of the crop, Red Eye, eraser and preview sheet are pixel-equal in both looks.
 
 ### What does not change
 
@@ -129,8 +138,7 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
 - Done (F94e): Help, About, the wave under wrong words, the Spelling window, its page in Preferences, Clipart Search, Stock Photo Search and the template windows.
 - Done (F94d): Preferences, Page Settings, the picture picker, Customize, the font list, Image Effects, the Drag and Drop Assistant and Text Properties.
 - Done (F94c): the stage, scroll bars, page tabs, first screens and small boxes.
-- Not done: what is inside the other windows. It still has fixed light colours.
-- In dark, black words inside the windows not done yet (e.g. Import Pages) are on a dark face, so they are
-  hard to read until F94f lands.
-- Words with no colour of their own are near white in dark, so they are hard to see in windows that are still light.
-- F94f is queued to fix the rest.
+- Done (F94f): what is inside the other windows, the last of them. Parts with one window's colours are in `parts.rs`.
+- Left, two preview edges only: the edge line in Photo Properties (`src/app/picture_properties.rs`) and Adjust to Fit (`src/app/adjust_to_fit.rs`) is a fixed grey 120. It is the same in both looks. Plan C15 takes it from `windows.preview_edge`.
+- Not checked in dark yet: Print, Print Setup and the Publish windows (images, PDF, HTML). No fixed colours were found in them, but no test opens them. Plan T64 adds that check.
+- Fixed colours kept on purpose: checkers, pictures' white tint, the page icon in Open, Welcome's paper notes and shadows, the licence badge, the extras' badge, and the crash message window.
