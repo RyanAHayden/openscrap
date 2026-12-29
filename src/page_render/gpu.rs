@@ -135,9 +135,9 @@ impl Gpu {
         self.atlas.as_ref().map(card)
     }
 
-    /// Whether this scene can be rendered without a new renderer. When not, make one with
-    /// [`new_renderer`], which takes long, and [`Gpu::start_over`] with it: rendering does the same,
-    /// but others who wait for this `Gpu` then wait for that, too.
+    /// Whether this scene can be rendered without a new renderer. When not, render it with another
+    /// `Gpu` on the same device, which takes long the first time, and [`Gpu::go_on_as`] that:
+    /// rendering starts a new renderer too, but others who wait for this `Gpu` then wait for that.
     pub(crate) fn has_room(&mut self, scene: &Scene) -> bool {
         let pictures = pictures(scene);
         during(Step::Fit, || self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)))
@@ -147,6 +147,14 @@ impl Gpu {
     pub(super) fn go_on_with(&mut self, filled: Filled) -> Renderer {
         let old = self.start_over(filled.renderer);
         self.atlas = Some(filled.atlas);
+        old
+    }
+
+    /// Render with the renderer of this other `Gpu` on the same device from now on, and the pictures
+    /// it has. Gives back the old one.
+    pub(crate) fn go_on_as(&mut self, other: Gpu) -> Renderer {
+        let old = self.start_over(other.renderer);
+        self.atlas = other.atlas;
         old
     }
 
