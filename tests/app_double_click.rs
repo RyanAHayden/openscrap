@@ -216,11 +216,13 @@ fn graphics() -> Option<egui_wgpu::RenderState> {
     made.ok()
 }
 
-/// How long shrinking a large photo for its preview takes: the slow work no window may wait for.
+/// How long shrinking a large photo for its preview takes: the slow work no window may wait for. The
+/// longest of a few: on a busy machine one of them may be let through as if it were not busy.
 fn shrinking() -> Took {
     // As large as the page keeps one of 6000 by 4000 pixels.
     let kept = image::RgbaImage::new(4096, 2731);
-    Took::time_of(|| drop(std::hint::black_box(image::imageops::thumbnail(&kept, 900, 600))))
+    let shrink = || drop(std::hint::black_box(image::imageops::thumbnail(&kept, 900, 600)));
+    (0..3).map(|_| Took::time_of(shrink)).fold(Took::default(), Took::longer)
 }
 
 /// The quickest of these took less than half of the slow work.
