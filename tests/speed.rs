@@ -5,7 +5,8 @@
 //! say are in research/performance.md.
 //!
 //! It needs a graphics card, so it only runs when asked to. All it checks is that a drag is smooth, in
-//! `dragging_on_a_heavy_page_is_smooth`; add that name to run it alone.
+//! `dragging_on_a_heavy_page_is_smooth`, and with shadows, zoomed in and for a double-click in
+//! `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`; add one of those names to run it alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -378,6 +379,33 @@ impl Window {
         (start, timed)
     }
 
+    /// Double-click here and close the window with this title that it opens: each frame from the
+    /// second press until the window is on the screen, and for a moment after.
+    fn double_click_to(&mut self, title: &str, at: Pos2) -> Vec<Timed> {
+        self.click(at);
+        let mut timed = vec![self.frame(vec![self.button(at, true)])];
+        timed.push(self.frame(vec![self.button(at, false)]));
+        while !self.texts.iter().any(|text| text == title) {
+            assert!(timed.len() < 30, "{title} did not open");
+            timed.push(self.frame(Vec::new()));
+        }
+        // Its preview is drawn beside the window meanwhile.
+        let shown = Instant::now();
+        while shown.elapsed() < Duration::from_millis(300) {
+            timed.push(self.frame(Vec::new()));
+        }
+        for pressed in [true, false] {
+            self.frame(vec![Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        timed
+    }
+
     fn wheel(&mut self, at: Pos2, unit: MouseWheelUnit, delta: Vec2) -> Timed {
         let modifiers = self.held;
         let (phase, source) = (TouchPhase::Move, MouseWheelSource::Unknown);
@@ -648,6 +676,81 @@ fn dragging_on_a_heavy_page_is_smooth() {
             slow.push(format!("{what}: {slowest:.1} ms"));
         }
     }
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
+}
+
+/// The same for what [`dragging_on_a_heavy_page_is_smooth`] leaves out: objects with a shadow, and
+/// a page that is zoomed in. And a double-click there holds no frame up while its window opens and
+/// the preview in it is drawn.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn a_heavy_page_is_smooth_with_shadows_and_zoomed_in() {
+    let folder = folder();
+    let heavy = save(&folder, "Zoomed.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    let items = window.app.editor.page.items();
+    let of = |wanted: fn(&ItemKind) -> bool| -> Vec<ItemId> {
+        items.iter().filter(|item| wanted(&item.kind)).map(|item| item.id).collect()
+    };
+    let photos = of(|kind| matches!(kind, ItemKind::Photo { .. }));
+    let texts = of(|kind| matches!(kind, ItemKind::Text(_)));
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let mut slow = Vec::new();
+    let drags = [
+        ("a photo", &photos[20..21], photos[20]),
+        ("a photo with a shadow", &photos[18..19], photos[18]),
+        ("a text with a shadow", &texts[..1], texts[0]),
+        ("ten photos", &photos[14..24], photos[23]),
+    ];
+    for zoom in [None, Some(100.0), Some(200.0), Some(400.0)] {
+        for (what, items, by) in drags {
+            window.app.editor.fit_all();
+            window.rest();
+            window.app.editor.select(items.to_vec());
+            let at = window.spot(by);
+            if let Some(percent) = zoom {
+                window.app.editor.zoom_about(at, percent);
+            }
+            window.rest();
+            // Near the page's edge zooming moves the page along.
+            let at = window.spot(by);
+            let zoom = zoom.map_or("Fit All".to_string(), |percent| format!("{percent} %"));
+            let what = format!("Drag {what}, {zoom}");
+            // Other programs hold up a frame now and then, another one each time.
+            let mut slowest = f64::MAX;
+            for _ in 0..3 {
+                let (mut timed, moves) = window.drag_from_start(at, frames_wanted());
+                // Not a resize, a turn or a bend.
+                assert_eq!(window.app.editor.redo_name(), Some("object move"), "{what}");
+                timed.extend(moves);
+                slowest = slowest.min(ms(timed.iter().map(|frame| frame.whole).max().unwrap()));
+                row(&mut String::new(), &what, timed);
+                if slowest < 16.0 {
+                    break;
+                }
+            }
+            if slowest >= 16.0 {
+                slow.push(format!("{what}: {slowest:.1} ms"));
+            }
+        }
+    }
+    window.app.editor.fit_all();
+    let mut timed = Vec::new();
+    for i in 0..OPENINGS * 4 {
+        window.rest();
+        let at = window.spot(photos[i * 7 % PHOTOS]);
+        let frames = window.double_click_to("Photo Properties", at);
+        timed.push(frames.into_iter().max_by_key(|frame| frame.whole).unwrap());
+    }
+    timed.sort_by_key(|frame| frame.whole);
+    let middle = ms(timed[timed.len() / 2].whole);
+    if middle >= 16.0 {
+        slow.push(format!("the slowest frame of a double-click: {middle:.1} ms in the middle"));
+    }
+    row(&mut String::new(), "The slowest frame of each double-click", timed);
     println!("Load after: {}", first_line_with("/proc/loadavg", ""));
     assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
 }

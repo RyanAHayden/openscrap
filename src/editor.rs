@@ -264,6 +264,8 @@ pub struct Editor {
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
     view: Option<Arc<Mutex<PageView>>>,
+    /// What the window last showed of the page, to show again while that renderer is busy.
+    painted: Option<render::Painted>,
 }
 
 impl Editor {
@@ -304,6 +306,7 @@ impl Editor {
             project: None,
             images: Images::new(),
             view: None,
+            painted: None,
         }
     }
 
