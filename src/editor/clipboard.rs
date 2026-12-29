@@ -1,13 +1,14 @@
 //! Cut, Copy, Paste and Delete, as the original does them (`research/ui-inventory.md`, "Cut, Copy,
 //! Paste, Delete, Arrange and the arrow keys").
 
+mod pasting;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use egui::{Event, Key, KeyboardShortcut, Modifiers};
 
 use super::Editor;
-use super::pictures::same_contents;
 use crate::app::customize::shortcuts;
 use crate::app::edit;
 use crate::features::Extra;
@@ -15,6 +16,7 @@ use crate::gallery;
 use crate::model::ItemId;
 use crate::project::{CopiedObjects, Object, read_path, written_path};
 use crate::project_model::CopiedItem;
+pub(super) use pasting::Pasting;
 
 /// How far right and down of the copied item a paste on the same page lands, in page pixels.
 pub const PASTE_SHIFT: f64 = 10.0;
@@ -200,15 +202,21 @@ impl Editor {
     }
 
     /// Put copies of what was cut or copied on top of the page shown and select them: a little
-    /// right and down on the page they came from, and in the same place on any other.
-    fn paste_from(&mut self, mut clipboard: Clipboard) {
+    /// right and down on the page they came from, and in the same place on any other. Those from
+    /// another scrapbook with large pictures are there some frames later.
+    fn paste_from(&mut self, clipboard: Clipboard) {
+        if clipboard.elsewhere {
+            self.paste_from_elsewhere(clipboard);
+        } else {
+            self.put_on_page(clipboard);
+        }
+    }
+
+    /// The part of a paste that changes the page. The pictures are in this scrapbook.
+    fn put_on_page(&mut self, clipboard: Clipboard) {
         self.end_drag();
         let mut same_page = clipboard.page_name == self.page_name(self.page_index());
         if clipboard.elsewhere {
-            if let Err(why) = self.take_in_pictures(&mut clipboard) {
-                self.paste_failure = Some(why);
-                return;
-            }
             self.make_project();
             same_page &= clipboard.project.as_deref().is_some_and(|file| Some(file) == self.file());
         }
@@ -220,46 +228,15 @@ impl Editor {
             for (item, extras) in self.page.items_of(id).into_iter().zip(uses) {
                 extras.iter().for_each(|extra| self.mark_uses(item, *extra));
             }
+            if clipboard.elsewhere {
+                self.images.items_pasted(self.page.items_of(id));
+            }
             pasted.push(id);
         }
         let dominant = pasted.remove(clipboard.dominant);
         pasted.push(dominant);
         self.select(pasted);
         self.remember_as("paste object(s)", before);
-    }
-
-    /// Copy the pictures of objects from another scrapbook into this one, and give them the names
-    /// they have here. One that is not found stays so: it gets the name of no other picture.
-    fn take_in_pictures(&mut self, clipboard: &mut Clipboard) -> Result<(), String> {
-        let mut new = BTreeMap::new();
-        let (found, missing): (Vec<String>, _) = names_in(&clipboard.items)
-            .into_iter()
-            .partition(|name| clipboard.files.get(name).is_some_and(|file| file.is_file()));
-        for name in found {
-            let file = &clipboard.files[&name];
-            let here = self.images.resolve(&name).filter(|_| is_plain(&name));
-            if here.is_some_and(|here| same_contents(&here, file)) {
-                continue;
-            }
-            let (source, outside) = self.copy_in(file)?;
-            self.images.file_added(&source, outside);
-            new.insert(name, source);
-        }
-        for name in missing {
-            let last = name.rsplit(['\\', '/']).next().unwrap_or_default();
-            let plain =
-                if is_plain(&name) { name.clone() } else { format!("AutoPlay\\Images\\{last}") };
-            let (stem, end) = match plain.rsplit_once('.') {
-                Some((stem, end)) if !end.contains(['\\', '/']) => (stem, format!(".{end}")),
-                _ => (plain.as_str(), String::new()),
-            };
-            let numbered = (1..).map(|n| format!("{stem}_{n}{end}"));
-            let mut names = std::iter::once(plain.clone()).chain(numbered);
-            let free = names.find(|name| self.images.resolve(name).is_none());
-            new.insert(name, free.unwrap_or_default());
-        }
-        clipboard.items.iter_mut().for_each(|(item, _)| item.rename_pictures(&new));
-        Ok(())
     }
 
     /// Give what was cut or copied to the editor of another scrapbook, which is shown in place of

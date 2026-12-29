@@ -33,6 +33,7 @@ use crate::features::{Extra, Extras, Highlight};
 use crate::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
 use crate::page_render::{self, Images};
 use crate::project::PublishLocations;
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 /// The original's default selected-object outline (Preferences > Environment, "Selected"), RGBA.
@@ -140,8 +141,8 @@ pub use add::{
 pub use align::{Direction, Edge, Same};
 pub use arrange::ARROW_STEPS;
 pub use bend::{BendLine, ControlDot, DOT_RADIUS, DOT_REACH};
-use clipboard::Clipboard;
 pub use clipboard::PASTE_SHIFT;
+use clipboard::{Clipboard, Pasting};
 use geometry::handle_point;
 pub use geometry::{
     EDGE_REACH, HANDLE_RADIUS, HANDLE_REACH, Handle, MIN_SIDE, ROTATE_REACH, STAGE_MARGIN,
@@ -250,6 +251,8 @@ pub struct Editor {
     objects_wait: bool,
     /// Whether the window was the active one last frame.
     was_active: bool,
+    /// Pastes from another scrapbook whose pictures are not all here yet, the first one first.
+    pastings: VecDeque<Pasting>,
     /// Why the last Paste could not be done, until the app asks for it.
     paste_failure: Option<String>,
     /// The item that was double-clicked, until the app asks for it.
@@ -302,6 +305,7 @@ impl Editor {
             system_clipboard: None,
             objects_wait: false,
             was_active: false,
+            pastings: VecDeque::new(),
             paste_failure: None,
             double_clicked: None,
             origin: Pos2::ZERO,
@@ -603,6 +607,7 @@ impl Editor {
 
         self.look_at_system_clipboard(ui.ctx());
         self.handle_keys(ui.ctx());
+        self.go_on_pasting(ui.ctx());
         self.tell_system_clipboard(ui.ctx());
         self.handle_wheel(&response);
         self.lay_out(ui, room);

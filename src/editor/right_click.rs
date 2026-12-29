@@ -64,8 +64,18 @@ impl Editor {
     /// Paste as [`Editor::paste`] does, with the top-left corner of what is pasted at this page
     /// point (inches). One change to undo.
     pub fn paste_at(&mut self, point: (f64, f64)) {
-        let before = self.page.ids();
+        let (before, waiting) = (self.page.ids(), self.pastings.len());
         self.paste();
+        if self.pastings.len() > waiting {
+            // Its pictures are not here yet.
+            self.pastings.back_mut().expect("it is the last").at = Some(point);
+            return;
+        }
+        self.move_pasted_to(&before, point);
+    }
+
+    /// Move what was just pasted, on a page that had these items `before`, to this page point.
+    pub(super) fn move_pasted_to(&mut self, before: &[ItemId], point: (f64, f64)) {
         let pasted = self.selected_placements();
         let is_new = |id: ItemId| self.page.items_of(id).iter().all(|item| !before.contains(item));
         if !pasted.iter().all(|(id, _)| is_new(*id)) {
