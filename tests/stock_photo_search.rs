@@ -798,6 +798,61 @@ fn a_clicked_photo_fills_the_empty_photo_frame() {
 }
 
 #[test]
+fn the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services(), false);
+    let mut slow = http();
+    slow.pause = Duration::from_millis(200);
+    app.borrow_mut().pictures.photos =
+        StockPhotos::new(slow, internet.services(), folder.0.join("downloads"));
+    let mut h = window(&app);
+    let waits = |h: &Harness<'_>| says(h, "is busy.\nTrying again");
+    // Longer than any pause but the last ones.
+    let still = |internet: &Internet, words: &str| {
+        let asked = internet.asked(words).len();
+        std::thread::sleep(Duration::from_millis(700));
+        assert_eq!(internet.asked(words).len(), asked, "{words} is still asked for");
+    };
+    internet.set(|served| {
+        served.busy = 1000;
+        served.refuses = vec![("openverse", 429)];
+        served.openverse_after = Some(49509);
+    });
+    open(&mut h);
+    find(&mut h, "xyzzy");
+    until(&mut h, "it says so", waits);
+    assert!(h.query_by_role_and_label(Role::Button, "Try Again").is_none(), "it does so itself");
+
+    // A new search takes its place.
+    h.key_press_modifiers(Modifiers::COMMAND, Press::A);
+    find(&mut h, "beach");
+    until(&mut h, "it is asked", |_| !internet.asked("beach").is_empty());
+    still(&internet, "xyzzy");
+    internet.set(|served| served.busy = 0);
+    until(&mut h, "found", |h| says(h, "14 found"));
+
+    // Load More says so too. Closing the window stops it, and it can be asked again.
+    internet.set(|served| served.busy = 1000);
+    press(&mut h, "Load More");
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    press(&mut h, "Cancel");
+    still(&internet, "gsroffset=20");
+    open(&mut h);
+    assert!(says(&h, "14 found"));
+    let more = h.get_by_role_and_label(Role::Button, "Load More");
+    assert!(!more.accesskit_node().is_disabled());
+
+    // A search that was stopped found nothing, but does not say that there is nothing.
+    find(&mut h, " pot");
+    until(&mut h, "it says so", waits);
+    press(&mut h, "Cancel");
+    still(&internet, "pot");
+    open(&mut h);
+    assert!(says(&h, "Type what you are looking for"));
+}
+
+#[test]
 fn a_photo_on_its_way_is_not_added_after_cancel() {
     let internet = Internet::new();
     let folder = Folder::new();
@@ -866,6 +921,11 @@ fn the_tab_is_drawn() {
     let internet = Internet::new();
     let folder = Folder::new();
     let app = folder.app(internet.services(), true);
+    // Slow enough to be drawn while it waits.
+    let mut slow = http();
+    slow.pause = Duration::from_millis(200);
+    app.borrow_mut().pictures.photos =
+        StockPhotos::new(slow, internet.services(), folder.0.join("downloads"));
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
     let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("stock-photo-search-shots");
     fs::create_dir_all(&shots).unwrap();
@@ -907,6 +967,17 @@ fn the_tab_is_drawn() {
     h.get_by_role_and_label(Role::Button, "Beach 002, PD").hover();
     until(&mut h, "who made it", |h| says(h, "Photo by Ann"));
     shot(&mut h, "found", 8 * 90 * 40);
+    internet.set(|served| (served.busy, served.refuses) = (1000, vec![("openverse", 429)]));
+    press(&mut h, "Load More");
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    shot(&mut h, "busy-more", 8 * 90 * 40);
+    h.get_by_role(Role::TextInput).focus();
+    h.run();
+    find(&mut h, " bed");
+    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again"));
+    shot(&mut h, "busy", 0);
+    internet.set(|served| (served.busy, served.refuses) = (0, Vec::new()));
+    until(&mut h, "found", |h| says(h, "14 found"));
     internet.set(|served| served.down = true);
     h.get_by_role_and_label(Role::RadioButton, "Square").click();
     h.run();

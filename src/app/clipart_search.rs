@@ -25,7 +25,7 @@ const FOOT: f32 = 28.0;
 const UNNAMED: &str = "Clipart";
 
 /// What is said while a busy service is waited for.
-const WAITING: &str = "The online search is busy.\nTrying again for up to a minute...";
+pub(super) const WAITING: &str = "The online search is busy.\nTrying again for up to a minute...";
 
 /// What is asked of the internet.
 #[derive(Debug, Clone, PartialEq, Eq)]
