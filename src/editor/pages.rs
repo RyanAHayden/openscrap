@@ -146,8 +146,12 @@ impl Editor {
     }
 
     /// Whether a page, its name, the pages' order or where the scrapbook was published is not as it
-    /// was when opened or last saved. A change that was undone is none.
+    /// was when opened or last saved. A change that was undone is none, and a paste that waits for its
+    /// pictures is one.
     pub fn changed(&self) -> bool {
+        if !self.pastings.is_empty() {
+            return true;
+        }
         let Some(open) = &self.project else {
             return !matches!(&self.saved[..], [(_, page)] if *page == self.page);
         };
@@ -345,6 +349,7 @@ impl Editor {
     /// it is shown again, and the page shown gets back its own selection, as the original keeps
     /// them; Undo and Redo go on across pages. Returns false when there is no such page.
     pub fn show_page(&mut self, index: usize) -> bool {
+        self.finish_pastings();
         let Some(open) = &self.project else { return index == 0 };
         if index >= open.pages.pages.len() {
             return false;

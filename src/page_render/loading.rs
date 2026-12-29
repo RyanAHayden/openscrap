@@ -1,7 +1,8 @@
 //! Opening a page beside the window: what a page that was just opened is drawn from is read and made
 //! on threads of its own, several at once. Until a picture is there a light stand-in is drawn for
 //! it. This is only for the screen, and only until the page is whole: a picture changed or added
-//! later is read when it is drawn, so that it does not flicker. The sharp shadows and the scaled-down
+//! later is read when it is drawn, so that it does not flicker. Only those of objects pasted from
+//! another scrapbook are read as on a page just opened. The sharp shadows and the scaled-down
 //! copies a zoomed page waits for are made here too ([`super::follow`]). Everything else that draws a
 //! page (an export, a print, a thumbnail) waits for each picture.
 
@@ -133,6 +134,19 @@ impl Loading {
         self.failed = false;
     }
 
+    /// These items are new on the page shown, with pictures that were never read.
+    fn items_added(&mut self, items: impl IntoIterator<Item = ItemId>) {
+        if self.failed {
+            return;
+        }
+        if self.state == State::Whole {
+            self.state = State::Loading;
+            self.items.clear();
+            self.background = false;
+        }
+        self.items.extend(items);
+    }
+
     pub(super) fn start_screen(&mut self, page: &Page, wake: Wake) {
         self.wake = Some(wake);
         self.page_waits = false;
@@ -233,6 +247,12 @@ impl Images {
     /// Whether the page on the screen still waits for a picture, or for something made from one.
     pub fn page_loads(&self) -> bool {
         self.loading.state == State::Loading
+    }
+
+    /// These items were pasted on the page shown from another scrapbook: as on a page just opened,
+    /// their pictures are read beside the window, and each has a stand-in until then.
+    pub(crate) fn items_pasted(&mut self, items: impl IntoIterator<Item = ItemId>) {
+        self.loading.items_added(items);
     }
 
     /// Whether the picture of this item is still being read, or waits for its turn.

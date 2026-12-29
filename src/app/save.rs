@@ -260,6 +260,7 @@ pub(super) fn name(editor: &Editor) -> Option<String> {
 
 /// Save the scrapbook to its project file. One that has none yet is asked a name.
 pub fn save(app: &mut App) {
+    app.editor.finish_pastings();
     app.editor.end_drag();
     let file = app.editor.file().map(Path::to_path_buf);
     // An auto-save goes away in time: a scrapbook opened from one is saved elsewhere.
@@ -272,6 +273,7 @@ pub fn save(app: &mut App) {
 
 /// Ask for the name to save the scrapbook under.
 pub fn save_as(app: &mut App) {
+    app.editor.finish_pastings();
     app.editor.end_drag();
     let name = name(&app.editor);
     let backup = app.editor.file().is_some_and(|file| app.autosave.holds(file));
@@ -286,6 +288,7 @@ pub fn save_as(app: &mut App) {
 
 /// Go on with this, once the person said what to do with unsaved changes, if there are any.
 pub fn ask(app: &mut App, next: Next) {
+    app.editor.finish_pastings();
     app.editor.end_drag();
     if app.editor.changed() {
         app.save.next = Some(next);
@@ -355,6 +358,7 @@ pub(super) fn wrong_name(name: &str) -> Option<&'static str> {
 
 /// Save As was given this name. `overwrite`: a scrapbook that has it may be replaced.
 fn save_named(app: &mut App, text: String, overwrite: bool) {
+    app.editor.finish_pastings();
     let name = text.trim();
     let back = Dialog::Name(text.clone());
     if let Some(wrong) = wrong_name(name) {

@@ -201,6 +201,15 @@ impl Editor {
     /// The copying part of [`Editor::take_in`]. Gives back the name, and the file it is in until
     /// the project has a folder; [`Editor::images`] is not told yet.
     pub(super) fn copy_in(&self, file: &Path) -> Result<(String, Option<PathBuf>), String> {
+        self.copy_in_by(file, copy)
+    }
+
+    /// [`Editor::copy_in`] with this to copy a file to a name nothing has yet.
+    pub(super) fn copy_in_by(
+        &self,
+        file: &Path,
+        copy: impl Fn(&Path, &Path) -> io::Result<()>,
+    ) -> Result<(String, Option<PathBuf>), String> {
         let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
         let folder = self.pictures_folder();
         for (name, taken) in self.names_for(file) {
@@ -242,7 +251,7 @@ impl Editor {
     }
 
     /// The folder the project's pictures are in; `None` when it was never saved.
-    fn pictures_folder(&self) -> Option<PathBuf> {
+    pub(super) fn pictures_folder(&self) -> Option<PathBuf> {
         let resources = self.folder()?.join("Resources");
         Some(PICTURES.iter().fold(resources, |folder, part| folder.join(part)))
     }
@@ -304,7 +313,7 @@ pub(super) fn same_contents(one: &Path, other: &Path) -> bool {
 }
 
 /// Copy a file to a name nothing has yet. One that fails leaves nothing.
-fn copy(from: &Path, to: &Path) -> io::Result<()> {
+pub(super) fn copy(from: &Path, to: &Path) -> io::Result<()> {
     if let Some(folder) = to.parent() {
         fs::create_dir_all(folder)?;
     }

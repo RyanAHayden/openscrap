@@ -21,6 +21,11 @@ fn stamped(file: &Path) -> Option<Stamped> {
     Some((file.to_path_buf(), about.len(), about.modified().ok()))
 }
 
+/// Whether this file is too long to be read or copied beside others in one frame.
+pub(super) fn is_long(file: &Path) -> bool {
+    fs::metadata(file).is_ok_and(|about| about.len() > AT_ONCE)
+}
+
 /// Whether the two are the same, where that is known without reading long files.
 pub(super) fn known(one: &Path, other: &Path) -> Option<bool> {
     let Some(both) = stamped(one).zip(stamped(other)) else { return Some(false) };

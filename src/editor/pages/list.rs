@@ -61,6 +61,7 @@ impl Editor {
 
     /// Add this page after the last one and show it. Returns false when the scrapbook is full.
     pub fn add_page(&mut self, page: LoadedPage) -> bool {
+        self.finish_pastings();
         self.add_page_as("add page", page)
     }
 
@@ -77,6 +78,7 @@ impl Editor {
     /// Add an empty white page of the size of the scrapbook's largest page, as the original does.
     /// Returns false when the scrapbook is full.
     pub fn add_blank_page(&mut self, name: &str) -> bool {
+        self.finish_pastings();
         let pages = self.as_project().pages;
         // The first of those that are equally large.
         let largest = pages.iter().rev().max_by(|a, b| a.area().total_cmp(&b.area()));
@@ -86,6 +88,7 @@ impl Editor {
     /// Add a copy of the page shown after the last page and show it. Returns false when the
     /// scrapbook is full.
     pub fn duplicate_page(&mut self) -> bool {
+        self.finish_pastings();
         self.end_drag();
         let (name, shown) = (self.new_page_name(), self.page_index());
         let mut pages = self.as_project().pages;
@@ -103,6 +106,7 @@ impl Editor {
     /// Remove the page shown; the next one is shown then, or the last. Returns false, with nothing
     /// done, for the only page.
     pub fn remove_page(&mut self) -> bool {
+        self.finish_pastings();
         if self.page_count() < 2 {
             return false;
         }
@@ -123,6 +127,7 @@ impl Editor {
     /// Put the pages in this order: which page comes to each place. The page shown stays shown.
     /// Returns false, with nothing done, when that is no other order of all the pages.
     pub fn order_pages(&mut self, order: Vec<usize>) -> bool {
+        self.finish_pastings();
         let mut sorted = order.clone();
         sorted.sort_unstable();
         let all = (0..self.page_count()).eq(sorted.iter().copied());
