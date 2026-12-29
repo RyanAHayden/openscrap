@@ -23,8 +23,8 @@ LONG = {"plain": 0, "padded": 400_000_000}
 def make_photos() -> None:
     """6000 x 4000 with noise, so that the file is as long as a camera's."""
     wide, high = 6000, 4000
-    # 40 levels of brightness.
-    levels = bytes(120 + i * 40 // 256 for i in range(256))
+    # 80 levels of brightness.
+    levels = bytes(100 + i * 80 // 256 for i in range(256))
     size = wide * high * 3
     bmp = ROOT / "target" / "noise.bmp"
     with open(bmp, "wb") as file:
@@ -34,7 +34,7 @@ def make_photos() -> None:
     PHOTOS.mkdir(exist_ok=True)
     for name, more in LONG.items():
         photo = PHOTOS / f"{name}.jpg"
-        made = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", str(bmp), "--out", str(photo)]
+        made = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "90", str(bmp), "--out", str(photo)]
         subprocess.run(made, check=True, stdout=subprocess.DEVNULL)
         with open(photo, "ab") as file:
             # After the picture's end, where readers of JPEG files stop.
@@ -63,7 +63,7 @@ def check(screen) -> None:
         screen.do("key", "return")
         screen.wait_for("Photo Properties")
         # Until the preview has read it.
-        time.sleep(6)
+        time.sleep(8)
 
     watch("nothing pressed", 3)
     # The app is stopped for half a second: the watch must see that.
@@ -79,7 +79,7 @@ def check(screen) -> None:
         cancel = watch(f"{name}, Cancel", 5, "escape")
         for time_ in ("first", "second"):
             pick(name)
-            took = watch(f"{name}, OK the {time_} time", 5, "return")
+            took = watch(f"{name}, OK the {time_} time", 10, "return")
             screen.picture(f"{name}-{time_}")
             if time_ == "second" and took > max(100, 2 * cancel):
                 slow.append(f"{name}: {took} ms, Cancel {cancel} ms")

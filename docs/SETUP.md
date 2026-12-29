@@ -123,14 +123,28 @@ What the machine that runs the merge gate needs outside this repo.
   `target/` is git-ignored.
 - **The checks:**
   - `stock-photos`: Add a Photo, then the Stock Photos tab, then search for sunflower field.
-  - Pictures: `stock-photos-1.png` (top of the results) and `stock-photos-2.png` (scrolled down).
-  - It searches the real internet.
+    - Pictures: `stock-photos-1.png` (top of the results) and `stock-photos-2.png` (scrolled down).
+    - It searches the real internet.
+  - `same-photo-twice`: in a saved scrapbook with an empty page, add a 6000 x 4000 photo twice through
+    Object > Photo (Command+1, then Return as OK). Then do the same with that photo made 400 MB longer, because
+    comparing that takes far longer than any frame.
+    - While each OK is handled, it asks the app for its windows (macOS accessibility) without a pause, and prints
+      the longest wait in ms in the log. Cancel is timed too, to compare. First the app is stopped on purpose for
+      500 ms, to show that the watch sees it.
+    - Red when the wait after the second OK is over 100 ms and over twice Cancel's, or when the scrapbook does not
+      hold each photo exactly once.
+    - After the app part it always runs the test `ok_with_the_same_large_photo_twice_does_not_hold_the_window_up`
+      (tests/app_same_picture_twice.rs) in release. It times the frames itself (limit 16 ms).
+    - Pictures: `plain-first.png`, `plain-second.png`, `padded-first.png`, `padded-second.png`.
+    - Start: `gh workflow run mac-check.yml -f check=same-photo-twice`. It uses a release build.
+    - Not run on a Mac yet. The workflow must be on `main` first.
 - **Reading the result:**
-  - Green with those pictures: the real app ran.
-  - Green with a warning: macOS did not allow clicks. The pictures in `drawn-by-the-test/` come from a test
-    instead. `letters.png` in it has the Japanese title.
-  - Red: the check did not get through in the app. `last-seen.png` shows the screen at the end.
-    `drawn-by-the-test/` is there too if the test could run.
+  - Green with the check's pictures: the real app ran.
+  - Green with a warning (`stock-photos` only): macOS did not allow clicks. The pictures in `drawn-by-the-test/`
+    come from a test instead. `letters.png` in it has the Japanese title.
+  - Red: the check did not get through in the app, or a wait was too long. `last-seen.png` shows the screen at
+    the end. `drawn-by-the-test/` is there too if the test could run (`stock-photos` only; `same-photo-twice`
+    draws none).
   - A person or agent still has to look at the pictures. The check does not judge them.
 - **Add a check:**
   - Write a function, and add a line to `CHECKS` in `tools/mac_check.py`.
