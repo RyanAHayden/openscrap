@@ -3,17 +3,17 @@
 use std::path::{Path, PathBuf};
 
 use super::Editor;
-use super::pictures::{Read, read};
 use crate::model::{ItemId, ItemKind, Mask, Paper, PictureLook, Placement, Size};
 use crate::page_render::Picture;
 use crate::project::PictureKind;
 
 /// What Properties gives a picture.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct PictureProperties {
     pub look: PictureLook,
-    /// The file of a newly picked shape, to be copied into the project. The look's shape gets it.
-    pub shape: Option<PathBuf>,
+    /// The file of a newly picked shape, to be copied into the project, and the mask that was read
+    /// from it, inverted when the look's shape is. The look's shape gets it.
+    pub shape: Option<(PathBuf, Picture)>,
     /// Shadow Settings was answered: a global shadow's style goes to every other one, too.
     pub shadow_set: bool,
     /// The frame's size, in inches.
@@ -42,6 +42,10 @@ impl Editor {
         self.end_drag();
         self.take_in_shape(&mut given)?;
         let id = self.add_read_picture(kind, file, picture.into(), None)?;
+        if let Some(((_, mask), shape)) = given.shape.take().zip(given.look.shape.as_ref()) {
+            // Once more: when the picture is of the same file, its mask was let go of.
+            self.images.mask_added(shape, None, mask);
+        }
         // The step to undo is the page before the item was there.
         self.give(id, given);
         // In the page's corner, as every new one.
@@ -84,11 +88,11 @@ impl Editor {
 
     /// Copy a newly picked shape into the project, and name it in the look.
     fn take_in_shape(&mut self, given: &mut PictureProperties) -> Result<(), String> {
-        let Some((file, shape)) = given.shape.as_ref().zip(given.look.shape.as_mut()) else {
-            return Ok(());
-        };
-        let Read { picture, .. } = read(file)?;
-        *shape = Mask { source: self.take_in(file, picture)?, invert: shape.invert };
+        if let Some(((file, mask), shape)) = given.shape.as_ref().zip(given.look.shape.as_mut()) {
+            let (source, outside) = self.copy_in(file)?;
+            *shape = Mask { source, invert: shape.invert };
+            self.images.mask_added(shape, outside, mask.clone());
+        }
         Ok(())
     }
 

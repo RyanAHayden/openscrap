@@ -16,11 +16,11 @@ use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, slider, solid, transparency};
 use super::{App, help, icons, text_properties};
 use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
-use crate::gallery;
 use crate::model::{
     AdjustColour, Crop, ItemId, ItemKind, Mask, PATTERN_AS_IS, Paper, PictureLook, Shadow,
     ShadowStyle, Size,
 };
+use crate::page_render::Picture;
 use crate::project::PictureKind;
 
 pub(super) mod crop;
@@ -88,7 +88,7 @@ pub(super) struct Properties {
     keep_aspect: bool,
     drag: Option<crop::Drag>,
     preview: Preview,
-    /// OK was pressed, and the new picture is still being read.
+    /// OK was pressed, and the new picture or shape is still being read.
     waiting: bool,
     /// The window a new picture was picked in, until that is read: it is back when that fails.
     picked_in: Option<Box<Picker>>,
@@ -211,8 +211,13 @@ impl Properties {
         let (preview, own) = Preview::of_file(ctx, file)?;
         self.preview = preview;
         self.picked_in = Some(picked_in);
-        if let Some(shape) = self.shape.as_ref().and_then(|shape| shape.file.as_ref()) {
-            self.preview.use_mask(SHAPE, shape);
+        match &self.shape {
+            Some(Shape { own: Some(_), file: Some(file) }) => self.preview.use_mask(SHAPE, file),
+            Some(Shape { own: None, file: Some(file) }) => {
+                // One that is gone or broken by now is told at OK.
+                let _ = self.preview.use_shape(ctx, file);
+            }
+            _ => {}
         }
         if let Of::New(new) = &mut self.of {
             *new = file.to_path_buf();
@@ -236,9 +241,8 @@ impl Properties {
     }
 
     /// Cut the picture by the shape in this file. An error when it is no picture.
-    pub(super) fn use_shape(&mut self, file: &Path) -> Result<(), String> {
-        gallery::picture_size(file).map_err(|why| why.to_string())?;
-        self.preview.use_mask(SHAPE, file);
+    pub(super) fn use_shape(&mut self, ctx: &egui::Context, file: &Path) -> Result<(), String> {
+        self.preview.use_shape(ctx, file)?;
         self.shape = Some(Shape { own: None, file: Some(file.to_path_buf()) });
         self.shaped = true;
         Ok(())
@@ -293,12 +297,17 @@ impl Properties {
         look
     }
 
-    /// What to give the item.
-    fn given(&self) -> PictureProperties {
+    /// The file of the shape that is set, when it is not in the project yet.
+    fn new_shape(&self) -> Option<PathBuf> {
         let shape = self.shape.as_ref().filter(|shape| self.shaped && shape.own.is_none());
+        shape.and_then(|shape| shape.file.clone())
+    }
+
+    /// What to give the item, with [`Properties::new_shape`] and the mask that was read from it.
+    fn given(&self, shape: Option<(PathBuf, Picture)>) -> PictureProperties {
         PictureProperties {
             look: self.look_with(None),
-            shape: shape.and_then(|shape| shape.file.clone()),
+            shape,
             shadow_set: self.shadow_set,
             size: self.frame(),
         }
@@ -442,7 +451,7 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
     app.save.show(Dialog::Properties(properties));
 }
 
-/// Give the item what is set, once its new picture is read.
+/// Give the item what is set, once its new picture and its new shape are read.
 fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
     let one = &mut *properties;
     let file = match &one.of {
@@ -455,13 +464,22 @@ fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
         if first { None } else { one.preview.whole(ctx, file, one.waiting, &mut app.editor.images) }
     };
     let read = file.map(whole);
-    one.waiting = matches!(read, Some(None));
+    let shape = one.new_shape().map(|file| {
+        one.preview.whole_shape(ctx, file, one.invert, one.waiting, &mut app.editor.images)
+    });
+    let unread = matches!(read, Some(None)) || matches!(shape, Some(None));
+    // One that is broken is told without waiting for the other.
+    let broken = matches!(read, Some(Some(Err(_)))) || matches!(shape, Some(Some(Err(_))));
+    one.waiting = unread && !broken;
     if one.waiting {
         return app.save.keep(Dialog::Properties(properties));
     }
-    let given = one.given();
-    let (editor, picture) = (&mut app.editor, read.flatten().transpose());
-    let done = picture.and_then(|picture| match &one.of {
+    let editor = &mut app.editor;
+    let both = read.flatten().transpose().and_then(|picture| {
+        let shape = shape.flatten().transpose()?;
+        Ok((picture, one.given(shape)))
+    });
+    let done = both.and_then(|(picture, given)| match &one.of {
         Of::Item(id) => editor.set_picture_properties(*id, file.zip(picture), given),
         Of::New(new) => {
             let picture = picture.ok_or("the picture was not read")?;
@@ -555,6 +573,8 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
         editor: &app.editor,
         loader: &app.pictures.loader,
     };
+    // The page is about to be drawn: it must not wait for a preview nobody will see.
+    properties.preview.hold(properties.waiting);
     let frame = properties.preview.draw(ui, at, shown);
     if whole.is_some() {
         let (keep, drag) = (properties.keep_aspect, &mut properties.drag);
