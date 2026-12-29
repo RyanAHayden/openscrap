@@ -3,7 +3,7 @@
 - Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine.
 - Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
 - Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
-- Still slow: zoom (B46).
+- Zoom: done in B46. Middle about 6 ms, slowest about 10 ms. One open point, see "Zoom, before and after B46".
 - Still hitching: resizing or turning a photo with a shadow at Fit All. Filed as B51.
 - Zoomed-in pages with many large photos: done in F96. Only pictures in view count now.
 - B44b and B44c are done. B44d: opening is done. B44a1 does the full run.
@@ -17,7 +17,8 @@
 - It drags, resizes, turns, zooms, scrolls, selects, opens the page and opens Properties, as a person does with the mouse.
 - It prints how long each frame took and what the time went to.
 - The "Open the page" row of tests/speed.rs now times every frame until the page is whole. The older tables timed one frame that did it all.
-- The page is at Fit All, except in the scroll row.
+- The page is at Fit All, except in the scroll rows.
+- The zoom rows zoom with the wheel from Fit All: 20 notches in and 20 out, and so on.
 - The files were in the system's file cache when opened.
 - Nothing is shown on a real screen. The frames are drawn into a texture.
 - Frames are not held to a screen's refresh rate.
@@ -38,6 +39,14 @@
 
   - The test is `dragging_on_a_heavy_page_is_smooth`.
   - It counts the press and the first moves too: 205 frames.
+- The zoom check, which fails when a Zoom frame takes 16 ms or more:
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture zooming
+  ```
+
+  - The test is `zooming_on_a_heavy_page_is_smooth`.
+  - It also prints Get sharp after a zoom and Scroll at 300%. It does not check those.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
 
@@ -172,15 +181,66 @@
   - Drag ten objects: middle about 7.0 ms, slowest 10.3 to 13.0 ms.
 - In the full-table run (load 74, before the last small changes), drag ten objects had one frame of 16.5 ms. The check fails at 16 ms or more, so that run would have failed it.
 
+## Zoom, before and after B46
+
+| what | main, before B46 | after B46 |
+|---|---|---|
+| Zoom, middle | 303.3 ms (shadows 228.3, card 67.9) | 5.9 ms (check alone 5.6) |
+| Zoom, slowest | 1426.0 ms (shadows 623.1, fitting 716.0) | 10.1 ms (check alone 9.0) |
+| Scroll at 300%, slowest | 8.1 ms | 7.7 ms and 9.3 ms |
+| Get sharp after a zoom, slowest | no main numbers | 15.5 ms and 15.7 ms |
+
+- Main: one run of 200 frames, load about 32.
+- After: the same checks, same machine, load 30 to 40. The full table and the check alone are two runs.
+- The check alone, `zooming_on_a_heavy_page_is_smooth`, failed on main: "the slowest frame took too long: 1052.0 ms".
+- After B46 it has no frame of 16 ms or more, and it passes.
+- tests/editor_zoom_shadows.rs failed on main: "zoomed in: the shadows were not stretched". It passes after B46.
+
+How it works now:
+
+- While zooming, and until 0.15 s after the last step, shadows and photos are drawn from the sizes that are there, stretched. Code: src/page_render/follow.rs.
+- Sharp shadows and copies are made beside the App window, not on its thread.
+- When the graphics card has no room left, a second page renderer is filled beside the window, in parts, and swapped in. Code: src/page_render/next_card.rs.
+  - It is swapped in only once the page is still and everything it needs is made.
+  - At most 8 fills for a page that stays as it is.
+- Each drawing sends the card at most 16 MB.
+- Publishing, printing and thumbnails do not use this.
+
+Open point:
+
+- Filling the card can still make a late frame on a loaded machine. Earlier runs that day saw single frames of 90 to 600 ms, once 1300 ms. The last two runs did not. Not proven gone.
+- Resizing and turning a photo with a shadow still make the shadow on the App window's thread. That is task B51.
+
+## The table after B46
+
+Whole frame times, in milliseconds. Run at load 30 to 40.
+
+| what | middle | slowest |
+|---|---|---|
+| Open the page | 1.9 | 45.2 |
+| Nothing happens | 1.7 | 2.5 |
+| Drag one object | 6.0 | 8.2 |
+| Drag ten objects | 5.9 | 8.5 |
+| Resize one object | 5.5 | 8.7 |
+| Turn one object | 6.1 | 8.1 |
+| Resize a photo with a shadow | 10.0 | 59.8 |
+| Turn a photo with a shadow | 8.5 | 48.0 |
+| Zoom | 5.9 | 10.1 |
+| Get sharp after a zoom | 1.8 | 15.5 |
+| Scroll at 100% | 4.6 | 7.6 |
+| Scroll at 300% | 5.3 | 7.7 |
+| Select | 1.8 | 3.1 |
+| Double-click to Properties | 2.8 | 5.6 |
+
 ## Slowest steps, first to last
 
 1. **Opening the page: done in B44d. What is left:**
    - Single hitches. The 60-object run had a slowest frame of 129.0 ms, 86.6 ms of it on the card. An earlier run had one of 633 ms.
    - The 60-object page is not under 16 ms a frame. For B44d1.
    - In the editor check, photos are still coming in for 2.3 to 2.6 s after the page opens.
-2. **Zoom, slowest 2.0 s, middle 510 ms.**
-   - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They are made again at each notch of the wheel.
-     For B46.
+2. **Zoom: done in B46, see "Zoom, before and after B46". Before, slowest 2.0 s, middle 510 ms.**
+   - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They were made again at each notch of the wheel.
+     B46: stretched while zooming, sharp ones made beside the App window.
    - At the slowest frame, fitting takes 1.06 s. Pictures are copied again for the zoomed-in page.
      For F96: done. Only pictures in view count now.
 3. **Resize or turn of a photo with a shadow at Fit All, slowest 60.0 ms and 45.6 ms.**
@@ -196,6 +256,7 @@
   - Middle frame about 7 ms.
   - Slowest 10 to 15 ms, in the table run and the drag check.
   - One frame of 16.5 ms once, ten objects dragged, in the table run.
+- Zoom with the wheel, from Fit All (B46): middle about 6 ms, slowest about 10 ms. Open point in "Zoom, before and after B46".
 - The graphics card takes about 5 ms of a middle frame in these moves.
 
 ## Timers

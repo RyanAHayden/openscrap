@@ -33,4 +33,5 @@ Asked: zoomed in on a page with many large photos, photos out of view still coun
 - Not seen on a real screen. The page is read back from its texture.
 - Only this machine's AMD card. No Windows or Mac.
 - The time of a scroll that brings many photos in is not measured for this task alone.
-  - B46 is on the same branch and measures scrolling.
+  - Scrolling zoomed in could make copies or a new renderer on the App window's thread. Found in review.
+  - It is fixed on the same branch by B46's mechanism: Scroll at 300% slowest 7.7 to 9.3 ms.
