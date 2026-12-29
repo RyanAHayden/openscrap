@@ -270,6 +270,8 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Random checks after the list: 20,000 writes and 20,000 clears, 0 locks.
 - Cost: start 113 to 135 ms longer the first time with an empty shader folder, 11 to 20 ms after that.
 - Only checked on the AMD Radeon 8060S with Mesa 26.3.1. Other drivers and cards not checked.
+- T73 on Intel UHD 620 (Mesa 26.3.1), real app, 60-object page with 40 photos: once the App window is seen, the longest stall is 9 to 28 ms. Also with the driver's files locked for 24 s.
+- T73 on Windows with no graphics card (software renderer, VM): the App window stands still about 2.6 s after it is first visible, even with an empty scrapbook. With 40 photos it is 4.8 s, then 0.4 to 1.1 s for nearly every redraw while they come in. The cause is not known. Follow-up B67.
 
 ## Resize, turn and bend with a shadow, before and after B51
 
