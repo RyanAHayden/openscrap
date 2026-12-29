@@ -1,6 +1,6 @@
 # T60: the first text window on Windows
 
-Passes on Windows. The first Object > Caption window of a run comes up as fast as later ones. No product code changed. macOS was not run.
+Passes on Windows. The first Object > Caption window of a run takes 5 to 8 ms, later ones about 4 ms: a difference nobody sees. One try in 15 took 21 ms. No product code changed. macOS was not run.
 
 The driver, `ui.py`, is in this folder.
 
@@ -32,8 +32,11 @@ The driver, `ui.py`, is in this folder.
   - First window: 1205, 1395, 955, 1485, 1091, 1349.
   - Second window: 1789, 1868, 1605, 1483, 1599, 1489.
   - Third window: 1318, 1542, 1666, 1549, 1477, 1571.
-- So the first window is no slower.
-- The hundreds of ms are the software renderer redrawing, as T59 found. They hide differences of a few ms, which the test shows instead.
+- So no extra wait shows for the first window.
+- This is the weaker proof. The hundreds of ms are the software renderer redrawing, as T59 found.
+  - They vary by more than the 41 to 46 ms B52 was about, so they could hide it. The test above is the evidence for that.
+  - It is how long the App window does not answer, not when Caption Properties is seen.
+  - A wait that began before the mouse button went up is counted whole.
 - Screenshots after all 18 openings:
   - 17 are of two kinds that differ only slightly. Not compared pixel by pixel; probably the text cursor blinking.
   - The very first differs in the status bar's pointer place.
@@ -57,7 +60,7 @@ The driver, `ui.py`, is in this folder.
 ## Other machines
 
 - The person's MacBook is off limits to agents. Not contacted.
-- The other known machines are Linux, or a work laptop not meant for this.
+- Not tried, going by what is written about them: the desktop, the NAS, the Steam Deck and the T490 run Linux, the iOS simulator is neither Windows nor a Mac, and the work laptop is not meant for this.
 - Nothing handed to a person: the check asks for Windows or a Mac, and Windows was run.
 
 ## VM state
