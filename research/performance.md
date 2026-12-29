@@ -252,6 +252,8 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
   - The machine was swapping (34 GB), load up to 50.
 - Hitch at the 20th double-click: 37 to 60 ms in 3 of 5 runs, when the card's picture room is full and a new renderer is made (B59).
 - Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card. Fixed in B51.
+- Since B55, the first drawing with a new page renderer is done outside the lock. Its swap-in is the only part under the lock.
+- On software Vulkan, a changed page's frame can still wait 17 to 81 ms in the graphics driver, because the preview and the window share one queue (B55).
 - Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
 
 ## The driver's first copies (B63)
