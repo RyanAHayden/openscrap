@@ -32,14 +32,18 @@ impl PageDrawer {
         // Neither must the window wait for a new renderer, nor for the first drawing with it, which
         // is slow: the window gets it once this picture is made.
         let (device, queue) = (view.gpu.device.clone(), view.gpu.queue.clone());
+        let before = view.gpu.renderers();
         drop(view);
         let mut new = match page_render::Gpu::new(device, queue) {
             Ok(new) => new,
             Err(why) => return Some(Err(why)),
         };
         let made = picture_with(&mut new, &scene, width, height);
-        if made.is_ok() {
-            let mut view = self.0.lock().ok()?;
+        if made.is_ok()
+            && let Ok(mut view) = self.0.lock()
+            // One that came meanwhile has the pictures of the window's page: it stays.
+            && view.gpu.renderers() == before
+        {
             let old = view.gpu.go_on_as(new);
             drop(view);
             // Giving back its room takes a while, too.
@@ -189,7 +193,7 @@ mod tests {
     fn the_first_drawing_with_a_new_renderer_does_not_hold_the_window_up() {
         let Some(drawer) = drawer() else { return };
         longest_wait(&drawer);
-        let usual: Vec<_> = (0..TRIES).map(|_| longest_wait(&drawer)).collect();
+        let mut usual: Vec<_> = (0..TRIES).map(|_| longest_wait(&drawer)).collect();
         let renderers = || drawer.0.lock().unwrap().gpu.renderers();
         let new = |_| {
             fill(&drawer);
@@ -198,8 +202,11 @@ mod tests {
             assert_eq!(renderers(), before + 1, "no new renderer was needed");
             wait
         };
-        let new: Vec<_> = (0..TRIES).map(new).collect();
+        let mut new: Vec<_> = (0..TRIES).map(new).collect();
         println!("longest waits: usual drawings {usual:?}, first ones of a new renderer {new:?}");
-        assert!(new.iter().min() <= usual.iter().min(), "{new:?}, usually {usual:?}");
+        usual.sort();
+        new.sort();
+        // The middle ones.
+        assert!(new[TRIES / 2] <= usual[TRIES / 2], "{new:?}, usually {usual:?}");
     }
 }
