@@ -21,6 +21,9 @@ use openscrap::model::{
 };
 use openscrap::page_render::{Gpu, Images, render_page};
 use openscrap::project::{Document, ObjectBody};
+use took::Took;
+
+mod took;
 
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
@@ -807,25 +810,6 @@ fn the_tabs_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for a graphics driver that draws on the processor. That says nothing about
-/// reading the picture.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
-    }
-}
-
 /// When OK is pressed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Pressed {
@@ -875,12 +859,10 @@ fn is_green(h: &mut Harness<'_>, at: egui::Pos2) -> bool {
 fn ok_with_a_large_background_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: there no frame may take a quarter of what reading a
-    // smaller one takes.
+    // A debug build is many times slower: a smaller one there.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     green_noise(width, height).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for pressed in [Pressed::Shown, Pressed::AtOnce, Pressed::AtOnceWithFit] {
         let mut longest = Vec::new();
@@ -925,9 +907,9 @@ fn ok_with_a_large_background_does_not_hold_the_window_up() {
             }
             let last = if fit { "Yes" } else { "OK" };
             h.query_all_by_role_and_label(Role::Button, last).last().unwrap().click();
-            let mut most_of_all = Duration::ZERO;
+            let mut most_of_all = Took::default();
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 if !is_open(&h) && matches!(shown(&app).background, Paper::Image(_)) {
                     // Near the page's corner, where none of its objects is.
                     let at = app.borrow().editor.to_screen((0.1, 0.1));
@@ -945,13 +927,13 @@ fn ok_with_a_large_background_does_not_hold_the_window_up() {
                 assert_eq!(shown(&app).size, Size::new(12.0, 12.0));
             }
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!("{pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}");
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((pressed, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// Another file took the picture's place before OK, and reading it takes long: the window waits as

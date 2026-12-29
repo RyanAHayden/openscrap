@@ -24,6 +24,9 @@ use openscrap::model::{
 };
 use openscrap::page_render::{letters_height, text_fits};
 use openscrap::project::{Document, ObjectBody};
+use took::Took;
+
+mod took;
 
 const GREEN: [u8; 3] = [30, 160, 60];
 /// The original's outline, in openscrap's fields: 5 pixels of pink.
@@ -863,25 +866,6 @@ fn the_windows_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
-/// that draws on the processor needs long for that. It says nothing about reading the picture.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
-    }
-}
-
 /// The text that is filled.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Filling {
@@ -955,12 +939,10 @@ fn is_filled(h: &mut Harness<'_>, place: Rect) -> bool {
 fn ok_with_a_large_fill_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: there no frame may take a quarter of what reading a
-    // smaller one takes.
+    // A debug build is many times slower: a smaller one there.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     noisy(width, height).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for (filling, pressed) in [
         (Filling::NewCaption, Pressed::Shown),
@@ -1010,10 +992,10 @@ fn ok_with_a_large_fill_does_not_hold_the_window_up() {
                 wait(&mut h, "the preview shows the picture", |h| is_filled(h, at));
             }
             h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
-            let mut most_of_all = Duration::ZERO;
+            let mut most_of_all = Took::default();
             let until = Instant::now() + Duration::from_secs(120);
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 if !is_open(&h) {
                     let Placement { x, y, size, .. } = item(&app).placement;
                     let corners = [(x, y), (x + size.width, y + size.height)];
@@ -1028,15 +1010,15 @@ fn ok_with_a_large_fill_does_not_hold_the_window_up() {
             longest.push(most_of_all);
             assert_eq!(text(&app).style.fill_image, "AutoPlay\\Images\\large.jpg");
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!(
             "{filling:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
         );
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((filling, pressed, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// A large picture whose end is missing looks like one until it is read. OK tells it, whether it was

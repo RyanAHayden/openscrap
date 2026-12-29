@@ -22,6 +22,9 @@ use openscrap::model::{
     ShadowStyle, Size, TextItem,
 };
 use openscrap::project::{Document, Image, ObjectBody, PictureKind};
+use took::Took;
+
+mod took;
 
 const RED: [u8; 3] = [200, 30, 30];
 const GREEN: [u8; 3] = [30, 160, 60];
@@ -763,25 +766,6 @@ fn the_windows_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for the preview's first drawing with a new renderer, and a graphics driver
-/// that draws on the processor needs long for that. It says nothing about reading the shape.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
-    }
-}
-
 /// The Properties window a shape is picked in.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Shaping {
@@ -849,8 +833,7 @@ fn is_cut(h: &mut Harness<'_>, place: Rect, invert: bool) -> bool {
 fn ok_with_a_large_shape_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: there no frame may take a quarter of what reading a
-    // smaller one takes.
+    // A debug build is many times slower: a smaller one there.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     // Its left half is kept. A little noise, so that the file is as long as a real one.
     let grain = |x: u32, y: u32| {
@@ -859,8 +842,7 @@ fn ok_with_a_large_shape_does_not_hold_the_window_up() {
         image::Luma([if x < width / 2 { 255 - noise } else { noise }])
     };
     image::GrayImage::from_fn(width, height, grain).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_mask(&large, false).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_mask(&large, false).unwrap()));
     let mut slow = Vec::new();
     for (window, pressed, invert) in [
         (Shaping::Photo, Pressed::Shown, false),
@@ -908,9 +890,9 @@ fn ok_with_a_large_shape_does_not_hold_the_window_up() {
                 h.step();
             }
             h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
-            let mut most_of_all = Duration::ZERO;
+            let mut most_of_all = Took::default();
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 if !is_open(&h) {
                     let Placement { x, y, size, .. } = item(&app).placement;
                     let editor = &app.borrow().editor;
@@ -927,15 +909,15 @@ fn ok_with_a_large_shape_does_not_hold_the_window_up() {
             let shape = Mask { source: "AutoPlay\\Images\\large.jpg".into(), invert };
             assert_eq!(item(&app).look.shape, Some(shape));
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!(
             "{window:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
         );
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((window, pressed, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// A large shape whose end is missing looks like a picture until it is read. OK tells it, whether it

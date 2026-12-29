@@ -20,6 +20,9 @@ use openscrap::builtin_content::{Content, ContentRoot};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Size};
+use took::Took;
+
+mod took;
 
 const RULES: &str = "SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\n\nSFX S Y 1\nSFX S 0 s .\n";
 const WORDS: &str = "14\nsummer/S\nday/S\nthe\nat\nour\nlake/S\nand\nphoto/S\nwe\nswam\nthis\n\
@@ -344,45 +347,46 @@ fn wrong_words_are_marked_while_typing() {
 fn a_large_dictionary_is_read_beside_the_window() {
     let folder = Folder::new();
     let parts = ["ba", "de", "fi", "go", "lu", "mar", "nes", "pol", "rit", "sun"];
-    let made = (0..60_000_usize).map(|at| {
-        let digits = [at / 10_000, at / 1000, at / 100, at / 10, at];
+    // A release build reads many in the time a busy machine can hold a frame up: more of them there.
+    let count: usize = if cfg!(debug_assertions) { 60_000 } else { 300_000 };
+    let made = (0..count).map(|at| {
+        let digits = [at / 100_000, at / 10_000, at / 1000, at / 100, at / 10, at];
         digits.map(|digit| parts[digit % 10]).concat() + "/S\n"
     });
-    let words_there = format!("60001\nsummer/S\n{}", made.collect::<String>());
+    let words_there = format!("{}\nsummer/S\n{}", count + 1, made.collect::<String>());
     fs::write(folder.english(), &words_there).unwrap();
-    // A debug build is many times slower: there it must take less than the reading alone.
-    let from = Instant::now();
-    std::hint::black_box(spellbook::Dictionary::new(RULES, &words_there).unwrap());
-    let reading = from.elapsed();
-    let most = if cfg!(debug_assertions) { reading } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| {
+        std::hint::black_box(spellbook::Dictionary::new(RULES, &words_there).unwrap());
+    });
+    // Less than an eighth of the reading. A debug build's frames are many times slower: there less
+    // than all of it.
+    let part = if cfg!(debug_assertions) { 1 } else { 8 };
     // Other programs can hold one frame up, not the quickest of a few.
-    let took: Vec<Duration> = (0..5)
+    let took: Vec<Took> = (0..5)
         .map(|_| {
             // Each app has read nothing yet.
             let app = folder.start();
             let mut h = harness(&app);
-            let from = Instant::now();
-            assert!(object::CAPTION.run(&mut app.borrow_mut()));
-            h.step();
-            let first = from.elapsed();
+            let first = Took::time_of(|| {
+                assert!(object::CAPTION.run(&mut app.borrow_mut()));
+                h.step();
+            });
             // The window is measured in its first frame, and shown in the next.
-            let from = Instant::now();
-            h.step();
-            let took = first.max(from.elapsed());
+            let took = first.longer(Took::time_of(|| h.step()));
             assert!(has(&h, Role::Button, "Cancel"), "no window yet");
             h.run();
             key(&mut h, Modifiers::COMMAND, Key::A);
             // Typed at once, and marked in the end with nothing more typed.
-            h.event(egui::Event::Text("summer sumer badefigolu ".to_string()));
+            h.event(egui::Event::Text("summer sumer badefigolumar ".to_string()));
             h.run();
             wait_for_dictionaries(&mut h, &app);
-            assert_eq!((words(&h).as_str(), waves(&h)), ("summer sumer badefigolu ", 1));
+            assert_eq!((words(&h).as_str(), waves(&h)), ("summer sumer badefigolumar ", 1));
             took
         })
         .collect();
-    let quickest = took.iter().min().unwrap();
-    println!("opened in {quickest:?} at best of {took:?}, at most {most:?}; read in {reading:?}");
-    assert!(*quickest < most, "the window took {quickest:?}, more than {most:?}");
+    let quickest = took.iter().copied().reduce(Took::shorter).unwrap();
+    println!("opened in {quickest:?} at best of {took:?}; read in {reading:?}");
+    assert!(!quickest.reaches(reading, part), "the window took {quickest:?}, reading {reading:?}");
 }
 
 /// The Spelling button pressed before the dictionary is read waits for it.
