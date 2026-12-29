@@ -77,6 +77,17 @@ impl Editor {
         self.add_read_picture(kind, file, read(file)?, at)
     }
 
+    /// [`Editor::add_picture`] with the picture that was read from the file.
+    pub fn add_picture_at(
+        &mut self,
+        kind: PictureKind,
+        file: &Path,
+        picture: Picture,
+        at: Option<(f64, f64)>,
+    ) -> Result<ItemId, String> {
+        self.add_read_picture(kind, file, picture.into(), at)
+    }
+
     /// [`Editor::add_picture`] with what was read from the file.
     pub(super) fn add_read_picture(
         &mut self,
@@ -132,7 +143,17 @@ impl Editor {
     /// Make this picture file the page's background: stretched over it, or repeated at its own
     /// size.
     pub fn set_background_picture(&mut self, file: &Path, tiled: bool) -> Result<(), String> {
-        let source = self.take_in(file, read(file)?.picture)?;
+        self.set_background_picture_with(file, read(file)?.picture, tiled)
+    }
+
+    /// [`Editor::set_background_picture`] with the picture that was read from the file.
+    pub fn set_background_picture_with(
+        &mut self,
+        file: &Path,
+        picture: Picture,
+        tiled: bool,
+    ) -> Result<(), String> {
+        let source = self.take_in(file, picture)?;
         let before = self.page.clone();
         self.page.set_background(self.page.colour(), Some(source), true);
         self.page.background_look.opacity = 1.0;

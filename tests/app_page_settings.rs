@@ -998,13 +998,16 @@ fn a_background_that_changed_is_read_again_at_ok() {
     pick_soon(&mut h, "large");
     to_pipe();
     press_soon(&mut h, "OK");
-    let pipe = read_by_app(&mut h);
+    // The pipe's other end stays closed: once both are open, the app sees at once that this is no
+    // picture, and could tell so before Escape.
     assert!(is_open(&h), "it waits");
     h.key_press(Key::Escape);
     h.step();
     h.step();
     assert!(!is_open(&h), "it is cancelled");
-    drop(pipe);
+    let pipe = file.clone();
+    // Not waited for: the app may never have come to open it.
+    std::thread::spawn(move || drop(fs::File::options().write(true).open(pipe)));
     h.run();
     assert_eq!(shown(&app), before, "nothing after Cancel");
 

@@ -470,6 +470,8 @@ fn a_dropped_file_that_fails_does_not_keep_the_next_one_out() {
     h.get_by_role_and_label(Role::RadioButton, "Embellishment").click();
     h.run();
     press(&mut h, "OK");
+    // It is large enough to be read beside the window, which waits for it.
+    step_until(&mut h, "the next one is added", |_| items(&app).len() == 1);
     let (_, name, [_, _, width, height]) = seen(&items(&app)[0]);
     assert_eq!((name.as_str(), width, height), ("big.jpg", 1024.0, 512.0), "at most 1024 a side");
 }
@@ -785,4 +787,219 @@ fn the_windows_and_the_added_pictures_are_drawn() {
     let red = |x: u32| picture.get_pixel(x, from.y as u32).0[0] > 115;
     let row: Vec<bool> = (from.x as u32 + 2..to.x as u32 - 2).map(red).collect();
     assert_eq!(row.windows(2).filter(|two| two[0] != two[1]).count(), 15);
+}
+
+/// Other programs can hold a frame up, not in each of a few tries.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// How long this thread has worked, without the times it waited; `None` where that is not told.
+fn worked() -> Option<Duration> {
+    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
+}
+
+/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
+/// frame can also wait for a graphics driver that draws on the processor.
+fn time_of(work: impl FnOnce()) -> Duration {
+    let own = || if cfg!(debug_assertions) { worked() } else { None };
+    let (from, before) = (Instant::now(), own());
+    work();
+    match (before, own()) {
+        (Some(before), Some(after)) => after - before,
+        _ => from.elapsed(),
+    }
+}
+
+/// A green picture of this size. A little noise, so that its file is as long as a real one.
+fn green_noise(width: u32, height: u32) -> image::RgbImage {
+    image::RgbImage::from_fn(width, height, |x, y| {
+        let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        let noise = (mixed.wrapping_mul(0x85eb_ca6b) >> 27) as u8;
+        image::Rgb([GREEN[0] + noise, GREEN[1] + noise, GREEN[2] + noise])
+    })
+}
+
+/// Whether this place of the page is green in the window.
+fn is_green(h: &mut Harness<'_>, app: &RefCell<App>, page: (f64, f64)) -> bool {
+    let at = app.borrow().editor.to_screen(page);
+    let [r, g, b, _] = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
+    g > 130 && r < 100 && b < 130
+}
+
+/// Frames until this is so.
+fn step_until(h: &mut Harness<'_>, what: &str, done: impl Fn(&Harness<'_>) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    while !done(h) {
+        assert!(Instant::now() < until, "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+}
+
+/// From the answer until the page shows a large picture that was dropped on it, no frame waits for
+/// the picture, whatever it becomes; nor from the drop, when nothing is asked.
+#[test]
+fn a_large_dropped_picture_does_not_hold_the_window_up() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    // A debug build is many times slower: there no frame may take a quarter of what reading a
+    // smaller one takes.
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    green_noise(width, height).save(&large).unwrap();
+    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    // What is picked, or `None` when nothing is asked, and whether it is read before OK.
+    let mut cases = vec![(Some("Photo"), false), (Some("Background (tile)"), false), (None, false)];
+    if !cfg!(debug_assertions) {
+        let more = [("Photo", true), ("Embellishment", false), ("Paper Scrap", false)];
+        cases.extend(more.map(|(name, read)| (Some(name), read)));
+        cases.extend([(Some("Background"), false), (Some("Background"), true)]);
+    }
+    let mut slow = Vec::new();
+    for (choice, read) in cases {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let Some(made) = renderer() else { return };
+            let folder = Folder::new();
+            let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = Harness::builder()
+                .with_size(vec2(1000.0, 720.0))
+                .with_max_steps(200)
+                .with_step_dt(1.0 / 60.0)
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            let to = app.borrow().editor.to_screen((1.0, 1.0));
+            if choice.is_none() {
+                app.borrow_mut().drops.always = Some(AddAs::Item(PictureKind::Photo));
+            }
+            app.borrow().drops.tell(vec![large.clone()], to);
+            if let Some(choice) = choice {
+                // One frame measures the window, the next shows it.
+                h.step();
+                h.step();
+                h.get_by_role_and_label(Role::RadioButton, choice).click();
+                h.step();
+                let ready = Instant::now() + reading * 3 + Duration::from_millis(500);
+                while read && Instant::now() < ready {
+                    std::thread::sleep(Duration::from_millis(5));
+                    h.step();
+                }
+                h.get_by_role_and_label(Role::Button, "OK").click();
+            }
+            let until = Instant::now() + Duration::from_secs(120);
+            let mut most_of_all = Duration::ZERO;
+            loop {
+                most_of_all = most_of_all.max(time_of(|| h.step()));
+                let page = app.borrow().editor.page.clone();
+                let added = page.len() == 1 || matches!(page.background, Paper::Image(_));
+                if added && is_green(&mut h, &app, (1.5, 1.5)) {
+                    break;
+                }
+                assert!(Instant::now() < until, "{choice:?}: the page never shows it");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            assert_eq!(folder.copied(), ["large.jpg"]);
+        }
+        let best = *longest.iter().min().unwrap();
+        println!(
+            "{choice:?}, read before {read}: longest frame {best:?} of {longest:?}; reading {reading:?}"
+        );
+        if best >= most {
+            slow.push((choice, read, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// While a dropped picture is still being read after OK, the question waits as it was. Cancel then
+/// passes over that one, and one that turns out to be broken is told; the next is asked about.
+#[cfg(unix)]
+#[test]
+fn a_dropped_picture_that_is_still_read_can_be_cancelled() {
+    let folder = Folder::new();
+    let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+    let before = app.borrow().editor.page.clone();
+    let mut h = harness(&app);
+    let file = folder.0.join("a/large.png");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let asks = |h: &Harness<'_>| h.query_all_by_role(Role::RadioButton).count() > 0;
+    let picked = |h: &Harness<'_>, name: &str| {
+        let one = h.get_by_role_and_label(Role::RadioButton, name);
+        one.accesskit_node().toggled() == Some(Toggled::True)
+    };
+    for cancelled in [true, false] {
+        let _ = fs::remove_file(&file);
+        green_noise(900, 700).save(&file).unwrap();
+        drop_on(&mut h, &app, &[file.clone(), folder.pictures().join("Beach.jpg")], (1.0, 1.0));
+        assert!(asks(&h));
+        h.get_by_role_and_label(Role::RadioButton, "Background").click();
+        h.step();
+        // Another file takes its place. A pipe: opening it waits until its other end is opened, too.
+        // Then it is seen to be no picture. Each end waits for the other, so this one has a thread:
+        // after Cancel the app may never come to open it.
+        let let_go = || {
+            let pipe = file.clone();
+            std::thread::spawn(move || drop(fs::File::options().write(true).open(pipe)));
+        };
+        fs::remove_file(&file).unwrap();
+        assert!(std::process::Command::new("mkfifo").arg(&file).status().unwrap().success());
+        h.get_by_role_and_label(Role::Button, "OK").click();
+        h.step();
+        h.step();
+        assert!(picked(&h, "Background"), "it waits as it was");
+        assert_eq!(app.borrow().editor.page, before);
+        if cancelled {
+            h.get_by_role_and_label(Role::Button, "Cancel").click();
+            h.step();
+            h.step();
+            assert!(asks(&h) && picked(&h, "Photo"), "the next one is asked about at once");
+            let_go();
+        } else {
+            let_go();
+            step_until(&mut h, "it is told", |h| shows(h, "The picture could not be added."));
+            // The notice is in its place only after the frame that measures it.
+            h.run();
+            press(&mut h, "OK");
+        }
+        h.run();
+        assert!(asks(&h), "nothing is asked after the first; cancelled: {cancelled}");
+        assert!(picked(&h, "Photo"), "the next one is asked about");
+        press(&mut h, "Cancel");
+        assert!(!asks(&h));
+        assert_eq!(app.borrow().editor.page, before, "nothing was added");
+    }
+}
+
+/// With no question, large pictures are added one after the other, and what is dropped meanwhile
+/// after them. A broken one is told at the end and keeps none of the others out.
+#[test]
+fn large_pictures_are_added_in_turn_when_nothing_is_asked() {
+    let folder = Folder::new();
+    let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+    app.borrow_mut().drops.always = Some(AddAs::Item(PictureKind::Photo));
+    let mut h = harness(&app);
+    let [one, broken, two] = ["one.png", "broken.png", "two.png"].map(|name| folder.0.join(name));
+    green_noise(900, 700).save(&one).unwrap();
+    green_noise(1000, 700).save(&two).unwrap();
+    let bytes = fs::read(&two).unwrap();
+    fs::write(&broken, &bytes[..bytes.len() / 2]).unwrap();
+    let to = app.borrow().editor.to_screen((1.0, 1.0));
+    app.borrow().drops.tell(vec![one, broken, two], to);
+    h.step();
+    app.borrow().drops.tell(vec![folder.pictures().join("Beach.jpg")], to);
+    h.step();
+    step_until(&mut h, "the broken one is told", |h| shows(h, "The picture could not be added."));
+    let names = |app: &RefCell<App>| -> Vec<String> {
+        items(app).iter().map(|item| seen(item).1).collect()
+    };
+    assert_eq!(names(&app), ["one.png", "two.png"]);
+    h.run();
+    press(&mut h, "OK");
+    step_until(&mut h, "the one dropped later", |_| items(&app).len() == 3);
+    assert_eq!(names(&app), ["one.png", "two.png", "Beach.jpg"]);
+    h.run();
+    assert_eq!(h.query_all_by_role(Role::RadioButton).count(), 0);
 }
