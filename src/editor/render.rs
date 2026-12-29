@@ -14,6 +14,7 @@ use super::Editor;
 use crate::page_render;
 pub(crate) use page_picture::PageDrawer;
 use scene::PageScene;
+pub(super) use screen::Painted;
 
 /// The page renderer's state in the editor: vello on egui's GPU, rendering into a texture egui
 /// shows.
@@ -101,6 +102,7 @@ impl Editor {
 
     /// Have the page drawn anew, whatever was drawn before.
     pub(super) fn forget_drawn_page(&mut self) {
+        self.painted = None;
         if let Some(Ok(mut view)) = self.view.as_ref().map(|view| view.lock()) {
             view.scene = None;
             view.shown = None;

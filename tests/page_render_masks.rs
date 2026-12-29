@@ -340,3 +340,25 @@ fn a_shaped_paper_scrap_and_shaped_embellishments_look_as_in_the_original() {
         assert!(share > 0.97, "box {x0},{y0}: drawn and cut alike at only {share:.3}");
     }
 }
+
+/// A shape whose file was changed and picked again: nothing made from the old one is left, not its
+/// other way round either. A picture of the same file stays as it was read.
+#[test]
+fn a_mask_added_again_replaces_both_ways_round() {
+    let files = Files::new("added-again");
+    let file = files.dir.join("changing.png");
+    let write = |grey: u8| image::GrayImage::from_pixel(8, 8, image::Luma([grey])).save(&file);
+    let read = |invert| openscrap::page_render::read_mask(&file, invert).unwrap();
+    let mask = |invert| Mask { source: "changing.png".to_string(), invert };
+    let grey =
+        |images: &mut Images, invert| images.mask(&mask(invert)).unwrap().data.data.data()[0];
+    let mut images = Images::new();
+    write(255).unwrap();
+    images.mask_added(&mask(false), Some(file.clone()), read(false));
+    let picture = images.get("changing.png").unwrap().data.data.id();
+    assert_eq!((grey(&mut images, false), grey(&mut images, true)), (255, 0));
+    write(200).unwrap();
+    images.mask_added(&mask(false), Some(file.clone()), read(false));
+    assert_eq!((grey(&mut images, false), grey(&mut images, true)), (200, 55));
+    assert_eq!(images.get("changing.png").unwrap().data.data.id(), picture);
+}

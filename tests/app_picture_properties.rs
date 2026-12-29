@@ -677,20 +677,25 @@ fn a_file_that_is_gone_is_told_and_changes_nothing() {
     assert_eq!(shown(&app), before);
 }
 
-/// Pictures to look at: `target/tmp/picture-properties-shots`. The preview is checked in them.
-#[test]
-fn the_windows_are_drawn() {
+/// A graphics card to draw with; `None` on a machine without one.
+fn graphics() -> Option<egui_wgpu::RenderState> {
     let made = std::panic::catch_unwind(|| {
         egui_kittest::wgpu::create_render_state(
             egui_kittest::wgpu::default_wgpu_setup(),
             egui_wgpu::RendererOptions::PREDICTABLE,
         )
     });
-    let Ok(made) = made else {
+    if made.is_err() {
         assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
         eprintln!("skipped: no wgpu adapter on this machine");
-        return;
-    };
+    }
+    made.ok()
+}
+
+/// Pictures to look at: `target/tmp/picture-properties-shots`. The preview is checked in them.
+#[test]
+fn the_windows_are_drawn() {
+    let Some(made) = graphics() else { return };
     let folder = Folder::new();
     let app = folder.photo();
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
@@ -753,4 +758,242 @@ fn the_windows_are_drawn() {
     number(&mut h, "Hue:", "120");
     let green = shot(&mut h, "advanced").get_pixel(left.x as u32, left.y as u32).0;
     assert!(green[1] > 150 && green[0] < 80, "red is green now: {green:?}");
+}
+
+/// Other programs can hold a frame up, not in each of a few tries.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// The Properties window a shape is picked in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Shaping {
+    Photo,
+    PaperScrap,
+    NewPhoto,
+}
+
+/// When OK is pressed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pressed {
+    /// Once the preview is cut by the shape.
+    Shown,
+    /// In the first frames, while the shape is still being read.
+    AtOnce,
+}
+
+/// Open that window on the beach.
+fn open_for(h: &mut Harness<'_>, app: &RefCell<App>, window: Shaping) {
+    if window == Shaping::NewPhoto {
+        assert!(object::PHOTO.run(&mut app.borrow_mut()));
+        h.run();
+        pick(h, "beach.png");
+        press(h, "OK");
+        assert!(is_open(h));
+    } else {
+        open(h);
+    }
+}
+
+/// Pick this shape, and go on without waiting for it.
+fn pick_shape(h: &mut Harness<'_>, name: &str) {
+    press(h, "Select...");
+    pick(h, name);
+    press_soon(h);
+}
+
+/// OK, and a few frames.
+fn press_soon(h: &mut Harness<'_>) {
+    h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+/// Whether the beach in this place shows only its red left, or with `invert` only its blue right.
+fn is_cut(h: &mut Harness<'_>, place: Rect, invert: bool) -> bool {
+    let picture = h.render().unwrap();
+    let at = |share: f32| {
+        let at = place.left_center() + vec2(place.width() * share, 0.0);
+        picture.get_pixel(at.x as u32, at.y as u32).0
+    };
+    let (left, right) = (at(0.15), at(0.87));
+    let gone = |[r, g, b, _]: [u8; 4]| r.min(g).min(b) > 200;
+    if invert {
+        gone(left) && right[2] > 150 && right[0] < 80
+    } else {
+        gone(right) && left[0] > 150 && left[1] < 80
+    }
+}
+
+/// From OK until the page shows the picture cut by its new shape, no frame waits for the shape: its
+/// file is not read again.
+#[test]
+fn ok_with_a_large_shape_does_not_hold_the_window_up() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    // A debug build is many times slower: there no frame may take a quarter of what reading a
+    // smaller one takes.
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    // Its left half is kept. A little noise, so that the file is as long as a real one.
+    let grain = |x: u32, y: u32| {
+        let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        let noise = (mixed.wrapping_mul(0x85eb_ca6b) >> 29) as u8;
+        image::Luma([if x < width / 2 { 255 - noise } else { noise }])
+    };
+    image::GrayImage::from_fn(width, height, grain).save(&large).unwrap();
+    let from = Instant::now();
+    openscrap::page_render::read_mask(&large, false).unwrap();
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let mut slow = Vec::new();
+    for (window, pressed, invert) in [
+        (Shaping::Photo, Pressed::Shown, false),
+        (Shaping::Photo, Pressed::AtOnce, true),
+        (Shaping::PaperScrap, Pressed::Shown, true),
+        (Shaping::PaperScrap, Pressed::AtOnce, false),
+        (Shaping::NewPhoto, Pressed::Shown, false),
+        (Shaping::NewPhoto, Pressed::AtOnce, false),
+    ] {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let Some(made) = graphics() else { return };
+            let folder = Folder::new();
+            fs::copy(&large, folder.content().join("Gallery/Images/Shapes/Plain/large.jpg"))
+                .unwrap();
+            let app = match window {
+                Shaping::Photo => folder.photo(),
+                Shaping::PaperScrap => folder.of(PictureKind::PaperScrap),
+                Shaping::NewPhoto => folder.app(Page::new(Size::new(8.0, 8.0))),
+            };
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = Harness::builder()
+                .with_size(vec2(1000.0, 720.0))
+                .with_max_steps(200)
+                .with_step_dt(1.0 / 60.0)
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            open_for(&mut h, &app, window);
+            pick_shape(&mut h, "large");
+            if invert {
+                h.get_by_role_and_label(Role::CheckBox, "Invert shape").click();
+                h.step();
+            }
+            let until = Instant::now() + Duration::from_secs(120);
+            let preview = {
+                let top = h.get_by_label("Preview").rect().bottom();
+                let below = h.get_by_role_and_label(Role::Button, "Change Picture...").rect().top();
+                let middle = egui::pos2(500.0, (top + below) / 2.0);
+                Rect::from_center_size(middle, vec2(182.0 * 1.5, 182.0))
+            };
+            while pressed == Pressed::Shown && !is_cut(&mut h, preview, invert) {
+                assert!(Instant::now() < until, "{window:?}: the preview is never cut");
+                std::thread::sleep(Duration::from_millis(5));
+                h.step();
+            }
+            h.query_all_by_role_and_label(Role::Button, "OK").last().unwrap().click();
+            let mut most_of_all = Duration::ZERO;
+            loop {
+                let from = Instant::now();
+                h.step();
+                most_of_all = most_of_all.max(from.elapsed());
+                if !is_open(&h) {
+                    let Placement { x, y, size, .. } = item(&app).placement;
+                    let editor = &app.borrow().editor;
+                    let corners = [(x, y), (x + size.width, y + size.height)];
+                    let [from, to] = corners.map(|at| editor.to_screen(at));
+                    if is_cut(&mut h, Rect::from_min_max(from, to), invert) {
+                        break;
+                    }
+                }
+                assert!(Instant::now() < until, "{window:?}: the page never shows the shape");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            let shape = Mask { source: "AutoPlay\\Images\\large.jpg".into(), invert };
+            assert_eq!(item(&app).look.shape, Some(shape));
+        }
+        let best = *longest.iter().min().unwrap();
+        println!(
+            "{window:?} {pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}"
+        );
+        if best >= most {
+            slow.push((window, pressed, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// A large shape whose end is missing looks like a picture until it is read. OK tells it, whether it
+/// was read by then or not. The window stays and the page is as it was.
+#[test]
+fn a_large_broken_shape_is_told_at_ok() {
+    let folder = Folder::new();
+    let broken = folder.content().join("Gallery/Images/Shapes/Plain/broken.png");
+    let noise = |x: u32, y: u32| {
+        let mixed = (x ^ (y << 11)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        image::Luma([(mixed.wrapping_mul(0x85eb_ca6b) >> 24) as u8])
+    };
+    image::GrayImage::from_fn(1200, 800, noise).save(&broken).unwrap();
+    let bytes = fs::read(&broken).unwrap();
+    fs::write(&broken, &bytes[..bytes.len() / 2]).unwrap();
+    let app = folder.photo();
+    let mut h = harness(&app);
+    let before = shown(&app);
+    open(&mut h);
+    pick_shape(&mut h, "broken");
+    // The second time it was read before.
+    for _ in 0..2 {
+        press_soon(&mut h);
+        let until = Instant::now() + Duration::from_secs(60);
+        while h.query_by_label_contains("The picture could not be changed.").is_none() {
+            assert!(Instant::now() < until, "it is never told");
+            std::thread::sleep(Duration::from_millis(5));
+            h.step();
+        }
+        press(&mut h, "OK");
+        assert!(is_open(&h));
+        assert_eq!(shown(&app), before);
+    }
+    // Without the shape there is nothing to wait for.
+    tick(&mut h, "Custom shape");
+    press(&mut h, "OK");
+    assert!(!is_open(&h));
+}
+
+/// Another shape took the file's place after it was read: OK reads it again. A photo that is its own
+/// shape is kept, too.
+#[test]
+fn a_shape_that_changed_is_read_again_at_ok() {
+    let folder = Folder::new();
+    let file = folder.content().join("Gallery/Images/Shapes/Plain/own.png");
+    fs::copy(folder.beach(), &file).unwrap();
+    let app = folder.photo();
+    let mut h = harness(&app);
+    open(&mut h);
+    pick_shape(&mut h, "own");
+    fs::remove_file(&file).unwrap();
+    image::GrayImage::from_pixel(900, 700, image::Luma([255])).save(&file).unwrap();
+    press_soon(&mut h);
+    let until = Instant::now() + Duration::from_secs(60);
+    while is_open(&h) {
+        assert!(Instant::now() < until, "it waits for ever");
+        std::thread::sleep(Duration::from_millis(5));
+        h.step();
+    }
+    let shape = item(&app).look.shape.unwrap();
+    let read = app.borrow_mut().editor.images.mask(&shape).unwrap();
+    assert_eq!((read.width, read.height), (900, 700));
+
+    // The photo's own file as its shape: the scrapbook has it once, and both are there.
+    fs::copy(folder.beach(), &file).unwrap();
+    open(&mut h);
+    pick_shape(&mut h, "own");
+    press(&mut h, "OK");
+    let look = item(&app).look;
+    let ItemKind::Photo { source } = item(&app).kind else { panic!() };
+    let editor = &mut app.borrow_mut().editor;
+    let (photo, mask) = (editor.images.get(&source), editor.images.mask(&look.shape.unwrap()));
+    assert_eq!(photo.unwrap().data.data.data()[..3], RED);
+    let [r, g, b, _] = mask.unwrap().data.data.data()[..4] else { panic!() };
+    assert!(r == g && g == b);
 }

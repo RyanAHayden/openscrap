@@ -1,4 +1,4 @@
-# How fast a heavy page draws (B44a, B44c, B44d)
+# How fast a heavy page draws (B44a, B44c, B44d, B57)
 
 - Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine.
 - Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
@@ -47,6 +47,14 @@
 
   - The test is `zooming_on_a_heavy_page_is_smooth`.
   - It also prints Get sharp after a zoom and Scroll at 300%. It does not check those.
+- The zoomed-in and shadow check, with double-clicks (B57):
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture zoomed_in
+  ```
+
+  - The test is `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`.
+  - It needs a graphics card. Each drag may be tried 3 times. Of 20 double-clicks at most two may have a frame of 16 ms or more.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
 
@@ -232,6 +240,20 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 | Select | 1.8 | 3.1 |
 | Double-click to Properties | 2.8 | 5.6 |
 
+## Double-clicks, and drags zoomed in or with shadows (B57)
+
+- Before the fix, on main's code, 2026-12-29, load 25 to 35:
+  - Drag check and `app_double_click` both passed. The lags as reported were gone.
+  - After a double-click, the window's frame waited for the preview's page renderer: 7.2, 12.0 and 14.8 ms in 3 of 4 runs.
+  - It waited as long as the renderer was held: 400 ms in a test that holds it for 400 ms.
+- After the fix, 3 runs of 3, all passed:
+  - Drag, zoomed in and with shadows: slowest frame 5.7 to 15.5 ms. Some first tries had one frame of 16 to 37 ms.
+  - Double-click to Properties, 20 double-clicks: middle slowest frame 3.3 to 5.5 ms. Worst 25.1 ms and 40.9 ms, and once 5911 ms, not seen again in 5 more runs.
+  - The machine was swapping (34 GB), load up to 50.
+- Hitch at the 20th double-click: 37 to 60 ms in 3 of 5 runs, when the card's picture room is full and a new renderer is made (B59).
+- Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card (B51).
+- Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
+
 ## Slowest steps, first to last
 
 1. **Opening the page: done in B44d. What is left:**
@@ -243,6 +265,7 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
      B46: stretched while zooming, sharp ones made beside the App window.
    - At the slowest frame, fitting takes 1.06 s. Pictures are copied again for the zoomed-in page.
      For F96: done. Only pictures in view count now.
+   - One jump of the zoom to 400 % on the 60-object page, and back to Fit All, holds the window 2.5 to 5.6 s (B57). Nearly all of it is the window's own work. For B58.
 3. **Resize or turn of a photo with a shadow at Fit All, slowest 60.0 ms and 45.6 ms.**
    - Middle frames are 14.3 and 12.2 ms. The slow frames are mostly the card.
    - Cause not proven. The page renderer may start anew when the shadows of earlier frames fill the graphics card's room.

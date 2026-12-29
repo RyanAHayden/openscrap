@@ -163,10 +163,11 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Type a word and press Enter. For one shape only, pick Landscape, Portrait or Square.
 - Each photo has a badge: CC0, PD, Pexels or Unsplash. Hover over a photo to see its title, photographer, license and source.
 - Load More shows the next part of the results.
+- When the search is busy, the window says so and tries again for about a minute. A new search or closing the window stops it.
 - Click a photo, and its Properties window opens. OK adds it to the page. When you fill the empty photo frame, Adjust to Fit opens first. OK puts the photo in the frame.
 - You need the internet to search and to add a photo. After that the photo is kept in the scrapbook.
 - The words go to Wikimedia Commons, or to Openverse when Commons is busy or has none of the shape wanted.
-- To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first.
+- To ask Pexels or Unsplash first, add your own key to the settings file: `pexels key = ...` or `unsplash key = ...`. The file is `~/.config/openscrap/settings` on Linux, and `%APPDATA%\openscrap\settings` on Windows. That service is then asked first. Restart openscrap after you change the file, as it is read only at start.
 
 ## Drag and Drop Assistant
 

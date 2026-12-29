@@ -5,11 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{
-    Color32, FontId, Id, Key, Modifiers, Popup, Rect, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2,
-};
+use egui::{FontId, Id, Key, Modifiers, Popup, Rect, Stroke, TextEdit, Ui, UiBuilder, pos2, vec2};
 
 use super::artwork::{self, Lean};
+use super::colours::first_screens;
 use super::open::{self, Picture};
 use super::preferences::BlankPage;
 use super::save::{self, Dialog};
@@ -393,7 +392,7 @@ pub(super) fn window(
             });
             ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
                 // An edge when it has no focus, too.
-                let edge = Stroke::new(1.0, Color32::from_gray(160));
+                let edge = Stroke::new(1.0, first_screens::of(ui.ctx()).field_edge);
                 ui.visuals_mut().widgets.inactive.bg_stroke = edge;
                 let edit = TextEdit::singleline(&mut typed)
                     .id(field)

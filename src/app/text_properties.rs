@@ -22,7 +22,7 @@ use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, solid, transparency};
 use super::spelling::{self, as_you_type};
-use super::{App, drop, fill_picker, help, icons, picture_picker};
+use super::{App, colours, drop, fill_picker, help, icons, picture_picker};
 use crate::editor::{CAPTION_WORDS, Editor, JOURNAL_WORDS, RIBBON_WORDS, TextProperties};
 use crate::gallery;
 use crate::model::{
@@ -455,7 +455,7 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
             &app.editor.images,
         );
     }
-    let edge = Stroke::new(1.0, Color32::from_gray(120));
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).preview_edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
 }
 
@@ -634,7 +634,8 @@ fn words_box(app: &App, ui: &mut Ui, properties: &mut Properties) -> bool {
 
 /// A button that stays down while `on`. Gives back where it is.
 fn toggle(ui: &mut Ui, name: &str, letter: RichText, on: &mut bool) -> Rect {
-    let button = Button::new(letter.color(Color32::BLACK)).selected(*on);
+    let ink = colours::windows::of(ui.ctx()).words;
+    let button = Button::new(letter.color(ink)).selected(*on);
     let response = ui.add(button.min_size(vec2(24.0, 22.0))).on_hover_text(name);
     if response.clicked() {
         *on = !*on;

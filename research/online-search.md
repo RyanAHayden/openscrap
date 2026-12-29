@@ -113,6 +113,10 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - Load More waits up to the full 60 s, on its own service only. It stays on its service.
 - With a shape wanted, Commons is asked for further parts. Once there are photos to show, a further part is waited for only within the first 8 s. Then what is there is shown, and Load More goes on from there.
 - A search no longer wanted asks nothing more.
+- While a busy service is waited for, the window says the same as Clipart Search: "The online search is busy. Trying again for up to a minute...".
+- A new search, closing the window or going to another tab of Select Photo stops the asking.
+- A stopped search shows the start text again.
+- A stopped Load More keeps what was found.
 
 ### Free to use
 
@@ -154,6 +158,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - A key goes only to its own service.
 - Unsplash is told when its photo is used, as it asks.
 - A new Unsplash key allows 50 requests an hour (its documentation).
+- The settings file is read only when the app starts. A changed key needs a restart. The restart also forgets the refusals, which are kept in memory only.
 
 ### Adding
 

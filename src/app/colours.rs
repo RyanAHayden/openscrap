@@ -4,6 +4,8 @@
 //!
 //! What was decided is in `research/ui-colours.md`, "Dark mode".
 
+pub mod first_screens;
+pub mod page_editor;
 pub mod text;
 
 use egui::{Color32, Context, Stroke, Theme, Ui, Visuals};
@@ -87,7 +89,9 @@ fn darken(visuals: &mut Visuals) {
     let widgets = &mut visuals.widgets;
     widgets.noninteractive.bg_fill = DARK.window;
     widgets.noninteractive.weak_bg_fill = DARK.window;
-    for look in [&mut widgets.noninteractive, &mut widgets.inactive] {
+    for look in [&mut widgets.noninteractive, &mut widgets.inactive, &mut widgets.active] {
         look.fg_stroke = Stroke::new(look.fg_stroke.width, DARK.words);
     }
 }
+
+pub mod windows;

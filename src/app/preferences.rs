@@ -4,16 +4,16 @@
 //! What the original does, and where this differs, is in `research/preferences.md`.
 
 use egui::{
-    Button, Checkbox, Color32, CornerRadius, DragValue, FontId, Grid, Key, Mesh, Modifiers, Rect,
-    Role, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, vec2,
+    Button, Checkbox, CornerRadius, DragValue, FontId, Grid, Key, Mesh, Modifiers, Rect, Role,
+    ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, vec2,
 };
 
 use super::drop::AddAs;
 use super::page_settings::{SizeFields, choice, field_ids, group, size_tab, words};
-use super::plain_window::{EDGE, window as plain_window};
+use super::plain_window::window as plain_window;
 use super::save::Dialog;
 use super::spelling::{self, SpellingOptions};
-use super::{App, colour_button, help, settings};
+use super::{App, colour_button, colours, help, settings};
 use crate::editor::EditorPreferences;
 use crate::model::{Resolution, SizeUnit};
 use crate::online_search::photos::Keys;
@@ -28,7 +28,6 @@ pub const MOST_KEPT: usize = 100;
 const WINDOW: egui::Vec2 = vec2(640.0, 440.0);
 /// How wide the list of pages is.
 const PAGES_WIDE: f32 = 170.0;
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 
 /// Everything Preferences sets. The defaults are the original's, but for [`EditorPreferences`]' ways
 /// to draw pictures.
@@ -330,8 +329,9 @@ fn draw(ctx: &egui::Context, window: &mut Window, live: bool, fresh: bool) -> Op
 
 /// The names of the pages, the one shown picked.
 fn page_list(ui: &mut Ui, at: Rect, shown: &mut Shown) {
-    ui.painter().rect_filled(at, CornerRadius::ZERO, Color32::WHITE);
-    let edge = Stroke::new(1.0, EDGE);
+    let colours = colours::windows::of(ui.ctx());
+    ui.painter().rect_filled(at, CornerRadius::ZERO, colours.field);
+    let edge = Stroke::new(1.0, colours.edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     ui.scope_builder(UiBuilder::new().max_rect(at.shrink(3.0)), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -340,12 +340,12 @@ fn page_list(ui: &mut Ui, at: Rect, shown: &mut Shown) {
             let (row, response) =
                 ui.allocate_exact_size(vec2(ui.available_width(), 20.0), Sense::click());
             response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, picked, name));
-            let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+            let ink = if picked { colours.picked_words } else { colours.words };
             if picked {
-                ui.painter().rect_filled(row, CornerRadius::ZERO, PICKED);
+                ui.painter().rect_filled(row, CornerRadius::ZERO, colours.picked);
             }
             if response.has_focus() {
-                let edge = Stroke::new(1.0, Color32::BLACK);
+                let edge = Stroke::new(1.0, colours.words);
                 ui.painter().rect_stroke(row, CornerRadius::ZERO, edge, StrokeKind::Inside);
             }
             let from = row.left_center() + vec2(6.0, 0.0);
@@ -379,17 +379,19 @@ fn foot_buttons(ui: &mut Ui, at: Rect) -> Option<Answer> {
 /// A page's title, white on a bar that goes from black to grey.
 fn title_bar(ui: &mut Ui, title: &str) {
     let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
+    let colours = colours::windows::of(ui.ctx());
     let mut mesh = Mesh::default();
     let corners = [bar.left_top(), bar.right_top(), bar.right_bottom(), bar.left_bottom()];
-    for (at, grey) in corners.into_iter().zip([0, 160, 160, 0]) {
-        mesh.colored_vertex(at, Color32::from_gray(grey));
+    let [from, to] = colours.title_bar;
+    for (at, colour) in corners.into_iter().zip([from, to, to, from]) {
+        mesh.colored_vertex(at, colour);
     }
     mesh.add_triangle(0, 1, 2);
     mesh.add_triangle(0, 2, 3);
     ui.painter().add(Shape::mesh(mesh));
     let font = FontId::proportional(14.0);
     let at = bar.left_center() + vec2(8.0, 0.0);
-    let title = ui.painter().text(at, egui::Align2::LEFT_CENTER, title, font, Color32::WHITE);
+    let title = ui.painter().text(at, egui::Align2::LEFT_CENTER, title, font, colours.title);
     ui.advance_cursor_after_rect(bar.union(title));
 }
 

@@ -36,6 +36,8 @@ Terms are in GLOSSARY.md: Picture look, Global shadow, Empty photo frame, Pictur
   - The small copies of the last 16 pictures are kept while the program runs.
   - A newly picked large photo is also read beside the window. A broken one brings Select Photo back, with the old properties kept.
   - OK gives the page that same picture, and waits beside the window if it is still being read. See Adjust to Fit in `research/adding-pictures.md` (B50).
+  - A newly picked Custom shape is read once, beside the window, both plain and inverted. OK gives the page that mask, or waits if it is still being read (B53).
+  - A broken or gone shape file is told at OK, and the window stays.
 - Without a graphics card, the preview shows only the crop, the flips and the transparency. It shows no shadow, shape, eraser or colour.
 - Ticking Shadow on a Global shadow gives it the page's shared settings, unless Shadow Settings was answered in this window.
 - OK in Shadow Settings only keeps its settings for the Properties window. Its Cancel changes nothing.

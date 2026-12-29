@@ -28,6 +28,7 @@ use egui::{
     vec2,
 };
 
+use crate::app::colours::page_editor;
 use crate::features::{Extra, Extras, Highlight};
 use crate::model::{ItemId, ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
 use crate::page_render::{self, Images};
@@ -264,6 +265,8 @@ pub struct Editor {
     pub images: Images,
     /// The page renderer on the GPU, once [`Editor::attach_gpu`] gave it one.
     view: Option<Arc<Mutex<PageView>>>,
+    /// What the window last showed of the page, to show again while that renderer is busy.
+    painted: Option<render::Painted>,
 }
 
 impl Editor {
@@ -304,6 +307,7 @@ impl Editor {
             project: None,
             images: Images::new(),
             view: None,
+            painted: None,
         }
     }
 
@@ -602,7 +606,7 @@ impl Editor {
         self.handle_wheel(&response);
         self.lay_out(ui, room);
         let painter = ui.painter_at(self.stage);
-        painter.rect_filled(self.stage, CornerRadius::ZERO, colour(self.preferences.stage));
+        painter.rect_filled(self.stage, CornerRadius::ZERO, self.stage_colour(ui.ctx()));
         let page_size =
             vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
         let page_rect = Rect::from_min_size(self.origin, page_size);
@@ -763,6 +767,14 @@ impl Editor {
                     .unwrap_or(vec2(1.0, 0.0));
                 draw_rotate_pointer(&painter, at, out);
             }
+        }
+    }
+
+    /// The stage's colour: the one the person picked, else the one of the look in use.
+    fn stage_colour(&self, ctx: &egui::Context) -> Color32 {
+        match self.preferences.stage {
+            STAGE => page_editor::of(ctx).stage,
+            picked => colour(picked),
         }
     }
 

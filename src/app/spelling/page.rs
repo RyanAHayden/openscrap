@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use egui::{Checkbox, Rect, Role, Ui, UiBuilder, WidgetInfo, vec2};
-use egui::{Color32, CornerRadius, Id, ScrollArea, Sense, Stroke, StrokeKind, TextEdit};
+use egui::{CornerRadius, Id, ScrollArea, Sense, Stroke, StrokeKind, TextEdit};
 
 use super::super::App;
+use super::super::colours;
 use super::super::fill_picker::icon_button;
 use super::super::icons;
 use super::super::open::Browsing;
 use super::super::page_settings::{group, words};
-use super::super::plain_window::EDGE;
 use super::window::row;
 use super::{SpellingOptions, Wanted, dictionaries, usual_custom, usual_main};
 
@@ -198,8 +198,9 @@ fn main_dictionaries(ui: &mut Ui, page: &mut Page) {
         }
     });
     let (list, _) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::hover());
-    let edge = Stroke::new(1.0, EDGE);
-    ui.painter().rect(list, CornerRadius::ZERO, Color32::WHITE, edge, StrokeKind::Inside);
+    let colours = colours::windows::of(ui.ctx());
+    let edge = Stroke::new(1.0, colours.edge);
+    ui.painter().rect(list, CornerRadius::ZERO, colours.field, edge, StrokeKind::Inside);
     ui.scope_builder(UiBuilder::new().max_rect(list.shrink(3.0)), |ui| {
         ScrollArea::vertical().id_salt("main dictionaries").auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
