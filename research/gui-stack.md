@@ -210,7 +210,8 @@ Measured 2026-12-29. Details in `journal/2026-12-29-R23-adjust-to-fit-slow-frame
 - **What takes the time.** As Adjust to Fit opens, its preview is drawn on a thread of its own. On Windows without a
   graphics card, the software renderer (WARP) takes about 0.4 to 1.0 s to finish that drawing. The App window's own
   frame queues behind it on the same device, so the window does not answer meanwhile.
-- **With a graphics card** (AMD, Linux, RADV): the preview takes 7 to 35 ms on its thread. No frame goes over 10 ms.
+- **With a graphics card** (AMD, Linux, RADV): the preview takes 7 to 34 ms on its thread. The longest frame while
+  Adjust to Fit is up is 11.5 ms.
 - **Not the cause:** reading the file, the upload to the device, or our code.
 - **Fix:** none filed. A fix is needed only if a graphics card shows the same wait. It does not.
 
@@ -220,18 +221,25 @@ Parts of a slow frame:
 - "upload": egui's textures sent to the device.
 - "drawing": tessellate, buffers, submit, and wait until the device is done. Tests that use `h.step` leave this part out.
 
-Worst frame as Adjust to Fit opens, in ms.
+Linux, longest of all frames while Adjust to Fit is up (about 1300-1500 frames over 4 s), in ms, first / second pick:
 
-| Machine | Photo | Slow frame | ours | upload | drawing |
+| Graphics card | 1200x800 | 6000x4000 |
+|---|---|---|
+| AMD Radeon RX 9070 XT (RADV, desktop) | 4.8 / 4.6 | 11.5 / 2.9 |
+| AMD Radeon 8060S (in the processor, RADV, run machine) | 3.3 / 4.3 | 3.0 / 3.5 |
+
+The parts of its first frames: ours 0.2-2.3, upload 0.0-0.1, drawing 0.1-2.1. The one longer frame anywhere was
+22 ms, on the 9070 XT while the harness first started, before any photo was picked.
+
+Windows, the slow frame, in ms:
+
+| windows-vm (WARP) | Photo | Slow frame | ours | upload | drawing |
 |---|---|---|---|---|---|
-| Linux, AMD Radeon RX 9070 XT (RADV, desktop) | 1200x800 | no frame over 10 ms (first four frames) | 0.2-0.5 | 0.0 | 0.1-2.1 |
-| Linux, AMD Radeon 8060S (in the processor, RADV, run machine) | 1200x800 | no frame over 10 ms (first frames) | 0.5-1.6 | 0.0-0.1 | 0.6-1.1 |
-| windows-vm, WARP, first pick | 1200x800 | frame 438 | 0.7 | 0.0 | 437 |
-| windows-vm, WARP, second pick | 1200x800 | frame 407 | 0.5 | 0.0 | 406 |
-| windows-vm, WARP | 6000x4000 | frame 403 | 0.3 | 0.0 | 403 |
-| windows-vm, WARP, second pick | 6000x4000 | frame 372 | 0.4 | 0.0 | 372 |
+| first pick | 1200x800 | 438 | 0.7 | 0.0 | 437 |
+| second pick | 1200x800 | 407 | 0.5 | 0.0 | 406 |
+| first pick | 6000x4000 | 403 | 0.3 | 0.0 | 403 |
+| second pick | 6000x4000 | 372 | 0.4 | 0.0 | 372 |
 
-- Linux 6000x4000 (8060S): no frame over 10 ms.
 - Windows first pick, drawing split: tessellate 0.2, buffers 0.1, submit 0.3, waiting for the device 437.
 - Other frames on WARP take 40-70 ms, nearly all drawing. The first frame of a start takes about 2 s, waiting for the device.
 
@@ -268,6 +276,7 @@ B47's test on Windows (release):
 
 - A graphics card on Windows, and Windows 10 or 11.
 - NVIDIA and Intel graphics, and macOS.
+- The real window's 950-1042 ms wait split into upload and drawing: only our code and the preview were timed there.
 - The real App window with present on Linux. The timing tool (`journal/2026-12-29-R23-adjust-to-fit-slow-frame/zz_r23_timing.rs`) has no swapchain, present or vsync.
 - Change Picture and New photo frames with this tool. Only picking for an empty photo frame was timed.
 - Which part of B47's slow step stretches under load.

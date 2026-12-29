@@ -180,12 +180,13 @@ impl Run<'_> {
     fn idle(&mut self, what: &str, time: Duration) {
         let until = Instant::now() + time;
         let mut frames = 0;
+        let mut longest = 0.0f64;
         while Instant::now() < until {
             frames += 1;
-            self.frame(&format!("{what} {frames}"), frames <= 6);
+            longest = longest.max(self.frame(&format!("{what} {frames}"), frames <= 6));
             std::thread::sleep(Duration::from_millis(2));
         }
-        println!("{what}: {frames} frames");
+        println!("{what}: {frames} frames, longest {longest:.1} ms");
     }
 }
 

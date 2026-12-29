@@ -2,7 +2,7 @@
 
 Research only. No product code changed.
 
-The wait is the software renderer (WARP) drawing the Adjust to Fit preview on Windows without a graphics card. It is not openscrap's code, and not the reading of the file or the upload. With a graphics card on Linux, no frame goes over 10 ms. So no fix task was filed.
+The wait is the software renderer (WARP) drawing the Adjust to Fit preview on Windows without a graphics card. It is not openscrap's code, and not the reading of the file or the upload. With a graphics card on Linux, the longest frame in Adjust to Fit is 11.5 ms. So no fix task was filed.
 
 The full numbers are in `research/gui-stack.md`, section "The wait as Adjust to Fit opens (R23)".
 
@@ -33,7 +33,8 @@ The timing tool is `zz_r23_timing.rs`, in this folder.
 - Upload is 0.0 ms on Windows, and 0.1 ms at most on Linux.
 - Drawing is the whole slow frame. On WARP, the first pick took frame 438: 437 ms in drawing. Tessellate 0.2, buffers 0.1, submit 0.3, waiting for the device 437.
 - The preview on its own thread, on WARP: 363-410 ms of it is waiting for the drawn pixels to be read back.
-- On Linux with a graphics card (RX 9070 XT and 8060S), the preview takes 7 to 35 ms, and no frame goes over 10 ms.
+- On Linux with a graphics card (RX 9070 XT and 8060S), the preview takes 7 to 34 ms, and the longest frame in Adjust to Fit is 11.5 ms.
+- The spec review found the first "no frame over 10 ms" unproven: the tool printed late frames only over 30 ms. It now prints each stage's longest frame. I reran both cards, both photo sizes.
 - The real window's longest wait on Windows: 950, 1017 and 1042 ms in three picks. The window's own frame queues behind the preview drawing on the same software renderer.
 
 ## B47's test on Windows
@@ -69,5 +70,6 @@ The timing tool is `zz_r23_timing.rs`, in this folder.
 - NVIDIA and Intel graphics.
 - macOS.
 - The real App window with present on Linux. The timing tool has no swapchain, present or vsync.
+- The real Windows window's wait split into upload and drawing.
 - Change Picture and New photo frames with this tool. Only picking for an empty photo frame was timed.
 - Which part of B47's slow step stretches under load.
