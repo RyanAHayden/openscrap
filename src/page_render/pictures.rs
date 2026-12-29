@@ -267,6 +267,11 @@ impl Images {
         if missing {
             self.file_added(source, None);
         }
+        if self.masks.keys().any(|(name, _)| name == source) {
+            // The file may have been changed since: what was made from it is of no use then.
+            self.masks.retain(|(name, _), _| name != source);
+            self.shadows.clear();
+        }
         if let Some(file) = file {
             self.outside.insert(source.clone(), file);
         }
