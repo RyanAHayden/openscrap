@@ -2,6 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use vello::Scene;
+
 use super::PageView;
 use crate::editor::Editor;
 use crate::model::Page;
@@ -24,25 +26,43 @@ impl PageDrawer {
         let scene = page_render::scene(page, images, pixels_per_inch);
         let (width, height) = page_render::pixel_size(page, pixels_per_inch);
         let mut view = self.0.lock().ok()?;
-        // Neither must the window wait for a new renderer.
-        let mut old = None;
-        if !view.gpu.has_room(&scene) {
-            let device = view.gpu.device.clone();
-            drop(view);
-            let new = match page_render::new_renderer(&device) {
-                Ok(new) => new,
-                Err(why) => return Some(Err(why)),
-            };
-            view = self.0.lock().ok()?;
-            old = Some(view.gpu.start_over(new));
+        if view.gpu.has_room(&scene) {
+            return Some(picture_with(&mut view.gpu, &scene, width, height));
         }
-        let texture = view.gpu.texture(width, height);
-        let drawn = view.gpu.render(&scene, &texture);
-        let made = drawn.and_then(|()| view.gpu.read_back(&texture));
+        // Neither must the window wait for a new renderer, nor for the first drawing with it, which
+        // is slow: the window gets it once this picture is made.
+        let (device, queue) = (view.gpu.device.clone(), view.gpu.queue.clone());
+        let before = view.gpu.renderers();
         drop(view);
-        drop(old);
+        let mut new = match page_render::Gpu::new(device, queue) {
+            Ok(new) => new,
+            Err(why) => return Some(Err(why)),
+        };
+        let made = picture_with(&mut new, &scene, width, height);
+        if made.is_ok()
+            && let Ok(mut view) = self.0.lock()
+            // One that came meanwhile has the pictures of the window's page: it stays.
+            && view.gpu.renderers() == before
+        {
+            let old = view.gpu.go_on_as(new);
+            drop(view);
+            // Giving back its room takes a while, too.
+            drop(old);
+        }
         Some(made)
     }
+}
+
+/// A picture of this scene, drawn with this renderer.
+fn picture_with(
+    gpu: &mut page_render::Gpu,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+) -> Result<image::RgbaImage, String> {
+    let texture = gpu.texture(width, height);
+    gpu.render(scene, &texture)?;
+    gpu.read_back(&texture)
 }
 
 impl Editor {
@@ -86,5 +106,107 @@ impl Editor {
         let (x, y, width, height) =
             part.of_page(page_render::pixel_size(&self.page, part.pixels_per_inch));
         Some(whole.map(|whole| image::imageops::crop_imm(&whole, x, y, width, height).to_image()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use vello::kurbo::Affine;
+    use vello::peniko::{Blob, ImageAlphaType, ImageData, ImageFormat};
+
+    use super::*;
+    use crate::features::Extras;
+    use crate::model::{ItemKind, Paper, Placement, Rgba, Size};
+
+    /// Other programs can hold a drawing up, not in each of a few tries.
+    const TRIES: usize = 5;
+
+    /// What draws pages on a graphics card; `None` on a machine without one.
+    fn drawer() -> Option<PageDrawer> {
+        let made = std::panic::catch_unwind(|| {
+            egui_kittest::wgpu::create_render_state(
+                egui_kittest::wgpu::default_wgpu_setup(),
+                eframe::egui_wgpu::RendererOptions::PREDICTABLE,
+            )
+        });
+        if made.is_err() {
+            assert!(std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none(), "no wgpu adapter");
+            eprintln!("skipped: no wgpu adapter on this machine");
+        }
+        let mut editor = Editor::new(Page::new(Size::new(8.0, 8.0)), Extras::none());
+        editor.attach_gpu(&made.ok()?).unwrap();
+        editor.page_drawer()
+    }
+
+    /// A red picture on a white page, and where it is looked up: another one each time.
+    fn page() -> (Page, page_render::Images) {
+        let mut page = Page::new(Size::new(6.0, 6.0));
+        page.background = Paper::Solid(Rgba { r: 255, g: 255, b: 255, a: 255 });
+        page.add(ItemKind::Photo { source: "red.png".into() }, Placement::new(1.0, 1.0, 4.0, 4.0));
+        let red = image::RgbaImage::from_pixel(300, 300, image::Rgba([200, 30, 30, 255]));
+        let mut images = page_render::Images::new();
+        images.picture_added("red.png", None, page_render::picture_from_rgba(red));
+        (page, images)
+    }
+
+    /// Leave no room for other pictures in the page renderer.
+    fn fill(drawer: &PageDrawer) {
+        let mut scene = Scene::new();
+        for _ in 0..2 {
+            // Only their sizes count here, so they have no pixels.
+            let picture = ImageData {
+                data: Blob::from(Vec::new()),
+                format: ImageFormat::Rgba8,
+                alpha_type: ImageAlphaType::Alpha,
+                width: 8000,
+                height: 8000,
+            };
+            scene.draw_image(&picture, Affine::IDENTITY);
+        }
+        assert!(!drawer.0.lock().unwrap().gpu.has_room(&scene));
+    }
+
+    /// Draw a page on another thread: the longest this one waits for the page renderer meanwhile,
+    /// as the window would.
+    fn longest_wait(drawer: &PageDrawer) -> Duration {
+        let (page, mut images) = page();
+        let other = drawer.clone();
+        let drawing = std::thread::spawn(move || other.picture_of(&page, &mut images, 600));
+        let mut longest = Duration::ZERO;
+        while !drawing.is_finished() {
+            let began = Instant::now();
+            drop(drawer.0.lock().unwrap());
+            longest = longest.max(began.elapsed());
+            std::thread::sleep(Duration::from_micros(50));
+        }
+        let picture = drawing.join().unwrap().unwrap().unwrap();
+        assert_eq!(picture.get_pixel(300, 300).0, [200, 30, 30, 255]);
+        assert_eq!(picture.get_pixel(20, 20).0, [255, 255, 255, 255]);
+        longest
+    }
+
+    /// The first drawing with a new renderer is slow, most of all where the processor draws: the
+    /// window does not wait for it.
+    #[test]
+    fn the_first_drawing_with_a_new_renderer_does_not_hold_the_window_up() {
+        let Some(drawer) = drawer() else { return };
+        longest_wait(&drawer);
+        let mut usual: Vec<_> = (0..TRIES).map(|_| longest_wait(&drawer)).collect();
+        let renderers = || drawer.0.lock().unwrap().gpu.renderers();
+        let new = |_| {
+            fill(&drawer);
+            let before = renderers();
+            let wait = longest_wait(&drawer);
+            assert_eq!(renderers(), before + 1, "no new renderer was needed");
+            wait
+        };
+        let mut new: Vec<_> = (0..TRIES).map(new).collect();
+        println!("longest waits: usual drawings {usual:?}, first ones of a new renderer {new:?}");
+        usual.sort();
+        new.sort();
+        // The middle ones.
+        assert!(new[TRIES / 2] <= usual[TRIES / 2], "{new:?}, usually {usual:?}");
     }
 }
