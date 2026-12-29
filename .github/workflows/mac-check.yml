@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - stock-photos
+          - same-photo-twice
         default: stock-photos
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --locked
+      - run: cargo build --locked ${{ inputs.check == 'same-photo-twice' && '--release' || '' }}
       - name: run the check
         env:
           CHECK: ${{ inputs.check }}

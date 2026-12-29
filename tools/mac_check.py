@@ -18,6 +18,8 @@ import sys
 import time
 from pathlib import Path
 
+import mac_same_photo
+
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "target"
 PICTURES = TARGET / "mac-check"
@@ -90,18 +92,27 @@ def stock_photos(screen: Screen) -> None:
 
 # Each check: what it does in the app, and the test that draws the same when that does not work: its
 # file, its name and the folder in target/tmp its pictures go to. The workflow's list has the same names.
+# Checks that time the app are in RELEASE.
 CHECKS = {
     "stock-photos": (
         stock_photos,
         ("stock_photo_search", "the_tab_is_drawn", "stock-photo-search-shots"),
     ),
+    "same-photo-twice": (mac_same_photo.check, mac_same_photo.TEST),
 }
+# These use a release build, and always run their test too: it times the frames themselves.
+RELEASE = {"same-photo-twice"}
+# What the app opens in a check; the sample page in the others.
+OPENS = {"same-photo-twice": mac_same_photo.scrapbook}
 
 
-def in_the_app(check) -> None:
+def in_the_app(name: str) -> None:
+    check, _ = CHECKS[name]
     source = ROOT / "tools" / "mac_screen.swift"
     subprocess.run(["swiftc", str(source), "-o", str(SCREEN)], check=True)
-    app = subprocess.Popen([str(TARGET / "debug" / "openscrap"), "--editor"])
+    build = TARGET / ("release" if name in RELEASE else "debug")
+    opens = [str(OPENS[name]())] if name in OPENS else []
+    app = subprocess.Popen([str(build / "openscrap"), "--editor", *opens])
     screen = Screen(app)
     try:
         print("Allowed to click and type, says macOS:", screen.do("allowed"), flush=True)
@@ -116,28 +127,33 @@ def in_the_app(check) -> None:
             app.kill()
 
 
-def in_a_test(test: tuple[str, str, str]) -> None:
-    file, name, folder = test
-    command = ["cargo", "test", "--locked", "--test", file, name, "--", "--exact"]
+def in_a_test(check: str) -> None:
+    file, name, folder = CHECKS[check][1]
+    release = ["--release"] if check in RELEASE else []
+    command = ["cargo", "test", "--locked", *release, "--test", file, name, "--", "--exact", "--nocapture"]
     # Without a graphics card the test must fail, not pass with no pictures.
     subprocess.run(command, cwd=ROOT, check=True, env=os.environ | {"OPENSCRAP_REQUIRE_GPU": "1"})
-    shutil.copytree(TARGET / "tmp" / folder, PICTURES / "drawn-by-the-test", dirs_exist_ok=True)
+    if folder:
+        shutil.copytree(TARGET / "tmp" / folder, PICTURES / "drawn-by-the-test", dirs_exist_ok=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("check", choices=CHECKS)
-    check, test = CHECKS[parser.parse_args().check]
+    check = parser.parse_args().check
     PICTURES.mkdir(parents=True, exist_ok=True)
     try:
         in_the_app(check)
     except Refused as why:
         print(f"::warning::{why}. The pictures are drawn by a test, not by the app's window.", flush=True)
-        in_a_test(test)
-    except (Failed, subprocess.CalledProcessError) as why:
+        in_a_test(check)
+    except (Failed, RuntimeError, subprocess.CalledProcessError) as why:
         print(f"::error::{why}. last-seen.png shows the screen, if it could be pictured.", flush=True)
-        in_a_test(test)
+        in_a_test(check)
         return 1
+    else:
+        if check in RELEASE:
+            in_a_test(check)
     return 0
 
 
