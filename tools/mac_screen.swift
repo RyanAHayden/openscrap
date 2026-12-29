@@ -10,6 +10,7 @@ func fail(_ why: String) -> Never {
 
 let usage = """
     allowed | find PICTURE WORDS | click X Y | scroll X Y PIXELS | type TEXT | key NAME [command]
+    | watch PID SECONDS [KEY]
     """
 
 /// The keys of a US keyboard, which GitHub's Macs have.
@@ -72,6 +73,34 @@ func find(_ picture: String, _ words: String) {
     }
 }
 
+/// Presses the key, then asks this program for its windows without a pause, which it answers between two
+/// frames. Prints its longest wait for an answer in ms, then each wait over 30 ms as "when:how long".
+func watch(_ pid: String, _ seconds: String, _ name: String?) {
+    guard let pid = pid_t(pid), let seconds = Double(seconds) else { fail(usage) }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 60)
+    func ask() {
+        var windows: CFTypeRef?
+        let answer = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows)
+        if answer != .success { fail("the program does not answer: error \(answer.rawValue)") }
+    }
+    ask()
+    if let name = name { press(name) }
+    let clock = ProcessInfo.processInfo
+    let start = clock.systemUptime
+    var (longest, waits, asked) = (0.0, [String](), 0)
+    while clock.systemUptime < start + seconds {
+        let from = clock.systemUptime
+        ask()
+        let took = (clock.systemUptime - from) * 1000
+        asked += 1
+        longest = max(longest, took)
+        if took > 30 { waits.append(String(format: "%.2fs:%.0f", from - start, took)) }
+        usleep(1000)
+    }
+    print(String(format: "%.1f", longest), "asked:\(asked)", waits.joined(separator: " "))
+}
+
 let given = Array(CommandLine.arguments.dropFirst())
 switch (given.first, given.count) {
 case ("allowed", 1):
@@ -96,6 +125,10 @@ case ("key", 2):
     press(given[1])
 case ("key", 3) where given[2] == "command":
     press(given[1], command: true)
+case ("watch", 3):
+    watch(given[1], given[2], nil)
+case ("watch", 4):
+    watch(given[1], given[2], given[3])
 default:
     fail(usage)
 }
