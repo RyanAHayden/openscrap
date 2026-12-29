@@ -211,6 +211,8 @@ fn screenshot_shows_the_extra_outline_beside_the_selected_one() {
     let ed = std::cell::RefCell::new(Editor::sample(extras_on("remove-background")));
     let mut h = egui_kittest::Harness::builder()
         .with_size(vec2(560.0, 520.0))
+        // The harness is dark otherwise.
+        .with_theme(egui::Theme::Light)
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
         .build_ui(|ui| ed.borrow_mut().ui(ui));
     h.run();

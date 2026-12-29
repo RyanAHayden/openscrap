@@ -427,6 +427,8 @@ fn screenshot_of_the_page_tabs() {
     let ed = RefCell::new(ed);
     let mut h = egui_kittest::Harness::builder()
         .with_size(vec2(560.0, 200.0))
+        // The harness is dark otherwise.
+        .with_theme(egui::Theme::Light)
         .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(rs))
         .build_ui(|ui| ed.borrow_mut().ui(ui));
     h.run();
