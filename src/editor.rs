@@ -470,6 +470,7 @@ impl Editor {
     /// Take back the last change, on whichever page of the project it was made. The page shown stays
     /// shown, unless the change was to the list of pages. Returns false when there is none.
     pub fn undo(&mut self) -> bool {
+        self.finish_pastings();
         let Some(step) = self.undo.pop() else { return false };
         let undone = self.swap_step(step);
         self.redo.extend(undone);

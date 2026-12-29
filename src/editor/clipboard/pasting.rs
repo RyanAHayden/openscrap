@@ -101,6 +101,29 @@ impl Editor {
         });
     }
 
+    /// Finish the pastes that wait, however long that takes: what is done next goes by the page they
+    /// are for, or by all there is in the scrapbook.
+    pub(crate) fn finish_pastings(&mut self) {
+        while let Some(pasting) = self.pastings.front_mut() {
+            if pasting.working.strong_count() > 0 {
+                // It may be half a copy.
+                pasting.part = None;
+            }
+            match self.step_pasting() {
+                Some(Step::Compare(file, others)) => {
+                    others.iter().for_each(|other| Editor::compare_files(&file, other));
+                }
+                Some(Step::Copy(file, part)) => {
+                    let _ = copy(&file, &part.0);
+                    if let Some(pasting) = self.pastings.front_mut() {
+                        (pasting.part, pasting.working) = (Some(part), Weak::new());
+                    }
+                }
+                Some(Step::Done) | None => {}
+            }
+        }
+    }
+
     /// Take the first paste as far as it goes now. What it waits for; `None` when it is over.
     fn step_pasting(&mut self) -> Option<Step> {
         let mut pasting = self.pastings.pop_front()?;

@@ -549,6 +549,7 @@ These are openscrap's own decisions, where the notes on the original were silent
 - Pasting objects from elsewhere onto a page never saved shows the page tab, as adding a page does.
 - Left out of the text: which extras an object uses, and paper scraps of plain colour, since no project file can hold them. Within one window they are kept.
 - A picture that fills letters has no place in MediaFiles. It is only found through SourceProjectName.
+- Large pictures (files over 1 MB) are compared and copied beside the window, so the objects appear a moment after the paste. Each has a grey stand-in until its picture is read (B65).
 
 ### Groups, locks and pins [seen F33]
 

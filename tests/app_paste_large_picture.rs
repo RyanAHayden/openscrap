@@ -195,6 +195,49 @@ fn large_photos_are_pasted_where_they_were_asked_for_and_in_order() {
     }
 }
 
+/// What is done while a paste waits for its pictures finds the objects on the page they were pasted on.
+#[test]
+fn a_paste_that_waits_is_finished_before_the_page_changes_or_is_saved() {
+    let bytes = photo(2400, 1600);
+    // Before a thread has begun with the file, and while one may be at it.
+    for steps in [0, 1] {
+        for what in ["another page", "save", "undo"] {
+            let folder = Folder::new();
+            let text = copied_text(&folder.scrapbook("From", Some(&bytes)));
+            let app = folder.scrapbook("To", None);
+            let mut h = builder().build_ui(|ui| app.borrow_mut().ui(ui));
+            h.step();
+            app.borrow_mut().editor.paste_text(&text);
+            (0..steps).for_each(|_| h.step());
+            drop(h);
+            assert_eq!(app.borrow().editor.page.len(), 0, "{what}: it does not wait");
+            assert!(app.borrow().editor.changed(), "{what}: closing would lose it");
+            match what {
+                "another page" => {
+                    assert!(app.borrow_mut().editor.add_blank_page("Second"));
+                    assert!(app.borrow_mut().editor.show_page(0));
+                }
+                "save" => save::save(&mut app.borrow_mut()),
+                _ => assert!(app.borrow_mut().editor.undo()),
+            }
+            let left = usize::from(what != "undo");
+            assert_eq!(app.borrow().editor.page.len(), left, "{what}");
+            if what == "save" {
+                let saved = Document::read(&folder.0.join("To/To.sbm")).unwrap();
+                assert_eq!(saved.pages[0].objects.len(), 1);
+                assert!(!app.borrow().editor.changed());
+            }
+            assert!(fs::read(folder.images("To").join("large.jpg")).unwrap() == bytes, "{what}");
+            // Half a copy, if there was one, goes when its thread is done.
+            let until = Instant::now() + Duration::from_secs(60);
+            while folder.pictures("To").len() > 1 {
+                assert!(Instant::now() < until, "{what}: {:?}", folder.pictures("To"));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+}
+
 /// From Ctrl+V until the page has the photo and was drawn with it, no frame waits.
 #[test]
 fn pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up() {
