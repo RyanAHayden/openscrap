@@ -169,6 +169,14 @@ impl Images {
         Some((image, back))
     }
 
+    /// This shadow is there, but not drawn: the graphics card has no room for it until it starts anew.
+    pub(super) fn shadow_waits_for_room(&mut self, shadow: &ImageData) {
+        self.note_rough();
+        if let Some((image, _)) = self.shadow_sized(shadow) {
+            self.note_wanted(&image);
+        }
+    }
+
     fn shadow_sized(&mut self, shadow: &ImageData) -> Option<(ImageData, Affine)> {
         let there = self.copy_is_there(shadow);
         if !there && self.loading.on() {

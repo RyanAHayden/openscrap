@@ -439,24 +439,28 @@ pub(super) fn draw_text_shadow(
         let sizes = (scale, (blur * scale).round() as usize);
         move || make_text_shadow(place, shape, pixels_per_inch, style, &text, &units, sizes)
     };
-    if images.can_be_rough() && !images.has_shadow(&name.look) {
-        // None that fits these letters, as while they are bent.
-        if seen {
-            images.shadow_follows(&name.key(), work(scale));
-            if images.card_is_full() {
-                // Not even a small one can be sent: the letters themselves, as pale as a blur.
-                let place = Affine::translate(Vec2::new(dx, dy) / scale) * place;
-                let colour = color(style.colour).multiply_alpha(opacity / 2.0);
-                for unit in units {
-                    s.fill(Fill::NonZero, place, colour, None, &unit.path);
-                }
-                return;
-            }
-            let small = small_scale(blur, longest).min(scale);
-            let made = during(Step::Shadows, work(small));
-            let now = ShadowNow { made, sharp: None };
-            draw_made(s, &now, pixels_per_inch, (corner, Affine::IDENTITY), opacity, images);
+    // None that fits these letters, as while they are bent: a small one is made at once. When the card
+    // has no room even for that, the letters themselves are drawn, as pale as a blur.
+    if images.can_be_rough() && images.lacks_shadow(&name.look) {
+        if !seen {
+            return;
         }
+        match images.kept_shadow(&name.key()) {
+            Some(made) => images.shadow_waits_for_room(&made.image),
+            None => images.shadow_follows(&name.key(), work(scale)),
+        }
+        if images.card_is_full() {
+            let place = Affine::translate(Vec2::new(dx, dy) / scale) * place;
+            let colour = color(style.colour).multiply_alpha(opacity / 2.0);
+            for unit in units {
+                s.fill(Fill::NonZero, place, colour, None, &unit.path);
+            }
+            return;
+        }
+        let small = small_scale(blur, longest).min(scale);
+        let made = during(Step::Shadows, work(small));
+        let now = ShadowNow { made, sharp: None };
+        draw_made(s, &now, pixels_per_inch, (corner, Affine::IDENTITY), opacity, images);
         return;
     }
     let made = shadow_now(&name, seen, images, |_, _| work(scale));

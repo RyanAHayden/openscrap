@@ -1,7 +1,7 @@
-//! While an object is dragged, resized or turned, and after it, the editor shows the page as a full
-//! drawing has it: what lies over and under the object, its shadow, its shape, and what is
-//! see-through. A full drawing here is an editor that never drew the page before, and the page as
-//! it is exported.
+//! While an object that is dragged, resized or turned is held still, and after it, the editor shows
+//! the page as a full drawing has it: what lies over and under the object, its shadow, its shape, and
+//! what is see-through. A full drawing here is an editor that never drew the page before, and the
+//! page as it is exported.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -116,12 +116,18 @@ impl<'a> Window<'a> {
             .with_render_cursor(false)
             .build_ui(|ui| editor.borrow_mut().ui(ui));
         harness.run();
-        // The pictures are read beside the window.
-        while editor.borrow().page_loads() {
+        let mut window = Window { harness, editor };
+        window.rest();
+        window
+    }
+
+    /// Wait for what is made beside the window: the pictures, and the sharp shadow of an object that
+    /// was changed, which is drawn stretched until then.
+    fn rest(&mut self) {
+        while self.editor.borrow().page_loads() {
             std::thread::sleep(std::time::Duration::from_millis(2));
-            harness.step();
+            self.harness.step();
         }
-        Window { harness, editor }
     }
 
     fn move_to(&mut self, at: Pos2) {
@@ -233,6 +239,7 @@ fn a_page_looks_the_same_in_a_drag_as_drawn_anew() {
         for step in [vec2(23.0, 11.0), vec2(14.0, 27.5)] {
             at += step;
             window.move_to(at);
+            window.rest();
             let now = shared.borrow().page.clone();
             assert!(now != page, "{what}: the drag changed nothing");
             let pointer = at - shared.borrow().to_screen((0.0, 0.0)).to_vec2();
@@ -244,11 +251,13 @@ fn a_page_looks_the_same_in_a_drag_as_drawn_anew() {
         shared.borrow_mut().select(Vec::new());
         window.move_to(pos2(2.0, 2.0));
         window.harness.run();
+        window.rest();
         let now = shared.borrow().page.clone();
         check(&window.shown(), &now, &rs, None, &format!("after the {what}"));
         shared.borrow_mut().undo();
         shared.borrow_mut().select(Vec::new());
         window.harness.run();
+        window.rest();
         let most = apart(&window.shown(), &before, None);
         assert!(most <= 1, "{what}: {most} from the page before, once undone");
     }

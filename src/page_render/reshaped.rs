@@ -64,9 +64,16 @@ pub(super) fn small_scale(blur: f64, longest: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+    use std::time::{Duration, Instant};
+
     use vello::kurbo::Point;
 
     use super::*;
+    use crate::model::{ItemKind, Page, PictureLook, Shadow, Size, TextItem};
+    use crate::page_render::atlas::pictures;
+    use crate::page_render::follow::OnCard;
+    use crate::page_render::{Images, screen_scene};
 
     #[test]
     fn a_shape_is_taken_to_another_with_its_corners() {
@@ -96,5 +103,56 @@ mod tests {
         // One that is hardly blurred keeps its size, unless it is long.
         assert_eq!(small_scale(1.0, 300.0), 1.0);
         assert_eq!(small_scale(1.0, 2048.0), 0.25);
+    }
+
+    /// The ids of the pictures on the page as the window draws it, for a card with this on it.
+    fn drawn(page: &Page, images: &mut Images, card: Option<OnCard>) -> HashSet<u64> {
+        images.follow(false, card);
+        let scene = screen_scene(page, images, 96.0, || ());
+        pictures(&scene).iter().map(|picture| picture.data.id()).collect()
+    }
+
+    /// Have all that is wanted made beside the window.
+    fn wait(images: &mut Images) {
+        images.start_loading();
+        let began = Instant::now();
+        while images.makes_more() {
+            assert!(began.elapsed() < Duration::from_secs(60), "it is never made");
+            images.take_loaded();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// A card without room is given nothing for a text that was bent, not even the sharp shadow once it
+    /// is there: the window would make a new renderer for it. The card that starts anew has it.
+    #[test]
+    fn a_bent_text_sends_nothing_to_a_full_card() {
+        let mut page = Page::new(Size::new(8.0, 6.0));
+        let text = TextItem::ribbon("The best days of the year");
+        let id = page.add(ItemKind::Text(text.clone()), Placement::new(1.0, 1.0, 5.0, 2.0));
+        let shadow = Shadow { enabled: true, ..Shadow::default() };
+        page.set_look(id, PictureLook { shadow, ..PictureLook::default() }).unwrap();
+        let mut images = Images::new();
+        while drawn(&page, &mut images, None).is_empty() || images.page_loads() {
+            wait(&mut images);
+        }
+        let there = drawn(&page, &mut images, None);
+        assert_eq!(there.len(), 1);
+
+        let curve = vec![(0.0, 0.2), (0.5, 0.9), (1.0, 0.1)];
+        let mut bent = Page::new(page.size);
+        let id = bent
+            .add(ItemKind::Text(TextItem { curve, ..text }), Placement::new(1.0, 1.0, 5.0, 2.0));
+        bent.set_look(id, PictureLook { shadow, ..PictureLook::default() }).unwrap();
+        // With room a small one is sent at once.
+        let card = OnCard { pictures: there.clone(), full: false };
+        assert_eq!(drawn(&bent, &mut images, Some(card)).difference(&there).count(), 1);
+        for sharp_is_there in [false, true] {
+            let card = OnCard { pictures: there.clone(), full: true };
+            assert!(drawn(&bent, &mut images, Some(card)).is_subset(&there));
+            assert_eq!(images.wanted().len(), usize::from(sharp_is_there));
+            assert!(images.unfinished().rough);
+            wait(&mut images);
+        }
     }
 }

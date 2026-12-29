@@ -1,8 +1,8 @@
 //! The window does not stand still while the page is zoomed or an object is resized, turned or bent:
-//! what is drawn at a new size at every notch of the wheel, and the shadow of an object at every step of
-//! the drag, is drawn from what is there already, stretched. The sharp shadows and pictures
-//! follow once the zoom or the drag stops: they are made beside the window ([`super::loading`]) and given to the
-//! graphics card a few at a time. In the end the page is as it would be drawn anew. Exports and
+//! what is drawn at a new size at every notch of the wheel, and the shadow of an object at every step
+//! of the drag, is drawn from what is there already, stretched. The sharp shadows and pictures follow
+//! once the zoom or the drag stops: they are made beside the window ([`super::loading`]) and given to
+//! the graphics card a few at a time. In the end the page is as it would be drawn anew. Exports and
 //! prints wait for what they need.
 
 use std::collections::{HashMap, HashSet};
@@ -214,9 +214,11 @@ impl Images {
         self.loading.follows()
     }
 
-    /// Whether there is a shadow that looks like this, of any size and turn.
-    pub(super) fn has_shadow(&self, look: &str) -> bool {
-        self.shadows_of(look).next().is_some()
+    /// Whether there is no shadow that looks like this, of any size and turn, or none that can be drawn
+    /// as the graphics card has no room for it.
+    pub(super) fn lacks_shadow(&self, look: &str) -> bool {
+        let full = self.card_is_full();
+        !self.shadows_of(look).any(|(_, shadow)| !full || self.is_on_card(&shadow.image))
     }
 
     /// The same shadow as it was made for another zoom, or for another size or turn of its object, to
