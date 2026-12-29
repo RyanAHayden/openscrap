@@ -64,19 +64,27 @@ fn drawn(shapes: &[ClippedShape]) -> Vec<(&Shape, Rect)> {
     all
 }
 
+/// The colour the letters are drawn in: that of the first one. The colour asked for is not it, as
+/// egui fades the letters themselves where words cannot be used now.
 fn ink(text: &TextShape) -> Color32 {
-    let own = text.galley.job.sections.first().map_or(Color32::PLACEHOLDER, |s| s.format.color);
+    let mut letters = text.galley.rows.iter().flat_map(|row| {
+        let looks = &row.visuals;
+        looks.mesh.vertices[looks.glyph_vertex_range.clone()].iter().map(|one| one.color)
+    });
+    let own = letters.next().expect("words have letters");
     let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
     text.override_text_color.unwrap_or(own)
 }
 
-/// Words on screen: what they say, where, in which colour and on which.
+/// Words on screen: what they say, where, in which colour and on which. `faded`: how much of them
+/// shows, less than 1 for what cannot be used now.
 #[derive(Debug, Clone)]
 struct Words {
     text: String,
     at: Pos2,
     ink: Color32,
     face: Color32,
+    faded: f32,
 }
 
 fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
@@ -86,7 +94,7 @@ fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
         let Shape::Text(text) = shape else { continue };
         let at = text.visual_bounding_rect().center();
         // Some icons have letters in them: they are looked at with the icons.
-        let in_icon = ["A", "B", "C", "PDF", "?"].contains(&text.galley.text());
+        let in_icon = ["", "A", "B", "C", "PDF", "?"].contains(&text.galley.text().trim());
         if in_icon || !clip.contains(at) || !area.contains(at) {
             continue;
         }
@@ -99,7 +107,8 @@ fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
             _ => None,
         });
         let face = face.expect("there is something behind all words");
-        found.push(Words { text: text.galley.text().to_string(), at, ink: ink(text), face });
+        let (text_shown, faded) = (text.galley.text().to_string(), text.opacity_factor);
+        found.push(Words { text: text_shown, at, ink: ink(text), face, faded });
     }
     found
 }
@@ -142,9 +151,13 @@ impl Tour<'_> {
         }
         if self.dark {
             for one in &words {
+                let ink = one.face.lerp_to_gamma(one.face.blend(one.ink), one.faded);
+                // What cannot be used now is fainter on purpose.
+                let off = one.faded < 1.0 || !one.ink.is_opaque();
+                let least = if off { 3.0 } else { 4.5 };
                 assert!(light(one.face) < 0.18, "{name}: a light face: {one:?}");
-                assert!(light(one.ink) > light(one.face), "{name}: dark words: {one:?}");
-                assert!(contrast(one.ink, one.face) >= 4.5, "{name}: hard to read: {one:?}");
+                assert!(light(ink) > light(one.face), "{name}: dark words: {one:?}");
+                assert!(contrast(ink, one.face) >= least, "{name}: hard to read: {one:?}");
             }
         }
     }

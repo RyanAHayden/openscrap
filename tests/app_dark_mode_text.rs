@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use egui::epaint::ColorMode;
+use egui::epaint::{ColorMode, TextShape};
 use egui::{Color32, Key, Rect, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -117,6 +117,25 @@ fn behind(all: &[(Rect, Shape)], at: usize, place: egui::Pos2) -> Color32 {
     faces.into_iter().next().expect("nothing is behind it")
 }
 
+/// The colours the letters are drawn in, each once. The colours asked for are not it, as egui fades
+/// the letters themselves where words cannot be used now: these are see-through then.
+fn inks(text: &TextShape) -> Vec<Color32> {
+    let mut found = Vec::new();
+    for row in &text.galley.rows {
+        let looks = &row.visuals;
+        for letter in &looks.mesh.vertices[looks.glyph_vertex_range.clone()] {
+            let own = letter.color;
+            let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
+            let ink = text.override_text_color.unwrap_or(own);
+            let ink = ink.gamma_multiply(text.opacity_factor);
+            if !found.contains(&ink) {
+                found.push(ink);
+            }
+        }
+    }
+    found
+}
+
 /// The words in the front window with this one in it: each with its colour and the one behind it.
 fn words(h: &Harness<'_>, known: &str) -> Vec<(String, Color32, Color32)> {
     let all = drawn(h);
@@ -137,14 +156,7 @@ fn words(h: &Harness<'_>, known: &str) -> Vec<(String, Color32, Color32)> {
         if !window.contains(middle) || !clip.contains(middle) || text.galley.text().is_empty() {
             continue;
         }
-        // What cannot be used now is fainter on purpose.
-        if text.opacity_factor < 1.0 {
-            continue;
-        }
-        for section in &text.galley.job.sections {
-            let own = section.format.color;
-            let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
-            let ink = text.override_text_color.unwrap_or(own);
+        for ink in inks(text) {
             found.push((text.galley.text().to_string(), ink, behind(&all, at, middle)));
         }
     }
@@ -174,8 +186,10 @@ fn contrast(one: Color32, other: Color32) -> f32 {
 
 fn easy_to_read(words: &[(String, Color32, Color32)]) {
     for (word, ink, face) in words {
-        let much = contrast(*ink, *face);
-        assert!(much >= 4.5, "{word:?}: {ink:?} on {face:?} is {much}");
+        let much = contrast(face.blend(*ink), *face);
+        // What cannot be used now is fainter on purpose.
+        let least = if ink.is_opaque() { 4.5 } else { 3.0 };
+        assert!(much >= least, "{word:?}: {ink:?} on {face:?} is {much}");
         assert!(face.r() < 128, "{word:?} is on {face:?}, which is not dark");
     }
 }

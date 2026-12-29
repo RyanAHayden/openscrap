@@ -123,8 +123,14 @@ fn drawn(shapes: &[ClippedShape]) -> Vec<(&Shape, Rect)> {
     all
 }
 
+/// The colour the letters are drawn in: that of the first one. The colour asked for is not it, as
+/// egui fades the letters themselves where words cannot be used now.
 fn ink(text: &TextShape) -> Color32 {
-    let own = text.galley.job.sections.first().map_or(Color32::PLACEHOLDER, |s| s.format.color);
+    let mut letters = text.galley.rows.iter().flat_map(|row| {
+        let looks = &row.visuals;
+        looks.mesh.vertices[looks.glyph_vertex_range.clone()].iter().map(|one| one.color)
+    });
+    let own = letters.next().expect("words have letters");
     let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
     text.override_text_color.unwrap_or(own)
 }
@@ -279,9 +285,10 @@ impl Tour<'_> {
         }
         if self.dark {
             for one in &words {
-                let ink = one.face.lerp_to_gamma(one.ink, one.faded);
+                let ink = one.face.lerp_to_gamma(one.face.blend(one.ink), one.faded);
                 // What cannot be used now is fainter on purpose.
-                let least = if one.faded < 1.0 { 3.0 } else { 4.5 };
+                let off = one.faded < 1.0 || !one.ink.is_opaque();
+                let least = if off { 3.0 } else { 4.5 };
                 assert!(light(one.face) < 0.18, "{name}: a light face: {one:?}");
                 assert!(light(ink) > light(one.face), "{name}: dark words: {one:?}");
                 assert!(contrast(ink, one.face) >= least, "{name}: hard to read: {one:?}");
