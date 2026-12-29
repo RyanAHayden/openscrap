@@ -17,6 +17,7 @@ Result: passes on an Intel card. No product code changed. Build: release, of com
   - Later start: 27.5 ms. The only other one over 16 ms was 23 ms.
   - No saved shaders, and another program holding the driver's 67 files locked for 24 s: 21.8 ms. The only others over 16 ms were 19 and 20 ms.
 - One run of each kind.
+- The files were locked from when the window is first seen. Shaders made before that did not meet the lock: B63 moved them there on purpose, so a wait then makes the window come later.
 - The window was first seen after 3.39, 1.29 and 0.95 s in those runs. The time before it is seen counts as one stretch.
 - A picture at the end of the first-start run shows the whole page, all 40 photos. The pictures of the other two runs were not looked at. Pictures not kept.
 
@@ -30,8 +31,8 @@ Result: passes on an Intel card. No product code changed. Build: release, of com
 - Empty scrapbook, two runs:
   - First wait: 2.6 and 2.5 s.
   - Then two redraws of 0.12 to 0.16 s.
-- Every heavy redraw is slow. So that part is the software drawing, not a one-time driver wait.
-- The cause of the 2.6 s at the start with an empty scrapbook is not known. Follow-up filed: B67.
+- Every heavy redraw is slow. So that part is most likely the software drawing, not a one-time driver wait. This is inferred, not measured.
+- The cause of the 2.6 s at the start with an empty scrapbook is not known, nor of the 2.2 s more with photos. Follow-up for both: B67.
 - B63's test did not finish on Windows within 100 s and was stopped. It would prove little there, because only Mesa has the files it locks.
 
 ## B63's own test on Intel
@@ -72,7 +73,9 @@ Result: passes on an Intel card. No product code changed. Build: release, of com
 - Work laptop and Steam Deck: timed out.
 - No machine with an NVIDIA card was found.
 - GitHub's Mac check workflow: runs only pushed code, and a session may not push before `done`. Not tried.
-- The NAS: not tried.
+- The NAS: not tried. It is a Linux server, and the Intel laptop already covered Linux.
+- The iOS simulator: not tried. openscrap does not run on iOS, and it is not a Mac.
+- NVIDIA, a Mac and Windows with a real graphics card need a real device that agents cannot reach here. They go on the list to try by hand.
 
 ## Left as found
 
