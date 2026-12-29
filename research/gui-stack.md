@@ -201,3 +201,82 @@ Measured 2026-12-28 on AMD Radeon, Mesa 26.3.1, OpenGL 4.6, in a private headles
 - **Software OpenGL.** On llvmpipe (device type Cpu) the window was black for 7.8 s on a first start with an empty shader cache
   (0.5 s with a filled one). That is over 5 s, so it keeps egui's default.
 - **Not checked.** Real old cards (only faked with Mesa overrides), OpenGL ES, Windows and macOS OpenGL, NVIDIA and Intel.
+
+## The wait as Adjust to Fit opens (R23)
+
+Measured 2026-12-29. Details in `journal/2026-12-29-R23-adjust-to-fit-slow-frame/README.md`.
+
+- **Answer.** The wait is Windows' software renderer, not openscrap's code. With a graphics card it does not happen.
+- **What takes the time.** As Adjust to Fit opens, its preview is drawn on a thread of its own. On Windows without a
+  graphics card, the software renderer (WARP) takes about 0.4 to 1.0 s to finish that drawing. The App window's own
+  frame queues behind it on the same device, so the window does not answer meanwhile.
+- **With a graphics card** (AMD, Linux, RADV): the preview takes 7 to 34 ms on its thread. The longest frame while
+  Adjust to Fit is up is 11.5 ms.
+- **Not the cause:** reading the file, the upload to the device, or our code.
+- **Fix:** none filed. A fix is needed only if a graphics card shows the same wait. It does not.
+
+Parts of a slow frame:
+
+- "ours": running the app and egui.
+- "upload": egui's textures sent to the device.
+- "drawing": tessellate, buffers, submit, and wait until the device is done. Tests that use `h.step` leave this part out.
+
+Linux, longest of all frames while Adjust to Fit is up (about 1300-1500 frames over 4 s), in ms, first / second pick:
+
+| Graphics card | 1200x800 | 6000x4000 |
+|---|---|---|
+| AMD Radeon RX 9070 XT (RADV, desktop) | 4.8 / 4.6 | 11.5 / 2.9 |
+| AMD Radeon 8060S (in the processor, RADV, run machine) | 3.3 / 4.3 | 3.0 / 3.5 |
+
+The parts of its first frames: ours 0.2-2.3, upload 0.0-0.1, drawing 0.1-2.1. The one longer frame anywhere was
+22 ms, on the 9070 XT while the harness first started, before any photo was picked.
+
+Windows, the slow frame, in ms:
+
+| windows-vm (WARP) | Photo | Slow frame | ours | upload | drawing |
+|---|---|---|---|---|---|
+| first pick | 1200x800 | 438 | 0.7 | 0.0 | 437 |
+| second pick | 1200x800 | 407 | 0.5 | 0.0 | 406 |
+| first pick | 6000x4000 | 403 | 0.3 | 0.0 | 403 |
+| second pick | 6000x4000 | 372 | 0.4 | 0.0 | 372 |
+
+- Windows first pick, drawing split: tessellate 0.2, buffers 0.1, submit 0.3, waiting for the device 437.
+- Other frames on WARP take 40-70 ms, nearly all drawing. The first frame of a start takes about 2 s, waiting for the device.
+
+The preview's own times, on its thread:
+
+- Linux RX 9070 XT, 1200x800: 14 ms first, 7 ms second.
+- Linux 8060S, 1200x800: 18 ms. 6000x4000: 32-33 ms, of which the 900 px copy is 26-30 ms.
+- windows-vm (WARP), 1200x800, 478x359 px preview: smaller copy 7 ms, scene 0.1 ms, vello work 24-53 ms, waiting
+  for the drawn pixels to be read back 363-410 ms.
+
+These came from temporary timing lines in the product code, removed again.
+
+The real App window on Windows (same VM, instrumented build, `ui.py` from T59, window 1280x800, 1200x800 photo,
+scrapbook with an empty photo frame):
+
+- Longest wait: 950, 1017 and 1042 ms in three picks.
+- Our code: under 1 ms each frame.
+- Preview read-back: 943, 1011 and 1036 ms. This is longer than headless, because the window draws its own frames
+  at the same time, about 190-330 ms apart (roughly 300 ms a frame).
+- So the wait is the window's frame plus the preview drawing, on one software renderer.
+
+B47's test on Windows (release):
+
+- The test `a_large_photo_is_read_beside_the_window` measured 17.0 ms against 16 ms in the T59 run.
+- Reruns passed twice: best Adjust to Fit 5.1 and 5.0 ms, New photo 7.0 and 5.9 ms, Change Picture under 1 ms.
+- One run failed: Adjust to Fit 54.6 ms, New photo 96.7 ms. The host was at load about 19 on 16 cores, and Windows
+  Defender was active in the VM.
+- The slow step is always the first one after OK, the one that opens the window. Opening the picked file in that
+  step took 0.3-44 ms.
+- The test is wall-clock time and leaves out drawing. So the 17.0 ms was most likely a busy machine, not a freeze of
+  its own. Which part of that step stretches under load was not split. Follow-up: T63.
+
+**Not checked.**
+
+- A graphics card on Windows, and Windows 10 or 11.
+- NVIDIA and Intel graphics, and macOS.
+- The real window's 950-1042 ms wait split into upload and drawing: only our code and the preview were timed there.
+- The real App window with present on Linux. The timing tool (`journal/2026-12-29-R23-adjust-to-fit-slow-frame/zz_r23_timing.rs`) has no swapchain, present or vsync.
+- Change Picture and New photo frames with this tool. Only picking for an empty photo frame was timed.
+- Which part of B47's slow step stretches under load.
