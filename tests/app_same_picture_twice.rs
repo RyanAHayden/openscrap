@@ -16,6 +16,9 @@ use openscrap::builtin_content::Content;
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Size};
+use took::Took;
+
+mod took;
 
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
@@ -101,22 +104,12 @@ fn graphics() -> Option<eframe::egui_wgpu::RenderState> {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for a graphics driver that draws on the processor.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
-    }
+/// Whether a frame that took this long compared the two files, or waited for it: half of that work, or
+/// all of its real time. It is much less than reading the photo. A debug build's frames take longer
+/// than comparing does, so nothing can be told there.
+fn compared(frame: Took, comparing: Took) -> bool {
+    let worked = frame.own.zip(comparing.own).is_some_and(|(own, all)| own >= all / 2);
+    !cfg!(debug_assertions) && (worked || frame.real >= comparing.real)
 }
 
 /// From OK until the page has the photo and was drawn with it, no frame waits: not the first time it
@@ -137,8 +130,11 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
     image::codecs::jpeg::JpegEncoder::new_with_quality(file, 92).encode_image(&photo).unwrap();
     let long = fs::metadata(&large).unwrap().len();
     assert!(long > u64::from(width * height) * 2 / 5, "too short for a photo: {long} bytes");
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
+    let copy = kept.0.join("copy.jpg");
+    fs::copy(&large, &copy).unwrap();
+    let comparing =
+        Took::time_of(|| assert!(fs::read(&large).unwrap() == fs::read(&copy).unwrap()));
     let mut longest = [Vec::new(), Vec::new()];
     for _ in 0..TRIES {
         let Some(made) = graphics() else { return };
@@ -158,20 +154,20 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
             press(&mut h, "OK");
             let until = Instant::now() + Duration::from_secs(120);
             // Long enough for the preview to have read it and to show it.
-            let ready = Instant::now() + reading * 2 + Duration::from_millis(500);
+            let ready = Instant::now() + reading.real * 2 + Duration::from_millis(500);
             while Instant::now() < ready {
                 std::thread::sleep(Duration::from_millis(5));
                 h.step();
             }
             press(&mut h, "OK");
-            let mut most_of_all = time_of(|| h.step());
+            let mut most_of_all = Took::time_of(|| h.step());
             if time == 1 {
                 // The frame that takes the OK leaves it to another thread to compare the files.
                 assert_eq!(app.borrow().editor.page.len(), 1, "that frame compared them itself");
             }
             let mut after = 0;
             while after < 5 {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 if app.borrow().editor.page.len() == time + 1 {
                     after += 1;
                     h.render().unwrap();
@@ -187,14 +183,15 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
         }
         assert_eq!(folder.copied(), 1, "it is used again");
     }
-    println!("{long} bytes; reading {reading:?}");
+    println!("{long} bytes; reading {reading:?}, comparing {comparing:?}");
     let mut slow = Vec::new();
     for (time, longest) in ["first", "second"].into_iter().zip(&longest) {
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!("{time}: longest frame {best:?} of {longest:?}");
-        if best >= most {
+        if best.holds_up(reading) || (time == "second" && compared(best, comparing)) {
             slow.push((time, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    let beside = format!("reading takes {reading:?}, comparing {comparing:?}");
+    assert!(slow.is_empty(), "{beside}, too long beside it: {slow:?}");
 }
