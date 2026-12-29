@@ -35,6 +35,8 @@ pub(super) struct PageView {
     next_card: page_render::NextCard,
     /// When the page was last zoomed (egui's time).
     zoomed_at: Option<f64>,
+    /// When the page last changed.
+    changed_at: Option<f64>,
     /// The part of the page in view, in its pixels, and when it last changed.
     part: Option<vello::kurbo::Rect>,
     moved_at: Option<f64>,
@@ -68,6 +70,7 @@ impl Editor {
             drawn_with: None,
             next_card: page_render::NextCard::default(),
             zoomed_at: None,
+            changed_at: None,
             part: None,
             moved_at: None,
             fills: 0,

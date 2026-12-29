@@ -8,13 +8,14 @@ use vello::Scene;
 use vello::kurbo::{
     Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, StrokeOpts, Vec2, flatten, stroke,
 };
-use vello::peniko::{Blob, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
+use vello::peniko::{Blob, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
-use super::item_transform;
 use super::pictures::{Content, Images, Picture, any_see_through};
+use super::reshaped::{Shape as Reshaped, small_scale};
 use super::steps::{Step, during};
 use super::text::{Unit, outline_stroke};
-use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem};
+use super::{color, item_transform};
+use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem, TextKind};
 
 /// The longest side a shadow is worked out at, in pixels; a bigger one is made smaller and
 /// stretched, to stay inside the GPU's image limits.
@@ -31,6 +32,8 @@ pub(super) struct ShadowPicture {
     scale: f64,
     /// The page pixels per inch it was made for.
     pub(super) pixels_per_inch: f64,
+    /// And the size and turn of its object.
+    pub(super) shape: Reshaped,
 }
 
 /// How far a shadow lies from its picture, in inches right and down. The angle is the one the
@@ -75,19 +78,19 @@ pub(super) fn draw_shadow(
     let across = (w * cos.abs() + h * sin.abs()) / 2.0 * ppi + room;
     let down = (w * sin.abs() + h * cos.abs()) / 2.0 * ppi + room;
     let seen = images.in_view(Rect::new(at.0 - across, at.1 - down, at.0 + across, at.1 + down));
-    let same = format!(
-        "{source}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{w} {h} {} {} {:?}|",
+    let look_alike = format!(
+        "{source}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{} {:?}|",
         content.kind(),
         look.crop,
         look.pattern,
         (look.flip_x, look.flip_y),
         look.shape,
         look.eraser,
-        p.rotation,
         style.blur,
         style.colour,
     );
-    let name = ShadowName { same, pixels_per_inch: ppi, phase };
+    let shape = Reshaped::of(p);
+    let name = ShadowName { look: look_alike, shape, pixels_per_inch: ppi, phase };
     let made = shadow_now(&name, seen, images, |images, now| {
         let cuts = Cuts {
             eraser: look.eraser.as_ref().and_then(|m| images.mask(m)),
@@ -115,43 +118,52 @@ pub(super) fn draw_shadow(
         }
     });
     if let Some(made) = made.filter(|_| seen) {
-        draw_made(s, &made, ppi, at, opacity, images);
+        let reshape = made.made.shape.to(&shape);
+        draw_made(s, &made, ppi, (at, reshape), opacity, images);
     }
 }
 
 /// What a shadow is kept by.
 struct ShadowName {
-    /// All it was made from but its size on the screen.
-    same: String,
+    /// All it was made from but its object's size and turn, and its size on the screen.
+    look: String,
+    shape: Reshaped,
     pixels_per_inch: f64,
     /// Where in a pixel it lies.
     phase: (f64, f64),
 }
 
+impl ShadowName {
+    fn key(&self) -> String {
+        let ShadowName { look, shape, pixels_per_inch, phase } = self;
+        format!("{look}{shape:?}|{pixels_per_inch} {phase:?}")
+    }
+}
+
 /// The shadow to draw now.
 struct ShadowNow {
     made: ShadowPicture,
-    /// The one made for this zoom, when it is there but the graphics card cannot be given it yet.
+    /// The one made for this zoom and shape, when it is there but the graphics card cannot be given it yet.
     sharp: Option<ImageData>,
 }
 
-/// The shadow to draw: the one of this name, or while the page is zoomed and until that is made the
-/// same one from another zoom. `None` when none is there yet. `work` gives what makes it, and is told
-/// whether that is done at once.
+/// The shadow to draw: the one of this name, or while the page is zoomed or the object changed, and
+/// until that is made, the same one from another zoom or for another size or turn. `None` when none is
+/// there yet. `work` gives what makes it, and is told whether that is done at once.
 fn shadow_now<Make: FnOnce() -> ShadowPicture + Send + 'static>(
     name: &ShadowName,
     seen: bool,
     images: &mut Images,
     work: impl FnOnce(&mut Images, bool) -> Make,
 ) -> Option<ShadowNow> {
-    let ShadowName { same, pixels_per_inch, phase } = name;
-    let key = format!("{same}{pixels_per_inch} {phase:?}");
+    let ShadowName { look, shape, pixels_per_inch, .. } = name;
+    let key = name.key();
     let kept = images.kept_shadow(&key);
     let as_it_is = |made| ShadowNow { made, sharp: None };
     if kept.as_ref().is_some_and(|made| !seen || images.can_draw_now(&made.image)) {
         return kept.map(as_it_is);
     }
-    if let Some(near) = images.near_shadow(same, *pixels_per_inch) {
+    if let Some(near) = images.near_shadow(look, shape, *pixels_per_inch) {
         if seen && kept.is_some() {
             images.note_rough();
         } else if seen {
@@ -174,18 +186,22 @@ fn shadow_now<Make: FnOnce() -> ShadowPicture + Send + 'static>(
     Some(as_it_is(made))
 }
 
-/// Draw a shadow with its middle at this page pixel, stretched when it was made for another zoom.
+/// Draw a shadow with its middle at this page pixel, stretched when it was made for another zoom, and
+/// taken by `reshape` (in inches from there) from the shape it was made for to its object's.
 fn draw_made(
     s: &mut Scene,
     ShadowNow { made, sharp }: &ShadowNow,
     pixels_per_inch: f64,
-    (x, y): (f64, f64),
+    ((x, y), reshape): ((f64, f64), Affine),
     opacity: f32,
     images: &mut Images,
 ) {
     let Some((image, back)) = images.shadow_image(&made.image, sharp.as_ref()) else { return };
     let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
+    let [a, b, c, d, right, down] = reshape.as_coeffs();
+    let reshape = Affine::new([a, b, c, d, right * pixels_per_inch, down * pixels_per_inch]);
     let place = Affine::translate((x, y))
+        * reshape
         * Affine::scale(pixels_per_inch / made.pixels_per_inch / made.scale)
         * Affine::translate((-made.centre.0, -made.centre.1));
     s.draw_image(&brush, place * back);
@@ -254,7 +270,7 @@ fn make_shadow(
     }
     stack_blur(&mut alpha, bw, bh, radius);
     let image = coloured(&alpha, bw, bh, look.shadow.style.colour);
-    ShadowPicture { image, centre, scale, pixels_per_inch }
+    ShadowPicture { image, centre, scale, pixels_per_inch, shape: Reshaped::of(p) }
 }
 
 /// Reads one channel of a picture at places in the frame, as 0 to 1.
@@ -396,7 +412,6 @@ pub(super) fn draw_text_shadow(
         return;
     }
     let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
-    let radius = (blur * scale).round() as usize;
     let (dx, dy) = shadow_offset(&style);
     let (dx, dy) = (dx * pixels_per_inch * scale, dy * pixels_per_inch * scale);
     // Where the shadow lies.
@@ -406,22 +421,48 @@ pub(super) fn draw_text_shadow(
     let screen = images.for_screen();
     let part = |v: f64| if screen { 0.0 } else { v - v.floor() };
     let phase = (part(across), part(down));
-    let corner = (across - phase.0, down - phase.1);
-    let same =
-        format!("text|{text:?}|{:?}|{} {} {:?}|", p.size, p.rotation, style.blur, style.colour,);
-    let name = ShadowName { same, pixels_per_inch, phase };
+    let corner = ((across - phase.0) / scale, (down - phase.1) / scale);
+    // From the text's frame to page pixels from its corner.
+    let from_corner = Affine::translate((-p.x * pixels_per_inch, -p.y * pixels_per_inch)) * place;
+    // A caption's letters are stretched with its box, but other letters are set anew in another box:
+    // a shadow of the old ones is of no use then.
+    let set_in = (text.kind != TextKind::Caption).then_some(p.size);
+    let look = format!("text|{text:?}|{set_in:?}|{} {:?}|", style.blur, style.colour);
+    let shape = Reshaped::of(p);
+    let name = ShadowName { look, shape, pixels_per_inch, phase };
     let room = blur + 4.0;
     let seen = images.in_view(ink.inflate(room, room) + Vec2::new(dx, dy) / scale);
-    let made = shadow_now(&name, seen, images, |_, _| {
+    let work = |scale: f64| {
         // The letters with their frame's corner at the phase.
-        let to_phase = (phase.0 - across + dx, phase.1 - down + dy);
-        let place = Affine::translate(to_phase) * Affine::scale(scale) * place;
+        let place = Affine::translate(phase) * Affine::scale(scale) * from_corner;
         let (text, units) = (text.clone(), units.to_vec());
-        move || make_text_shadow(place, pixels_per_inch, style, &text, &units, (scale, radius))
-    });
+        let sizes = (scale, (blur * scale).round() as usize);
+        move || make_text_shadow(place, shape, pixels_per_inch, style, &text, &units, sizes)
+    };
+    if images.can_be_rough() && !images.has_shadow(&name.look) {
+        // None that fits these letters, as while they are bent.
+        if seen {
+            images.shadow_follows(&name.key(), work(scale));
+            if images.card_is_full() {
+                // Not even a small one can be sent: the letters themselves, as pale as a blur.
+                let place = Affine::translate(Vec2::new(dx, dy) / scale) * place;
+                let colour = color(style.colour).multiply_alpha(opacity / 2.0);
+                for unit in units {
+                    s.fill(Fill::NonZero, place, colour, None, &unit.path);
+                }
+                return;
+            }
+            let small = small_scale(blur, longest).min(scale);
+            let made = during(Step::Shadows, work(small));
+            let now = ShadowNow { made, sharp: None };
+            draw_made(s, &now, pixels_per_inch, (corner, Affine::IDENTITY), opacity, images);
+        }
+        return;
+    }
+    let made = shadow_now(&name, seen, images, |_, _| work(scale));
     if let Some(made) = made.filter(|_| seen) {
-        let corner = (corner.0 / scale, corner.1 / scale);
-        draw_made(s, &made, pixels_per_inch, corner, opacity, images);
+        let reshape = made.made.shape.to_from_corner(&shape);
+        draw_made(s, &made, pixels_per_inch, (corner, reshape), opacity, images);
     }
 }
 
@@ -429,6 +470,7 @@ pub(super) fn draw_text_shadow(
 /// pixel. Its middle is where `place` puts 0, 0.
 fn make_text_shadow(
     place: Affine,
+    shape: Reshaped,
     pixels_per_inch: f64,
     style: ShadowStyle,
     text: &TextItem,
@@ -461,7 +503,7 @@ fn make_text_shadow(
     }
     stack_blur(&mut alpha, width, height, radius);
     let image = coloured(&alpha, width, height, style.colour);
-    ShadowPicture { image, centre: (-left, -top), scale, pixels_per_inch }
+    ShadowPicture { image, centre: (-left, -top), scale, pixels_per_inch, shape }
 }
 
 /// The box round a text's letters and their outline, as `place` puts them.

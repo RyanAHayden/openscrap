@@ -1,6 +1,7 @@
-//! The window does not stand still while the page is zoomed: what is drawn at a new size at every
-//! notch of the wheel is drawn from what is there already, stretched. The sharp shadows and pictures
-//! follow once the zoom stops: they are made beside the window ([`super::loading`]) and given to the
+//! The window does not stand still while the page is zoomed or an object is resized, turned or bent:
+//! what is drawn at a new size at every notch of the wheel, and the shadow of an object at every step of
+//! the drag, is drawn from what is there already, stretched. The sharp shadows and pictures
+//! follow once the zoom or the drag stops: they are made beside the window ([`super::loading`]) and given to the
 //! graphics card a few at a time. In the end the page is as it would be drawn anew. Exports and
 //! prints wait for what they need.
 
@@ -11,6 +12,7 @@ use vello::peniko::ImageData;
 
 use super::next_card::ForNextCard;
 use super::pictures::Images;
+use super::reshaped::Shape;
 use super::shadow::ShadowPicture;
 
 /// How many bytes of new pictures one drawing gives the graphics card, or one picture when that is
@@ -34,6 +36,8 @@ pub(crate) struct OnCard {
 pub(super) struct Follow {
     /// Whether the page is being zoomed: nothing is made or sent that can wait.
     zooming: bool,
+    /// Whether an object is being changed: no shadow is made that can wait.
+    changing: bool,
     /// What the graphics card has; `None` when it must be given all of the page's pictures anew.
     card: Option<OnCard>,
     /// The pictures this scene gives it, and how many bytes these are.
@@ -66,6 +70,11 @@ impl Images {
         }
     }
 
+    /// After [`Images::follow`]: whether an object is being changed by a drag.
+    pub(crate) fn follow_change(&mut self, changing: bool) {
+        self.follow.changing = changing;
+    }
+
     /// After a scene for the screen: what it still lacks. The next scenes are not for the screen.
     pub fn unfinished(&mut self) -> Unfinished {
         let Follow { rough, more, .. } = std::mem::take(&mut self.follow);
@@ -74,11 +83,12 @@ impl Images {
 
     /// The scene is begun, or begun again.
     pub(super) fn start_following(&mut self) {
-        let Follow { zooming, card, .. } = std::mem::take(&mut self.follow);
-        self.follow = Follow { zooming, card, ..Follow::default() };
+        let Follow { zooming, changing, card, .. } = std::mem::take(&mut self.follow);
+        self.follow = Follow { zooming, changing, card, ..Follow::default() };
     }
 
-    fn card_is_full(&self) -> bool {
+    /// Whether the graphics card has no room for another picture.
+    pub(super) fn card_is_full(&self) -> bool {
         self.follow.card.as_ref().is_some_and(|card| card.full)
     }
 
@@ -199,11 +209,23 @@ impl Images {
         (image, back)
     }
 
-    /// The same shadow as it was made for another zoom, to be stretched: one the graphics card has
-    /// before others, then the one nearest in size. `None` where the sharp one is waited for.
+    /// Whether a shadow in the scene can be drawn otherwise until the sharp one is there.
+    pub(super) fn can_be_rough(&self) -> bool {
+        self.loading.follows()
+    }
+
+    /// Whether there is a shadow that looks like this, of any size and turn.
+    pub(super) fn has_shadow(&self, look: &str) -> bool {
+        self.shadows_of(look).next().is_some()
+    }
+
+    /// The same shadow as it was made for another zoom, or for another size or turn of its object, to
+    /// be stretched: one the graphics card has before others, then the one that is stretched least.
+    /// `None` where the sharp one is waited for.
     pub(super) fn near_shadow(
         &mut self,
         look: &str,
+        shape: &Shape,
         pixels_per_inch: f64,
     ) -> Option<ShadowPicture> {
         if !self.loading.follows() {
@@ -211,7 +233,8 @@ impl Images {
         }
         let off = |shadow: &ShadowPicture| {
             let on_card = self.is_on_card(&shadow.image);
-            (!on_card, (shadow.pixels_per_inch / pixels_per_inch).ln().abs())
+            let zoomed = (shadow.pixels_per_inch / pixels_per_inch).ln().abs();
+            (!on_card, zoomed + shadow.shape.apart(shape))
         };
         let near = self.shadows_of(look).min_by(|(_, a), (_, b)| {
             let (a, b) = (off(a), off(b));
@@ -222,14 +245,15 @@ impl Images {
         self.kept_shadow(&name)
     }
 
-    /// A stretched shadow is drawn: have the sharp one made beside the window, once the zoom stops.
+    /// A stretched shadow is drawn: have the sharp one made beside the window, once the zoom or the
+    /// change stops.
     pub(super) fn shadow_follows(
         &mut self,
         name: &str,
         make: impl FnOnce() -> ShadowPicture + Send + 'static,
     ) {
         self.note_rough();
-        if !self.zooming() {
+        if !self.zooming() && !self.follow.changing {
             self.want_shadow(name, make);
         }
     }

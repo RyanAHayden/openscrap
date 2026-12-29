@@ -26,7 +26,7 @@
 //!
 //! The work is split by area: [`pictures`] (reading, tiling, flips, crops, colours,
 //! masks), [`recolour`] (changed colours worked out beside the window), [`shadow`] (a picture's or
-//! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
+//! a text's shadow), [`reshaped`] (a shadow while its object is resized, turned or bent), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
 //! [`halves`] (smaller pictures for the screen), [`in_view`] (what of the page is in view),
@@ -62,6 +62,7 @@ mod loading;
 mod next_card;
 mod pictures;
 mod recolour;
+mod reshaped;
 mod ribbon;
 mod shadow;
 mod steps;
