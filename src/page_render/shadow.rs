@@ -97,15 +97,28 @@ pub(super) fn draw_shadow(
             made
         }
     };
-    if !images.copy_is_there(&made.image) {
-        return;
-    }
     let (dx, dy) = shadow_offset(&style);
-    let (image, back) = images.fitted(&made.image);
-    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
     let place = Affine::translate((centre.0 + dx * ppi, centre.1 + dy * ppi))
         * Affine::scale(1.0 / made.scale)
         * Affine::translate((-made.centre.0, -made.centre.1));
+    draw_made(s, &made, place, opacity, images);
+}
+
+/// Draw a shadow, `place` taking its pixels to the page's, unless it is out of view.
+fn draw_made(
+    s: &mut Scene,
+    made: &ShadowPicture,
+    place: Affine,
+    opacity: f32,
+    images: &mut Images,
+) {
+    let (width, height) = (f64::from(made.image.width), f64::from(made.image.height));
+    let seen = images.in_view(place.transform_rect_bbox(Rect::new(0.0, 0.0, width, height)));
+    if !seen || !images.copy_is_there(&made.image) {
+        return;
+    }
+    let (image, back) = images.fitted(&made.image);
+    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
     s.draw_image(&brush, place * back);
 }
 
@@ -374,14 +387,9 @@ pub(super) fn draw_text_shadow(
             made
         }
     };
-    if !images.copy_is_there(&made.image) {
-        return;
-    }
-    let (image, copied) = images.fitted(&made.image);
-    let brush = ImageBrush::new(image).with_quality(ImageQuality::Medium).with_alpha(opacity);
-    let back = Affine::scale(1.0 / made.scale)
+    let place = Affine::scale(1.0 / made.scale)
         * Affine::translate((corner.0 - made.centre.0, corner.1 - made.centre.1));
-    s.draw_image(&brush, back * copied);
+    draw_made(s, &made, place, opacity, images);
 }
 
 /// The shadow of a text's letters, `place` taking them to shadow pixels, `scale` of these to a page
@@ -424,7 +432,7 @@ fn make_text_shadow(
 }
 
 /// The box round a text's letters and their outline, as `place` puts them.
-fn ink_box(place: Affine, outline: Option<&Stroke>, units: &[Unit]) -> Option<Rect> {
+pub(super) fn ink_box(place: Affine, outline: Option<&Stroke>, units: &[Unit]) -> Option<Rect> {
     let margin = outline.map_or(0.0, |o| o.width);
     let boxes = units.iter().map(|u| u.path.bounding_box().inflate(margin, margin));
     boxes.map(|b| place.transform_rect_bbox(b)).reduce(|a, b| a.union(b))

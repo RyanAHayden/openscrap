@@ -29,7 +29,7 @@
 //! a text's shadow), [`fonts`] (finding fonts, and the prompt's layout), [`glyphs`] (a text's
 //! letters and their sizes), [`text`] (setting and drawing a text item), [`ribbon`] (the curve and
 //! letters along it),
-//! [`halves`] (smaller pictures for the screen), [`loading`] (a page's pictures read beside the
+//! [`halves`] (smaller pictures for the screen), [`in_view`] (what of the page is in view), [`loading`] (a page's pictures read beside the
 //! window),
 //! [`frames`] (an empty photo frame's prompt), [`ink`] (where a text's letters are) and [`gpu`]
 //! (rendering and readback). This file draws
@@ -52,6 +52,7 @@ mod frames;
 mod glyphs;
 mod gpu;
 mod halves;
+mod in_view;
 mod ink;
 mod loading;
 mod pictures;
@@ -68,6 +69,7 @@ pub use fonts::*;
 pub use frames::*;
 pub use gpu::*;
 pub(crate) use halves::all_halves;
+pub use in_view::SeenPlaces;
 pub use ink::text_ink;
 pub use pictures::*;
 pub use recolour::screen_scene;
@@ -136,6 +138,7 @@ fn draw_page(
     text_layouts: &mut TextLayouts,
     pixels_per_inch: f64,
 ) -> Scene {
+    images.start_view();
     let mut s = Scene::new();
     let (pw, ph) = (page.size.width, page.size.height);
     let root = Affine::scale(pixels_per_inch);

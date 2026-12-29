@@ -3,7 +3,7 @@
 use eframe::egui_wgpu::wgpu;
 use egui::{Color32, Rangef, Rect, pos2, vec2};
 use vello::Scene;
-use vello::kurbo::Affine;
+use vello::kurbo::{Affine, Rect as KRect};
 
 use super::PageView;
 use crate::editor::Editor;
@@ -49,7 +49,9 @@ impl Editor {
             view.texture = Some((texture, id));
             view.shown = None;
         }
-        self.refresh_scene(&mut view, painter.ctx(), pixels_per_inch);
+        let corner = (f64::from(x), f64::from(y));
+        let part = KRect::from_origin_size(corner, (f64::from(size.0), f64::from(size.1)));
+        self.refresh_scene(&mut view, painter.ctx(), pixels_per_inch, part);
         if view.shown != Some((x, y)) {
             let PageView { gpu, texture, scene, .. } = &mut *view;
             let (Some((texture, _)), Some(whole)) = (texture.as_ref(), scene.as_ref()) else {

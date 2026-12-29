@@ -62,6 +62,11 @@ impl Halves {
         all
     }
 
+    /// The page still has this picture, though it is not in the scene being made.
+    pub(super) fn keep(&mut self, picture: &ImageData) {
+        self.used.insert(picture.data.id());
+    }
+
     /// The picture halved this many times.
     fn of(&mut self, picture: &ImageData, times: usize) -> ImageData {
         if times == 0 {
