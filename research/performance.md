@@ -44,7 +44,7 @@
   ```
 
   - The test is `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`.
-  - It needs a graphics card. Each drag may be tried 3 times. The double-clicks are judged by the middle one of 20.
+  - It needs a graphics card. Each drag may be tried 3 times. Of 20 double-clicks at most two may have a frame of 16 ms or more.
 - Fewer frames, for a slow build: set `OPENSCRAP_SPEED_FRAMES`, for example `OPENSCRAP_SPEED_FRAMES=20`.
 - The photos (some 300 MB) are made once and kept in `target/tmp/speed`.
 

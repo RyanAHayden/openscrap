@@ -42,8 +42,9 @@ Fix in src/editor/render/screen.rs, with a new field in src/editor.rs and src/ed
   - It drags a photo, a photo with a shadow, a text with a shadow and ten photos. Each is dragged at Fit All, 100 %, 200 % and 400 %.
   - Each may be tried 3 times, because other programs hold up single frames.
   - Then 20 double-clicks, timed for 0.3 s after the window is there.
-  - The check judges the middle one of the slowest frames.
-  - 3 runs of 3 passed.
+  - At most two of the 20 double-clicks may have a frame of 16 ms or more.
+  - 3 runs of 3 passed with that limit: 2, 1 and 0 slow double-clicks, the longest frame 53.8 ms.
+  - Before the spec review it judged only the middle one of the 20. The numbers below are from 3 runs then, which passed too.
   - Slowest frame of a passing drag: 5.7 to 15.5 ms.
   - Slowest frame of a double-click: middle 3.3 to 5.5 ms. Worst 25.1 ms and 40.9 ms, and once 5911 ms.
   - Some first tries had one frame of 16 to 37 ms.
@@ -60,6 +61,13 @@ Fix in src/editor/render/screen.rs, with a new field in src/editor.rs and src/ed
   - For B55 and B59.
 - One jump of the zoom to 400 % on this page, and back to Fit All, holds the window 2.5 to 5.6 s. Nearly all of it is the window's own work. For B46 and B58, and F96 and F101 for the picture copies.
 - Bending a ribbon text with a shadow at 100 %: middle frame 12.6 ms, and one frame of 210 ms (card). Like resizing and turning, for B51.
+
+## Spec review
+
+- Fixed: the new check could pass with up to nine slow double-clicks. Now at most two may be slow.
+- Left: a drag passes when one of three tries is smooth. Its comment now says so.
+- Left: single hitches after a double-click remain. They are in B55 and B59.
+- No drag code was changed: the drag lag was already gone on main.
 
 ## Decisions
 

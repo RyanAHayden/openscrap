@@ -681,8 +681,9 @@ fn dragging_on_a_heavy_page_is_smooth() {
 }
 
 /// The same for what [`dragging_on_a_heavy_page_is_smooth`] leaves out: objects with a shadow, and
-/// a page that is zoomed in. And a double-click there holds no frame up while its window opens and
-/// the preview in it is drawn.
+/// a page that is zoomed in. One of three tries must be smooth. And of 20 double-clicks at most two
+/// hold a frame up while the window opens and the preview in it is drawn: the first may wait for the
+/// disk, and one finds the card's room for pictures full.
 #[test]
 #[ignore = "a measurement, for a machine with a graphics card and in release"]
 fn a_heavy_page_is_smooth_with_shadows_and_zoomed_in() {
@@ -746,9 +747,10 @@ fn a_heavy_page_is_smooth_with_shadows_and_zoomed_in() {
         timed.push(frames.into_iter().max_by_key(|frame| frame.whole).unwrap());
     }
     timed.sort_by_key(|frame| frame.whole);
-    let middle = ms(timed[timed.len() / 2].whole);
-    if middle >= 16.0 {
-        slow.push(format!("the slowest frame of a double-click: {middle:.1} ms in the middle"));
+    let held_up = timed.iter().filter(|frame| ms(frame.whole) >= 16.0).count();
+    println!("{held_up} of {} double-clicks held a frame up", timed.len());
+    if held_up > 2 {
+        slow.push(format!("{held_up} double-clicks held a frame up"));
     }
     row(&mut String::new(), "The slowest frame of each double-click", timed);
     println!("Load after: {}", first_line_with("/proc/loadavg", ""));
