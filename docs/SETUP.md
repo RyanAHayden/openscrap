@@ -131,8 +131,8 @@ What the machine that runs the merge gate needs outside this repo.
     - While each OK is handled, it asks the app for its windows (macOS accessibility) without a pause, and prints
       the longest wait in ms in the log. Cancel is timed too, to compare. First the app is stopped on purpose for
       500 ms, to show that the watch sees it.
-    - Red when the wait after the second OK is over 100 ms and over twice Cancel's, or when the scrapbook does not
-      hold each photo exactly once.
+    - Red when the wait after either OK is more than 100 ms longer than Cancel's, or when the scrapbook does not hold
+      each photo exactly once.
     - After the app part it always runs the test `ok_with_the_same_large_photo_twice_does_not_hold_the_window_up`
       (tests/app_same_picture_twice.rs) in release. It times the frames itself (limit 16 ms).
     - Pictures: `plain-first.png`, `plain-second.png`, `padded-first.png`, `padded-second.png`.

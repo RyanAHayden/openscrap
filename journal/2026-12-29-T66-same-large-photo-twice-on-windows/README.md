@@ -57,6 +57,19 @@ Other findings:
   - The steps ran against stand-ins. They passed, and failed when a wait was made long.
 - The person's MacBook is off limits, so it was not tried.
 
+## Other machines, and what a person could do
+
+- The other machines known here run Linux (the NAS, the T490), or are not for this (the Steam Deck, the work laptop).
+  The iOS simulator is not a Mac.
+- Nothing is handed to a person. GitHub's Mac can do the macOS half. Windows 10 or 11 with a graphics card is the one
+  thing no machine here has, and the check does not ask for it.
+
+## Spec review
+
+- Fixed in the Mac check: it pressed the key before it began to ask, so a short freeze could be missed. Its limit was
+  loose, and a slow first OK did not turn it red. Now either OK turns it red at 100 ms over Cancel.
+- R24 got the 15-27 ms OK frame and the 1429 ms wait.
+
 ## What failed or misled
 
 - I thought the copy in 8 KB pieces was the slow part. Timing it showed it is not.

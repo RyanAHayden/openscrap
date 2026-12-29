@@ -81,11 +81,11 @@ def check(screen) -> None:
             pick(name)
             took = watch(f"{name}, OK the {time_} time", 10, "return")
             screen.picture(f"{name}-{time_}")
-            if time_ == "second" and took > max(100, 2 * cancel):
-                slow.append(f"{name}: {took} ms, Cancel {cancel} ms")
+            if took > cancel + 100:
+                slow.append(f"{name}, the {time_} time: {took} ms, Cancel {cancel} ms")
     copies = sorted(file.name for file in BOOK.rglob("*.jpg"))
     print("In the scrapbook:", copies, flush=True)
     if copies != sorted(f"{name}.jpg" for name in LONG):
         raise RuntimeError(f"each photo should be in the scrapbook once: {copies}")
     if slow:
-        raise RuntimeError(f"the window stood still at the second OK: {slow}")
+        raise RuntimeError(f"the window stood still at OK: {slow}")

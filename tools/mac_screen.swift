@@ -85,7 +85,10 @@ func watch(_ pid: String, _ seconds: String, _ name: String?) {
         if answer != .success { fail("the program does not answer: error \(answer.rawValue)") }
     }
     ask()
-    if let name = name { press(name) }
+    // Beside the asking: the wait may begin as the key goes down.
+    if let name = name {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { press(name) }
+    }
     let clock = ProcessInfo.processInfo
     let start = clock.systemUptime
     var (longest, waits, asked) = (0.0, [String](), 0)
