@@ -620,7 +620,7 @@ fn use_file(app: &mut App, ctx: &egui::Context, mut picker: Picker, file: &Path)
             one.change_picture(&app.editor, ctx, file, now)
         }
         (Wanted::Shape, Some(Back::Properties(one))) => one.use_shape(ctx, file),
-        (_, Some(Back::Settings(one))) => one.use_file(file),
+        (_, Some(Back::Settings(one))) => one.use_file(ctx, file),
         (_, Some(Back::Text(one))) => one.use_image(file),
         // These are only asked for by those windows.
         (Wanted::Background | Wanted::Change(_) | Wanted::Shape | Wanted::Fill, _) => Ok(()),

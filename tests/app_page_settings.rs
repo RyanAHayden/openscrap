@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::{Key, Modifiers, Role, vec2};
 use egui_kittest::Harness;
@@ -728,22 +729,30 @@ fn saved_all(h: &mut Harness<'_>, folder: &Folder) -> Document {
     folder.document()
 }
 
-/// Pictures to look at: `target/tmp/page-settings-shots`.
-#[test]
-fn the_tabs_are_drawn() {
+/// A graphics card to draw the window with; `None` on a machine without one.
+fn graphics() -> Option<eframe::egui_wgpu::RenderState> {
     let made = std::panic::catch_unwind(|| {
         egui_kittest::wgpu::create_render_state(
             egui_kittest::wgpu::default_wgpu_setup(),
             eframe::egui_wgpu::RendererOptions::PREDICTABLE,
         )
     });
-    let made = match made {
-        Ok(made) => made,
+    match made {
+        Ok(made) => Some(made),
         Err(e) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_some() => {
             std::panic::resume_unwind(e)
         }
-        Err(_) => return eprintln!("skipped: no wgpu adapter on this machine"),
-    };
+        Err(_) => {
+            eprintln!("skipped: no wgpu adapter on this machine");
+            None
+        }
+    }
+}
+
+/// Pictures to look at: `target/tmp/page-settings-shots`.
+#[test]
+fn the_tabs_are_drawn() {
+    let Some(made) = graphics() else { return };
     let folder = Folder::new();
     let app = folder.app(full_page());
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
@@ -793,4 +802,223 @@ fn the_tabs_are_drawn() {
     h.render().unwrap().save(dir.join("fit.png")).unwrap();
     press(&mut h, "Yes");
     h.render().unwrap().save(dir.join("page.png")).unwrap();
+}
+
+/// Other programs can hold a frame up, not in each of a few tries.
+const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
+
+/// When OK is pressed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pressed {
+    /// Once the preview shows the picture.
+    Shown,
+    /// In the first frames, while the picture is still being read.
+    AtOnce,
+    /// The same, with another page size: whether the objects are to fit it is asked first.
+    AtOnceWithFit,
+}
+
+/// A green picture of this size. A little noise, so that its file is as long as a real one.
+fn green_noise(width: u32, height: u32) -> image::RgbImage {
+    image::RgbImage::from_fn(width, height, |x, y| {
+        let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
+        let noise = (mixed.wrapping_mul(0x85eb_ca6b) >> 29) as u8;
+        image::Rgb([GREEN[0] + noise, GREEN[1] + noise, GREEN[2] + noise])
+    })
+}
+
+/// Pick this background of the gallery, and go on without waiting for it.
+fn pick_soon(h: &mut Harness<'_>, name: &str) {
+    press(h, "Select...");
+    h.get_by_role_and_label(Role::ListBoxOption, name).click();
+    h.run();
+    press_soon(h, "OK");
+}
+
+/// Press this button, and a few frames.
+fn press_soon(h: &mut Harness<'_>, button: &str) {
+    h.query_all_by_role_and_label(Role::Button, button).last().unwrap().click();
+    for _ in 0..3 {
+        h.step();
+    }
+}
+
+/// Whether the window is green here.
+fn is_green(h: &mut Harness<'_>, at: egui::Pos2) -> bool {
+    let picture = h.render().unwrap();
+    let [r, g, b, _] = picture.get_pixel(at.x as u32, at.y as u32).0;
+    g > 130 && r < 80 && b < 110
+}
+
+/// From OK until the page shows its new background, no frame waits for the picture: its file is not
+/// read again.
+#[test]
+fn ok_with_a_large_background_does_not_hold_the_window_up() {
+    let kept = Folder::new();
+    let large = kept.0.join("large.jpg");
+    // A debug build is many times slower: there no frame may take a quarter of what reading a
+    // smaller one takes.
+    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    green_noise(width, height).save(&large).unwrap();
+    let from = Instant::now();
+    openscrap::page_render::read_picture(&large).unwrap();
+    let reading = from.elapsed();
+    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let mut slow = Vec::new();
+    for pressed in [Pressed::Shown, Pressed::AtOnce, Pressed::AtOnceWithFit] {
+        let mut longest = Vec::new();
+        for _ in 0..TRIES {
+            let Some(made) = graphics() else { return };
+            let folder = Folder::new();
+            fs::copy(&large, folder.content().join("Gallery/Images/Backgrounds/Sky/large.jpg"))
+                .unwrap();
+            let fit = pressed == Pressed::AtOnceWithFit;
+            let mut page = blank();
+            if fit {
+                let frame = ItemKind::Photo { source: String::new() };
+                page.add(frame, Placement::new(4.0, 4.0, 1.0, 1.0));
+            }
+            let app = folder.app(page);
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            let mut h = Harness::builder()
+                .with_size(vec2(1000.0, 720.0))
+                .with_max_steps(200)
+                .with_step_dt(1.0 / 60.0)
+                .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+                .build_ui(|ui| app.borrow_mut().ui(ui));
+            h.run();
+            if fit {
+                size_tab(&mut h, &app);
+                choose(&mut h, "Presets:", PRESETS[1].0);
+                h.get_by_role_and_label(Role::Tab, "Background").click();
+                h.run();
+            } else {
+                settings(&mut h, &app);
+            }
+            pick_soon(&mut h, "large");
+            let until = Instant::now() + Duration::from_secs(120);
+            let preview = h.get_by_label("Preview").rect().bottom() + 85.0;
+            while pressed == Pressed::Shown && !is_green(&mut h, egui::pos2(500.0, preview)) {
+                assert!(Instant::now() < until, "the preview never shows it");
+                std::thread::sleep(Duration::from_millis(5));
+                h.step();
+            }
+            if fit {
+                press_soon(&mut h, "OK");
+            }
+            let last = if fit { "Yes" } else { "OK" };
+            h.query_all_by_role_and_label(Role::Button, last).last().unwrap().click();
+            let mut most_of_all = Duration::ZERO;
+            loop {
+                let from = Instant::now();
+                h.step();
+                most_of_all = most_of_all.max(from.elapsed());
+                if !is_open(&h) && matches!(shown(&app).background, Paper::Image(_)) {
+                    // Near the page's corner, where none of its objects is.
+                    let at = app.borrow().editor.to_screen((0.1, 0.1));
+                    if is_green(&mut h, at) {
+                        break;
+                    }
+                }
+                assert!(Instant::now() < until, "{pressed:?}: the page never shows it");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            longest.push(most_of_all);
+            let named = Paper::Image("AutoPlay\\Images\\large.jpg".into());
+            assert_eq!(shown(&app).background, named);
+            if fit {
+                assert_eq!(shown(&app).size, Size::new(12.0, 12.0));
+            }
+        }
+        let best = *longest.iter().min().unwrap();
+        println!("{pressed:?}: longest frame {best:?} of {longest:?}; reading {reading:?}");
+        if best >= most {
+            slow.push((pressed, best));
+        }
+    }
+    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+}
+
+/// Another file took the picture's place before OK, and reading it takes long: the window waits as
+/// it was and can be cancelled. When that file is broken it is told, and the window stays. What was
+/// answered about the objects is kept while it waits.
+#[cfg(unix)]
+#[test]
+fn a_background_that_changed_is_read_again_at_ok() {
+    let folder = Folder::new();
+    let file = folder.content().join("Gallery/Images/Backgrounds/Sky/large.png");
+    let to_picture = |width: u32| {
+        let _ = fs::remove_file(&file);
+        green_noise(width, 700).save(&file).unwrap();
+    };
+    // A pipe: reading it waits until something is written.
+    let to_pipe = || {
+        fs::remove_file(&file).unwrap();
+        assert!(std::process::Command::new("mkfifo").arg(&file).status().unwrap().success());
+    };
+    let step_until = |h: &mut Harness<'_>, done: &dyn Fn(&Harness<'_>) -> bool| {
+        let until = Instant::now() + Duration::from_secs(60);
+        while !done(h) {
+            assert!(Instant::now() < until, "it waits for ever");
+            std::thread::sleep(Duration::from_millis(5));
+            h.step();
+        }
+    };
+    // The pipe's other end, once the app reads it: until that is written to, the app waits.
+    let read_by_app = |h: &mut Harness<'_>| {
+        let pipe = file.clone();
+        let opened = std::thread::spawn(move || fs::File::options().write(true).open(pipe));
+        step_until(h, &|_| opened.is_finished());
+        opened.join().unwrap().unwrap()
+    };
+    to_picture(900);
+    let mut page = blank();
+    let frame = ItemKind::Photo { source: String::new() };
+    let frame = page.add(frame, Placement::new(4.0, 4.0, 1.0, 1.0));
+    let app = folder.app(page);
+    let before = shown(&app);
+    let mut h = harness(&app);
+
+    settings(&mut h, &app);
+    pick_soon(&mut h, "large");
+    to_pipe();
+    press_soon(&mut h, "OK");
+    let pipe = read_by_app(&mut h);
+    assert!(is_open(&h), "it waits");
+    h.key_press(Key::Escape);
+    h.step();
+    h.step();
+    assert!(!is_open(&h), "it is cancelled");
+    drop(pipe);
+    h.run();
+    assert_eq!(shown(&app), before, "nothing after Cancel");
+
+    to_picture(900);
+    settings(&mut h, &app);
+    pick_soon(&mut h, "large");
+    to_pipe();
+    press_soon(&mut h, "OK");
+    // Nothing is in it: that is no picture.
+    drop(read_by_app(&mut h));
+    let told = "The background image could not be used.";
+    step_until(&mut h, &|h| h.query_by_label_contains(told).is_some());
+    assert_eq!(shown(&app), before);
+    press(&mut h, "OK");
+    assert!(is_open(&h), "it stays");
+
+    // The page is made larger, too, and its objects with it.
+    to_picture(1000);
+    h.get_by_role_and_label(Role::Tab, "Size").click();
+    h.run();
+    choose(&mut h, "Presets:", PRESETS[1].0);
+    press(&mut h, "OK");
+    press_soon(&mut h, "Yes");
+    step_until(&mut h, &|h| !is_open(h));
+    let after = shown(&app);
+    assert_eq!(after.background, Paper::Image("AutoPlay\\Images\\large.png".into()));
+    assert_eq!(after.get(frame).unwrap().placement.size, Size::new(1.5, 1.5));
+    let read = app.borrow_mut().editor.images.get("AutoPlay\\Images\\large.png").unwrap();
+    assert_eq!(read.own_size, (1000, 700));
+    undo(&mut h);
+    assert_eq!(shown(&app), before, "one step");
 }

@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use super::Editor;
-use super::pictures::read;
 use crate::model::{Resolution, Rgba, SizeUnit};
+use crate::page_render::{self, Picture};
 
 /// A background picture picked for a page.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,16 +40,21 @@ impl Editor {
         ((size.width * dpi).round(), (size.height * dpi).round())
     }
 
-    /// Give the page shown these settings, as one change to undo. When the picture cannot be read
-    /// or copied, nothing changes.
-    pub fn set_page_settings(&mut self, settings: PageSettings) -> Result<(), String> {
+    /// Give the page shown these settings, as one change to undo. `read` is what was read from the
+    /// background's file; without it the file is read now. When the picture cannot be read or
+    /// copied, nothing changes.
+    pub fn set_page_settings(
+        &mut self,
+        settings: PageSettings,
+        read: Option<Picture>,
+    ) -> Result<(), String> {
         self.end_drag();
         let picture = match settings.picture {
             None => None,
             Some(BackgroundPicture::Own(source)) => Some(source),
             Some(BackgroundPicture::File(file)) => {
-                let read = read(&file)?;
-                Some(self.take_in(&file, read.picture)?)
+                let read = read.map_or_else(|| page_render::read_picture(&file), Ok)?;
+                Some(self.take_in(&file, read)?)
             }
         };
         let before = self.page.clone();
