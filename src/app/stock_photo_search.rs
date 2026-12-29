@@ -11,7 +11,7 @@ use egui::{
     WidgetInfo, vec2,
 };
 
-use super::clipart_search::draw_badge;
+use super::clipart_search::{WAITING, draw_badge};
 use super::picture_loader::Loader;
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
 use super::readable::readable;
@@ -51,6 +51,8 @@ struct State {
     found: Arc<Vec<Photo>>,
     more: Option<More>,
     busy: Option<Task>,
+    /// Whether that waits for a service that is busy.
+    waiting: bool,
     failed: Option<(SearchError, Task)>,
     /// The photo that is ready to be put on the page.
     file: Option<PathBuf>,
@@ -101,13 +103,17 @@ impl StockPhotos {
         self.state().focus = true;
     }
 
-    /// The tab is left: what was clicked is not put on the page any more.
+    /// The tab is left: what was clicked is not put on the page any more, and no search goes on.
     pub(super) fn leave(&self) {
         let mut state = self.state();
         state.file = None;
-        if matches!(state.busy, Some(Task::Add(_))) {
-            state.busy = None;
+        if let Some(stopped) = state.busy.take() {
             state.turn += 1;
+            state.waiting = false;
+            if matches!(stopped, Task::Search(_)) {
+                // Nothing was found, but not because there is nothing.
+                state.asked.words.clear();
+            }
         }
     }
 
@@ -143,11 +149,25 @@ impl StockPhotos {
         state.turn += 1;
         state.failed = None;
         state.busy = Some(task.clone());
+        state.waiting = false;
         let (turn, question) = (state.turn, state.asked.clone());
         drop(state);
         let (all, ctx) = (self.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let part = |from| photos::search(&all.http, &all.services, &question, from);
+            let wanted = |waiting| {
+                let mut state = all.state();
+                if state.turn != turn {
+                    return false;
+                }
+                if state.waiting != waiting {
+                    state.waiting = waiting;
+                    drop(state);
+                    ctx.request_repaint();
+                }
+                true
+            };
+            let part =
+                |from| photos::search_while(&all.http, &all.services, &question, from, &wanted);
             // A photo that cannot be read must not leave the window waiting.
             let done = catch_unwind(AssertUnwindSafe(|| match &task {
                 Task::Search(_) => part(None).map(Done::Part),
@@ -163,6 +183,7 @@ impl StockPhotos {
                 return;
             }
             state.busy = None;
+            state.waiting = false;
             match done {
                 Ok(Done::Part(part)) => {
                     Arc::make_mut(&mut state.found).extend(part.photos);
@@ -187,6 +208,7 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
     let state = stock.state();
     let (found, asked, list_number) = (state.found.clone(), state.asked.clone(), state.list);
     let (busy, failed, more) = (state.busy.clone(), state.failed.clone(), state.more.is_some());
+    let waiting = state.waiting;
     drop(state);
 
     let inside = white(ui, list);
@@ -194,6 +216,7 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
     if found.is_empty() {
         let words = &asked.words;
         let says = match (&busy, &failed) {
+            (Some(_), _) if waiting => WAITING.to_string(),
             (Some(_), _) => format!("Searching for \"{words}\"..."),
             (_, Some((why, _))) => why.to_string(),
             _ if words.is_empty() => format!(
@@ -227,6 +250,7 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
             (Some(Task::Add(one)), _) => {
                 format!("Adding \"{}\"...", readable(ui, &one.found.title, UNNAMED))
             }
+            (Some(_), _) if waiting => WAITING.replace('\n', " "),
             (Some(_), _) => "Loading more...".to_string(),
             (_, Some((why, _))) => why.to_string().replace('\n', " "),
             _ => format!("{} found. Click one to {does}.", found.len()),
