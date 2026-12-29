@@ -6,9 +6,9 @@
 use std::sync::Arc;
 
 use egui::{
-    Align2, Button, Checkbox, Color32, ComboBox, CornerRadius, CursorIcon, Event, EventFilter,
-    FontId, Id, Key, KeyboardShortcut, Rect, Response, Role, ScrollArea, Sense, Stroke, StrokeKind,
-    Ui, UiBuilder, WidgetInfo, vec2,
+    Align2, Button, Checkbox, ComboBox, CornerRadius, CursorIcon, Event, EventFilter, FontId, Id,
+    Key, KeyboardShortcut, Rect, Response, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui,
+    UiBuilder, WidgetInfo, vec2,
 };
 
 use super::commands::{Command, MENUS, shortcut_text};
@@ -17,11 +17,10 @@ use super::icons::{self, Icon};
 use super::menus::changing::{Carried, Changing};
 use super::menus::layout::Menus;
 use super::page_settings::{group, words};
-use super::plain_window::EDGE;
 use super::save::{self, Sign};
 use super::toolbars::bars::{BUILT_IN, Toolbars};
 use super::toolbars::{MENU_BUTTONS, PUBLISH, Tool};
-use super::{App, preferences};
+use super::{App, colours, preferences};
 
 pub mod kept;
 pub mod kept_menus;
@@ -32,7 +31,6 @@ pub(super) use menu_asks::{MenuAsk, ask as ask_about_menus};
 use shortcuts::{Listed, Shortcuts, listed, plain_name, same};
 
 const SIZE: egui::Vec2 = vec2(440.0, 370.0);
-const PICKED: Color32 = Color32::from_rgb(48, 150, 250);
 const ROW: f32 = 22.0;
 const ALL: &str = "All Commands";
 const MENUS_AS_BUTTONS: &str = "Built-in Menus";
@@ -360,7 +358,8 @@ fn answer(app: &mut App, ctx: &egui::Context, window: &mut Window, ask: Ask) {
 /// The tabs, the one shown, and Close under it. Returns whether Close was clicked. `left`: Escape
 /// was pressed in the shortcut box.
 fn contents(app: &mut App, ui: &mut Ui, window: &mut Window, left: bool) -> bool {
-    ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, EDGE);
+    let edge = colours::windows::of(ui.ctx()).edge;
+    ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::new(1.0, edge);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         for (tab, name) in TABS {
@@ -389,10 +388,11 @@ fn contents(app: &mut App, ui: &mut Ui, window: &mut Window, left: bool) -> bool
     ui.put(close, Button::new("Close")).clicked()
 }
 
-/// A white list in this place.
+/// A list in this place.
 fn list(ui: &mut Ui, at: Rect, name: &str, contents: impl FnOnce(&mut Ui)) {
-    ui.painter().rect_filled(at, CornerRadius::ZERO, Color32::WHITE);
-    let edge = Stroke::new(1.0, EDGE);
+    let colours = colours::windows::of(ui.ctx());
+    ui.painter().rect_filled(at, CornerRadius::ZERO, colours.field);
+    let edge = Stroke::new(1.0, colours.edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     ui.scope_builder(UiBuilder::new().max_rect(at.shrink(2.0)), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -405,11 +405,12 @@ fn row(ui: &mut Ui, name: &str, icon: Option<Option<Icon>>, picked: bool, drags:
     let sense = if drags { Sense::click_and_drag() } else { Sense::click() };
     let (at, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), sense);
     response.widget_info(|| WidgetInfo::selected(Role::ListBoxOption, true, picked, name));
+    let colours = colours::windows::of(ui.ctx());
     if picked {
-        ui.painter().rect_filled(at, CornerRadius::ZERO, PICKED);
+        ui.painter().rect_filled(at, CornerRadius::ZERO, colours.picked);
     }
     if response.has_focus() || (drags && response.hovered()) {
-        let edge = Stroke::new(1.0, if drags { PICKED } else { Color32::BLACK });
+        let edge = Stroke::new(1.0, if drags { colours.active_edge } else { colours.words });
         ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
     }
     let mut from = at.left_center() + vec2(5.0, 0.0);
@@ -422,7 +423,7 @@ fn row(ui: &mut Ui, name: &str, icon: Option<Option<Icon>>, picked: bool, drags:
         }
         from.x += icons::SIZE + 6.0;
     }
-    let ink = if picked { Color32::WHITE } else { Color32::BLACK };
+    let ink = if picked { colours.picked_words } else { colours.words };
     ui.painter().text(from, Align2::LEFT_CENTER, name, FontId::proportional(12.0), ink);
     response
 }
@@ -526,7 +527,8 @@ fn commands_tab(app: &mut App, ui: &mut Ui, window: &mut Window) {
     let under = |ui: &mut Ui, at: Rect, title: &str| {
         let from = at.left_top() + vec2(0.0, 1.0);
         let font = FontId::proportional(12.0);
-        ui.painter().text(from, Align2::LEFT_TOP, title, font, Color32::BLACK);
+        let ink = colours::windows::of(ui.ctx()).words;
+        ui.painter().text(from, Align2::LEFT_TOP, title, font, ink);
         at.with_min_y(at.top() + 18.0)
     };
     let at = under(ui, left, "Categories:");
@@ -692,15 +694,19 @@ fn shortcut_box(ui: &mut Ui, window: &mut Window, enabled: bool, left: bool) {
         info.current_text_value = Some(text.clone());
         info
     });
-    let edge = if listening { Stroke::new(1.5, PICKED) } else { Stroke::new(1.0, EDGE) };
-    let face = if enabled { Color32::WHITE } else { Color32::from_gray(235) };
+    let colours = colours::windows::of(ui.ctx());
+    let edge = match listening {
+        true => Stroke::new(1.5, colours.active_edge),
+        false => Stroke::new(1.0, colours.edge),
+    };
+    let face = if enabled { colours.field } else { colours.field_off };
     ui.painter().rect(at, CornerRadius::ZERO, face, edge, StrokeKind::Inside);
     let from = at.left_center() + vec2(6.0, 0.0);
     let (shown, ink) = match (text.is_empty(), enabled, listening) {
-        (false, ..) => (text.as_str(), Color32::BLACK),
-        (_, false, _) => ("Pick a command first", Color32::from_gray(110)),
-        (_, _, false) => ("Click here, then press the keys", Color32::from_gray(110)),
-        (_, _, true) => ("Press the keys now", Color32::from_gray(110)),
+        (false, ..) => (text.as_str(), colours.words),
+        (_, false, _) => ("Pick a command first", colours.hint),
+        (_, _, false) => ("Click here, then press the keys", colours.hint),
+        (_, _, true) => ("Press the keys now", colours.hint),
     };
     ui.painter().text(from, Align2::LEFT_CENTER, shown, FontId::proportional(12.0), ink);
 }
