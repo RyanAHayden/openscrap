@@ -4,7 +4,8 @@
 - Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
 - Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
 - Still slow: zoom (B46).
-- Still hitching: resizing or turning a photo with a shadow at Fit All, and zoomed-in pages with many large photos. Filed as B51 and F96.
+- Still hitching: resizing or turning a photo with a shadow at Fit All. Filed as B51.
+- Zoomed-in pages with many large photos: done in F96. Only pictures in view count now.
 - B44b and B44c are done. B44d: opening is done. B44a1 does the full run.
 
 ## What is measured
@@ -181,7 +182,7 @@
    - Shadows take 0.5 s in the middle frame and 0.86 s at the slowest. They are made again at each notch of the wheel.
      For B46.
    - At the slowest frame, fitting takes 1.06 s. Pictures are copied again for the zoomed-in page.
-     For F96.
+     For F96: done. Only pictures in view count now.
 3. **Resize or turn of a photo with a shadow at Fit All, slowest 60.0 ms and 45.6 ms.**
    - Middle frames are 14.3 and 12.2 ms. The slow frames are mostly the card.
    - Cause not proven. The page renderer may start anew when the shadows of earlier frames fill the graphics card's room.
