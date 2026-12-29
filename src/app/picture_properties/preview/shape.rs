@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use vello::peniko::ImageData;
 
 use super::{AT_ONCE, Preview, SHAPE, Stamp, smaller, stamp};
+use crate::editor::Editor;
 use crate::gallery;
-use crate::page_render::{self, Images, Picture};
+use crate::page_render::{self, Picture};
 
 /// A mask, and its halves for the page's first drawing.
 type Whole = (Picture, Vec<ImageData>);
@@ -65,17 +66,17 @@ impl Preview {
     }
 
     /// The mask of the shape in this file, for the page, as [`Preview::whole`] gives the picture:
-    /// `None` while it is being read, and the page's `images` get its halves.
+    /// `None` while it is being read or compared, and the editor's images get its halves.
     pub(in crate::app) fn whole_shape(
         &self,
         ctx: &egui::Context,
         file: PathBuf,
         invert: bool,
         asked: bool,
-        images: &mut Images,
+        editor: &mut Editor,
     ) -> Option<Result<(PathBuf, Picture), String>> {
         let state = self.state();
-        if state.shape.reading {
+        if state.shape.reading || state.comparing {
             return None;
         }
         if let Some(why) = state.shape.broken.clone().filter(|_| asked) {
@@ -87,8 +88,13 @@ impl Preview {
         };
         if let Some(read) = state.shape.whole.as_ref().filter(|read| read.stamp == now) {
             let (mask, halves) = &read.whole[usize::from(invert)];
-            images.halves_made(&mask.data, halves.clone());
-            return Some(Ok((file, mask.clone())));
+            let (mask, halves) = (mask.clone(), halves.clone());
+            drop(state);
+            if !self.is_compared(ctx, editor, &file) {
+                return None;
+            }
+            editor.images.halves_made(&mask.data, halves);
+            return Some(Ok((file, mask)));
         }
         drop(state);
         self.read_shape_beside(ctx, &file);

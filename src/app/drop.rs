@@ -2,7 +2,7 @@
 //! what to make of each. What the original does is in `research/adding-pictures.md`.
 
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use egui::{
@@ -10,9 +10,12 @@ use egui::{
     Rect, RichText, Stroke, StrokeKind, UiBuilder, pos2, vec2,
 };
 
+use super::image_effects::WORKING;
 use super::open::Picture;
+use super::page_settings::words;
+use super::picture_properties::preview::Preview;
 use super::plain_window::{buttons, window as plain_window};
-use super::save::Dialog;
+use super::save::{self, Dialog};
 use super::{App, colours, preferences};
 use crate::gallery;
 use crate::project::PictureKind;
@@ -66,6 +69,8 @@ pub struct Drops {
     pub always: Option<AddAs>,
     /// Drops the window system told us of itself.
     told: Arc<Mutex<VecDeque<Drop>>>,
+    /// Drops that came while earlier pictures were being added with no question.
+    later: VecDeque<Drop>,
     #[cfg(all(unix, not(target_os = "macos")))]
     listener: Option<Arc<wayland::Listener>>,
     #[cfg(target_os = "macos")]
@@ -105,13 +110,79 @@ pub(super) struct Dropped {
     at: Option<(f64, f64)>,
     picked: usize,
     always: bool,
+    /// Reads the picture for the page, a large one beside the window; `None` when the file was seen
+    /// to be no picture. That is told at OK.
+    reader: Option<Preview>,
+    /// OK was pressed, and the picture is still being read.
+    waiting: bool,
+    /// What it becomes, when nothing is asked: it is only being read.
+    unasked: Option<AddAs>,
+    /// Why one before it could not be added, to be told after the last.
+    failed: Option<String>,
+}
+
+impl Dropped {
+    /// The question about this file.
+    fn new(
+        ctx: &egui::Context,
+        file: PathBuf,
+        rest: Vec<PathBuf>,
+        at: Option<(f64, f64)>,
+    ) -> Dropped {
+        let reader = Preview::of_file(ctx, &file).ok().map(|(reader, _)| reader);
+        Dropped {
+            file,
+            rest,
+            at,
+            picked: 0,
+            always: false,
+            reader,
+            waiting: false,
+            unasked: None,
+            failed: None,
+        }
+    }
+
+    pub(super) fn is_unasked(&self) -> bool {
+        self.unasked.is_some()
+    }
+
+    /// Add the picture as this, once it is read; `None` until then.
+    fn add(
+        &mut self,
+        app: &mut App,
+        ctx: &egui::Context,
+        choice: AddAs,
+    ) -> Option<Result<(), String>> {
+        let not_added = |why| format!("The picture could not be added.\n{why}");
+        let reader = match self.reader.clone() {
+            Some(reader) => reader,
+            None => match Preview::of_file(ctx, &self.file) {
+                Ok((reader, _)) => self.reader.insert(reader).clone(),
+                Err(why) => return Some(Err(not_added(why))),
+            },
+        };
+        let read = reader.whole(ctx, &self.file, self.waiting, &mut app.editor);
+        self.waiting = read.is_none();
+        let (editor, file) = (&mut app.editor, &self.file);
+        let added = read?.and_then(|picture| match choice {
+            AddAs::Item(kind) => editor.add_picture_at(kind, file, picture, self.at).map(|_| ()),
+            AddAs::Background { tiled } => editor.set_background_picture_with(file, picture, tiled),
+        });
+        Some(added.map_err(not_added))
+    }
 }
 
 /// Take the files that were dropped on the window since the last frame.
 pub(super) fn take(app: &mut App, ctx: &egui::Context) {
+    if !app.save.is_open()
+        && let Some(Drop { files, at }) = app.drops.later.pop_front()
+    {
+        begin(app, ctx, files, at);
+    }
     let told = app.drops.told.lock().map(|mut told| told.pop_front()).unwrap_or_default();
     if let Some(Drop { files, at }) = told {
-        return begin(app, files, at);
+        return begin(app, ctx, files, at);
     }
     let (files, moved, latest, now) = ctx.input(|input| {
         let files = input.raw.dropped_files.iter().map(|file| file.path().to_path_buf());
@@ -125,20 +196,24 @@ pub(super) fn take(app: &mut App, ctx: &egui::Context) {
     if !files.is_empty()
         && let Some(at) = app.drops.pointer.as_ref().and_then(|pointer| pointer.now(ctx))
     {
-        return begin(app, files, Some(at));
+        return begin(app, ctx, files, Some(at));
     }
     if !files.is_empty() {
         app.drops.waiting = Some((files, now + POINTER_WAIT));
     }
     let Some((files, until)) = app.drops.waiting.take() else { return };
     if moved.is_some() || now >= until {
-        return begin(app, files, moved.or(latest));
+        return begin(app, ctx, files, moved.or(latest));
     }
     app.drops.waiting = Some((files, until));
     ctx.request_repaint();
 }
 
-fn begin(app: &mut App, files: Vec<PathBuf>, at: Option<Pos2>) {
+fn begin(app: &mut App, ctx: &egui::Context, files: Vec<PathBuf>, at: Option<Pos2>) {
+    // What was dropped before is added first, and nobody was asked to wait for that.
+    if app.save.is_adding_dropped() {
+        return app.drops.later.push_back(Drop { files, at });
+    }
     // A window that is open is answered first.
     if app.save.is_open() {
         return;
@@ -152,22 +227,36 @@ fn begin(app: &mut App, files: Vec<PathBuf>, at: Option<Pos2>) {
         let text = format!("\"{name}\" is not a picture that can be put on the page.");
         return app.save.notice(&text, None);
     }
-    next(app, pictures, at);
+    next(app, ctx, pictures, at, None);
 }
 
-/// Ask about the first of these files, or add them all when nothing is to be asked.
-fn next(app: &mut App, files: Vec<PathBuf>, at: Option<(f64, f64)>) {
+/// Ask about the first of these files, or add them all when nothing is to be asked. `failed`: why
+/// one before them could not be added.
+fn next(
+    app: &mut App,
+    ctx: &egui::Context,
+    files: Vec<PathBuf>,
+    at: Option<(f64, f64)>,
+    mut failed: Option<String>,
+) {
     let mut files = files.into_iter();
-    let mut failed = None;
     while let Some(file) = files.next() {
+        let mut dropped = Dropped::new(ctx, file, Vec::new(), at);
         let Some(choice) = app.drops.always else {
-            let rest = files.collect();
-            let dropped = Dropped { file, rest, at, picked: 0, always: false };
+            dropped.rest = files.collect();
             return app.save.show(Dialog::Dropped(dropped));
         };
-        // One that cannot be added does not keep the others out.
-        if let Err(why) = add(app, choice, &file, at) {
-            failed.get_or_insert(why);
+        match dropped.add(app, ctx, choice) {
+            Some(Ok(())) => {}
+            // One that cannot be added does not keep the others out.
+            Some(Err(why)) => {
+                failed.get_or_insert(why);
+            }
+            None => {
+                let rest = files.collect();
+                let dropped = Dropped { rest, unasked: Some(choice), failed, ..dropped };
+                return app.save.show(Dialog::Dropped(dropped));
+            }
         }
     }
     match failed {
@@ -176,38 +265,74 @@ fn next(app: &mut App, files: Vec<PathBuf>, at: Option<(f64, f64)>) {
     }
 }
 
-fn add(app: &mut App, choice: AddAs, file: &Path, at: Option<(f64, f64)>) -> Result<(), String> {
-    let added = match choice {
-        AddAs::Item(kind) => app.editor.add_picture(kind, file, at).map(|_| ()),
-        AddAs::Background { tiled } => app.editor.set_background_picture(file, tiled),
-    };
-    added.map_err(|why| format!("The picture could not be added.\n{why}"))
+/// Say that a picture is being read, and add it with no question once it is.
+fn show_unasked(
+    app: &mut App,
+    ctx: &egui::Context,
+    mut dropped: Dropped,
+    choice: AddAs,
+    fresh: bool,
+) {
+    let mut failed = dropped.failed.take();
+    match dropped.add(app, ctx, choice) {
+        Some(Ok(())) => {}
+        Some(Err(why)) => {
+            failed.get_or_insert(why);
+        }
+        None => {
+            let cancelled = save::boxed(ctx, crate::NAME, |ui| {
+                ui.label(words(WORKING));
+                save::button_row(ui, &["Cancel"], false).is_some()
+            });
+            let escape =
+                !fresh && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+            if !cancelled && !escape {
+                dropped.failed = failed;
+                return app.save.keep(Dialog::Dropped(dropped));
+            }
+        }
+    }
+    ctx.request_repaint();
+    next(app, ctx, dropped.rest, dropped.at, failed);
 }
 
 /// Show the question and do what is answered.
 pub(super) fn show(app: &mut App, ctx: &egui::Context, mut dropped: Dropped, fresh: bool) {
+    if let Some(choice) = dropped.unasked {
+        return show_unasked(app, ctx, dropped, choice, fresh);
+    }
     let picture = app.pictures.loader.get(ctx, &dropped.file, 280);
-    let answer = window(ctx, &mut dropped, &picture, fresh);
-    if answer.is_some() {
+    let answer = if dropped.waiting {
+        // As it was at OK. It can still be cancelled.
+        ctx.set_cursor_icon(egui::CursorIcon::Progress);
+        let answer = window(ctx, &mut dropped.clone(), &picture, fresh);
+        Some(answer.unwrap_or(true))
+    } else {
+        window(ctx, &mut dropped, &picture, fresh)
+    };
+    if answer.is_some_and(|ok| !ok || !dropped.waiting) {
         ctx.request_repaint();
     }
     match answer {
         None => app.save.keep(Dialog::Dropped(dropped)),
         // Only this one is passed over.
-        Some(false) => next(app, dropped.rest, dropped.at),
+        Some(false) => next(app, ctx, dropped.rest, dropped.at, None),
         Some(true) => {
             let choice = CHOICES[dropped.picked].1;
-            if let Err(why) = add(app, choice, &dropped.file, dropped.at) {
+            let Some(added) = dropped.add(app, ctx, choice) else {
+                return app.save.keep(Dialog::Dropped(dropped));
+            };
+            ctx.request_repaint();
+            if let Err(why) = added {
                 // Then the next one is asked about.
                 let mut rest = dropped.rest.into_iter();
                 let back = rest.next().map(|file| {
-                    let (rest, at) = (rest.collect(), dropped.at);
-                    Dialog::Dropped(Dropped { file, rest, at, picked: 0, always: false })
+                    Dialog::Dropped(Dropped::new(ctx, file, rest.collect(), dropped.at))
                 });
                 return app.save.notice(&why, back);
             }
             let kept = if dropped.always { preferences::always_add(app, choice) } else { Ok(()) };
-            next(app, dropped.rest, dropped.at);
+            next(app, ctx, dropped.rest, dropped.at, None);
             // The files are added all the same.
             if let Err(why) = kept {
                 let text = preferences::not_kept(&why);

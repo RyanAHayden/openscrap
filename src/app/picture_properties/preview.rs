@@ -22,6 +22,7 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Resolution, Si
 use crate::page_render::{self, Images, Picture, picture_from_rgba};
 use crate::project::PictureKind;
 
+mod compare;
 mod fill;
 mod shape;
 
@@ -64,6 +65,9 @@ struct State {
     held: bool,
     /// The picture's file is being read, beside the window.
     reading: bool,
+    /// A file that is about to go to the page is being compared with the scrapbook's, beside the
+    /// window.
+    comparing: bool,
     /// Why it could not be read.
     broken: Option<String>,
     /// The whole picture as it was read from its file, for the page to get at OK, and how the file
@@ -198,18 +202,18 @@ impl Preview {
     }
 
     /// The whole picture of this file, for the page, without holding the window up: `None` while it
-    /// is being read. That starts again when the file is another one than was read. An error when it
-    /// is gone, or was found broken since `asked` for before; asked for anew, it is read again. The
-    /// page's `images` get its halves.
+    /// is being read, or compared with the one the scrapbook has. Reading starts again when the file
+    /// is another one than was read. An error when it is gone, or was found broken since `asked` for
+    /// before; asked for anew, it is read again. The editor's images get its halves.
     pub(in crate::app) fn whole(
         &self,
         ctx: &egui::Context,
         file: &Path,
         asked: bool,
-        images: &mut Images,
+        editor: &mut Editor,
     ) -> Option<Result<Picture, String>> {
         let state = self.state();
-        if state.reading {
+        if state.reading || state.comparing {
             return None;
         }
         if let Some(why) = state.broken.clone().filter(|_| asked) {
@@ -220,8 +224,13 @@ impl Preview {
             Err(why) => return Some(Err(why)),
         };
         if let Some((picture, halves, _)) = state.whole.as_ref().filter(|(.., then)| *then == now) {
-            images.halves_made(&picture.data, halves.clone());
-            return Some(Ok(picture.clone()));
+            let (picture, halves) = (picture.clone(), halves.clone());
+            drop(state);
+            if !self.is_compared(ctx, editor, file) {
+                return None;
+            }
+            editor.images.halves_made(&picture.data, halves);
+            return Some(Ok(picture));
         }
         drop(state);
         self.read_beside(ctx, file);

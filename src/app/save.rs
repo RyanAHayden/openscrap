@@ -161,6 +161,11 @@ impl Save {
         self.dialog.is_some()
     }
 
+    /// Whether dropped pictures are being added with no question.
+    pub(super) fn is_adding_dropped(&self) -> bool {
+        matches!(&self.dialog, Some(Dialog::Dropped(dropped)) if dropped.is_unasked())
+    }
+
     pub(super) fn close(&mut self) {
         self.dialog = None;
     }

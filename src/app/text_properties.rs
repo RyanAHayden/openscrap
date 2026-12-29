@@ -358,8 +358,8 @@ fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
         return app.save.notice("Please enter some text.", Some(Dialog::Text(properties)));
     }
     let one = &mut *properties;
-    let images = &mut app.editor.images;
-    let read = one.image.as_deref().map(|file| one.preview.whole(ctx, file, one.waiting, images));
+    let editor = &mut app.editor;
+    let read = one.image.as_deref().map(|file| one.preview.whole(ctx, file, one.waiting, editor));
     one.waiting = matches!(read, Some(None));
     if one.waiting {
         return app.save.keep(Dialog::Text(properties));

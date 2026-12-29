@@ -112,11 +112,8 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>
 fn apply(app: &mut App, ctx: &egui::Context, mut fit: Box<AdjustToFit>) {
     // While `picked_in` is there, the next frame is the one to tell how the reading went.
     let first = fit.picked_in.is_some();
-    let read = if first {
-        None
-    } else {
-        fit.preview.whole(ctx, &fit.file, fit.waiting, &mut app.editor.images)
-    };
+    let read =
+        if first { None } else { fit.preview.whole(ctx, &fit.file, fit.waiting, &mut app.editor) };
     let Some(read) = read else {
         fit.waiting = true;
         return app.save.keep(Dialog::AdjustToFit(fit));
