@@ -930,11 +930,6 @@ fn the_tab_is_drawn() {
     let internet = Internet::new();
     let folder = Folder::new();
     let app = folder.app(internet.services(), true);
-    // Slow enough to be drawn while it waits.
-    let mut slow = http();
-    slow.pause = Duration::from_millis(200);
-    app.borrow_mut().pictures.photos =
-        StockPhotos::new(slow, internet.services(), folder.0.join("downloads"));
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
     let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("stock-photo-search-shots");
     fs::create_dir_all(&shots).unwrap();
@@ -976,16 +971,19 @@ fn the_tab_is_drawn() {
     h.get_by_role_and_label(Role::Button, "Beach 002, PD").hover();
     until(&mut h, "who made it", |h| says(h, "Photo by Ann"));
     shot(&mut h, "found", 8 * 90 * 40);
-    internet.set(|served| (served.busy, served.refuses) = (1000, vec![("openverse", 429)]));
+    // Each search is drawn while its second question is held back, so that it cannot give up.
+    let held = |words| internet.asked(words).len() == 2;
+    internet.set(|served| served.stuck = Some("gsroffset=20"));
     press(&mut h, "Load More");
-    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again") && held("gsroffset=20"));
     shot(&mut h, "busy-more", 8 * 90 * 40);
     h.get_by_role(Role::TextInput).focus();
     h.run();
+    internet.set(|served| served.stuck = Some("bed"));
     find(&mut h, " bed");
-    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again"));
+    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again") && held("bed"));
     shot(&mut h, "busy", 0);
-    internet.set(|served| (served.busy, served.refuses) = (0, Vec::new()));
+    internet.set(|served| served.stuck = None);
     until(&mut h, "found", |h| says(h, "14 found"));
     internet.set(|served| served.down = true);
     h.get_by_role_and_label(Role::RadioButton, "Square").click();

@@ -660,11 +660,6 @@ fn the_tab_is_drawn() {
     let folder = Folder::new();
     let app = folder.app(internet.services());
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
-    // Slow enough to see that it waits.
-    let mut slow = http();
-    slow.pause = Duration::from_millis(200);
-    app.borrow_mut().pictures.clipart =
-        Clipart::new(slow, internet.services(), folder.0.join("downloads"));
     let shots = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clipart-search-shots");
     fs::create_dir_all(&shots).unwrap();
     let mut h = Harness::builder()
@@ -695,16 +690,19 @@ fn the_tab_is_drawn() {
     find(&mut h, "flower");
     until(&mut h, "found", |h| says(h, "19 found"));
     shot(&mut h, "found", 8 * 90 * 40);
-    internet.set(|served| (served.busy, served.refuses) = (1000, Some(49509)));
+    // Each search is drawn while its second question is held back, so that it cannot give up.
+    let held = |words| internet.asked(words).len() == 2;
+    internet.set(|served| served.stuck = Some("gsroffset=20"));
     press(&mut h, "Load More");
-    until(&mut h, "it says so", |h| says(h, "is busy. Trying again"));
+    until(&mut h, "it says so", |h| says(h, "is busy. Trying again") && held("gsroffset=20"));
     shot(&mut h, "busy-more", 8 * 90 * 40);
     h.get_by_role(Role::TextInput).focus();
     h.run();
+    internet.set(|served| served.stuck = Some("bed"));
     find(&mut h, " bed");
-    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again"));
+    until(&mut h, "it says so", |h| says(h, "is busy.\nTrying again") && held("bed"));
     shot(&mut h, "busy", 0);
-    internet.set(|served| served.busy = 0);
+    internet.set(|served| served.stuck = None);
     until(&mut h, "found", |h| says(h, "19 found"));
     internet.set(|served| served.down = true);
     find(&mut h, " pot");
