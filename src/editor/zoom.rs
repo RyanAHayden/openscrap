@@ -7,7 +7,7 @@
 
 use egui::{Event, MouseWheelUnit, Pos2, Rect, Vec2};
 
-use super::geometry::{STAGE_MARGIN, StageLayout, fit_scale, lay_out_stage};
+use super::geometry::{StageLayout, bounds, fit_scale, lay_out_with_objects};
 use super::{Editor, scroll};
 
 /// The zoom list's levels, in percent.
@@ -69,6 +69,8 @@ impl Editor {
     /// Fit All: show the whole page, and keep it whole when the window changes size.
     pub fn fit_all(&mut self) {
         self.zoom = Zoom::FitAll;
+        self.scroll = Vec2::ZERO;
+        self.zoomed_corner = None;
     }
 
     /// Fit All, unless a zoom was picked already.
@@ -90,7 +92,7 @@ impl Editor {
         self.points_per_inch = (percent / 100.0 * self.page_dpi() / pixels) as f32;
         self.zoom = Zoom::Picked;
         self.origin += at - self.to_screen(kept);
-        self.scroll = self.stage.min + Vec2::splat(STAGE_MARGIN) - self.origin;
+        self.zoomed_corner = Some(self.origin);
     }
 
     /// Zoom In: to the next higher level of the zoom list, if there is one.
@@ -132,6 +134,7 @@ impl Editor {
                 self.zoom = look.zoom;
                 self.points_per_inch = look.points_per_inch;
                 self.scroll = look.scroll;
+                self.zoomed_corner = None;
             }
             None if self.zoom == Zoom::Unset => {}
             None => self.fit_all(),
@@ -150,6 +153,9 @@ impl Editor {
             self.zoom_about(at, (self.zoom_percent() * factor).clamp(least, most));
         }
         self.scroll -= scrolled;
+        if let Some(corner) = &mut self.zoomed_corner {
+            *corner += scrolled;
+        }
     }
 
     /// Put the page on this part of the window, with scroll bars when it is bigger.
@@ -160,20 +166,49 @@ impl Editor {
             self.points_per_inch *= before / pixels;
         }
         let page = Vec2::new(self.page.size.width as f32, self.page.size.height as f32);
+        if self.gesture.is_none() {
+            self.objects_box = self.box_of_objects();
+        }
         if self.zoom == Zoom::FitAll {
-            self.points_per_inch = fit_scale(room.size(), page);
+            self.points_per_inch = self.whole_page_scale(room, page);
         }
         let page = page * self.points_per_inch;
-        let mut laid = lay_out_stage(room, page, self.scroll);
+        let objects = self.objects_box * self.points_per_inch;
+        let (scroll, corner) = (self.scroll, self.zoomed_corner.take());
+        let mut laid = lay_out_with_objects(room, page, objects, |before| {
+            corner.map_or(scroll, |corner| room.min + before - corner)
+        });
         let scroll = scroll::bars(ui, room, &laid);
         if scroll != laid.scroll {
-            laid = lay_out_stage(room, page, scroll);
+            laid = lay_out_with_objects(room, page, objects, |_| scroll);
         }
         let StageLayout { view, origin, scroll, .. } = laid;
         self.stage = view;
         self.scroll = scroll;
         // On whole pixels, so the page is not smeared.
         self.origin = (origin * pixels).round() / pixels;
+    }
+}
+
+impl Editor {
+    /// The screen points per inch at which a page of this size (inches) just fits, and no scroll bar
+    /// for an object off it covers any of it.
+    fn whole_page_scale(&self, room: Rect, page: Vec2) -> f32 {
+        let scale = fit_scale(room.size(), page);
+        let objects = self.objects_box * scale;
+        let [across, down] = lay_out_with_objects(room, page * scale, objects, |_| Vec2::ZERO).bars;
+        let bar = |there: bool| if there { scroll::BAR } else { 0.0 };
+        // As much on the other side: the page stays in the middle.
+        fit_scale(room.size() - 2.0 * Vec2::new(bar(down), bar(across)), page)
+    }
+
+    /// The upright box round all the page's objects, in inches from the page's corner.
+    fn box_of_objects(&self) -> Rect {
+        let boxes = self.page.items().iter().map(|item| {
+            let [from, to] = bounds(&item.placement).map(|(x, y)| Pos2::new(x as f32, y as f32));
+            Rect::from_min_max(from, to)
+        });
+        boxes.filter(|each| each.is_finite()).fold(Rect::NOTHING, Rect::union)
     }
 }
 

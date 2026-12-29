@@ -23,11 +23,13 @@ pub(super) fn bars(ui: &mut Ui, room: Rect, laid: &StageLayout) -> Vec2 {
     let view = laid.view;
     if laid.bars[0] {
         let rect = Rect::from_min_max(view.left_bottom(), pos2(view.right(), room.bottom()));
-        scroll.x = bar(ui, false, rect, view.width(), laid.reach.x, scroll.x);
+        scroll.x = laid.least.x
+            + bar(ui, false, rect, view.width(), laid.reach.x, scroll.x - laid.least.x);
     }
     if laid.bars[1] {
         let rect = Rect::from_min_max(view.right_top(), pos2(room.right(), view.bottom()));
-        scroll.y = bar(ui, true, rect, view.height(), laid.reach.y, scroll.y);
+        scroll.y = laid.least.y
+            + bar(ui, true, rect, view.height(), laid.reach.y, scroll.y - laid.least.y);
     }
     if laid.bars == [true, true] {
         let corner = Rect::from_min_max(view.max, room.max);

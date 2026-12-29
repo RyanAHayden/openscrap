@@ -16,9 +16,12 @@ pub struct StageLayout {
     pub view: Rect,
     /// The page's top-left corner on the screen.
     pub origin: Pos2,
-    /// How far right and down the page is scrolled, in screen points.
+    /// How far right and down the page is scrolled, in screen points; less than nothing towards an
+    /// object left of or above it.
     pub scroll: Vec2,
-    /// How far it can be scrolled.
+    /// The least it can be scrolled.
+    pub least: Vec2,
+    /// How far it can be scrolled from there.
     pub reach: Vec2,
     /// Whether there is a horizontal and a vertical scroll bar.
     pub bars: [bool; 2],
@@ -27,18 +30,52 @@ pub struct StageLayout {
 /// Put a page of this size (screen points) on the part of the window `room`: in the middle where
 /// it fits, else scrolled this far, as far as it goes, with a scroll bar that takes room itself.
 pub fn lay_out_stage(room: Rect, page: Vec2, scroll: Vec2) -> StageLayout {
+    lay_out_with_objects(room, page, Rect::NOTHING, |_| scroll)
+}
+
+/// [`lay_out_stage`] for a page with its objects in this box (screen points from the page's
+/// corner), which can be scrolled to where it is out of view. The page stands where it would
+/// without them. `scroll` is told where the page's corner stands in the view when nothing is
+/// scrolled.
+pub(super) fn lay_out_with_objects(
+    room: Rect,
+    page: Vec2,
+    objects: Rect,
+    scroll: impl FnOnce(Vec2) -> Vec2,
+) -> StageLayout {
     let whole = page + Vec2::splat(2.0 * STAGE_MARGIN);
     // A hair too big is no reason to scroll: Fit All comes out so by rounding.
     let over = |whole: f32, room: f32| whole > room + 0.5;
     let mut across = over(whole.x, room.width());
-    let down = over(whole.y, room.height() - if across { BAR } else { 0.0 });
+    let mut down = over(whole.y, room.height() - if across { BAR } else { 0.0 });
     across = across || (down && over(whole.x, room.width() - BAR));
-    let bars = vec2(if down { BAR } else { 0.0 }, if across { BAR } else { 0.0 });
-    let view = Rect::from_min_size(room.min, (room.size() - bars).max(Vec2::ZERO));
-    let reach = (whole - view.size()).max(Vec2::ZERO);
-    let scroll = scroll.clamp(Vec2::ZERO, reach);
-    let before = ((view.size() - page) / 2.0).max(Vec2::splat(STAGE_MARGIN));
-    StageLayout { view, origin: view.min + before - scroll, scroll, reach, bars: [across, down] }
+    let view = |across: bool, down: bool| {
+        let bars = vec2(if down { BAR } else { 0.0 }, if across { BAR } else { 0.0 });
+        (room.size() - bars).max(Vec2::ZERO)
+    };
+    let before = ((view(across, down) - page) / 2.0).max(Vec2::splat(STAGE_MARGIN));
+    // All there is to see, from the view's corner while nothing is scrolled.
+    let all = Rect::from_min_size(Pos2::ZERO, page).union(objects);
+    let all = all.expand(STAGE_MARGIN).translate(before);
+    let out = |from: f32, to: f32, shown: f32| from < -0.5 || over(to, shown);
+    // The bar of one direction can hide what the other then has to scroll to.
+    for _ in 0..2 {
+        let shown = view(across, down);
+        across = across || out(all.left(), all.right(), shown.x);
+        down = down || out(all.top(), all.bottom(), shown.y);
+    }
+    let shown = view(across, down);
+    let least = all.min.to_vec2().min(Vec2::ZERO);
+    let most = (all.max.to_vec2() - shown).max(Vec2::ZERO);
+    let scroll = scroll(before).clamp(least, most);
+    StageLayout {
+        view: Rect::from_min_size(room.min, shown),
+        origin: room.min + before - scroll,
+        scroll,
+        least,
+        reach: most - least,
+        bars: [across, down],
+    }
 }
 
 /// The screen points per inch at which a page of this size (inches) just fits a room of this size.
@@ -375,4 +412,31 @@ pub fn turned_together(
         Placement::new(x - w / 2.0, y - h / 2.0, w, h).rotated(p.rotation + degrees)
     };
     starts.iter().map(place).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::pos2;
+
+    use super::*;
+
+    #[test]
+    fn only_objects_out_of_view_make_a_scroll_bar_and_the_page_stays_in_its_place() {
+        let room = Rect::from_min_size(pos2(10.0, 20.0), vec2(300.0, 200.0));
+        let lay = |from: (f32, f32), to: (f32, f32), scroll: f32| {
+            let objects = Rect::from_min_max(from.into(), to.into());
+            lay_out_with_objects(room, vec2(100.0, 50.0), objects, |_| vec2(scroll, 0.0))
+        };
+        let alone = lay_out_stage(room, vec2(100.0, 50.0), Vec2::ZERO);
+        assert_eq!(lay((-60.0, -40.0), (150.0, 90.0), 0.0), alone);
+        let left = lay((-160.0, 0.0), (-120.0, 20.0), 0.0);
+        assert_eq!((left.bars, left.origin), ([true, false], alone.origin));
+        // As far as it goes, the object's edge is in view; the other way there is nothing.
+        let left = lay((-160.0, 0.0), (-120.0, 20.0), -1e6);
+        assert_eq!(left.origin.x - 160.0, room.left() + STAGE_MARGIN);
+        assert_eq!(lay((-160.0, 0.0), (-120.0, 20.0), 1e6).origin, alone.origin);
+        // Below the page, its bar takes room from the view's width only.
+        let below = lay((0.0, 100.0), (20.0, 300.0), 0.0);
+        assert_eq!((below.bars, below.origin), ([false, true], alone.origin));
+    }
 }

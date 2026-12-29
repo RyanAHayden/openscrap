@@ -1,4 +1,5 @@
-//! Painting the page in the window: the part in view, rendered into the page texture.
+//! Painting the page in the window: the part of the stage in view, with the page and the objects on
+//! and off it, rendered into the page texture.
 
 use std::sync::TryLockError;
 use std::time::Duration;
@@ -7,6 +8,7 @@ use eframe::egui_wgpu::wgpu;
 use egui::{Color32, Pos2, Rangef, Rect, TextureId, pos2, vec2};
 use vello::Scene;
 use vello::kurbo::{Affine, Rect as KRect};
+use vello::peniko::{Color, Fill};
 
 use super::PageView;
 use crate::editor::Editor;
@@ -14,22 +16,26 @@ use crate::model::Page;
 use crate::page_render;
 
 impl Editor {
-    /// Render the part of the page in view into the page texture when it changed, and paint it.
-    /// Returns false when there is no GPU, or the render failed (then egui's painter draws the
-    /// page instead). Only what is in view is rendered: a whole page at 400% is bigger than a
-    /// texture can be.
-    pub(in crate::editor) fn paint_page_texture(&mut self, painter: &egui::Painter) -> bool {
+    /// Render the stage in view, of this colour, with the page and its objects into the page texture
+    /// when it changed, and paint it. Returns false when there is no GPU, or the render failed (then
+    /// egui's painter draws the page instead). Only what is in view is rendered: a whole page at
+    /// 400% is bigger than a texture can be. Objects are drawn past the page's edge, the page is not.
+    pub(in crate::editor) fn paint_page_texture(
+        &mut self,
+        painter: &egui::Painter,
+        stage: Color32,
+    ) -> bool {
         let Some(view) = self.view.clone() else { return false };
         // One texture pixel per screen pixel.
         let ppp = painter.pixels_per_point();
         let pixels_per_inch = f64::from(self.points_per_inch * ppp);
         let page = page_render::pixel_size(&self.page, pixels_per_inch);
         let clip = painter.clip_rect();
-        let across = seen(self.origin.x, page.0, clip.x_range(), ppp);
-        let down = seen(self.origin.y, page.1, clip.y_range(), ppp);
-        // Scrolled or squeezed out of view: nothing to draw.
+        let across = seen(self.origin.x, clip.x_range(), ppp);
+        let down = seen(self.origin.y, clip.y_range(), ppp);
+        // Squeezed out of view: nothing to draw.
         let (Some((x, width)), Some((y, height))) = (across, down) else { return true };
-        let part = Part { pixels_per_inch, corner: (x, y), size: (width, height) };
+        let part = Part { pixels_per_inch, corner: (x, y), size: (width, height), stage };
         // A preview is drawn beside the window with the same renderer, which can take long. The
         // window does not wait for that while it shows the same page as before.
         let mut view = match view.try_lock() {
@@ -73,22 +79,26 @@ impl Editor {
         let corner = (f64::from(x), f64::from(y));
         let in_view = KRect::from_origin_size(corner, (f64::from(size.0), f64::from(size.1)));
         self.refresh_scene(&mut view, painter.ctx(), pixels_per_inch, in_view);
-        if view.shown != Some((x, y)) {
+        if view.shown.as_ref() != Some(&part) {
             let PageView { gpu, texture, scene, .. } = &mut *view;
             let (Some((texture, _)), Some(whole)) = (texture.as_ref(), scene.as_ref()) else {
                 return false;
             };
-            let mut part = Scene::new();
-            let to_part = Affine::translate((-f64::from(x), -f64::from(y)));
-            part.append(&whole.scene, Some(to_part));
-            let drawn = gpu.render(&part, texture);
+            let mut drawing = Scene::new();
+            let to_part = Affine::translate((-corner.0, -corner.1));
+            // A see-through page is white below, as it is exported.
+            let below = KRect::new(0.0, 0.0, f64::from(page.0), f64::from(page.1));
+            drawing.fill(Fill::NonZero, to_part, Color::WHITE, None, &below);
+            drawing.append(&whole.scene, Some(to_part));
+            let [r, g, b, _] = stage.to_array();
+            let drawn = gpu.render_over(&drawing, texture, Color::from_rgba8(r, g, b, 255));
             self.images.start_loading();
             if let Err(e) = drawn {
                 eprintln!("page render: {e}");
                 return false;
             }
             view.drawn_with = Some(view.gpu.renderers());
-            view.shown = Some((x, y));
+            view.shown = Some(part.clone());
         }
         let Some((_, id)) = view.texture.as_ref() else { return false };
         let page = match self.painted.take() {
@@ -105,12 +115,30 @@ impl Editor {
 /// How soon to look again whether the page renderer is free.
 const BUSY: Duration = Duration::from_millis(10);
 
-/// The part of the page in view, in the pixels of a page this large.
+/// The part of the stage in view, in the pixels of a page this large, from the page's corner.
 #[derive(Debug, Clone, PartialEq)]
-struct Part {
-    pixels_per_inch: f64,
-    corner: (u32, u32),
+pub(super) struct Part {
+    pub(super) pixels_per_inch: f64,
+    corner: (i32, i32),
     size: (u32, u32),
+    /// The stage's colour.
+    stage: Color32,
+}
+
+impl Part {
+    /// Where in this part a page this large is, as far as it is in view: its left and top, and its
+    /// width and height.
+    pub(super) fn of_page(&self, page: (u32, u32)) -> (u32, u32, u32, u32) {
+        let along = |corner: i32, size: u32, page: u32| {
+            let from = i64::from(corner).clamp(0, i64::from(page));
+            let to = (i64::from(corner) + i64::from(size)).clamp(from, i64::from(page));
+            // Both are in the part, or nothing is.
+            ((from - i64::from(corner)).max(0) as u32, (to - from) as u32)
+        };
+        let (x, width) = along(self.corner.0, self.size.0, page.0);
+        let (y, height) = along(self.corner.1, self.size.1, page.1);
+        (x, y, width, height)
+    }
 }
 
 /// What the window shows of the page: a texture of egui's, and what is in it.
@@ -127,20 +155,21 @@ impl Painted {
     /// Paint it, with the page's corner there.
     fn show(&self, painter: &egui::Painter, origin: Pos2) {
         let ppp = painter.pixels_per_point();
-        let points = |(x, y): (u32, u32)| vec2(x as f32, y as f32) / ppp;
-        let rect = Rect::from_min_size(origin + points(self.part.corner), points(self.size));
+        let corner = vec2(self.part.corner.0 as f32, self.part.corner.1 as f32) / ppp;
+        let size = vec2(self.size.0 as f32, self.size.1 as f32) / ppp;
+        let rect = Rect::from_min_size(origin + corner, size);
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         painter.image(self.texture, rect, uv, Color32::WHITE);
     }
 }
 
-/// The part of the page in view along one axis: its first page pixel and how many there are, or
-/// `None` when no pixel is. The page starts at `origin` (points) and is `page` pixels long.
-fn seen(origin: f32, page: u32, clip: Rangef, pixels_per_point: f32) -> Option<(u32, u32)> {
+/// The part of the stage in view along one axis: its first pixel, counted from the page's corner at
+/// `origin` (points), and how many there are, or `None` when no pixel is.
+fn seen(origin: f32, clip: Rangef, pixels_per_point: f32) -> Option<(i32, u32)> {
     let origin = (origin * pixels_per_point).round();
-    let from = ((clip.min * pixels_per_point).floor() - origin).max(0.0) as u32;
-    let to = (((clip.max * pixels_per_point).ceil() - origin).max(0.0) as u32).min(page);
-    (from < to).then(|| (from, to - from))
+    let from = ((clip.min * pixels_per_point).floor() - origin) as i32;
+    let to = ((clip.max * pixels_per_point).ceil() - origin) as i32;
+    (from < to).then(|| (from, to.abs_diff(from)))
 }
 
 #[cfg(test)]

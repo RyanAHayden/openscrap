@@ -80,6 +80,11 @@ impl Editor {
     pub fn page_on_screen(&self) -> Option<Result<image::RgbaImage, String>> {
         let view = self.view.as_ref()?.lock().ok()?;
         let (texture, _) = view.texture.as_ref()?;
-        Some(view.gpu.read_back(texture))
+        let whole = view.gpu.read_back(texture);
+        let Some(part) = &view.shown else { return Some(whole) };
+        // The texture has the stage round the page, too.
+        let (x, y, width, height) =
+            part.of_page(page_render::pixel_size(&self.page, part.pixels_per_inch));
+        Some(whole.map(|whole| image::imageops::crop_imm(&whole, x, y, width, height).to_image()))
     }
 }
