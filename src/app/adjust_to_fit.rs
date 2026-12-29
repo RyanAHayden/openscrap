@@ -5,17 +5,16 @@
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Color32, CornerRadius, Key, Modifiers, Role, Sense, Stroke, StrokeKind, UiBuilder, WidgetInfo,
-    vec2,
+    CornerRadius, Key, Modifiers, Role, Sense, Stroke, StrokeKind, UiBuilder, WidgetInfo, vec2,
 };
 
-use super::App;
 use super::page_settings::words;
 use super::picture_picker::{self, Picker};
 use super::picture_properties::crop;
 use super::picture_properties::preview::{Preview, Shown};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
+use super::{App, colours};
 use crate::editor::fitting_crop;
 use crate::model::{Crop, ItemId, PictureLook, Size};
 use crate::project::PictureKind;
@@ -170,7 +169,7 @@ fn window(
             let picture = fit.preview.draw(ui, at, shown);
             // The box keeps the frame's shape.
             crop::show(ui, at, picture, &mut fit.crop, true, &mut fit.drag);
-            let edge = Stroke::new(1.0, Color32::from_gray(120));
+            let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).preview_edge);
             ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
         });
         let foot = foot.with_min_y(foot.bottom() - 26.0);

@@ -7,14 +7,14 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Button, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder};
-use egui::{Color32, CornerRadius, WidgetInfo, vec2};
+use egui::{CornerRadius, WidgetInfo, vec2};
 
 use super::page_settings::{group, tab_button, words};
 use super::picture_picker::{self, Picker};
 use super::plain_window::{buttons, window as plain_window};
 use super::save::Dialog;
 use super::shadow_settings::{self, ShadowSettings, slider, solid, transparency};
-use super::{App, help, icons, text_properties};
+use super::{App, colours, help, icons, text_properties};
 use crate::editor::{Editor, PictureProperties, fitting_crop, new_picture_size};
 use crate::model::{
     AdjustColour, Crop, ItemId, ItemKind, Mask, PATTERN_AS_IS, Paper, PictureLook, Shadow,
@@ -582,7 +582,7 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
     } else if properties.kind == PictureKind::PaperScrap && properties.pixels.is_some() {
         pattern::place(ui, at, frame, size.width * app.editor.page.dpi(), &mut properties.look);
     }
-    let edge = Stroke::new(1.0, Color32::from_gray(120));
+    let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).preview_edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
 }
 
