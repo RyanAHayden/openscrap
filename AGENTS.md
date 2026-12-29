@@ -35,6 +35,17 @@ them better.
   `~/.cargo/bin/cargo +stable fmt` or `clippy`.
 - A release: `docs/RELEASING.md`. A pushed tag `vX.Y.Z` builds and publishes the downloads.
 
+## The desktop's windows-vm
+
+- lumen uses the same VM as its Apollo test host, so either project could stop it under the other. A task that uses
+  it (over ssh to omarchy-desktop) takes the shared lock first.
+- Before `docker start windows-vm`, run on the desktop:
+  `~/repos/lumen/scripts/apollo-host/vm-lock.sh take openscrap`.
+- Exit 75 means busy, and line 1 of the output says who holds it: do not start, stop or use the VM then. On any
+  other failure, leave the VM alone too.
+- After `docker stop windows-vm`, run `~/repos/lumen/scripts/apollo-host/vm-lock.sh release openscrap`. Do both
+  also when the task fails.
+
 ## Extras (features beyond the original)
 
 - Anything Scrapbook MAX! 2 never had is an extra: add it to `Extra` in `src/features.rs` (name, short
