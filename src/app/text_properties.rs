@@ -24,12 +24,11 @@ use super::shadow_settings::{self, ShadowSettings, solid, transparency};
 use super::spelling::{self, as_you_type};
 use super::{App, colours, drop, fill_picker, help, icons, picture_picker};
 use crate::editor::{CAPTION_WORDS, Editor, JOURNAL_WORDS, RIBBON_WORDS, TextProperties};
-use crate::gallery;
 use crate::model::{
     CaptionLines, ItemId, ItemKind, OverlapMode, PictureLook, Placement, Shadow, ShadowStyle,
     TextAlign, TextFill, TextItem, TextKind,
 };
-use crate::page_render::{text_ink, text_picture};
+use crate::page_render::{Picture, text_ink, text_picture};
 
 /// How wide the window is, and how high for one line of words.
 const WIDTH: f32 = 540.0;
@@ -98,6 +97,8 @@ pub(super) struct Properties {
     shadow_set: bool,
     /// The file it is to be filled with instead.
     image: Option<PathBuf>,
+    /// OK was pressed, and that file is still being read.
+    waiting: bool,
     fonts: Fonts,
     /// The frame, and the text it is of.
     frame: Option<(TextItem, Placement)>,
@@ -139,6 +140,7 @@ impl Properties {
             shared: app.editor.page.global_shadow,
             shadow_set: false,
             image: None,
+            waiting: false,
             fonts: Fonts::find(images, &app.content, app.preferences().template_safe_fonts),
             frame: None,
             preview,
@@ -151,9 +153,13 @@ impl Properties {
     }
 
     /// Fill the text with this file's picture. An error when it is no picture.
-    pub(super) fn use_image(&mut self, file: &Path) -> Result<(), String> {
-        gallery::picture_size(file).map_err(|why| why.to_string())?;
-        self.preview.use_fill(FILL, Some(file.to_path_buf()));
+    pub(super) fn use_image(
+        &mut self,
+        editor: &Editor,
+        ctx: &egui::Context,
+        file: &Path,
+    ) -> Result<(), String> {
+        self.preview = self.preview.with_fill(ctx, editor, FILL, file)?;
         self.image = Some(file.to_path_buf());
         self.text.style.fill = TextFill::Image;
         self.text.style.fill_place = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
@@ -188,10 +194,11 @@ impl Properties {
         frame
     }
 
-    fn given(&self) -> TextProperties {
+    /// What to give the text, with what was read from the new picture's file.
+    fn given(&self, picture: Option<Picture>) -> TextProperties {
         TextProperties {
             text: self.text.clone(),
-            image: self.image.clone(),
+            image: self.image.clone().zip(picture),
             shadow: self.shadow,
             shadow_set: self.shadow_set,
         }
@@ -251,8 +258,15 @@ pub(super) fn show(
     if properties.spelling.check.is_some() {
         return show_spelling(app, ctx, properties, fresh);
     }
-    let answer = window(app, ctx, &mut properties, true, fresh);
-    if answer.is_some() {
+    let answer = if properties.waiting {
+        // As it was at OK. It can still be cancelled.
+        ctx.set_cursor_icon(egui::CursorIcon::Progress);
+        let answer = window(app, ctx, &mut properties.clone(), true, fresh);
+        Some(answer.filter(|answer| *answer == Answer::Cancel).unwrap_or(Answer::Ok))
+    } else {
+        window(app, ctx, &mut properties, true, fresh)
+    };
+    if answer.is_some_and(|answer| answer == Answer::Cancel || !properties.waiting) {
         // What it leads to is drawn next, without waiting for the pointer.
         ctx.request_repaint();
     }
@@ -273,7 +287,7 @@ pub(super) fn show(
             let say = spelling::window::start(app, &text.text, spelling);
             after_spelling(app, properties, say);
         }
-        Some(Answer::Ok) => apply(app, properties),
+        Some(Answer::Ok) => apply(app, ctx, properties),
         Some(Answer::Cancel) => app.save.close(),
         Some(Answer::Help) => {
             app.save.keep(Dialog::Text(properties));
@@ -338,15 +352,26 @@ fn show_shadow(app: &mut App, ctx: &egui::Context, mut properties: Box<Propertie
     app.save.show(Dialog::Text(properties));
 }
 
-fn apply(app: &mut App, properties: Box<Properties>) {
+/// Give the text what is set, once its new picture is read.
+fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
     if properties.text.text.trim().is_empty() {
         return app.save.notice("Please enter some text.", Some(Dialog::Text(properties)));
     }
-    let given = properties.given();
-    let (done, what) = match properties.of {
-        Some(id) => (app.editor.set_text_properties(id, given), "changed"),
-        None => (app.editor.add_text_with(given).map(|_| ()), "added"),
-    };
+    let one = &mut *properties;
+    let images = &mut app.editor.images;
+    let read = one.image.as_deref().map(|file| one.preview.whole(ctx, file, one.waiting, images));
+    one.waiting = matches!(read, Some(None));
+    if one.waiting {
+        return app.save.keep(Dialog::Text(properties));
+    }
+    let given = read.flatten().transpose().map(|picture| one.given(picture));
+    let editor = &mut app.editor;
+    let done = given.and_then(|given| match one.of {
+        Some(id) => editor.set_text_properties(id, given),
+        None => editor.add_text_with(given).map(|_| ()),
+    });
+    let what = if one.of.is_some() { "changed" } else { "added" };
+    ctx.request_repaint();
     match done {
         Ok(()) => app.save.close(),
         Err(why) => {
@@ -440,6 +465,8 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
         resolution: app.editor.page.resolution,
         editor: &app.editor,
     };
+    // The page is about to be drawn: it must not wait for a preview nobody will see.
+    properties.preview.hold(properties.waiting);
     let (frame, drawn) = properties.preview.draw_object(ui, at, object);
     if !drawn {
         let scale = f64::from(frame.width()) / size.width.max(1e-6);

@@ -52,6 +52,12 @@ Reported: pressing OK in Page Settings froze the window when a large picture was
 - Its first version hung. It wrote to the pipe before the app was sure to read it.
   - Now it waits for the reader.
 
+## Merged with B60
+
+- B60 changed the line beside this one in src/app/picture_picker.rs. Both are kept.
+- As in B60, a debug build now counts only the window's own work in the timing test, not a wait for a slow graphics driver.
+- Run again after the merge, release: 1.5 / 1.7 / 2.2 ms. No try went over 3.8 ms. B60's own timing test passes too.
+
 ## Not verified
 
 - Not tried by hand in the real window.

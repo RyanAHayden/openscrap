@@ -7,9 +7,8 @@ use std::path::PathBuf;
 
 use super::Editor;
 use super::add::{CAPTION_WORDS, measured, new_caption_box, ribbon_box};
-use super::pictures::{Read, read};
 use crate::model::{ItemId, ItemKind, Placement, Shadow, Size, TextItem, TextKind};
-use crate::page_render::{journal_height, text_fits};
+use crate::page_render::{Picture, journal_height, text_fits};
 
 /// How wide new journal text is, in inches: the original's 579 pixels at 200 to the inch.
 const JOURNAL_WIDTH: f64 = 579.0 / 200.0;
@@ -20,12 +19,12 @@ const LONGER: f64 = 1.03;
 const MOST_TIMES: usize = 200;
 
 /// What Properties gives a text.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct TextProperties {
     pub text: TextItem,
-    /// The file of a newly picked fill picture, to be copied into the project. The text's style gets
-    /// its name.
-    pub image: Option<PathBuf>,
+    /// The file of a newly picked fill picture, to be copied into the project, and what was read from
+    /// it. The text's style gets its name.
+    pub image: Option<(PathBuf, Picture)>,
     pub shadow: Shadow,
     /// Shadow Settings was answered: a global shadow's style goes to every other one, too.
     pub shadow_set: bool,
@@ -104,7 +103,7 @@ impl Editor {
     }
 
     /// Put a new text on the page with these properties, on top of the others, and select it. One
-    /// change to undo. When its picture cannot be read or copied, nothing changes.
+    /// change to undo. When its picture cannot be copied, nothing changes.
     pub fn add_text_with(&mut self, mut given: TextProperties) -> Result<ItemId, String> {
         self.end_drag();
         self.take_in_fill(&mut given)?;
@@ -115,7 +114,7 @@ impl Editor {
         Ok(id)
     }
 
-    /// Give a text of the page these properties. One change to undo. When its picture cannot be read or
+    /// Give a text of the page these properties. One change to undo. When its picture cannot be
     /// copied, nothing changes.
     pub fn set_text_properties(
         &mut self,
@@ -141,9 +140,8 @@ impl Editor {
 
     /// Copy a newly picked fill picture into the project, and name it in the text's style.
     fn take_in_fill(&mut self, given: &mut TextProperties) -> Result<(), String> {
-        if let Some(file) = &given.image {
-            let Read { picture, .. } = read(file)?;
-            given.text.style.fill_image = self.take_in(file, picture)?;
+        if let Some((file, picture)) = given.image.take() {
+            given.text.style.fill_image = self.take_in(&file, picture)?;
         }
         Ok(())
     }
