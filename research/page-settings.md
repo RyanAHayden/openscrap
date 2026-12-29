@@ -64,6 +64,9 @@ Project file, Original install, Gallery set, Picture picker, Page renderer, Page
   out 2.54 times too large in inches.
 - The color button opens our own small box (a table of colors, plus Red, Green and Blue), not Windows' color
   window. egui's own picker has a button whose symbol is not in the app's font.
+- A picked background is read beside the window, not on the window's thread. OK gives the page what was read.
+- OK pressed before the background is read waits, with a busy pointer. Cancel and Escape work while it waits.
+- A background file that cannot be read is told at OK, and the window stays.
 
 ## Not verified
 

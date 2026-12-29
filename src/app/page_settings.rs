@@ -13,6 +13,7 @@ use egui::{
 
 use super::open::Picture;
 use super::page_dialogs::{self, PageDialog};
+use super::picture_properties::preview::Preview;
 use super::plain_window::{buttons, window as plain_window};
 use super::preferences::BlankPage;
 use super::save::{self, Dialog, Sign};
@@ -81,6 +82,11 @@ pub(super) struct Settings {
     picture: Option<BackgroundPicture>,
     /// That picture's file, when it is found, and its width and height in pixels.
     file: Option<(PathBuf, (u32, u32))>,
+    /// Reads a picture that was just picked, beside the window, for the page to get at OK.
+    reader: Option<Preview>,
+    /// OK was pressed, and that picture is still being read: whether what is on the page is to fit
+    /// its new size.
+    waiting: Option<bool>,
     /// Whether the picture is shown.
     shown: bool,
     tiled: bool,
@@ -211,6 +217,8 @@ impl Settings {
             tab: Tab::Background,
             colour: page.colour(),
             file: found.and_then(with_size),
+            reader: None,
+            waiting: None,
             shown: shown && own.is_some(),
             picture: own.map(BackgroundPicture::Own),
             tiled: page.background_tiled,
@@ -221,9 +229,11 @@ impl Settings {
         }
     }
 
-    /// Show this picture file as the background. An error when it is no picture.
-    pub(super) fn use_file(&mut self, file: &Path) -> Result<(), String> {
-        let size = gallery::picture_size(file).map_err(|why| why.to_string())?;
+    /// Show this picture file as the background. A large one is read beside the window, and OK tells
+    /// when that fails. An error when the file is seen to be no picture before that.
+    pub(super) fn use_file(&mut self, ctx: &egui::Context, file: &Path) -> Result<(), String> {
+        let (reader, size) = Preview::of_file(ctx, file)?;
+        self.reader = Some(reader);
         self.picture = Some(BackgroundPicture::File(file.to_path_buf()));
         self.file = Some((file.to_path_buf(), size));
         self.shown = true;
@@ -288,6 +298,18 @@ pub(super) fn show(
     mut settings: Box<Settings>,
     fresh: bool,
 ) -> bool {
+    if let Some(fit) = settings.waiting {
+        // As it was at OK. It can still be cancelled.
+        ctx.set_cursor_icon(egui::CursorIcon::Progress);
+        let cancelled =
+            window(app, ctx, &mut settings.clone(), true, fresh) == Some(Answer::Cancel);
+        if cancelled {
+            app.save.close();
+        } else {
+            apply(app, ctx, settings, fit);
+        }
+        return cancelled;
+    }
     let answer = window(app, ctx, &mut settings, true, fresh);
     match answer {
         Some(Answer::Ok) => {
@@ -301,7 +323,7 @@ pub(super) fn show(
             {
                 page_dialogs::open(app, PageDialog::Fit(settings));
             } else {
-                apply(app, settings, false);
+                apply(app, ctx, settings, false);
             }
         }
         Some(Answer::Cancel) => app.save.close(),
@@ -333,14 +355,28 @@ pub(super) fn show_fit(
     match picked {
         None => {}
         Some(2) => back_to(app, settings),
-        Some(picked) => apply(app, settings, picked == 0),
+        Some(picked) => apply(app, ctx, settings, picked == 0),
     }
     picked.is_some()
 }
 
-fn apply(app: &mut App, settings: Box<Settings>, fit: bool) {
+/// Give the page what is set, once its new background is read.
+fn apply(app: &mut App, ctx: &egui::Context, mut settings: Box<Settings>, fit: bool) {
+    let asked = settings.waiting.take().is_some();
     let Some(done) = settings.done(fit) else { return back_to(app, settings) };
-    match app.editor.set_page_settings(done) {
+    let read = match (&settings.picture, &settings.reader) {
+        (Some(BackgroundPicture::File(file)), Some(reader)) => {
+            let Some(read) = reader.whole(ctx, file, asked, &mut app.editor.images) else {
+                settings.waiting = Some(fit);
+                return app.save.keep(Dialog::Page(PageDialog::Settings(settings)));
+            };
+            Some(read)
+        }
+        _ => None,
+    };
+    ctx.request_repaint();
+    let given = read.transpose().and_then(|read| app.editor.set_page_settings(done, read));
+    match given {
         Ok(()) => app.save.close(),
         Err(why) => {
             let text = format!("The background image could not be used.\n{why}");
