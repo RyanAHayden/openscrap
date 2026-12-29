@@ -22,8 +22,9 @@ use vello::wgpu;
 
 /// Set in the process this test starts: the driver's own folder of saved shaders, empty.
 const FOLDER: &str = "OPENSCRAP_TEST_EMPTY_SHADER_FOLDER";
-/// How long another program has the driver's files at most: a frame that waits takes about as long.
-const HELD: Duration = Duration::from_secs(8);
+/// Another program has the driver's files until all is drawn, or as long as this: a frame that waits
+/// for them at all waits for the rest of it.
+const HELD: Duration = Duration::from_secs(30);
 const WINDOW: (u32, u32) = (900, 700);
 
 #[test]
@@ -62,6 +63,8 @@ fn first_pictures(folder: &Path) {
     println!("the first frame took {:?}", window.frame());
     let locked = lock_all(folder);
     println!("{} files of the driver are locked", locked.len());
+    let driver = window.card.adapter.get_info().driver;
+    assert!(driver != "radv" || !locked.is_empty(), "no files of the driver were found");
     let began = Instant::now();
     let (done, over) = channel::<()>();
     let other = std::thread::spawn(move || {
@@ -101,7 +104,9 @@ fn first_pictures(folder: &Path) {
     time("back", &mut window, &mut longest);
     drop(done);
     other.join().unwrap();
+    println!("the driver is {driver}, all took {:?}", began.elapsed());
     assert!(longest < HELD / 3, "a frame or a thumbnail waited for the driver: {longest:?}");
+    assert!(began.elapsed() < HELD, "the files were not locked all the time");
     let shown = window.app.editor.page_on_screen().expect("a graphics card").unwrap();
     let middle = shown.get_pixel(shown.width() / 2, shown.height() / 2);
     assert_eq!(middle.0, [160, 30, 90, 255], "the picture is not there");
@@ -181,7 +186,7 @@ impl Window {
 
     /// A text at the left or right edge of the page, one below the other.
     fn add_text(&mut self, at: usize) {
-        let text = TextItem::new(&"We walked along the beach. ".repeat(1 + at / 8), "", 9.0);
+        let text = TextItem::new("We walked along the beach. ".repeat(1 + at / 8), "", 9.0);
         let (x, y) = ((at % 2) as f64 * 6.2 + 0.1, at as f64 * 0.06);
         self.app.editor.page.add(ItemKind::Text(text), Placement::new(x, y, 1.6, 0.9));
     }

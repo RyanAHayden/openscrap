@@ -254,6 +254,21 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card (B51).
 - Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
 
+## The driver's first copies (B63)
+
+- The graphics driver (Mesa, AMD) makes a shader the first time it needs one for a copy, clear or picture read back.
+  - About 50 copy shaders, chosen by byte count, leftover of 16, and start within 256.
+  - One read back shader for thumbnails and previews.
+- Each one is made under a lock on its files, and the lock holds the whole graphics device.
+- `src/page_render/first_copies.rs` makes each kind once in `Editor::attach_gpu`, before the App window is on screen.
+- Not on another thread: the driver still holds one device lock, so egui's uploads waited 1.5 s anyway.
+- Run the test: `cargo test --release --test page_render_gpu_first_upload -- --nocapture`.
+- Test result on main, before the fix: a frame or a thumbnail waited 7.95 s for the driver.
+- After the fix: longest frame 21 to 32 ms (a large photo), thumbnail 9 to 10 ms.
+- Random checks after the list: 20,000 writes and 20,000 clears, 0 locks.
+- Cost: start 113 to 135 ms longer the first time with an empty shader folder, 11 to 20 ms after that.
+- Only checked on the AMD Radeon 8060S with Mesa 26.3.1. Other drivers and cards not checked.
+
 ## Slowest steps, first to last
 
 1. **Opening the page: done in B44d. What is left:**
