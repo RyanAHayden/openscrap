@@ -6,6 +6,7 @@
 
 pub mod first_screens;
 pub mod page_editor;
+pub mod parts;
 pub mod text;
 
 use egui::{Color32, Context, Stroke, Theme, Ui, Visuals};

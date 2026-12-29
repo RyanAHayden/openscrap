@@ -4,11 +4,12 @@
 //! What the original does, and where this differs, is in `research/picture-properties.md`.
 
 use egui::{
-    Align, Color32, DragValue, Key, Layout, Modifiers, Role, Sense, Slider, Stroke, Ui, UiBuilder,
+    Align, DragValue, Key, Layout, Modifiers, Role, Sense, Slider, Stroke, Ui, UiBuilder,
     WidgetInfo, vec2,
 };
 
 use super::colour_button;
+use super::colours::{parts, windows};
 use super::page_settings::words;
 use super::plain_window::{buttons, window as plain_window};
 use crate::model::{Rgba, Shadow, ShadowStyle};
@@ -185,11 +186,12 @@ fn dial(ui: &mut Ui, style: &mut ShadowStyle) {
     let angle = style.angle.round();
     response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), angle, "Angle dial"));
     let radius = DIAL / 2.0 - 1.0;
-    let edge = Stroke::new(1.0, Color32::from_gray(if response.hovered() { 60 } else { 120 }));
-    ui.painter().circle(at.center(), radius, Color32::WHITE, edge);
+    let (parts, colours) = (parts::of(ui.ctx()), windows::of(ui.ctx()));
+    let edge = if response.hovered() { parts.dial_edge_lit } else { colours.preview_edge };
+    ui.painter().circle(at.center(), radius, colours.field, Stroke::new(1.0, edge));
     let (x, y) = shadow_offset(&ShadowStyle { distance: 1.0, ..*style });
     let dot = at.center() - vec2(x as f32, y as f32) * (radius - 8.0);
-    ui.painter().line_segment([at.center(), dot], Stroke::new(1.5, Color32::from_gray(120)));
-    ui.painter().circle_filled(dot, 4.5, Color32::from_rgb(44, 104, 190));
+    ui.painter().line_segment([at.center(), dot], Stroke::new(1.5, colours.preview_edge));
+    ui.painter().circle_filled(dot, 4.5, parts.dial_dot);
     ui.ctx().accesskit_node_builder(response.id, |node| node.set_role(Role::Slider));
 }

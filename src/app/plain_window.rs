@@ -2,15 +2,13 @@
 //! box with a title bar, over the app.
 
 use egui::{
-    Align2, Button, Color32, CornerRadius, FontId, Frame, Id, Modal, Rect, Sense, Stroke, Ui,
-    UiBuilder, Vec2, vec2,
+    Align2, Button, CornerRadius, FontId, Frame, Id, Modal, Rect, Sense, Stroke, Ui, UiBuilder,
+    Vec2, vec2,
 };
 
 use super::artwork::keep_centred;
-use super::colours::{self, bars};
+use super::colours;
 
-/// The edge of fields, lists and buttons in the windows whose contents have only the light look.
-pub(super) const EDGE: Color32 = bars::LIGHT.field_edge;
 const BAR: f32 = 26.0;
 
 /// Show a window with this title over the app, this big when there is room. `contents` fills it

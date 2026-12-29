@@ -38,6 +38,16 @@ The New window is Create New Scrapbook. It opens from the welcome screen, or fro
 - The rest is the page editor: your page on a grey stage.
 - When a project file is open, a row of page tabs above the page shows its pages.
 
+## Dark Mode
+
+Dark Mode is an extra. It is off until you turn it on. While it is off, View has no Dark Mode row.
+
+- To turn it on, add the line extras = dark-mode to the settings file, then restart openscrap. The settings file is ~/.config/openscrap/settings on Linux and Mac, and %APPDATA%\openscrap\settings on Windows.
+- Then choose View > Dark Mode. It makes the windows, menus and toolbars dark. Choose it again for light.
+- The choice is kept for the next start.
+- Your page, saved files, exports and prints do not change. Print Preview's sheet stays white.
+- The stage color you picked in Preferences is used in both looks.
+
 ## Toolbars
 
 There are three toolbars: Standard, Common and Align. Standard and Common are shown at the start.

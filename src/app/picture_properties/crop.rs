@@ -168,7 +168,7 @@ pub(in crate::app) fn show(
     ] {
         painter.rect_filled(part, CornerRadius::ZERO, cut);
     }
-    // Two lines, so it shows on any picture.
+    // Two lines, so it shows on any picture. It lies on the picture: Dark Mode does not change it.
     let dark = Stroke::new(1.0, Color32::BLACK);
     painter.rect_stroke(frame.expand(1.0), CornerRadius::ZERO, dark, StrokeKind::Middle);
     let light = Stroke::new(1.0, Color32::WHITE);
