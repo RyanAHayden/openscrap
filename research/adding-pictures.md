@@ -120,6 +120,8 @@ Measured (kind, picture, page, result):
   the view of both, however it was reached. With only one it goes to the folder on disk.
 - "Don't ask me this anymore" is kept in the settings file, so it lasts across starts. Edit > Preferences,
   Environment, has it as "Automatically create object (don't ask)" to untick.
+- A large dropped picture is read beside the window. At OK the Assistant waits as it was until it is read, and Cancel skips it (B64).
+- With no question, "Processing image..." with Cancel shows while a large one is read. Files are added in the order dropped, and files dropped meanwhile come after them (B64).
 - A new project that is not saved yet copies its pictures when it is saved.
 - Characters that a project file or Windows cannot have in a name become _.
 - Non-picture files dropped together with pictures are passed over silently. Dropped alone, they give a notice.

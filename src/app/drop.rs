@@ -71,6 +71,8 @@ pub struct Drops {
     told: Arc<Mutex<VecDeque<Drop>>>,
     /// Drops that came while earlier pictures were being added with no question.
     later: VecDeque<Drop>,
+    /// That `always` could not be kept for the next start, to be told after the last picture.
+    not_kept: Option<String>,
     #[cfg(all(unix, not(target_os = "macos")))]
     listener: Option<Arc<wayland::Listener>>,
     #[cfg(target_os = "macos")]
@@ -259,9 +261,16 @@ fn next(
             }
         }
     }
-    match failed {
-        Some(why) => app.save.notice(&why, None),
-        None => app.save.close(),
+    match (failed, app.drops.not_kept.take()) {
+        (Some(why), not_kept) => {
+            // Only one of them can be told, and a picture that is not there matters more.
+            if let Some(text) = not_kept {
+                eprintln!("{text}");
+            }
+            app.save.notice(&why, None);
+        }
+        (None, Some(text)) => app.save.notice(&text, None),
+        (None, None) => app.save.close(),
     }
 }
 
@@ -331,18 +340,13 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut dropped: Dropped, fre
                 });
                 return app.save.notice(&why, back);
             }
-            let kept = if dropped.always { preferences::always_add(app, choice) } else { Ok(()) };
-            next(app, ctx, dropped.rest, dropped.at, None);
-            // The files are added all the same.
-            if let Err(why) = kept {
-                let text = preferences::not_kept(&why);
-                if app.save.is_open() {
-                    // Why a picture could not be added is said first.
-                    eprintln!("{text}");
-                } else {
-                    app.save.notice(&text, None);
-                }
+            if dropped.always
+                && let Err(why) = preferences::always_add(app, choice)
+            {
+                // The files are added all the same.
+                app.drops.not_kept = Some(preferences::not_kept(&why));
             }
+            next(app, ctx, dropped.rest, dropped.at, None);
         }
     }
 }

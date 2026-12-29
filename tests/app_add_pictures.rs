@@ -973,6 +973,30 @@ fn a_dropped_picture_that_is_still_read_can_be_cancelled() {
     }
 }
 
+/// That the choice could not be kept for the next start is told also when a large picture is still to
+/// be read after the one that was asked about: once that one is added.
+#[test]
+fn a_choice_that_could_not_be_kept_is_told_after_a_large_picture() {
+    let folder = Folder::new();
+    let app = folder.app_with(Page::new(Size::new(8.0, 8.0)));
+    // A folder cannot be written as a file.
+    let settings = folder.0.join("settings");
+    fs::create_dir_all(&settings).unwrap();
+    app.borrow_mut().settings = Some(settings);
+    let mut h = harness(&app);
+    let large = folder.0.join("large.png");
+    green_noise(900, 700).save(&large).unwrap();
+    drop_on(&mut h, &app, &[folder.pictures().join("Beach.jpg"), large], (1.0, 1.0));
+    h.get_by_label("Don't ask me this anymore").click();
+    h.run();
+    h.get_by_role_and_label(Role::Button, "OK").click();
+    step_until(&mut h, "both are added", |_| items(&app).len() == 2);
+    h.run();
+    assert!(shows(&h, "could not be kept"), "it is told");
+    press(&mut h, "OK");
+    assert!(!shows(&h, "could not be kept"), "it is told once");
+}
+
 /// With no question, large pictures are added one after the other, and what is dropped meanwhile
 /// after them. A broken one is told at the end and keeps none of the others out.
 #[test]
