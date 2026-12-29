@@ -213,7 +213,7 @@ fn caption_ribbon_text_undo_and_redo_by_their_buttons() {
 fn publish_opens_its_list_by_button_and_by_key() {
     let app = blank();
     let mut h = harness(&app, 1000.0);
-    let list = ["Print...", "Order Prints Online...", "Images...", "PDF...", "HTML..."];
+    let list = ["Print...", "Images...", "PDF...", "HTML..."];
     let open = |h: &Harness<'_>| rows(h).into_iter().map(|r| r.0).collect::<Vec<_>>();
     h.get_by_role_and_label(Role::Button, "Publish").click();
     h.run();

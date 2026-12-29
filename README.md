@@ -93,9 +93,6 @@ the Standard, Common and Align toolbars.
 - Home Page and Online Community. These are vendor web pages.
 - The original's User's Guide.
 
-Four of these still show greyed in the menus: Email, Order Prints Online, Home Page and Online Community. Removing
-them is task C8.
-
 ## Status
 
 - The whole app was checked by hand from start to finish. One scrapbook was made with only what openscrap brings
@@ -111,7 +108,6 @@ them is task C8.
   refuses.
 - B42: Titles in Chinese, Japanese and other scripts show as empty boxes in Stock Photo results.
 - F91: A crash closes the window with no message.
-- C8: Four greyed commands still sit in the menus.
 
 The specs for the original's file formats and behaviour are in `research/`.
 

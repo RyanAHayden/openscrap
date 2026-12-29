@@ -1,8 +1,9 @@
 //! The Help menu: its commands and what they do.
 //!
 //! Where the original's items name the original itself (its help, its About box), ours name
-//! openscrap. The original's User's Guide and its items for buying and updating it (Ordering
-//! Information, Buy Online, Check for Update) are left out: they are about the original.
+//! openscrap. The original's User's Guide, its web pages (Home Page, Online Community) and its
+//! items for buying and updating it (Ordering Information, Buy Online, Check for Update) are left
+//! out: they are about the original.
 
 use std::path::Path;
 
@@ -22,11 +23,6 @@ pub static HELP: Command = Command::new("openscrap Help", "Open the Help file")
     .key(Modifiers::NONE, Key::F1)
     .icon(icons::help)
     .on_app(open_help, |_| true);
-pub static HOME_PAGE: Command =
-    Command::new("Home Page", "Visit our web site using your system's default web browser")
-        .icon(icons::home_page);
-pub static COMMUNITY: Command =
-    Command::new("Online Community", "Visit our web based community").icon(icons::community);
 pub static ABOUT: Command =
     Command::new("About openscrap", "Display program information and version number")
         .key(Modifiers::NONE, Key::F12)
@@ -34,14 +30,7 @@ pub static ABOUT: Command =
         .on_app(|app| app.help.about = true, |_| true);
 
 /// The Help menu.
-pub static MENU: &[Entry] = &[
-    Entry::Command(&HELP),
-    Entry::Line,
-    Entry::Command(&HOME_PAGE),
-    Entry::Command(&COMMUNITY),
-    Entry::Line,
-    Entry::Command(&ABOUT),
-];
+pub static MENU: &[Entry] = &[Entry::Command(&HELP), Entry::Line, Entry::Command(&ABOUT)];
 
 /// What the Help menu has open.
 #[derive(Debug, Clone)]
