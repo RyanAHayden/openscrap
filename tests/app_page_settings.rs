@@ -960,16 +960,21 @@ fn ok_with_a_large_background_does_not_hold_the_window_up() {
 #[cfg(unix)]
 #[test]
 fn a_background_that_changed_is_read_again_at_ok() {
+    use std::os::unix::fs::FileTypeExt;
+
     let folder = Folder::new();
     let file = folder.content().join("Gallery/Images/Backgrounds/Sky/large.png");
+    // Made elsewhere, then put in its place at once: the app may be reading the file still, and
+    // never finds none, or half of one.
+    let made = folder.0.join("made.png");
     let to_picture = |width: u32| {
-        let _ = fs::remove_file(&file);
-        green_noise(width, 700).save(&file).unwrap();
+        green_noise(width, 700).save(&made).unwrap();
+        fs::rename(&made, &file).unwrap();
     };
-    // A pipe: reading it waits until something is written.
+    // A pipe: reading it waits until its other end is opened.
     let to_pipe = || {
-        fs::remove_file(&file).unwrap();
-        assert!(std::process::Command::new("mkfifo").arg(&file).status().unwrap().success());
+        assert!(std::process::Command::new("mkfifo").arg(&made).status().unwrap().success());
+        fs::rename(&made, &file).unwrap();
     };
     let step_until = |h: &mut Harness<'_>, done: &dyn Fn(&Harness<'_>) -> bool| {
         let until = Instant::now() + Duration::from_secs(60);
@@ -979,12 +984,18 @@ fn a_background_that_changed_is_read_again_at_ok() {
             h.step();
         }
     };
-    // The pipe's other end, once the app reads it: until that is written to, the app waits.
-    let read_by_app = |h: &mut Harness<'_>| {
+    // From now on whoever reads the pipe finds nothing in it, which is no picture. The small
+    // preview's reader opens it too, before the one OK waits for or after it: so each is let go,
+    // not only the first.
+    let let_go = || {
         let pipe = file.clone();
-        let opened = std::thread::spawn(move || fs::File::options().write(true).open(pipe));
-        step_until(h, &|_| opened.is_finished());
-        opened.join().unwrap().unwrap()
+        let is_pipe = |file: &Path| fs::metadata(file).is_ok_and(|it| it.file_type().is_fifo());
+        std::thread::spawn(move || {
+            while is_pipe(&pipe) {
+                drop(fs::File::options().write(true).open(&pipe));
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        });
     };
     to_picture(900);
     let mut page = blank();
@@ -1005,9 +1016,7 @@ fn a_background_that_changed_is_read_again_at_ok() {
     h.step();
     h.step();
     assert!(!is_open(&h), "it is cancelled");
-    let pipe = file.clone();
-    // Not waited for: the app may never have come to open it.
-    std::thread::spawn(move || drop(fs::File::options().write(true).open(pipe)));
+    let_go();
     h.run();
     assert_eq!(shown(&app), before, "nothing after Cancel");
 
@@ -1016,8 +1025,7 @@ fn a_background_that_changed_is_read_again_at_ok() {
     pick_soon(&mut h, "large");
     to_pipe();
     press_soon(&mut h, "OK");
-    // Nothing is in it: that is no picture.
-    drop(read_by_app(&mut h));
+    let_go();
     let told = "The background image could not be used.";
     step_until(&mut h, &|h| h.query_by_label_contains(told).is_some());
     assert_eq!(shown(&app), before);
