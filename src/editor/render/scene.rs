@@ -56,8 +56,10 @@ impl Editor {
         if self.images.take_loaded() {
             ctx.request_repaint();
         }
-        if view.next_card.take(&mut view.gpu) {
-            view.drawn_with = Some(view.gpu.renderers());
+        if let Some(used) = view.next_card.take(&mut view.gpu) {
+            if used {
+                view.drawn_with = Some(view.gpu.renderers());
+            }
             if let Some(scene) = &mut view.scene {
                 scene.unfinished.again = true;
             }

@@ -2,6 +2,7 @@
 //! all pictures of the page sent again. That takes up to a quarter of a second, so it is done beside
 //! the window, which draws the page from the pictures the old renderer has until the new one is ready.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
@@ -73,9 +74,13 @@ impl NextCard {
         let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
         let (done, coming) = channel();
         let work = move || {
-            match filled(&device, &queue, &wanted.that_fit()) {
-                Ok(filled) => drop(done.send(filled)),
-                Err(e) => eprintln!("page render: {e}"),
+            // The window is told when this fails, too.
+            let made =
+                catch_unwind(AssertUnwindSafe(|| filled(&device, &queue, &wanted.that_fit())));
+            match made {
+                Ok(Ok(filled)) => drop(done.send(filled)),
+                Ok(Err(e)) => eprintln!("page render: {e}"),
+                Err(_) => {}
             }
             // It finds the channel closed when there is none.
             drop(done);
@@ -90,25 +95,26 @@ impl NextCard {
         }
     }
 
-    /// Render with the new renderer from now on, when it is there. Whether it is.
-    pub(crate) fn take(&mut self, gpu: &mut Gpu) -> bool {
-        let Some((coming, after)) = self.coming.take() else { return false };
+    /// Render with the new renderer from now on, when it is there. `None` while there is no news of it,
+    /// else whether it is used; the scene must be made again either way, as it waits for no other.
+    pub(crate) fn take(&mut self, gpu: &mut Gpu) -> Option<bool> {
+        let (coming, after) = self.coming.take()?;
         match coming.try_recv() {
             // Another one came between: that has pictures the page was drawn with since.
             Ok(filled) if after == gpu.renderers() => {
                 let old = gpu.go_on_with(filled);
                 // Giving back its room takes a while, too.
                 std::thread::spawn(move || drop(old));
-                true
+                Some(true)
             }
-            Ok(_) => false,
+            Ok(_) => Some(false),
             Err(TryRecvError::Empty) => {
                 self.coming = Some((coming, after));
-                false
+                None
             }
             Err(TryRecvError::Disconnected) => {
                 self.failed = true;
-                false
+                Some(false)
             }
         }
     }
@@ -226,6 +232,32 @@ mod tests {
         let atlas = places(&parts).expect("they all have a place");
         assert!(atlas.holds(&pictures));
         assert!(places(&[vec![picture(8000, 8000)], vec![picture(400, 400)]]).is_none());
+    }
+
+    /// The page is to be drawn again then, or it stays as it was before.
+    #[test]
+    fn one_that_comes_too_late_is_told_of() {
+        let mut gpu = match Gpu::headless() {
+            Ok(gpu) => gpu,
+            Err(e) if std::env::var_os("OPENSCRAP_REQUIRE_GPU").is_none() => {
+                return eprintln!("skipped: {e} (set OPENSCRAP_REQUIRE_GPU=1 to fail)");
+            }
+            Err(e) => panic!("{e}"),
+        };
+        for late in [false, true] {
+            let mut next = NextCard::default();
+            let wanted =
+                ForNextCard { pictures: vec![picture(20, 20)], others: [vec![], vec![], vec![]] };
+            let (wake, woken) = channel();
+            next.begin(&gpu, wanted, move || wake.send(()).unwrap());
+            woken.recv_timeout(Duration::from_secs(60)).expect("the window is told");
+            if late {
+                gpu.start_over(super::super::gpu::new_renderer(&gpu.device).unwrap());
+            }
+            assert_eq!(next.take(&mut gpu), Some(!late));
+            assert_eq!(next.take(&mut gpu), None);
+            assert!(!next.failed());
+        }
     }
 
     #[test]
