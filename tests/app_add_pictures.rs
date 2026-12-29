@@ -21,6 +21,9 @@ use openscrap::editor::{Editor, fitting_crop, new_picture_size};
 use openscrap::features::Extras;
 use openscrap::model::{Crop, Item, ItemKind, Page, Paper, Placement, Size};
 use openscrap::project::PictureKind;
+use took::Took;
+
+mod took;
 
 /// A folder of the test's own, gone when the test ends.
 struct Folder(PathBuf);
@@ -792,24 +795,6 @@ fn the_windows_and_the_added_pictures_are_drawn() {
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long this takes. In a debug build only this thread's own work counts, where that is known: a
-/// frame can also wait for a graphics driver that draws on the processor.
-fn time_of(work: impl FnOnce()) -> Duration {
-    let own = || if cfg!(debug_assertions) { worked() } else { None };
-    let (from, before) = (Instant::now(), own());
-    work();
-    match (before, own()) {
-        (Some(before), Some(after)) => after - before,
-        _ => from.elapsed(),
-    }
-}
-
 /// A green picture of this size. A little noise, so that its file is as long as a real one.
 fn green_noise(width: u32, height: u32) -> image::RgbImage {
     image::RgbImage::from_fn(width, height, |x, y| {
@@ -842,12 +827,10 @@ fn step_until(h: &mut Harness<'_>, what: &str, done: impl Fn(&Harness<'_>) -> bo
 fn a_large_dropped_picture_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: there no frame may take a quarter of what reading a
-    // smaller one takes.
+    // A debug build is many times slower: a smaller one there.
     let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
     green_noise(width, height).save(&large).unwrap();
-    let reading = time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
-    let most = if cfg!(debug_assertions) { reading / 4 } else { Duration::from_millis(16) };
+    let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     // What is picked, or `None` when nothing is asked, and whether it is read before OK.
     let mut cases = vec![(Some("Photo"), false), (Some("Background (tile)"), false), (None, false)];
     if !cfg!(debug_assertions) {
@@ -881,7 +864,7 @@ fn a_large_dropped_picture_does_not_hold_the_window_up() {
                 h.step();
                 h.get_by_role_and_label(Role::RadioButton, choice).click();
                 h.step();
-                let ready = Instant::now() + reading * 3 + Duration::from_millis(500);
+                let ready = Instant::now() + reading.real * 3 + Duration::from_millis(500);
                 while read && Instant::now() < ready {
                     std::thread::sleep(Duration::from_millis(5));
                     h.step();
@@ -889,9 +872,9 @@ fn a_large_dropped_picture_does_not_hold_the_window_up() {
                 h.get_by_role_and_label(Role::Button, "OK").click();
             }
             let until = Instant::now() + Duration::from_secs(120);
-            let mut most_of_all = Duration::ZERO;
+            let mut most_of_all = Took::default();
             loop {
-                most_of_all = most_of_all.max(time_of(|| h.step()));
+                most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
                 let page = app.borrow().editor.page.clone();
                 let added = page.len() == 1 || matches!(page.background, Paper::Image(_));
                 if added && is_green(&mut h, &app, (1.5, 1.5)) {
@@ -903,15 +886,15 @@ fn a_large_dropped_picture_does_not_hold_the_window_up() {
             longest.push(most_of_all);
             assert_eq!(folder.copied(), ["large.jpg"]);
         }
-        let best = *longest.iter().min().unwrap();
+        let best = longest.iter().copied().reduce(Took::shorter).unwrap();
         println!(
             "{choice:?}, read before {read}: longest frame {best:?} of {longest:?}; reading {reading:?}"
         );
-        if best >= most {
+        if best.holds_up(reading) {
             slow.push((choice, read, best));
         }
     }
-    assert!(slow.is_empty(), "longer than {most:?}: {slow:?}");
+    assert!(slow.is_empty(), "reading takes {reading:?}, too long beside it: {slow:?}");
 }
 
 /// While a dropped picture is still being read after OK, the question waits as it was. Cancel then

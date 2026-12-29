@@ -17,6 +17,9 @@ use openscrap::app::{App, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{ItemKind, Page, Placement, Size, TextItem};
+use took::Took;
+
+mod took;
 
 /// A second click that waited for a slow frame, and one that came too late, with quick frames.
 const SLOW_FRAME: &[f64] = &[0.4];
@@ -184,24 +187,18 @@ fn a_click_on_each_of_two_frames_is_no_double_click() {
     assert_eq!(app.borrow().editor.selection(), [second]);
 }
 
-/// How long a frame that opens a window may take, in a release build.
-const FRAME: Duration = Duration::from_millis(16);
 /// Other programs can hold one frame up, not the quickest of a few.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 
 /// Double-click here on the page. How long the frame of the second click took, or the one after it,
 /// which shows the window: the longer of the two.
-fn double_click(h: &mut Harness<'_>, at: Pos2) -> Duration {
+fn double_click(h: &mut Harness<'_>, at: Pos2) -> Took {
     click(h, at);
     h.step();
     click(h, at);
-    let frames = [(); 2].map(|()| {
-        let from = Instant::now();
-        h.step();
-        from.elapsed()
-    });
+    let frames = [(); 2].map(|()| Took::time_of(|| h.step()));
     assert!(h.query_by_role_and_label(Role::Button, "Cancel").is_some(), "no window yet");
-    frames[0].max(frames[1])
+    frames[0].longer(frames[1])
 }
 
 /// A graphics card to draw with; `None` on a machine without one.
@@ -219,10 +216,20 @@ fn graphics() -> Option<egui_wgpu::RenderState> {
     made.ok()
 }
 
-fn is_quick(what: &str, took: &[Duration], most: Duration) {
-    let quickest = took.iter().min().unwrap();
-    println!("{what}: {quickest:?} at best of {took:?}, at most {most:?}");
-    assert!(*quickest < most, "{what} took {quickest:?}, more than {most:?}");
+/// How long shrinking a large photo for its preview takes: the slow work no window may wait for. The
+/// longest of a few: on a busy machine one of them may be let through as if it were not busy.
+fn shrinking() -> Took {
+    // As large as the page keeps one of 6000 by 4000 pixels.
+    let kept = image::RgbaImage::new(4096, 2731);
+    let shrink = || drop(std::hint::black_box(image::imageops::thumbnail(&kept, 900, 600)));
+    (0..3).map(|_| Took::time_of(shrink)).fold(Took::default(), Took::longer)
+}
+
+/// The quickest of these took less than half of the slow work.
+fn is_quick(what: &str, took: &[Took], slow: Took) {
+    let quickest = took.iter().copied().reduce(Took::shorter).unwrap();
+    println!("{what}: {quickest:?} at best of {took:?}; shrinking a photo takes {slow:?}");
+    assert!(!quickest.reaches(slow, 2), "{what} took {quickest:?}, shrinking a photo {slow:?}");
 }
 
 /// The window of a photo of 6000 by 4000 pixels is there at once, its preview a moment later, and at
@@ -232,12 +239,7 @@ fn a_large_photo_opens_at_once() {
     let folder = Folder::new();
     let file = folder.0.join("large.jpg");
     image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])).save(&file).unwrap();
-    // A debug build is many times slower: there it must take less than half of what shrinking the
-    // photo takes.
-    let kept = image::RgbaImage::new(4096, 2731);
-    let from = Instant::now();
-    std::hint::black_box(image::imageops::thumbnail(&kept, 900, 600));
-    let most = if cfg!(debug_assertions) { from.elapsed() / 2 } else { FRAME };
+    let slow = shrinking();
     let (mut first, mut second) = (Vec::new(), Vec::new());
     for _ in 0..TRIES {
         let Some(made) = graphics() else { return };
@@ -280,8 +282,8 @@ fn a_large_photo_opens_at_once() {
         second.push(double_click(&mut h, at));
         assert!(shows_photo(&mut h), "the small copy was not kept");
     }
-    is_quick("the first time", &first, most);
-    is_quick("the second time", &second, most);
+    is_quick("the first time", &first, slow);
+    is_quick("the second time", &second, slow);
 }
 
 /// A double click on a photo that is still being read does not hold the window up: its Properties
@@ -322,10 +324,11 @@ fn a_photo_that_is_not_read_yet_opens_when_it_is() {
 fn a_text_and_an_empty_photo_frame_open_at_once() {
     let folder = Folder::new();
     let made = graphics();
+    let slow = shrinking();
     let empty = ItemKind::Photo { source: String::new() };
     for (what, kind) in [("a text", ItemKind::Text(TextItem::caption("Summer"))), ("empty", empty)]
     {
-        let took: Vec<Duration> = (0..TRIES)
+        let took: Vec<Took> = (0..TRIES)
             .map(|_| {
                 let mut page = Page::new(Size::new(8.0, 8.0));
                 page.add(kind.clone(), Placement::new(1.0, 1.0, 6.0, 4.0));
@@ -338,7 +341,6 @@ fn a_text_and_an_empty_photo_frame_open_at_once() {
                 double_click(&mut h, at)
             })
             .collect();
-        let most = if cfg!(debug_assertions) { FRAME * 60 } else { FRAME };
-        is_quick(what, &took, most);
+        is_quick(what, &took, slow);
     }
 }

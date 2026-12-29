@@ -16,6 +16,9 @@ use openscrap::editor::Editor;
 use openscrap::features::Extras;
 use openscrap::model::{Crop, Item, ItemKind, Page, PictureLook, Placement, Size};
 use openscrap::project::{Document, ObjectBody};
+use took::Took;
+
+mod took;
 
 const RED: [u8; 3] = [200, 30, 30];
 const BLUE: [u8; 3] = [40, 60, 200];
@@ -367,61 +370,6 @@ fn shows_red(h: &mut Harness<'_>, window: Shows) -> bool {
 
 /// Other programs can hold a frame up, not in each of a few tries.
 const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
-
-/// How long this thread has worked, without the times it waited; `None` where that is not told.
-fn worked() -> Option<Duration> {
-    let times = fs::read_to_string("/proc/thread-self/schedstat").ok()?;
-    Some(Duration::from_nanos(times.split_whitespace().next()?.parse().ok()?))
-}
-
-/// How long something took. A busy machine makes each of these longer, for a frame as for reading the
-/// photo, so frames are compared with that reading and not with a fixed time.
-#[derive(Debug, Clone, Copy, Default)]
-struct Took {
-    real: Duration,
-    /// What this thread worked of it, where that is known.
-    own: Option<Duration>,
-}
-
-impl Took {
-    fn time_of(work: impl FnOnce()) -> Took {
-        let (from, before) = (Instant::now(), worked());
-        work();
-        let own = before.zip(worked()).map(|(before, after)| after - before);
-        Took { real: from.elapsed(), own }
-    }
-
-    /// The longer, or the shorter, of each.
-    fn longer(self, other: Took) -> Took {
-        Took { real: self.real.max(other.real), own: self.own.max(other.own) }
-    }
-
-    fn shorter(self, other: Took) -> Took {
-        Took { real: self.real.min(other.real), own: self.own.min(other.own) }
-    }
-
-    /// Whether a frame that took this long read the photo, or waited for it, when `reading` it takes
-    /// that long.
-    ///
-    /// The thread's own work may be a small part of the reading: a 50th, which is about 15 ms on a
-    /// machine with nothing else to do. In a debug build, where a frame is many times slower and the
-    /// photo is smaller, a quarter.
-    ///
-    /// Real time also has the waits, for the reading thread or for other programs: a quarter. In a
-    /// debug build it counts only where the own work is not known. A frame can also wait for the
-    /// preview's first drawing with a new renderer, and a graphics driver that draws on the processor
-    /// needs long for that. It says nothing about reading the photo.
-    fn holds_up(self, reading: Took) -> bool {
-        let part = if cfg!(debug_assertions) { 4 } else { 50 };
-        let worked = self.own.zip(reading.own).map(|(own, reading)| own >= reading / part);
-        let waited = self.real >= reading.real / 4;
-        match worked {
-            Some(worked) if cfg!(debug_assertions) => worked,
-            Some(worked) => worked || waited,
-            None => waited,
-        }
-    }
-}
 
 /// The window is there in the frame after OK, no frame reads the photo, and it shows in the end.
 #[test]
