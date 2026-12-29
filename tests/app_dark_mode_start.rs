@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use egui::epaint::TextShape;
 use egui::{Color32, Key, Pos2, Rect, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -172,6 +173,25 @@ fn behind(all: &[(Rect, Shape)], at: usize, place: Pos2) -> Color32 {
     faces.find(|fill| fill.is_opaque()).expect("nothing is behind it")
 }
 
+/// The colours the letters are drawn in, each once. The colours asked for are not it, as egui fades
+/// the letters themselves where words cannot be used now: these are see-through then.
+fn inks(text: &TextShape) -> Vec<Color32> {
+    let mut found = Vec::new();
+    for row in &text.galley.rows {
+        let looks = &row.visuals;
+        for letter in &looks.mesh.vertices[looks.glyph_vertex_range.clone()] {
+            let own = letter.color;
+            let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
+            let ink = text.override_text_color.unwrap_or(own);
+            let ink = ink.gamma_multiply(text.opacity_factor);
+            if !found.contains(&ink) {
+                found.push(ink);
+            }
+        }
+    }
+    found
+}
+
 /// A word, its colour, and the one behind it.
 type Word = (String, Color32, Color32);
 
@@ -188,10 +208,7 @@ fn words_from(h: &Harness<'_>, first: &str) -> Vec<Word> {
         if !clip.contains(middle) || text.galley.text().is_empty() {
             continue;
         }
-        for section in &text.galley.job.sections {
-            let own = section.format.color;
-            let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
-            let ink = text.override_text_color.unwrap_or(own);
+        for ink in inks(text) {
             found.push((text.galley.text().to_string(), ink, behind(&all, at, middle)));
         }
     }
@@ -217,8 +234,10 @@ fn contrast(one: Color32, other: Color32) -> f32 {
 fn easy_to_read(words: &[Word]) {
     let notes = [first_screens::DARK.create_note, first_screens::DARK.open_note];
     for (word, ink, face) in words {
-        let much = contrast(*ink, *face);
-        assert!(much >= 4.5, "{word:?}: {ink:?} on {face:?} is {much}");
+        let much = contrast(face.blend(*ink), *face);
+        // What cannot be used now is fainter on purpose.
+        let least = if ink.is_opaque() { 4.5 } else { 3.0 };
+        assert!(much >= least, "{word:?}: {ink:?} on {face:?} is {much}");
         // The two notes are coloured paper in dark too.
         let is_dark = face.r() < 128 || notes.contains(face);
         assert!(is_dark || word.len() == 1, "{word:?} is on {face:?}, which is not dark");

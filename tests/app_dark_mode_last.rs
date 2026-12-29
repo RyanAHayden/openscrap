@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui_wgpu;
+use egui::epaint::TextShape;
 use egui::{Color32, Key, Rect, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -137,6 +138,18 @@ fn contrast(one: Color32, other: Color32) -> f32 {
     one.max(other) / one.min(other)
 }
 
+/// The colour the letters are drawn in: that of the first one. The colour asked for is not it, as
+/// egui fades the letters themselves where words cannot be used now.
+fn ink(text: &TextShape) -> Color32 {
+    let mut letters = text.galley.rows.iter().flat_map(|row| {
+        let looks = &row.visuals;
+        looks.mesh.vertices[looks.glyph_vertex_range.clone()].iter().map(|one| one.color)
+    });
+    let own = letters.next().expect("words have letters");
+    let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
+    text.override_text_color.unwrap_or(own)
+}
+
 /// Words on screen: what they say, in which colour and on which. `faded`: how much of them shows,
 /// less than 1 for what cannot be used now.
 #[derive(Debug, Clone)]
@@ -174,11 +187,8 @@ fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
             _ => None,
         });
         let face = face.expect("there is something behind all words");
-        let own = text.galley.job.sections.first().map_or(Color32::PLACEHOLDER, |s| s.format.color);
-        let own = if own == Color32::PLACEHOLDER { text.fallback_color } else { own };
-        let ink = text.override_text_color.unwrap_or(own);
         let text_shown = text.galley.text().to_string();
-        found.push(Words { text: text_shown, ink, face, faded: text.opacity_factor });
+        found.push(Words { text: text_shown, ink: ink(text), face, faded: text.opacity_factor });
     }
     found
 }
