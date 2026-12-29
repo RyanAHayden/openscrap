@@ -102,6 +102,15 @@ CHECKS = {
 }
 # These use a release build, and always run their test too: it times the frames themselves.
 RELEASE = {"same-photo-twice"}
+# Only tests, in a release build, each alone: their file and name. The app is not started.
+TIMING_TESTS = [
+    ("app_page_settings", "ok_with_a_large_background_does_not_hold_the_window_up"),
+    ("app_picture_properties", "ok_with_a_large_shape_does_not_hold_the_window_up"),
+    ("app_text_properties", "ok_with_a_large_fill_does_not_hold_the_window_up"),
+    ("app_spelling", "a_large_dictionary_is_read_beside_the_window"),
+    ("app_first_text_window", "the_first_text_window_opens_at_once"),
+]
+ONLY_TESTS = {"timing-tests": TIMING_TESTS}
 # What the app opens in a check; the sample page in the others.
 OPENS = {"same-photo-twice": mac_same_photo.scrapbook}
 
@@ -127,20 +136,40 @@ def in_the_app(name: str) -> None:
             app.kill()
 
 
-def in_a_test(check: str) -> None:
-    file, name, folder = CHECKS[check][1]
-    release = ["--release"] if check in RELEASE else []
-    command = ["cargo", "test", "--locked", *release, "--test", file, name, "--", "--exact", "--nocapture"]
+def run_test(file: str, name: str, release: bool) -> None:
+    build = ["--release"] if release else []
+    command = ["cargo", "test", "--locked", *build, "--test", file, name, "--", "--exact", "--nocapture"]
     # Without a graphics card the test must fail, not pass with no pictures.
     subprocess.run(command, cwd=ROOT, check=True, env=os.environ | {"OPENSCRAP_REQUIRE_GPU": "1"})
+
+
+def in_a_test(check: str) -> None:
+    file, name, folder = CHECKS[check][1]
+    run_test(file, name, check in RELEASE)
     if folder:
         shutil.copytree(TARGET / "tmp" / folder, PICTURES / "drawn-by-the-test", dirs_exist_ok=True)
 
 
+def only_tests(check: str) -> int:
+    """Each test runs, also after one that failed."""
+    failed = []
+    for file, name in ONLY_TESTS[check]:
+        print(f"== {file}: {name}", flush=True)
+        try:
+            run_test(file, name, release=True)
+        except subprocess.CalledProcessError:
+            failed.append(file)
+    if failed:
+        print(f"::error::Failed: {', '.join(failed)}", flush=True)
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("check", choices=CHECKS)
+    parser.add_argument("check", choices=[*CHECKS, *ONLY_TESTS])
     check = parser.parse_args().check
+    if check in ONLY_TESTS:
+        return only_tests(check)
     PICTURES.mkdir(parents=True, exist_ok=True)
     try:
         in_the_app(check)
