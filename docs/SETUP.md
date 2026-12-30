@@ -185,7 +185,7 @@ What the machine that runs the merge gate needs outside this repo.
       gh workflow run mac-check.yml -f check=one-test -f test-file=app_same_picture_twice \
         -f test-name=cancel_while_a_large_photo_is_copied_leaves_nothing
       ```
-    - Not run on a Mac yet. It was tried on Linux.
+    - First run 2026-12-30 (T93): green. The cancel test passed 10 of 10, about 12 minutes once a Mac was free.
 - **Reading the result:**
   - Green with the check's pictures: the real app ran.
   - `timing-tests` has no pictures. Green there means the eleven tests passed.
