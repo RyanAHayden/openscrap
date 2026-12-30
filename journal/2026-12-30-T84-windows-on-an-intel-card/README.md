@@ -37,7 +37,7 @@ Result: openscrap as shipped does not pass. It crashes at the start, before any 
 - The limit is 500 ms, same as T76 and B67. 492 ms is close to it.
 - openscrap had Intel's DirectX files loaded: `igd12umd64.dll`, `igd12um64kbl.dll`, `igc64.dll`.
 - `d3d10warp.dll` was loaded too. So this alone does not prove the card was used.
-- The redraw speed fits the card, not the software renderer.
+- The speed fits the card. After the first wait, no wait was over 83 ms. With the software renderer nearly every redraw took 0.4 to 1.1 s (T73, B67), on other machines.
 - Pictures looked at:
   - After 25 s, photos were still arriving.
   - After 60 s, all 40 were there in both starts.
@@ -56,19 +56,24 @@ Result: openscrap as shipped does not pass. It crashes at the start, before any 
 - This machine: one AMD card, Linux.
 - windows-vm: no card.
 - MacBook: off limits, not contacted.
+- NAS: not contacted. It is a Linux server in use (T76), not a place to load a graphics driver again.
+- iOS simulator: not tried. It is not Windows.
 - T490: needed its address and HostKeyAlias, because its name does not resolve here.
 
 ## How to do it again
 
-- Run `share-card.sh on`. It loads the i915 driver again with `enable_gvt=1`. It ends the T490's desktop session. It lasts until restart.
-- Put `install.bat` and `install.ps1` in the container's /oem folder, with the public ssh key as `key.pub`.
-- Run `vm-with-card.sh`. It starts the VM with the card slice.
-- In Windows:
-  - `pnputil /add-driver` for the Intel driver.
-  - `screens.py`. It keeps the Intel monitor only.
-  - `run_in_vm.py SCRAPBOOK SECONDS [NAME=VALUE]`.
-- Run `share-card.sh off` at the end.
 - First check that lumen is not using the T490. Lumen runs a Windows VM there too.
+- On the T490, make the folder `~/.local/share/openscrap-t84` with `storage/`, `oem/` and `vm.env`.
+  - `vm.env` has two lines: `USERNAME=runner` and `PASSWORD=` with a random password. Mode 600.
+  - `oem/` gets `install.bat`, `install.ps1` and a public ssh key as `key.pub`.
+- Start Docker. Install Windows: the `docker run` of `vm-with-card.sh`, without the two vfio devices, `--ulimit` and `ARGUMENTS`. Took about 10 minutes. It is ready when `C:\OEM\ready.txt` is there. ssh is on the T490's own port 12222.
+- In Windows, put these in `C:\t73`: the unpacked Windows package's files, `window_windows.py` (T73's journal), `run_in_vm.py`, `screens.py`, and the scrapbook with its `Resources`.
+- Add the Intel driver: unpack its `.cab` with `expand -F:*`, then `pnputil /add-driver *.inf /install`.
+- As root on the T490, run `share-card.sh on` with `systemd-run`. It loads the i915 driver again with `enable_gvt=1` and ends the desktop session. It lasts until restart.
+- Run `vm-with-card.sh`. It stops the VM and starts it with the card slice.
+- In Windows, run `screens.py` from a scheduled task with `/it` (it needs the visible session). It keeps the Intel monitor only.
+- Run `run_in_vm.py SCRAPBOOK SECONDS [NAME=VALUE]`. Use 60 s, so all photos arrive.
+- At the end: stop and remove the VM first, write 1 to the slice's `remove` file in `/sys/bus/mdev/devices/`, then run `share-card.sh off`. Stop Docker. Keep lumen's image and folder.
 
 ## Mistake
 
@@ -84,7 +89,7 @@ Result: openscrap as shipped does not pass. It crashes at the start, before any 
 
 ## Not verified
 
-- The crash on a whole Windows PC with an Intel card. It could be caused by the shared slice.
+- The crash on a whole Windows PC with an Intel card. It could be caused by the shared slice. It goes on the list to try by hand, as the only such PC, the work laptop, is offline.
 - Other Intel driver versions.
 - Which call crashes.
 - Newer Intel, AMD and NVIDIA cards on Windows.

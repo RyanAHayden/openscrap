@@ -1,7 +1,8 @@
-"""T84: runs T73's window_windows.py in the Windows VM's own session, and says which card openscrap drew with.
+"""T84: runs T73's window_windows.py in the Windows VM's own session, and lists the graphics files in use.
 
 window_windows.py only works in the session a person sees, so a scheduled task starts it. While it runs, this
-looks at the graphics driver files that openscrap has loaded: Intel's own, or Windows' software renderer.
+looks at the graphics driver files that openscrap has loaded: Intel's own, and Windows' software renderer.
+Both can be loaded at once, so the list alone does not prove which one draws.
 
     python run_in_vm.py SCRAPBOOK SECONDS [NAME=VALUE...]
 """
