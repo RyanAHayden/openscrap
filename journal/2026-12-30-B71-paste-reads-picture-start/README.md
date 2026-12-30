@@ -22,8 +22,9 @@ Result: Ctrl+V of objects copied in another scrapbook no longer reads each pictu
 
 Release build, Linux.
 
-- Before the fix, with the allowance in `tests/app_paste_large_picture.rs` set to 0, the test FAILED: "Nothing: a frame read 11889218 bytes itself" (file 11880866 bytes).
-- Before the fix, new `tests/picture_size.rs` FAILED: "Jpeg: read 1296992 of 1288698".
+- Before the fix, both FAILED:
+  - `tests/app_paste_large_picture.rs`, allowance set to 0: "Nothing: a frame read 11889218 bytes itself" (file 11880866 bytes).
+  - New `tests/picture_size.rs`: "Jpeg: read 1296992 of 1288698".
 - After the fix, both pass.
 - Bytes read by `picture_size`, of the file's size:
   - JPEG 73830 of 1288698
@@ -31,12 +32,9 @@ Release build, Linux.
   - GIF 16491 of 1003792
   - BMP 16492 of 3240054
   - TIFF 17706 of 3240242
-- Paste test, longest frame, best of 5, before to after:
-  - Nothing: 2.98 to 1.18 ms
-  - Same: 2.95 to 0.90 ms
-  - Another: 3.11 to 0.97 ms
+- Paste test, longest frame, best of 5, before to after: Nothing 2.98 to 1.18 ms, Same 2.95 to 0.90 ms, Another 3.11 to 0.97 ms.
 - Also pass: gallery_scan, editor_clipboard, editor_system_clipboard, project_model, app_add_pictures.
-- `fmt` clean. `clippy` clean on the library and the two changed test files.
+- `fmt` and `clippy` clean.
 
 ## Not verified
 
