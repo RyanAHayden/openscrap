@@ -1,4 +1,4 @@
-# Licence and provenance: built-in backgrounds, paper scraps and dictionary
+# Licence and provenance: built-in backgrounds, paper scraps, icons and dictionary
 
 ## Where the pictures come from
 
@@ -69,6 +69,37 @@ How to update:
 - Fetch the newer zip from the download link, and check its SHA-256.
 - Replace the three files in `Dictionaries/`.
 - Change this section: the version, the checksum and the date.
+
+## Icons
+
+Files: `Icons/<name>.png`, 72 pictures, one for each icon of the menus, toolbars, status bar and Select Photo
+window. The names are the function names in `src/app/icons.rs`. Each is 96 x 96 pixels, 256 colours, with a clear
+background. Together about 210 KB.
+
+### Where the pictures come from
+
+- Made for openscrap on 2026-12-28 and 2026-12-29, with agy (Google Antigravity's command line program) and its
+  built-in image generator, from written prompts.
+- The only picture given to the generator was openscrap's own first sheet of 16 icons (made the same way on
+  2026-12-28), as a style reference.
+- Nothing was copied or traced from Scrapbook MAX! 2 or from any third party.
+
+### Licence of the icons
+
+- Dedicated to the public domain under CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+- You may copy, change and use them for any purpose, without asking.
+
+### Remake
+
+- The prompts are in `journal/2026-12-29-F100-bold-outline-icons/make.sh`. Each sheet is 16 icons in a 4 x 4 grid
+  on flat magenta.
+- The sheets are not in git. They are kept in the git-ignored `context/art/f100/`.
+- `journal/2026-12-29-F100-bold-outline-icons/cut.py` clears the magenta, cuts each icon out and shrinks it to
+  96 x 96. Its `picks.txt` says which cell is which icon.
+
+### Where they are used
+
+- The icons are inside every build. A release does not unpack them to the user's data folder.
 
 ## Other content
 

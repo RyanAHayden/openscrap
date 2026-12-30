@@ -1,5 +1,5 @@
-//! The colours of the menus, the toolbars, the status bar, the rulers, the icons and the plain
-//! windows' frame: dark with light words in Dark Mode, and else the ones they always had. What was
+//! The colours of the menus, the toolbars, the status bar, the rulers and the plain windows'
+//! frame: dark with light words in Dark Mode, and else the ones they always had. What was
 //! decided is in research/ui-colours.md, "Dark mode".
 
 use std::cell::RefCell;
@@ -7,11 +7,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use egui::epaint::{ClippedShape, TextShape};
-use egui::{Color32, Pos2, Rect, Role, Shape, Theme, vec2};
+use egui::{Color32, Pos2, Rect, Role, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use openscrap::app::toolbars::{CUSTOMIZE, Tool};
-use openscrap::app::{App, colours, commands, customize, edit, icons, preferences, view};
+use openscrap::app::{App, colours, commands, customize, edit, preferences, view};
 use openscrap::features::Extras;
 
 const BLACK: Color32 = Color32::BLACK;
@@ -93,9 +93,8 @@ fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
     for (index, (shape, clip)) in all.iter().enumerate() {
         let Shape::Text(text) = shape else { continue };
         let at = text.visual_bounding_rect().center();
-        // Some icons have letters in them: they are looked at with the icons.
-        let in_icon = ["", "A", "B", "C", "PDF", "?"].contains(&text.galley.text().trim());
-        if in_icon || !clip.contains(at) || !area.contains(at) {
+        let empty = text.galley.text().trim().is_empty();
+        if empty || !clip.contains(at) || !area.contains(at) {
             continue;
         }
         let face = all[..index].iter().rev().find_map(|(shape, clip)| match shape {
@@ -363,90 +362,6 @@ fn the_bars_are_dark_with_light_words_in_dark_mode() {
 #[test]
 fn the_bars_look_as_they_always_did_without_it() {
     tour(false);
-}
-
-/// The colours these icons are drawn with, each icon's in a list of its own.
-fn inks(theme: Theme, enabled: bool) -> Vec<Vec<Color32>> {
-    let all: Vec<_> = commands::all().iter().filter_map(|command| command.icon).collect();
-    let bar = [icons::magnifier, icons::mouse, icons::position, icons::size];
-    let all = all.into_iter().chain(bar);
-    all.map(|icon: icons::Icon| {
-        let at = Rect::from_min_size(egui::pos2(20.0, 20.0), vec2(16.0, 16.0));
-        let mut h = Harness::builder()
-            .with_theme(theme)
-            .build_ui(move |ui| icons::draw(ui.painter(), at, icon, enabled));
-        h.run();
-        let mut seen = Vec::new();
-        for (shape, _) in drawn(&h.output().shapes) {
-            if !at.expand(2.0).contains_rect(shape.visual_bounding_rect()) {
-                continue;
-            }
-            match shape {
-                Shape::Rect(one) => seen.extend([one.fill, one.stroke.color]),
-                Shape::Circle(one) => seen.push(one.fill),
-                Shape::Text(one) => seen.push(ink(one)),
-                Shape::LineSegment { stroke, .. } => seen.push(stroke.color),
-                Shape::Path(one) if one.fill.a() > 0 => seen.push(one.fill),
-                Shape::Path(one) => match one.stroke.color {
-                    egui::epaint::ColorMode::Solid(colour) => seen.push(colour),
-                    _ => panic!("an icon's lines have plain colours"),
-                },
-                _ => {}
-            }
-        }
-        assert!(!seen.is_empty());
-        seen
-    })
-    .collect()
-}
-
-#[test]
-fn icons_are_easy_to_see_on_dark() {
-    let bars = colours::DARK.bars;
-    let faces = [colours::DARK.window, bars.face, bars.pressed, bars.picked];
-    for (index, icon) in inks(Theme::Dark, true).iter().enumerate() {
-        for face in faces {
-            let best = icon.iter().map(|ink| contrast(*ink, face)).fold(0.0, f32::max);
-            assert!(best >= 3.0, "icon {index} has only {best} on {face:?}: {icon:?}");
-        }
-    }
-    let greyed = inks(Theme::Dark, false);
-    for (index, (greyed, lit)) in greyed.iter().zip(inks(Theme::Dark, true)).enumerate() {
-        let best =
-            |inks: &[Color32]| inks.iter().map(|ink| contrast(*ink, bars.face)).fold(0.0, f32::max);
-        assert!(greyed.iter().all(|c| c.r() == c.g() && c.g() == c.b()), "icon {index}");
-        assert!(best(greyed) >= 2.0, "greyed icon {index} shows: {}", best(greyed));
-        assert!(best(greyed) < best(&lit), "greyed icon {index} is fainter than when lit");
-    }
-}
-
-#[test]
-fn icons_have_their_own_colours_when_light() {
-    let known = [
-        [255, 255, 255],
-        [70, 78, 92],
-        [150, 156, 166],
-        [104, 128, 170],
-        [222, 228, 238],
-        [44, 104, 190],
-        [150, 196, 240],
-        [52, 160, 60],
-        [212, 52, 40],
-        [236, 132, 40],
-        [250, 208, 70],
-        [150, 100, 60],
-        [244, 200, 160],
-    ];
-    let known = known.map(|[r, g, b]| Color32::from_rgb(r, g, b));
-    let greys = known.map(|c| {
-        let light = 0.3 * f32::from(c.r()) + 0.59 * f32::from(c.g()) + 0.11 * f32::from(c.b());
-        Color32::from_gray((110.0 + light * 0.53) as u8)
-    });
-    for (enabled, known) in [(true, known), (false, greys)] {
-        let seen: Vec<_> = inks(Theme::Light, enabled).concat();
-        assert!(seen.iter().all(|one| known.contains(one)));
-        assert!(known.iter().all(|one| seen.contains(one)), "each is used");
-    }
 }
 
 /// Lines, edges and arrows too, which have no words on them.

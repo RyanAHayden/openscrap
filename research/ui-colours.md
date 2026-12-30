@@ -70,8 +70,8 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - Window background: light 255,255,255; dark 32,32,32.
   - Words on the background: light 0,0,0; dark 230,230,230.
   - Group `bars` (F94b), in both sets. The values are in `src/app/colours/bars.rs`. It covers the
-    menus, toolbars, status bar, rulers, the frame of the plain windows, and `inks`, what the icons are
-    drawn with.
+    menus, toolbars, status bar, rulers, the frame of the plain windows, and `greys`, the greys that
+    greyed icons use.
 - F94b decisions:
   - Light has exactly the values that were fixed in the code before.
   - Words stay `words` (230) on dark faces. Greyed words are 155 grey, still 4.5:1 or more on a menu.
@@ -79,13 +79,17 @@ Dark mode is an Extra, `dark-mode`, off by default. It is in `src/app/colours.rs
   - The box round a toolbar button keeps the light look's blue.
   - The rulers and toolbars are on the window's background colour. Menus, the status bar and plain
     windows are a little lighter.
-  - Icons are the same drawings with another set of inks. Outlines turn light, pale fills turn dark,
-    and blue, red and brown are lighter. Lines on a white sheet (Journal Text, Page Settings) stay dark.
-    Greyed icons are darker greys. Each icon has an ink of 3:1 or more on every bar face, and on the
-    picked row.
+  - Icons are pictures from `assets/Icons/` (F100, Bold outline style), not drawn by code. Each shape has a
+    bright fill inside a dark outline: the outline shows on light, the fill on dark. There are no separate
+    inks.
+  - Greyed icons are the same picture in greys, from `bars.greys` (grey = black + lightness * percent:
+    light 110 and 53 %, dark 60 and 40 %).
+  - At 16, 24 and 32 pixels, at least 7 % of each icon's square has 3:1 contrast or more on every bar face,
+    and on the picked row. The light look's picked row (mid blue 48,150,250) asks 1.5:1 instead, as even
+    white is only about 3:1 there. Greyed icons ask 8 % at 1.8:1; they are meant to be fainter than lit.
   - `plain_window::EDGE` is gone (F94f). Red Eye and the eraser take the edges of their
     previews and buttons from `windows.edge`, the same greys as `bars.field_edge`.
-  - Test: `tests/app_dark_mode_bars.rs`.
+  - Tests: `tests/app_dark_mode_bars.rs` (bars); `tests/app_icons.rs` (icons, which look at pixels).
 - `src/app/colours/text.rs` has the colours of Help, About, the wave under wrong words, and the Spelling window, its Spell Checker page and the template windows. `colours::text::of(ctx)` gives the one in use. The Spelling window, Spell Checker page and template windows otherwise use the `windows` and `first_screens` sets. Values are light / dark:
   - About name: grey 20 / 245.
   - Ink (headings, text): grey 30 / 230.
