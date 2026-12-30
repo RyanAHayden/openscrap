@@ -174,6 +174,18 @@ What the machine that runs the merge gate needs outside this repo.
     - Red when a wait is over 500 ms, or when openscrap ends by itself. No test stands in for it.
     - Pictures: `many-first.png`, `many-second.png`, `empty.png`, `empty-stopped.png`.
     - Start: `gh workflow run mac-check.yml -f check=many-photos`. First run 2026-12-29 (T76), about 10 minutes.
+  - `one-test`: runs one test, named when it is started, 10 times in a debug build, as in the gate. The app is not
+    started and it makes no pictures.
+    - Why: a test that races something can pass once by luck. A test can also be tried on a Mac without adding a
+      check for it first.
+    - Red when any of the 10 fails, and when no test has that name. The last line says how many failed.
+    - Start (test-file is the file in `tests/` without `.rs`):
+
+      ```
+      gh workflow run mac-check.yml -f check=one-test -f test-file=app_same_picture_twice \
+        -f test-name=cancel_while_a_large_photo_is_copied_leaves_nothing
+      ```
+    - Not run on a Mac yet. It was tried on Linux.
 - **Reading the result:**
   - Green with the check's pictures: the real app ran.
   - `timing-tests` has no pictures. Green there means the eleven tests passed.
@@ -188,6 +200,7 @@ What the machine that runs the merge gate needs outside this repo.
   - Add its name to `options` in the workflow.
   - A check of only tests: add a line to `ONLY_TESTS` in `tools/mac_check.py`, plus its name in the workflow's
     `options`.
+  - A single test needs no new check. Start `one-test` with its file and name (see `one-test` under The checks).
 - **Never run it on a Mac someone is using:** `tools/mac_check.py` moves the pointer and types.
 - **First run:** 2026-12-28 (T56) on `macos-26-arm64`. Clicks are allowed, and the real app ran. It took about 3.5 minutes, plus the wait for a runner.
 
