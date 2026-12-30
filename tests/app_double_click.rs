@@ -337,6 +337,10 @@ fn a_text_and_an_empty_photo_frame_open_at_once() {
                     app.borrow_mut().editor.attach_gpu(made).unwrap();
                 }
                 let mut h = harness(&app);
+                // The page's first drawing is not what is timed.
+                if let Some(made) = &made {
+                    made.device.poll(egui_wgpu::wgpu::PollType::wait_indefinitely()).unwrap();
+                }
                 let at = app.borrow().editor.to_screen((4.0, 3.0));
                 double_click(&mut h, at)
             })

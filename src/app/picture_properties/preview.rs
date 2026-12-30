@@ -1,8 +1,8 @@
 //! The preview of the Properties windows and Adjust to Fit: the picture or the text as the page will
 //! show it, drawn by the page renderer, a picture from a smaller copy, so that it follows a slider.
 //! What takes long is done beside the window: reading a photo that was just picked, shrinking a
-//! picture, reading a shape, an eraser or a fill, and the first drawing with it. Until then the last
-//! preview stays, or only the checkers show.
+//! picture, reading a shape, an eraser or a fill, and the first drawing with it. A text is always
+//! drawn there. Until then the last preview stays, or only the checkers show.
 
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -22,6 +22,8 @@ use crate::model::{ItemKind, Page, Paper, PictureLook, Placement, Resolution, Si
 use crate::page_render::{self, Images, Picture, picture_from_rgba};
 use crate::project::PictureKind;
 
+#[cfg(test)]
+mod beside;
 mod compare;
 mod fill;
 mod shape;
@@ -334,6 +336,8 @@ impl Preview {
         let mut page = Page::new(Size::new(across, down));
         page.background = Paper::Image(CHECKERS.to_string());
         page.resolution = resolution;
+        // It takes no picture to have the window wait for the graphics card.
+        let text = matches!(kind, ItemKind::Text(_));
         let id = page.add(kind, place);
         // It is there.
         let _ = page.set_look(id, look);
@@ -345,8 +349,10 @@ impl Preview {
         let mut state = self.state();
         let reading = state.reading || state.shape.reading;
         if !state.busy && !reading && !state.held {
-            if state.slow {
-                self.draw_beside(&mut state, ui.ctx(), drawing);
+            if state.slow || text {
+                if !state.shows(&drawing) {
+                    self.draw_beside(&mut state, ui.ctx(), drawing);
+                }
             } else {
                 state.draw(ui.ctx(), drawing);
             }
@@ -375,11 +381,14 @@ impl Preview {
         };
         (state.slow, state.busy) = (false, true);
         let (preview, ctx) = (self.clone(), ctx.clone());
+        let (page, side) = (drawing.page.clone(), drawing.side());
         std::thread::spawn(move || {
             // A broken file must not leave the window waiting.
             let done = catch_unwind(AssertUnwindSafe(|| apart.draw(&ctx, drawing)));
             if done.is_err() {
                 apart = State::default();
+                // It is not tried again and again.
+                apart.shown = Some(((page, side, apart.images.generation()), None));
             }
             let mut state = preview.state();
             (state.images, state.checkers) = (apart.images, apart.checkers);
@@ -399,7 +408,23 @@ struct Drawing {
     drawer: PageDrawer,
 }
 
+impl Drawing {
+    /// Its longer side, in pixels.
+    fn side(&self) -> u32 {
+        self.pixels.0.max(self.pixels.1)
+    }
+}
+
 impl State {
+    /// Whether this is what was drawn last, with nothing changed since.
+    fn shows(&self, drawing: &Drawing) -> bool {
+        self.changes.is_empty()
+            && self.shown.as_ref().is_some_and(|((page, side, generation), _)| {
+                (*side, *generation) == (drawing.side(), self.images.generation())
+                    && *page == drawing.page
+            })
+    }
+
     /// Make the changes, then draw this unless it is what was drawn last.
     fn draw(&mut self, ctx: &egui::Context, drawing: Drawing) {
         let Drawing { page, pixels, sharp, drawer } = drawing;

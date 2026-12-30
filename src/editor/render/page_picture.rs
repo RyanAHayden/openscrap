@@ -32,6 +32,25 @@ impl PageDrawer {
         self.0.lock().unwrap().gpu.renderers()
     }
 
+    /// Do this while another thread has the page renderer, as one that draws a preview does. Also
+    /// whether it was done by itself: one that waits for the page renderer gets it after a while.
+    #[cfg(test)]
+    pub(crate) fn while_busy<T>(&self, act: impl FnOnce() -> T) -> (T, bool) {
+        let view = self.0.clone();
+        let (tell, held) = std::sync::mpsc::channel();
+        let (end, ended) = std::sync::mpsc::channel();
+        let other = std::thread::spawn(move || {
+            let _held = view.lock().unwrap();
+            tell.send(()).unwrap();
+            ended.recv_timeout(std::time::Duration::from_secs(20)).is_ok()
+        });
+        held.recv().unwrap();
+        let done = act();
+        // It may have given up.
+        let _ = end.send(());
+        (done, other.join().unwrap())
+    }
+
     /// Whether the window's page renderer has room for the pictures of this scene.
     #[cfg(test)]
     pub(super) fn has_room(&self, scene: &Scene) -> bool {

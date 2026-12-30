@@ -309,6 +309,28 @@ impl Tour<'_> {
         self.same.push((name.to_string(), part.to_image()));
     }
 
+    /// Frames until the text's preview under this title shows its words: it is drawn beside the window.
+    fn wait_for_words(&mut self, title: &str) {
+        if self.shots.is_none() {
+            return;
+        }
+        let title = self.h.query_all_by_label(title).last().unwrap().rect();
+        let from = title.left_bottom() + vec2(6.0, 10.0);
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            let picture = self.h.render().unwrap();
+            let part = image::imageops::crop_imm(&picture, from.x as u32, from.y as u32, 500, 125)
+                .to_image();
+            // The checkers are light.
+            if part.pixels().any(|pixel| pixel.0[..3].iter().all(|&part| part < 100)) {
+                return;
+            }
+            assert!(Instant::now() < until, "the preview never shows the words");
+            std::thread::sleep(Duration::from_millis(5));
+            self.h.run();
+        }
+    }
+
     /// The preview under this title, less its edge.
     fn keep_preview(&mut self, name: &str, title: &str) {
         let title = self.h.query_all_by_label(title).last().unwrap().rect();
@@ -484,6 +506,7 @@ fn tour(dark: bool) -> Vec<(String, RgbaImage)> {
         t.away();
         let window = t.window("OK");
         t.see(name, window, &[("Font", BLACK, FACE), ("i", BLACK, Color32::from_gray(230))]);
+        t.wait_for_words("Preview");
         t.keep_preview(&format!("{name}-preview"), "Preview");
         t.click(Role::Tab, "Advanced");
         t.away();
