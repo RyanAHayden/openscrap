@@ -11,6 +11,7 @@ on:
         options:
           - stock-photos
           - same-photo-twice
+          - timing-tests
         default: stock-photos
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --locked ${{ inputs.check == 'same-photo-twice' && '--release' || '' }}
+      - run: cargo build --locked ${{ inputs.check != 'stock-photos' && '--release' || '' }}
       - name: run the check
         env:
           CHECK: ${{ inputs.check }}

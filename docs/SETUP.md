@@ -141,8 +141,21 @@ What the machine that runs the merge gate needs outside this repo.
     - Pictures: `plain-first.png`, `plain-second.png`, `padded-first.png`, `padded-second.png`.
     - Start: `gh workflow run mac-check.yml -f check=same-photo-twice`. It uses a release build.
     - Not run on a Mac yet. The workflow must be on `main` first.
+  - `timing-tests`: runs only tests, one after the other, in a release build. The app is not started, and it makes
+    no pictures.
+    - The numbers are in the log of the "run the check" step. Each test prints how long its frames took and how long
+      the slow work took.
+    - The five tests check that no frame waits for slow work: OK in Page Settings with a large background, OK in
+      Picture Properties with a large shape, the text windows with a large fill (tests/app_page_settings.rs,
+      tests/app_picture_properties.rs, tests/app_text_properties.rs), reading a large dictionary
+      (tests/app_spelling.rs), and the first text window of a run (tests/app_first_text_window.rs).
+    - All five run even when one fails. Red when any fails. The last line names the test files that failed.
+    - On a Mac only real time counts, as the thread's own work is not told there (tests/took/mod.rs).
+    - Start: `gh workflow run mac-check.yml -f check=timing-tests`.
+    - Not run on a Mac yet. The workflow must be on `main` first.
 - **Reading the result:**
   - Green with the check's pictures: the real app ran.
+  - `timing-tests` has no pictures. Green there means the five tests passed.
   - Green with a warning (`stock-photos` only): macOS did not allow clicks. The pictures in `drawn-by-the-test/`
     come from a test instead. `letters.png` in it has the Japanese title.
   - Red: the check did not get through in the app, or a wait was too long. `last-seen.png` shows the screen at
@@ -152,5 +165,7 @@ What the machine that runs the merge gate needs outside this repo.
 - **Add a check:**
   - Write a function, and add a line to `CHECKS` in `tools/mac_check.py`.
   - Add its name to `options` in the workflow.
+  - A check of only tests: add a line to `ONLY_TESTS` in `tools/mac_check.py`, plus its name in the workflow's
+    `options`.
 - **Never run it on a Mac someone is using:** `tools/mac_check.py` moves the pointer and types.
 - **First run:** 2026-12-28 (T56) on `macos-26-arm64`. Clicks are allowed, and the real app ran. It took about 3.5 minutes, plus the wait for a runner.
