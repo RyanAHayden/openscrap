@@ -273,17 +273,22 @@ fn a_large_photo_opens_at_once() {
             std::thread::sleep(Duration::from_millis(2));
             h.step();
         }
+        // The preview is drawn beside the window.
+        let wait_for_photo = |h: &mut Harness<'_>| {
+            let until = Instant::now() + Duration::from_secs(60);
+            while !shows_photo(h) {
+                assert!(Instant::now() < until, "the preview never shows the photo");
+                std::thread::sleep(Duration::from_millis(2));
+                h.step();
+            }
+        };
         first.push(double_click(&mut h, at));
-        let until = Instant::now() + Duration::from_secs(60);
-        while !shows_photo(&mut h) {
-            assert!(Instant::now() < until, "the preview never shows the photo");
-            std::thread::sleep(Duration::from_millis(2));
-            h.step();
-        }
+        wait_for_photo(&mut h);
         h.get_by_role_and_label(Role::Button, "Cancel").click();
         h.run();
+        // That the small copy is kept is tested in src/app/picture_properties/preview/beside.rs.
         second.push(double_click(&mut h, at));
-        assert!(shows_photo(&mut h), "the small copy was not kept");
+        wait_for_photo(&mut h);
     }
     is_quick("the first time", &first, slow);
     is_quick("the second time", &second, slow);

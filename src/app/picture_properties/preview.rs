@@ -1,8 +1,8 @@
 //! The preview of the Properties windows and Adjust to Fit: the picture or the text as the page will
 //! show it, drawn by the page renderer, a picture from a smaller copy, so that it follows a slider.
-//! What takes long is done beside the window: reading a photo that was just picked, shrinking a
-//! picture, reading a shape, an eraser or a fill, and the first drawing with it. A text is always
-//! drawn there. Until then the last preview stays, or only the checkers show.
+//! It is always drawn beside the window, which would else wait for the graphics card. So is what
+//! that takes: reading a photo that was just picked, shrinking a picture, reading a shape, an eraser
+//! or a fill. Until then the last preview stays, or only the checkers show.
 
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -60,9 +60,7 @@ struct State {
     images: Images,
     /// What to change in them before the next drawing.
     changes: Vec<Change>,
-    /// One of the changes takes long: that drawing is done beside the window.
-    slow: bool,
-    /// It is being done.
+    /// A drawing is being done, beside the window.
     busy: bool,
     /// Nothing new is drawn: what was drawn last stays.
     held: bool,
@@ -145,10 +143,8 @@ impl Preview {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn change(&self, slow: bool, change: impl FnOnce(&mut Images) + Send + 'static) {
-        let mut state = self.state();
-        state.changes.push(Box::new(change));
-        state.slow |= slow;
+    fn change(&self, change: impl FnOnce(&mut Images) + Send + 'static) {
+        self.state().changes.push(Box::new(change));
     }
 
     /// A preview of the picture in this file, and the picture's own size in pixels. A large one is
@@ -178,7 +174,7 @@ impl Preview {
             // Its own pixels say how large it is in the letters: a smaller copy would not do.
             Some(name) => {
                 let picture = picture.clone();
-                self.change(true, move |images| images.picture_added(&name, None, picture));
+                self.change(move |images| images.picture_added(&name, None, picture));
             }
             None => self.use_picture(&picture, Some(file.to_path_buf())),
         }
@@ -251,7 +247,7 @@ impl Preview {
     /// Show this picture from now on, which is in that file.
     pub(in crate::app) fn use_picture(&self, picture: &Picture, file: Option<PathBuf>) {
         let picture = picture.clone();
-        self.change(kept(&picture).is_none(), move |images| {
+        self.change(move |images| {
             images.picture_added(PICTURE, None, smaller(&picture));
         });
         self.state().file = file;
@@ -260,13 +256,13 @@ impl Preview {
     /// Cut it by the mask in this file, which the page has already, as its [`SHAPE`] or its [`ERASER`].
     pub(super) fn use_mask(&self, name: &str, file: &Path) {
         let (name, file) = (name.to_string(), file.to_path_buf());
-        self.change(true, move |images| images.file_added(&name, Some(file)));
+        self.change(move |images| images.file_added(&name, Some(file)));
     }
 
     /// Look text's fonts up where this editor does.
     pub(in crate::app) fn use_fonts_of(&self, editor: &Editor) {
         let roots = editor.images.roots().to_vec();
-        self.change(false, move |images| {
+        self.change(move |images| {
             for root in roots {
                 images.add_root(root);
             }
@@ -276,7 +272,7 @@ impl Preview {
     /// Fill a text with the picture in this file, which its style calls by that name.
     pub(in crate::app) fn use_fill(&self, name: &str, file: Option<PathBuf>) {
         let name = name.to_string();
-        self.change(file.is_some(), move |images| images.file_added(&name, file));
+        self.change(move |images| images.file_added(&name, file));
     }
 
     /// Whether to keep showing what was drawn last.
@@ -336,8 +332,6 @@ impl Preview {
         let mut page = Page::new(Size::new(across, down));
         page.background = Paper::Image(CHECKERS.to_string());
         page.resolution = resolution;
-        // It takes no picture to have the window wait for the graphics card.
-        let text = matches!(kind, ItemKind::Text(_));
         let id = page.add(kind, place);
         // It is there.
         let _ = page.set_look(id, look);
@@ -348,14 +342,8 @@ impl Preview {
         let drawing = Drawing { page, pixels, sharp: ui.pixels_per_point(), drawer };
         let mut state = self.state();
         let reading = state.reading || state.shape.reading;
-        if !state.busy && !reading && !state.held {
-            if state.slow || text {
-                if !state.shows(&drawing) {
-                    self.draw_beside(&mut state, ui.ctx(), drawing);
-                }
-            } else {
-                state.draw(ui.ctx(), drawing);
-            }
+        if !state.busy && !reading && !state.held && !state.shows(&drawing) {
+            self.draw_beside(&mut state, ui.ctx(), drawing);
         }
         match &state.shown {
             Some((_, Some(texture))) => {
@@ -379,7 +367,7 @@ impl Preview {
             checkers: state.checkers,
             ..State::default()
         };
-        (state.slow, state.busy) = (false, true);
+        state.busy = true;
         let (preview, ctx) = (self.clone(), ctx.clone());
         let (page, side) = (drawing.page.clone(), drawing.side());
         std::thread::spawn(move || {

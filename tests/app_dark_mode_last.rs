@@ -298,6 +298,27 @@ impl Tour<'_> {
         let part = image::imageops::crop_imm(&picture, x, y, size.x as u32, size.y as u32);
         self.same.push((name.to_string(), part.to_image()));
     }
+
+    /// Frames until the preview here shows its photo: it is drawn beside the window.
+    fn wait_for_photo(&mut self, at: Rect) {
+        if self.shots.is_none() {
+            return;
+        }
+        let until = Instant::now() + Duration::from_secs(60);
+        let (x, y) = (at.min.x as u32, at.min.y as u32);
+        let (width, height) = (at.width() as u32, at.height() as u32);
+        // The checkers are grey.
+        let colourful = |[r, g, b, _]: [u8; 4]| r.max(g).max(b) - r.min(g).min(b) > 40;
+        while !image::imageops::crop_imm(&self.h.render().unwrap(), x, y, width, height)
+            .to_image()
+            .pixels()
+            .any(|pixel| colourful(pixel.0))
+        {
+            assert!(Instant::now() < until, "the preview never shows the photo");
+            std::thread::sleep(Duration::from_millis(5));
+            self.h.run();
+        }
+    }
 }
 
 /// Through all the windows. Pictures to look at: `target/tmp/dark-mode-last-shots`.
@@ -322,11 +343,12 @@ fn tour(dark: bool) -> Vec<(String, RgbaImage)> {
     t.run(&object::PROPERTIES);
     let window = t.window("OK");
     t.click(Role::Button, "Crop");
-    t.see("crop", window, &[]);
     // The middle of the preview, with the box's edges and handles.
     let title = t.h.query_all_by_label("Preview").last().map(|one| one.rect());
     let top = title.map_or(window.top() + 60.0, |title| title.bottom() + 12.0);
     let preview = Rect::from_min_size(egui::pos2(window.left() + 20.0, top), vec2(300.0, 120.0));
+    t.wait_for_photo(preview);
+    t.see("crop", window, &[]);
     t.keep("crop-picture", preview);
     t.click(Role::CheckBox, "Shadow");
     t.click(Role::Button, "Settings...");

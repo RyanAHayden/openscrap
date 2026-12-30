@@ -331,6 +331,27 @@ impl Tour<'_> {
         }
     }
 
+    /// Frames until the preview here shows its photo: it is drawn beside the window.
+    fn wait_for_photo(&mut self, at: Rect) {
+        if self.shots.is_none() {
+            return;
+        }
+        let until = Instant::now() + Duration::from_secs(60);
+        let (x, y) = (at.min.x as u32, at.min.y as u32);
+        let (width, height) = (at.width() as u32, at.height() as u32);
+        // The checkers are grey.
+        let colourful = |[r, g, b, _]: [u8; 4]| r.max(g).max(b) - r.min(g).min(b) > 40;
+        while !image::imageops::crop_imm(&self.h.render().unwrap(), x, y, width, height)
+            .to_image()
+            .pixels()
+            .any(|pixel| colourful(pixel.0))
+        {
+            assert!(Instant::now() < until, "the preview never shows the photo");
+            std::thread::sleep(Duration::from_millis(5));
+            self.h.run();
+        }
+    }
+
     /// The preview under this title, less its edge.
     fn keep_preview(&mut self, name: &str, title: &str) {
         let title = self.h.query_all_by_label(title).last().unwrap().rect();
@@ -495,9 +516,11 @@ fn tour(dark: bool) -> Vec<(String, RgbaImage)> {
     t.h.run();
     t.away();
     let window = t.window("OK");
+    let preview = Rect::from_min_size(window.min + vec2(15.0, 45.0), vec2(270.0, 140.0));
+    t.wait_for_photo(preview);
     let wanted = [("Add Image to Scrapbook As", BLACK, FACE), ("Photo", BLACK, FACE)];
     t.see("drop", window, &wanted);
-    t.keep("drop-preview", Rect::from_min_size(window.min + vec2(15.0, 45.0), vec2(270.0, 140.0)));
+    t.keep("drop-preview", preview);
     t.close();
 
     // The text windows and their list of fonts.

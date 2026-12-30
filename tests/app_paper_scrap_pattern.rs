@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use egui::{Event, Key, Modifiers, Pos2, Role, vec2};
 use egui_kittest::Harness;
@@ -378,14 +379,24 @@ fn the_preview_shows_the_pattern_where_it_is() {
     let middle = open(&mut h);
     // What the mouse holds stays under it. This is in the middle of a red stripe.
     let mut held = middle + vec2((25.0 / PIXELS) as f32, 0.0);
-    let shot = |h: &mut Harness<'_>, name: &str, at: Pos2| {
+    let mut last = None;
+    let mut shot = |h: &mut Harness<'_>, name: &str, at: Pos2| {
         // The pointer is drawn, too.
         h.hover_at(egui::pos2(20.0, 600.0));
-        h.run();
-        let picture = h.render().unwrap();
-        picture.save(dir.join(format!("{name}.png"))).unwrap();
-        let p = picture.get_pixel(at.x as u32, at.y as u32).0;
-        assert!((0..3).all(|i| p[i].abs_diff(RED[i]) < 8), "{name}: {at:?} is {p:?}, not red");
+        // The preview is drawn beside the window: until then the last one stays.
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            h.run();
+            let picture = h.render().unwrap();
+            picture.save(dir.join(format!("{name}.png"))).unwrap();
+            let p = picture.get_pixel(at.x as u32, at.y as u32).0;
+            if last.as_ref() != Some(&picture) && (0..3).all(|i| p[i].abs_diff(RED[i]) < 8) {
+                last = Some(picture);
+                return;
+            }
+            assert!(Instant::now() < until, "{name}: {at:?} stays {p:?}, not red");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     };
     shot(&mut h, "as-it-is", held);
     let to = held + vec2(27.0, 10.0);

@@ -720,11 +720,25 @@ fn the_windows_are_drawn() {
         let p = picture.get_pixel(at.x as u32, at.y as u32).0;
         assert!((0..3).all(|i| p[i].abs_diff(colour[i]) < 8), "{at:?} is {p:?}, not {colour:?}");
     };
+    // The preview is drawn beside the window. The picture of the window once this pixel is so.
+    let shot_once = |h: &mut Harness<'_>, name: &str, at: Pos2, is: fn([u8; 4]) -> bool| {
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            let picture = shot(h, name);
+            let pixel = picture.get_pixel(at.x as u32, at.y as u32).0;
+            if is(pixel) {
+                return picture;
+            }
+            assert!(Instant::now() < until, "{name}: {at:?} stays {pixel:?}");
+            std::thread::sleep(Duration::from_millis(5));
+            h.run();
+        }
+    };
     open(&mut h);
     let place = beach_in_preview(&h);
     let (left, right) = (place.left_center() + vec2(40.0, 0.0), place.right_center());
     let right = right - vec2(40.0, 0.0);
-    let plain = shot(&mut h, "photo");
+    let plain = shot_once(&mut h, "photo", right, |[r, _, b, _]| b > 150 && r < 80);
     near(&plain, left, RED);
     near(&plain, right, BLUE);
     tick(&mut h, "Shadow");
@@ -736,17 +750,7 @@ fn the_windows_are_drawn() {
     pick(&mut h, "half");
     press(&mut h, "OK");
     // The shape is read beside the window.
-    let until = Instant::now() + Duration::from_secs(60);
-    let shaped = loop {
-        let shaped = shot(&mut h, "shape");
-        let cut = shaped.get_pixel(right.x as u32, right.y as u32).0;
-        if cut[0] == cut[1] && cut[1] == cut[2] {
-            break shaped;
-        }
-        assert!(Instant::now() < until, "the checkers never show: {cut:?}");
-        std::thread::sleep(Duration::from_millis(5));
-        h.run();
-    };
+    let shaped = shot_once(&mut h, "shape", right, |[r, g, b, _]| r == g && g == b);
     near(&shaped, left, RED);
     press(&mut h, "Settings...");
     shot(&mut h, "shadow-settings");
@@ -759,8 +763,7 @@ fn the_windows_are_drawn() {
     tab(&mut h, "Advanced");
     tick(&mut h, "Adjust color");
     number(&mut h, "Hue:", "120");
-    let green = shot(&mut h, "advanced").get_pixel(left.x as u32, left.y as u32).0;
-    assert!(green[1] > 150 && green[0] < 80, "red is green now: {green:?}");
+    shot_once(&mut h, "advanced", left, |[r, g, ..]| g > 150 && r < 80);
 }
 
 /// Other programs can hold a frame up, not in each of a few tries.
