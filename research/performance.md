@@ -57,6 +57,14 @@
 
   - The test is `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`.
   - It needs a graphics card. Each drag may be tried 3 times. Of 20 double-clicks at most two may have a frame of 16 ms or more.
+- The first drag after double-clicks (B76), which fails when a frame takes 16 ms or more:
+
+  ```text
+  cargo test --release --test speed -- --ignored --nocapture first_drag
+  ```
+
+  - The test is `the_first_drag_after_double_clicks_is_smooth`. It runs 3 rounds.
+  - It needs a graphics card.
 - The opening check (B44d1). Up to 3 tries of 5 openings each. It passes when one try has no frame of 16 ms or more:
 
   ```text
@@ -338,8 +346,17 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
   - The 52 ms frame was not seen again in 4 more drags of that photo. Cause unknown.
 - Control: the app frozen on purpose for 150 ms in a drag showed as 161 and 153 ms, so the method sees a lag.
 - B57's speed checks, run again: both pass. Slowest frame after a double-click 7.6 ms; slowest drag frame 8.1 ms at Fit All to 400 %.
-- Follow-up: B76, the 39 ms first-drag frame. Its check is a test in `tests/speed.rs`, with a real-window timing if that does not show it.
+- Follow-up: B76, the 39 ms first-drag frame. Fixed; see "The first drag after double-clicks (B76)" below.
 - Journal: `journal/2026-12-30-T82-double-click-and-drag-in-a-real-window/README.md`.
+
+## The first drag after double-clicks (B76)
+
+- Cause: each Photo Properties preview fills the card's room for pictures. When it is full, the App window took over a new page renderer (`src/editor/render/page_picture.rs`) holding only the preview's 3 pictures. Nothing redrew the page, so the first move of the next drag sent all 77 pictures again.
+- Fix: the App window keeps its page renderer until one filled with the page's pictures is ready (`src/page_render/next_card.rs`). The preview's renderer is kept as a spare meanwhile.
+- Check: `the_first_drag_after_double_clicks_is_smooth`, off screen. Slowest frame on main 33.6, 22.1 and 14.3 ms; after the fix 3.8, 3.3 and 4.6 ms.
+- Real window: longest gap in the first drag 29 to 37 ms before, 17 to 19 ms after (a frame is 16.7 ms).
+- Gate test: `a_preview_without_room_leaves_the_card_the_pictures_of_the_page` in `src/editor/render/preview_frames.rs`.
+- Journal: `journal/2026-12-30-B76-first-drag-after-double-clicks/README.md`.
 
 ## The driver's first copies (B63)
 

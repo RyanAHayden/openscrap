@@ -136,6 +136,12 @@ impl Gpu {
         self.atlas.as_ref().map(card)
     }
 
+    /// Whether the graphics card has all pictures of this scene.
+    #[cfg(test)]
+    pub(crate) fn holds(&self, scene: &Scene) -> bool {
+        self.atlas.as_ref().is_some_and(|atlas| atlas.holds(&pictures(scene)))
+    }
+
     /// Whether so many bytes of pictures more surely have room on the graphics card, without it having
     /// to be made larger.
     pub(crate) fn has_room_for(&self, bytes: usize) -> bool {
