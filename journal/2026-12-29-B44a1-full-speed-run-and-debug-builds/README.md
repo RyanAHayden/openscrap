@@ -36,6 +36,7 @@ Numbers and columns are in [research/performance.md](../../research/performance.
   - `app_adjust_to_fit` failed 1 of 2 suite runs, and 1 of 25 repeats, with libraries only. With the pick it passed 25 of 25.
   - `app_page_settings` failed 2 of 10 with the pick.
 - The six files above now use 6000 x 4000 in every build. Reading takes about 0.8 to 1 s.
+  - In debug builds a frame fails when it takes a quarter of that, about 220 ms. So reading the photo on the window's thread still fails them, but a shorter hitch does not. The release limits did not change.
 - After the change: 60 of 60 passed (10 each, 6 at a time). All 115 test programs passed in one full run.
 - `app_same_picture_twice` was left alone. It does not compare times in debug builds.
 

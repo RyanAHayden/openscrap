@@ -112,9 +112,11 @@
 - Picked, in `Cargo.toml`: libraries at level 3, and our own code at level 1.
 - Why:
   - A heavy page opens in 6 s, not 61 s.
-  - All tests run far faster.
-  - A rebuild of the app takes no longer.
+  - Running all tests takes about 90 s, not about 520 s. That is more than the slower builds below cost.
+  - A rebuild of the app takes about 3 s, not 5 s. One of three took 15.4 s.
 - Cost: a clean build is about 4 times slower. It happens once per target folder, and again when libraries change. CI keeps them in its cache.
+- Cost, too: building all tests is slower. The first time 213.5 s, not 131.1 s. After a change of one line 127.9 s, not 109.9 s (78.8 s with only the libraries optimised).
+- With only the libraries optimised, a change and a run of all tests is about 300 s. With the pick it is about 220 s. Plain, it is about 630 s.
 - Our own code at level 1 matters beyond the libraries. Generic library code (image's resize) is built with our code. Opening went from 15 s to 6 s.
   - That generic code is the reason is inferred, not measured.
 
