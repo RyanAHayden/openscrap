@@ -136,8 +136,9 @@ What the machine that runs the merge gate needs outside this repo.
       purpose for 500 ms, to show that the watch sees it.
     - An OK that takes longer than Cancel + 100 ms is tried again, up to 3 tries in all. It is red only when all
       tries are over, or when the scrapbook does not hold each photo exactly once.
-    - Why: GitHub's Macs stand still for 200 to 450 ms now and then, also when the app has nothing to do. A freeze
-      of the app's own comes back each time.
+    - Why: now and then one wait is 200 to 450 ms long, also at Cancel. Most likely GitHub's Mac stands still then
+      (B72; not measured). The freeze the app had before B68 came back each time. One that comes only now and then
+      passes: look at the waits in the log.
     - For another try of the first OK, the photo gets another name (e.g. `paddedagain.jpg`) and is copied again.
       Each name must be in the scrapbook exactly once.
     - After the app part it always runs the test `ok_with_the_same_large_photo_twice_does_not_hold_the_window_up`

@@ -18,9 +18,10 @@ PHOTOS = Path.home() / "Pictures"
 TEST = ("app_same_picture_twice", "ok_with_the_same_large_photo_twice_does_not_hold_the_window_up", None)
 # A camera's photo, and one so long that comparing it takes far longer than any frame.
 LONG = {"plain": 0, "padded": 400_000_000}
-# GitHub's Macs stand still for 200 to 450 ms now and then, also at Cancel and when the app has nothing to
-# do (B72). A freeze of the app's own comes back each time, so an OK is slow only when it is in all of these
-# tries. Each has words for its file's name that are easy to find on the screen.
+# Now and then one wait is 200 to 450 ms long, also at Cancel and seconds after a small photo was added. It is
+# most likely GitHub's Mac that stands still then (B72; not measured). The freezes the app had came back each
+# time, so an OK is slow only when it is in all of these tries. Each has words for its file's name that are
+# easy to find on the screen.
 TRIES = ["", "again", "third"]
 # How much longer than Cancel an OK may take, in ms.
 MORE = 100

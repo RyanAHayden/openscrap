@@ -8,7 +8,9 @@
 
 - 52652453281: on main df0d3cc (has B68, not B69). Red: 427 ms at the first OK of the 418 MB photo, 193 ms at the
   second.
-- 52670128309: on main 6bf8645 (has B68 and B69), check unchanged. Green.
+- 52670128309: on main 6bf8645 (has B68 and B69), check unchanged. Green, but its 18 MB photo only just: the first OK took 250.4 ms,
+  and passed because Cancel had stalled too, which made the limit 314.3 ms. The 418 MB photo, which this task is about,
+  was far under its limit (18.5 and 28.2, limit 144.8 ms).
 - 52670141276: never started, "The job was not acquired by Runner". Started again as 52672921848.
 - Links: https://github.com/RyanAHayden/openscrap/actions/runs/<id>
 
@@ -83,7 +85,11 @@
 
 ## Not verified
 
-- Whether the window's thread works or waits during a stall. It was not measured directly.
+- Whether the window's thread works or waits during a stall. It was not measured directly, so that it is the Mac is a
+  conclusion from when the waits came, not a proof.
+- That a freeze of the app's own always comes back. The one before B68 did. One that comes only now and then would pass
+  the changed check; its waits are in the log.
+- The later tries in the replay's stall case (19 and 28 ms) are made up, not measured in the red run.
 - The changed check has not run on a Mac. It must be on `main` first.
 - A real App window, by hand.
 - The comparing reads both files whole into memory: about 836 MB for this photo (`same_bytes` in `src/editor/compared.rs`). Whether that makes a Mac with little memory stall is unknown.
