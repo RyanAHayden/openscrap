@@ -523,8 +523,15 @@ pub(super) fn draw_text_shadow(
             }
             return;
         }
-        let small = small_scale(blur, longest).min(scale);
-        let made = during(Step::Shadows, work(sized(small)));
+        // Its blur is as wide as the sharp one's, unless that is too narrow for so few pixels, or enough
+        // was made for this drawing: then it is made as small as can be.
+        let least = small_scale(blur, longest).min(scale);
+        let each = 1 + units.len() * (1 + usize::from(outline_stroke(text).is_some()));
+        let small = small_size(blur, longest, small_side(each).max(longest * least));
+        let (across, down) = (ink.width() + 2.0 * blur + 8.0, ink.height() + 2.0 * blur + 8.0);
+        let reads = (across * down * small.0 * small.0) as usize * each;
+        let as_wide = small.1 > 0 && images.reads_now(reads);
+        let made = during(Step::Shadows, work(if as_wide { small } else { sized(least) }));
         let now = ShadowNow { made, sharp: None };
         draw_made(s, &now, pixels_per_inch, (corner, Affine::IDENTITY), opacity, images);
         return;

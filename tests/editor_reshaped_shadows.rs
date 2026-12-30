@@ -286,7 +286,7 @@ fn a_blur_keeps_its_width_while_a_photo_is_resized() {
     assert!(far.is_empty(), "too far from the sharp shadow: {far:?}");
 }
 
-/// So it is on a caption.
+/// So it is on a caption, and on journal and ribbon text.
 #[test]
 fn a_blur_keeps_its_width_while_a_caption_is_resized() {
     let small = Placement::new(0.8, 0.8, 2.6, 0.9);
@@ -295,6 +295,8 @@ fn a_blur_keeps_its_width_while_a_caption_is_resized() {
     let mut outlined = plain.clone();
     outlined.style.outline.visible = true;
     outlined.style.outline.thickness = 0.04;
+    let journal = TextItem::new("The best days of the year were by the sea", "", 24.0);
+    let ribbon = TextItem::ribbon("The best days of the year");
     let (corner, side) = (Handle::Corner(2), Handle::Side(1));
     let drags = [
         ("a caption, twice the size", small, &plain, corner, 2.0),
@@ -302,12 +304,15 @@ fn a_blur_keeps_its_width_while_a_caption_is_resized() {
         ("a turned caption, twice the size", small.rotated(20.0), &plain, corner, 2.0),
         ("an outlined caption, twice the size", small, &outlined, corner, 2.0),
         ("a caption, twice as wide", small, &plain, side, 2.0),
+        // The letters of these are set anew at each step.
+        ("journal text, twice the size", small, &journal, corner, 2.0),
+        ("ribbon text, twice the size", small, &ribbon, corner, 2.0),
     ];
     let mut far = Vec::new();
     for (what, placement, text, handle, times) in drags {
         let made = page(ItemKind::Text(text.clone()), placement);
         let Some(most) = off_while_resized(what, made, None, handle, times) else { return };
-        if most > 12 {
+        if most > 5 {
             far.push(format!("{what}: {most}"));
         }
     }

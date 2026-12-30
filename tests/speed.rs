@@ -916,6 +916,10 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
     window.app.editor.page.set_shadow(cut, Shadow { enabled: true, global: false, style }).unwrap();
     let shadow = Shadow { enabled: true, global: false, style };
     window.app.editor.page.set_shadow(blurred, shadow).unwrap();
+    // And journal text and ribbon text with it.
+    let (journal, soft_ribbon) = (texts[1], texts[2]);
+    window.app.editor.page.set_shadow(journal, shadow).unwrap();
+    window.app.editor.page.set_shadow(soft_ribbon, shadow).unwrap();
     let style = ShadowStyle { blur: 12.0 / 400.0, ..style };
     let shadow = Shadow { enabled: true, global: false, style };
     window.app.editor.page.set_shadow(light, shadow).unwrap();
@@ -934,6 +938,8 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
         ("Resize a caption, strong blur", blurred, "object resize", Some(300.0)),
         ("Turn a caption", caption, "object rotate", Some(100.0)),
         ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),
+        ("Resize journal text, strong blur", journal, "object resize", None),
+        ("Bend a ribbon text, strong blur", soft_ribbon, "bend text", None),
     ];
     let mut slow = Vec::new();
     for (what, id, name, zoom) in gestures {
