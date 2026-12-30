@@ -110,6 +110,12 @@ TIMING_TESTS = [
     ("app_text_properties", "ok_with_a_large_fill_does_not_hold_the_window_up"),
     ("app_spelling", "a_large_dictionary_is_read_beside_the_window"),
     ("app_first_text_window", "the_first_text_window_opens_at_once"),
+    ("app_add_pictures", "a_large_dropped_picture_does_not_hold_the_window_up"),
+    ("app_adjust_to_fit", "ok_with_a_large_photo_does_not_hold_the_window_up"),
+    ("app_double_click", "a_large_photo_opens_at_once"),
+    ("app_double_click", "a_text_and_an_empty_photo_frame_open_at_once"),
+    ("app_same_picture_twice", "ok_with_the_same_large_photo_twice_does_not_hold_the_window_up"),
+    ("app_paste_large_picture", "pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up"),
 ]
 ONLY_TESTS = {"timing-tests": TIMING_TESTS}
 # These start the app themselves, in a release build.
