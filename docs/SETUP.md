@@ -145,17 +145,21 @@ What the machine that runs the merge gate needs outside this repo.
     no pictures.
     - The numbers are in the log of the "run the check" step. Each test prints how long its frames took and how long
       the slow work took.
-    - The five tests check that no frame waits for slow work: OK in Page Settings with a large background, OK in
+    - The eleven tests check that no frame waits for slow work: OK in Page Settings with a large background, OK in
       Picture Properties with a large shape, the text windows with a large fill (tests/app_page_settings.rs,
       tests/app_picture_properties.rs, tests/app_text_properties.rs), reading a large dictionary
-      (tests/app_spelling.rs), and the first text window of a run (tests/app_first_text_window.rs).
-    - All five run even when one fails. Red when any fails. The last line names the test files that failed.
+      (tests/app_spelling.rs), the first text window of a run (tests/app_first_text_window.rs), a large photo
+      dropped in (tests/app_add_pictures.rs), OK with a large photo and Adjust to fit (tests/app_adjust_to_fit.rs),
+      a double-click on a large photo, and on a text and an empty photo frame (tests/app_double_click.rs, two
+      tests), the same large photo added twice (tests/app_same_picture_twice.rs), and pasting a large photo from
+      another scrapbook (tests/app_paste_large_picture.rs).
+    - All eleven run even when one fails. Red when any fails. The last line names the test files that failed.
     - On a Mac only real time counts, as the thread's own work is not told there (tests/took/mod.rs).
     - Start: `gh workflow run mac-check.yml -f check=timing-tests`.
     - Not run on a Mac yet. The workflow must be on `main` first.
 - **Reading the result:**
   - Green with the check's pictures: the real app ran.
-  - `timing-tests` has no pictures. Green there means the five tests passed.
+  - `timing-tests` has no pictures. Green there means the eleven tests passed.
   - Green with a warning (`stock-photos` only): macOS did not allow clicks. The pictures in `drawn-by-the-test/`
     come from a test instead. `letters.png` in it has the Japanese title.
   - Red: the check did not get through in the app, or a wait was too long. `last-seen.png` shows the screen at
