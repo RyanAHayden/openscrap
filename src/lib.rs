@@ -19,6 +19,7 @@ pub mod system_fonts;
 pub mod template;
 pub mod terminal;
 pub mod text_metrics;
+pub mod update;
 
 #[global_allocator]
 static MEMORY: memory::InParts = memory::InParts;
