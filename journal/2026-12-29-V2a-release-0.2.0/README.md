@@ -20,6 +20,15 @@
 - main's GitHub run on f9f94b6 was cancelled by a newer push, so it gave no result.
 - CI failed on `leftover/V2` and `task/B54` in the test `a_large_photo_is_read_beside_the_window`. Both branches lacked T58, which changed the large photo tests. f9f94b6 has T58.
 
+## Second session, after the answer "Done"
+
+- The person answered "Done" to a question with three choices. That does not say which one they did.
+- Checked on GitHub: there is no `v0.2.0` tag and no 0.2.0 release. The latest release is 0.1.0.
+- The git fence is still on. `git push --dry-run origin v0.2.0` was refused with "the git fence: no `git push` here". Nothing was pushed. It was not worked around.
+- The tag exists only in this machine's repository. The first ask did not say so. A push from another computer would fail for lack of the tag. That may be what happened. This is a guess.
+- The local tag still points at f9f94b6, on main. Its notes still fit that commit. Main has 199 newer commits. They go in the next release.
+- Asked again, with the exact commands and where to run them. The runner reopens V2a by itself once release 0.2.0 exists.
+
 ## State left
 
 - The local tag `v0.2.0` in this machine's repository.
@@ -27,5 +36,5 @@
 ## Not verified
 
 - The release workflow and the release page. Nothing was pushed.
-- That the large photo test passes on GitHub's CI with T58.
+- That GitHub's CI passes on f9f94b6 itself. It passed on a later main commit that contains it (3b46ced, D10).
 - The downloads were not built or started.
