@@ -54,6 +54,33 @@ fn the_notices_name_the_libraries_of_both_builds_and_give_the_mpl_sources() {
 }
 
 #[test]
+fn the_notices_hold_what_the_compiler_builds_in() {
+    let file = folder("library_notices_toolchain").join(NOTICES);
+    let told = python("library_notices.py", file.to_str().unwrap());
+    assert!(told.status.success(), "{}", String::from_utf8_lossy(&told.stderr));
+    let text = std::fs::read_to_string(file).unwrap().replace("\r\n", "\n");
+    let listed = |start: &str| text.lines().any(|line| line.starts_with(start));
+    assert!(listed("The Rust standard library"));
+    // Crates inside it, and not those only test programs have.
+    // Rust's own notice page leaves some of these out in some versions.
+    for inside in ["hashbrown", "miniz_oxide", "gimli", "addr2line", "object", "adler2"] {
+        let named = |line: &str| {
+            line.split([' ', ',']).next() == Some(inside) && line.ends_with(", in the Rust standard library")
+        };
+        assert!(text.lines().any(named), "{inside}");
+    }
+    assert!(!listed("getopts "));
+    // Their licence texts too, not only their names.
+    assert!(text.contains("Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)"));
+    for of in ["hashbrown ", "compiler_builtins (LICENSE.txt)"] {
+        assert!(text.lines().any(|line| line.starts_with("For: ") && line.contains(of)), "the text of {of}");
+    }
+    assert!(listed("The MinGW-w64 runtime"));
+    assert!(text.contains("Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project"));
+    assert!(text.contains("Lockless"), "winpthreads' notice");
+}
+
+#[test]
 fn it_fails_when_a_library_has_no_licence_text() {
     let folder = folder("library_without_licence");
     let write = |path: &str, text: &str| {
