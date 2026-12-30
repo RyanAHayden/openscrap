@@ -12,6 +12,7 @@ on:
           - stock-photos
           - same-photo-twice
           - timing-tests
+          - many-photos
         default: stock-photos
 
 permissions:

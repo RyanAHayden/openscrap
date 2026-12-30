@@ -10,7 +10,7 @@ func fail(_ why: String) -> Never {
 
 let usage = """
     allowed | find PICTURE WORDS | click X Y | scroll X Y PIXELS | type TEXT | key NAME [command]
-    | watch PID SECONDS [KEY]
+    | watch PID SECONDS [KEY] | opening PID SECONDS
     """
 
 /// The keys of a US keyboard, which GitHub's Macs have.
@@ -104,6 +104,49 @@ func watch(_ pid: String, _ seconds: String, _ name: String?) {
     print(String(format: "%.1f", longest), "asked:\(asked)", waits.joined(separator: " "))
 }
 
+/// Waits until this program has a window on the screen, then asks it for its windows without a pause.
+/// Prints its longest wait for an answer in ms, when the window came, then each wait over 30 ms as
+/// "seconds after the window came:how long". While it gives no answer or an error, it is waiting.
+func opening(_ pid: String, _ seconds: String) {
+    guard let pid = pid_t(pid), let seconds = Double(seconds) else { fail(usage) }
+    let clock = ProcessInfo.processInfo
+    let began = clock.systemUptime
+    // macOS tells this by itself, also when the program is busy.
+    func onScreen() -> Bool {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+        return (all as? [[String: Any]] ?? []).contains { window in
+            (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid
+                && (window[kCGWindowLayer as String] as? NSNumber)?.intValue == 0
+                && (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0
+        }
+    }
+    while !onScreen() {
+        if clock.systemUptime > began + 60 { fail("no window after 60 seconds") }
+        usleep(2000)
+    }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 60)
+    let seen = clock.systemUptime
+    var (longest, waits, asked, errors) = (0.0, [String](), 0, 0)
+    while clock.systemUptime < seen + seconds {
+        let from = clock.systemUptime
+        var windows: CFTypeRef?
+        while AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows) != .success {
+            errors += 1
+            if clock.systemUptime > from + 60 { fail("the program does not answer for 60 seconds") }
+            usleep(1000)
+        }
+        let took = (clock.systemUptime - from) * 1000
+        asked += 1
+        longest = max(longest, took)
+        if took > 30 { waits.append(String(format: "%.2fs:%.0f", from - seen, took)) }
+        usleep(1000)
+    }
+    print(
+        String(format: "%.1f", longest), String(format: "window-after:%.2fs", seen - began),
+        "asked:\(asked)", "errors:\(errors)", waits.joined(separator: " "))
+}
+
 let given = Array(CommandLine.arguments.dropFirst())
 switch (given.first, given.count) {
 case ("allowed", 1):
@@ -132,6 +175,8 @@ case ("watch", 3):
     watch(given[1], given[2], nil)
 case ("watch", 4):
     watch(given[1], given[2], given[3])
+case ("opening", 3):
+    opening(given[1], given[2])
 default:
     fail(usage)
 }
