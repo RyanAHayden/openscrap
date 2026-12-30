@@ -331,9 +331,18 @@ impl Window {
         for _ in 0..40 {
             self.frame(Vec::new());
         }
+        self.until_whole();
+    }
+
+    /// Frames until the page waits for nothing any more: each of them.
+    fn until_whole(&mut self) -> Vec<Timed> {
+        let began = Instant::now();
+        let mut timed = Vec::new();
         while self.app.editor.page_loads() {
-            self.frame(Vec::new());
+            assert!(began.elapsed() < Duration::from_secs(60), "the page loads for ever");
+            timed.push(self.frame(Vec::new()));
         }
+        timed
     }
 
     /// Open the heavy page over the empty one, as often as this: every frame until it is whole.
@@ -429,9 +438,7 @@ impl Window {
         for _ in 0..20 {
             timed.push(self.frame(Vec::new()));
         }
-        while self.app.editor.page_loads() {
-            timed.push(self.frame(Vec::new()));
-        }
+        timed.extend(self.until_whole());
         self.app.editor.undo();
         assert!(self.app.editor.page == was);
         self.rest();

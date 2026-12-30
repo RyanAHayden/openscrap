@@ -178,6 +178,9 @@ impl Images {
     }
 
     fn shadow_sized(&mut self, shadow: &ImageData) -> Option<(ImageData, Affine)> {
+        // Also those it is not drawn from now: the graphics card may have only one of them, and one made
+        // anew is another picture to it.
+        self.halves.keep(shadow);
         let there = self.copy_is_there(shadow);
         if !there && self.loading.on() {
             return None;
@@ -361,6 +364,26 @@ mod tests {
         let half = halved(&picture_from_rgba(pixels).data);
         assert_eq!(half.data.data(), [50, 25, 0, 64]);
         assert_eq!(half.alpha_type, ImageAlphaType::AlphaPremultiplied);
+    }
+
+    /// The graphics card may have one of these and not the shadow: made anew it would be another picture,
+    /// which a full card has no room for.
+    #[test]
+    fn a_shadow_on_the_page_keeps_its_halves_while_it_is_drawn_whole() {
+        let shadows: Vec<ImageData> = (0..KEPT_UNUSED * 2).map(|_| plain(64, 64)).collect();
+        let mut images = Images::new();
+        let small = |images: &mut Images| -> Vec<u64> {
+            shadows.iter().map(|shadow| images.small_half(shadow, 16).data.id()).collect()
+        };
+        images.halves.start_screen();
+        let before = small(&mut images);
+        images.halves.end_screen();
+        images.halves.start_screen();
+        for shadow in &shadows {
+            assert_eq!(images.shadow_image(shadow, None).unwrap().0.width, 64);
+        }
+        images.halves.end_screen();
+        assert_eq!(small(&mut images), before);
     }
 
     #[test]
