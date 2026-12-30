@@ -31,33 +31,25 @@ pub struct Bars {
     pub window_edge: Color32,
     pub title_bar: Color32,
     pub field_edge: Color32,
-    pub inks: Inks,
+    /// What a greyed icon is drawn in.
+    pub greys: Greys,
 }
 
-/// What the icons are drawn with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Inks {
-    pub white: Color32,
-    /// Outlines and lines on the bar itself.
-    pub outline: Color32,
-    /// Lines on a white sheet.
-    pub writing: Color32,
-    pub grey: Color32,
-    /// A sheet's edge and folded corner.
-    pub fold: Color32,
-    pub pale: Color32,
-    pub blue: Color32,
-    pub sky: Color32,
-    pub green: Color32,
-    pub red: Color32,
-    pub orange: Color32,
-    pub yellow: Color32,
-    pub brown: Color32,
-    pub skin: Color32,
-    /// The grey that a greyed icon has for black, and how many percent of an ink's lightness is
-    /// added to it.
-    pub greyed_black: u8,
-    pub greyed_percent: u8,
+/// How the colours of a greyed icon become greys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Greys {
+    /// The grey for black.
+    pub black: u8,
+    /// How many percent of a colour's lightness is added to it.
+    pub percent: u8,
+}
+
+impl Greys {
+    /// The grey for this red, green and blue.
+    pub fn of(self, [r, g, b]: [u8; 3]) -> u8 {
+        let light = 0.3 * f32::from(r) + 0.59 * f32::from(g) + 0.11 * f32::from(b);
+        (f32::from(self.black) + light * f32::from(self.percent) / 100.0) as u8
+    }
 }
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
@@ -79,24 +71,7 @@ pub const LIGHT: Bars = Bars {
     window_edge: Color32::from_gray(120),
     title_bar: Color32::from_gray(225),
     field_edge: Color32::from_gray(160),
-    inks: Inks {
-        white: Color32::WHITE,
-        outline: rgb(70, 78, 92),
-        writing: rgb(70, 78, 92),
-        grey: rgb(150, 156, 166),
-        fold: rgb(104, 128, 170),
-        pale: rgb(222, 228, 238),
-        blue: rgb(44, 104, 190),
-        sky: rgb(150, 196, 240),
-        green: rgb(52, 160, 60),
-        red: rgb(212, 52, 40),
-        orange: rgb(236, 132, 40),
-        yellow: rgb(250, 208, 70),
-        brown: rgb(150, 100, 60),
-        skin: rgb(244, 200, 160),
-        greyed_black: 110,
-        greyed_percent: 53,
-    },
+    greys: Greys { black: 110, percent: 53 },
 };
 
 pub const DARK: Bars = Bars {
@@ -114,15 +89,5 @@ pub const DARK: Bars = Bars {
     window_edge: Color32::from_gray(120),
     title_bar: Color32::from_gray(62),
     field_edge: Color32::from_gray(120),
-    inks: Inks {
-        white: rgb(240, 242, 246),
-        outline: rgb(186, 196, 212),
-        pale: rgb(66, 74, 88),
-        blue: rgb(84, 144, 230),
-        red: rgb(240, 102, 88),
-        brown: rgb(170, 116, 72),
-        greyed_black: 60,
-        greyed_percent: 40,
-        ..LIGHT.inks
-    },
+    greys: Greys { black: 60, percent: 40 },
 };

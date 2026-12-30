@@ -173,9 +173,8 @@ fn words(h: &Harness<'_>, area: Rect) -> Vec<Words> {
     for (index, (shape, clip)) in all.iter().enumerate() {
         let Shape::Text(text) = shape else { continue };
         let at = text.visual_bounding_rect().center();
-        // Some icons have letters in them: tests/app_dark_mode_bars.rs looks at the icons.
-        let in_icon = ["", "A", "B", "C", "PDF", "?"].contains(&text.galley.text().trim());
-        if in_icon || !clip.contains(at) || !area.contains(at) {
+        let empty = text.galley.text().trim().is_empty();
+        if empty || !clip.contains(at) || !area.contains(at) {
             continue;
         }
         let face = all[..index].iter().rev().find_map(|(shape, clip)| {

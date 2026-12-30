@@ -13,6 +13,8 @@ fn main() {
     let mut files = Vec::new();
     if env::var("PROFILE").is_ok_and(|profile| profile == "release") {
         list(&assets, &mut files);
+        // The icons are in the program already (src/app/icons.rs), not read from the disk.
+        files.retain(|file| !file.starts_with(assets.join("Icons")));
         files.sort();
     }
     // FNV-1a over names and contents: it only has to change when the content does.
