@@ -53,6 +53,8 @@ impl Folder {
         project.save().unwrap().write(&file).unwrap();
         let mut app = App::new(Editor::open(&file, Extras::none()).unwrap());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
+        // However busy the machine is, a project file is open at once.
+        app.open.at_once = Duration::from_secs(60);
         app.use_content(Content { builtin: None, user: None });
         RefCell::new(app)
     }

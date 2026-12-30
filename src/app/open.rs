@@ -50,6 +50,9 @@ pub struct Open {
     pub browse: fn(rfd::AsyncFileDialog, Option<&Path>) -> Browsing,
     /// Puts a file or a folder in the system's trash.
     pub trash: fn(&Path) -> Result<(), trash::Error>,
+    /// How long the window waits for a project file before it says that it is being opened: most are
+    /// read by then, and the box would only flash by.
+    pub at_once: Duration,
     /// The Browse window's answer, while it is open.
     browsing: Option<Browsing>,
 }
@@ -60,6 +63,7 @@ impl Default for Open {
             originals: Vec::new(),
             browse: ask_system,
             trash: |path| trash::delete(path),
+            at_once: Duration::from_millis(50),
             browsing: None,
         }
     }

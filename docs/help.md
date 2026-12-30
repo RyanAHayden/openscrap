@@ -389,6 +389,7 @@ Remove Background is an extra. It is off until you turn it on. While it is off, 
 - It lists your scrapbooks, and the old ones you saved in the original (they are in Documents, Scrapbook MAX! 2.0, Projects).
 - Pick a picture and press OK, or double-click it.
 - To open a scrapbook kept somewhere else, press Browse and pick its project file.
+- A scrapbook that takes long to open (for example one kept online only) shows a box. Press Cancel to stop and keep what was open.
 - To delete a scrapbook, right-click its picture and choose Delete. It goes to the trash.
 - You cannot delete the scrapbook that is open.
 - The File menu lists the last ten scrapbooks you opened or saved. Pick one to open it.
