@@ -132,15 +132,20 @@ What the machine that runs the merge gate needs outside this repo.
     Object > Photo (Command+1, then Return as OK). Then do the same with that photo made 400 MB longer, because
     comparing that takes far longer than any frame.
     - While each OK is handled, it asks the app for its windows (macOS accessibility) without a pause, and prints
-      the longest wait in ms in the log. Cancel is timed too, to compare. First the app is stopped on purpose for
-      500 ms, to show that the watch sees it.
-    - Red when the wait after either OK is more than 100 ms longer than Cancel's, or when the scrapbook does not hold
-      each photo exactly once.
+      the longest wait in ms in the log. Cancel is timed twice, and the shorter counts. First the app is stopped on
+      purpose for 500 ms, to show that the watch sees it.
+    - An OK that takes longer than Cancel + 100 ms is tried again, up to 3 tries in all. It is red only when all
+      tries are over, or when the scrapbook does not hold each photo exactly once.
+    - Why: GitHub's Macs stand still for 200 to 450 ms now and then, also when the app has nothing to do. A freeze
+      of the app's own comes back each time.
+    - For another try of the first OK, the photo gets another name (e.g. `paddedagain.jpg`) and is copied again.
+      Each name must be in the scrapbook exactly once.
     - After the app part it always runs the test `ok_with_the_same_large_photo_twice_does_not_hold_the_window_up`
       (tests/app_same_picture_twice.rs) in release. It times the frames itself (limit 16 ms).
-    - Pictures: `plain-first.png`, `plain-second.png`, `padded-first.png`, `padded-second.png`.
+    - Pictures: `plain-first.png`, `plain-second.png`, `padded-first.png`, `padded-second.png`. Pictures of further
+      tries end in `-again` and `-third`, e.g. `padded-first-again.png`.
     - Start: `gh workflow run mac-check.yml -f check=same-photo-twice`. It uses a release build.
-    - Not run on a Mac yet. The workflow must be on `main` first.
+    - The check has run on a Mac. The version with tries has not run yet. It must be on `main` first.
   - `timing-tests`: runs only tests, one after the other, in a release build. The app is not started, and it makes
     no pictures.
     - The numbers are in the log of the "run the check" step. Each test prints how long its frames took and how long
