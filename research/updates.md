@@ -49,7 +49,9 @@ Other fields are ignored.
 - Why: a running openscrap comes from a release. So a 404 means the project moved or is hidden. Saying "this is the newest" would be false.
 - Any other status code is broken too.
 - A missing field is a broken answer.
-- The one exception is empty notes. GitHub sends `null` for a release with no notes, and that counts as empty.
+- The one exception is the notes. GitHub sends `null` for a release with none. Notes that are `null`, missing or
+  no text count as empty: they are no reason to hide a newer release.
+- An answer that is cut off is "offline": the connection was lost.
 
 ## Limits
 
