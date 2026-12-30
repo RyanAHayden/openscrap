@@ -32,6 +32,8 @@ impl ThemePictures {
         let since = std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_nanos());
         let name = format!("{}-{}-{since}-{made}", crate::NAME, std::process::id());
         let path = std::env::temp_dir().join(name);
+        // Only Unix changes it.
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
