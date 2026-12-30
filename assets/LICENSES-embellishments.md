@@ -22,8 +22,8 @@ These pictures come with openscrap. They are in `Gallery/Images/Embellishments`.
 - No AI image generator output went in.
 - No other artwork went in.
 - The drawing script was written by Claude, an AI coding agent, for this project.
-- Nothing was copied or traced from Scrapbook MAX! 2.
-- Nothing was looked at in Scrapbook MAX! 2 to make them.
+- Nothing was copied or traced from the original.
+- Nothing was looked at in the original to make them.
 
 ## How to redraw
 

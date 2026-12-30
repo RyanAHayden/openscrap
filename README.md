@@ -1,13 +1,14 @@
 # openscrap
 
-A standalone, clean-room Rust take on Scrapbook MAX! 2 (the Windows digital scrapbooking app by Bluegrass
-Publishing). It keeps the original's features and file formats, except Movie and Slideshow publishing, and makes
-some of them better.
+openscrap is an open-source digital scrapbooking app, written from scratch in Rust.
 
-## No Scrapbook MAX! 2 needed
+It is an independent, clean-room implementation, with no proprietary code or content, built from the specs in
+`research/`. It opens and saves `.sbm` project files and `.sm2t` template files. These come from an older
+program, called "the original" here.
 
-openscrap needs no Scrapbook MAX! 2 install, and it does not look for one. It comes with its own content in
-`assets/`:
+## What comes with it
+
+openscrap needs no other program. Its own content is in `assets/`:
 
 - Embellishments, shapes, paper scraps and backgrounds. Made for openscrap, public domain (CC0).
 - Fonts: 15 families. 11 are under the SIL Open Font License (OFL). 4 are under Apache 2.0: Chewy, Permanent
@@ -21,8 +22,6 @@ The licence file for each kind of content is in `assets/`: `LICENSES.md`, `LICEN
 `LICENSES-embellishments.md` and `LICENSES-templates.md`.
 
 You can add your own pictures, templates and fonts in the openscrap folder of your Documents folder.
-
-It supports `.sbm` project files and `.sm2t` template files. It is built clean-room, from the specs in `research/`.
 
 ## Download
 

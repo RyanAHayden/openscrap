@@ -21,8 +21,8 @@ These shapes come with openscrap. They are in `Gallery/Images/Shapes`.
 - No AI image generator output went in.
 - No other artwork went in.
 - The drawing code was written by Claude, an AI coding agent, for this project.
-- Nothing was copied or traced from Scrapbook MAX! 2.
-- Nothing was looked at in Scrapbook MAX! 2 to make them.
+- Nothing was copied or traced from the original.
+- Nothing was looked at in the original to make them.
 
 ## How to redraw
 
