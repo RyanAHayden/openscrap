@@ -38,6 +38,10 @@ struct Served {
     busy: Vec<&'static str>,
     /// Whether nothing works.
     down: bool,
+    /// What Pexels answers with, when it does not work.
+    pexels_fails: Option<&'static str>,
+    /// Whether Commons is busy for all but its first part.
+    only_first: bool,
     /// Whether Commons finds nothing yet in its first part.
     none_yet: bool,
 }
@@ -103,16 +107,19 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
     lines.take_while(|line| !line.is_empty()).for_each(drop);
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
     let service = path[1..].split(['?', '/']).next().unwrap_or_default();
-    let (busy, down, none_yet) = {
+    let (busy, down, none_yet, fails) = {
         let mut state = shared.lock().unwrap();
         state.asked.push(path.clone());
-        (state.busy.contains(&service), state.down, state.none_yet)
+        let later = service == "commons" && state.only_first && !path.contains("gsroffset=0");
+        let busy = later || state.busy.contains(&service);
+        let fails = state.pexels_fails.filter(|_| service == "pexels");
+        (busy, state.down, state.none_yet, fails)
     };
     if down {
         return;
     }
     let body = match service {
-        _ if busy => Vec::new(),
+        _ if busy || fails.is_some() => Vec::new(),
         "commons" if none_yet => br#"{"continue":{"gsroffset":50}}"#.to_vec(),
         "commons" => commons(&path, address).into_bytes(),
         "openverse" => format!(
@@ -132,7 +139,7 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
         .into_bytes(),
         _ => png(),
     };
-    let status = if busy { "503 Busy" } else { "200 OK" };
+    let status = fails.unwrap_or(if busy { "503 Busy" } else { "200 OK" });
     let head =
         format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
@@ -338,8 +345,27 @@ fn a_service_with_a_key_comes_before_what_is_remembered_unless_it_does_not_answe
     let asked = internet.asked("/pexels");
     assert_eq!(search(), free);
     assert_eq!(internet.asked("/pexels"), asked + 1, "it is not waited for");
+    internet.set(|served| served.pexels_fails = Some("500 Broken"));
+    assert_eq!(search(), free);
+    internet.set(|served| served.pexels_fails = Some("401 No"));
+    let refused = photos::search(&folder.start(), &services, &all, None);
+    assert!(matches!(refused, Err(SearchError::Broken(_))), "a wrong key is said: {refused:?}");
     internet.set(|served| served.down = true);
     assert_eq!(search(), free);
+}
+
+#[test]
+fn photos_that_a_failure_cut_short_are_shown_but_not_remembered() {
+    let (internet, folder) = (Internet::new(), Folder::new());
+    let services = internet.photos(Keys::default());
+    let wide = asks("sea", Orientation::Landscape);
+    let search = || photos::search(&folder.start(), &services, &wide, None).unwrap();
+    internet.set(|served| served.only_first = true);
+    assert_eq!(search().photos.len(), 2);
+    assert!(folder.kept().is_empty());
+    internet.set(|served| served.only_first = false);
+    assert_eq!(search().photos.len(), 4);
+    assert_eq!(folder.kept().len(), 1);
 }
 
 #[test]

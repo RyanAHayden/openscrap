@@ -75,13 +75,14 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Kept: the lists of results, each part and Load More too. Also the small pictures.
 - Not kept: the page-size pictures. Adding a picture still needs the internet.
 - Not kept: errors, and an empty answer (nothing found). So a picture added later can still turn up.
+- Not kept: photos of a shape when a service failed before enough were found. The next search may find more.
 - Not kept: anything from Pexels or Unsplash. See the terms below.
 
 ### Key and order
 
 - Key: service, words (capitals and spaces evened out), kind (clipart or photos), shape, and where the part starts.
 - First part: Commons is looked for first, then Openverse. So an Openverse answer given while Commons was busy is shown for up to 30 days.
-- With the user's own Pexels or Unsplash key, that service is still asked first. If it is busy or offline and Commons or Openverse has something remembered, that is shown at once instead of waiting. A refused key is still said.
+- With the user's own Pexels or Unsplash key, that service is still asked first. If it is busy, offline or broken and Commons or Openverse has something remembered, that is shown at once instead of waiting. A refused key is still said.
 
 ### Where it goes
 

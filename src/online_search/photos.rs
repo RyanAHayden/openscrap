@@ -205,8 +205,9 @@ pub fn search_while(
     from: Option<More>,
     wanted: &dyn Fn(bool) -> bool,
 ) -> Result<Part, SearchError> {
+    let mut waiting = Waiting::new(http, wanted);
     let Some(cache) = &http.cache else {
-        return ask_services(http, services, question, from, wanted);
+        return ask_services(http, services, question, from, &mut waiting);
     };
     let free = [Service::Commons, Service::Openverse];
     let starts = from.map_or(free.map(start).to_vec(), |from| vec![from]);
@@ -228,14 +229,18 @@ pub fn search_while(
             let mut waiting = Waiting::none(http, wanted);
             for service in services.in_turn().into_iter().filter(|one| !free.contains(one)) {
                 match ask(http, services, question, start(service), &mut waiting, false) {
-                    Err(SearchError::Busy | SearchError::Offline) => {}
+                    Err(why) if !is_refusal(&why) => {}
                     done => return done,
                 }
             }
         }
         return Ok(kept);
     }
-    let part = ask_services(http, services, question, from, wanted)?;
+    let part = ask_services(http, services, question, from, &mut waiting)?;
+    if waiting.cut_short || waiting.is_over(false) {
+        // The next search may find more.
+        return Ok(part);
+    }
     let found: Vec<Found> = part.photos.iter().map(|photo| photo.found.clone()).collect();
     for at in &starts {
         // Only the service it is from keeps it, and only one that allows it.
@@ -249,12 +254,11 @@ fn ask_services(
     services: &Services,
     question: &Question,
     from: Option<More>,
-    wanted: &dyn Fn(bool) -> bool,
+    waiting: &mut Waiting<'_>,
 ) -> Result<Part, SearchError> {
-    let mut waiting = Waiting::new(http, wanted);
     match from {
-        Some(at) => ask(http, services, question, at, &mut waiting, true),
-        None => first(http, services, question, &mut waiting),
+        Some(at) => ask(http, services, question, at, waiting, true),
+        None => first(http, services, question, waiting),
     }
 }
 
@@ -370,7 +374,10 @@ fn ask(
             }
             Err(why) if part.photos.is_empty() => return Err(why),
             // What there is already is shown; Load More asks for this again.
-            Err(_) => break,
+            Err(_) => {
+                waiting.cut_short = true;
+                break;
+            }
         }
     }
     Ok(part)
@@ -565,6 +572,12 @@ fn keyed(
         other => other,
     })?;
     read(&answer)
+}
+
+/// Whether the service does not want this question, as when its key is wrong. The user has to know
+/// that; a service that fails for another reason may work the next time.
+fn is_refusal(why: &SearchError) -> bool {
+    matches!(why, SearchError::Broken(why) if why.contains("answered with error 4"))
 }
 
 fn unsplash_key(Key(key): &Key) -> String {
