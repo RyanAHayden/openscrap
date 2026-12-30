@@ -198,10 +198,10 @@ _Avoid_: library, workspace
 
 **Snapping**:
 While an object is moved, its edge jumps onto the page's edge when it comes close; Ctrl held during the move stops it
-_Said_: snap to the page edge
+_Said_: snapping, magnet, snap to the page edge
 _On screen_: no words: the object stops on the page's edge
 _In code_: editor::SNAP_REACH, snap_offset, Snapping
-_Avoid_: magnet, sticky edges
+_Avoid_: sticky edges
 
 **Bendable caption**:
 A caption whose top and bottom lines can be bent; it resizes only with Shift held
