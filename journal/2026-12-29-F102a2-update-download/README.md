@@ -12,6 +12,7 @@ Result: openscrap can now download the file of a newer release that fits its cop
 - File: `tests/release_workflow.rs`. Two new tests: the updater knows every download by its name, and the downloads carry the mark.
 - File: `docs/RELEASING.md`. The four names the updater relies on, and the mark.
 - File: `research/updates.md`. A section on the download.
+- File: `GLOSSARY.md`. The term "Update download".
 
 ## Decisions
 
@@ -34,7 +35,6 @@ The reasons are in `research/updates.md`.
   `a_build_from_source_gets_no_file`, has to fail there, as it expects a build without the mark.
 - Under Wine, a marked build took the setup file when `InstallLocation` was its own folder. It took the `.zip` with no
   entry, and with an entry for another folder.
-- The first try of the Linux and Windows builds took 6 minutes, as the libraries were built anew for Windows.
 
 ## Not verified
 

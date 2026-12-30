@@ -37,7 +37,7 @@ openscrap's updater relies on these four names (`src/update/download.rs`). Every
 update by exactly these names, so a changed name means older copies find no update. `tests/release_workflow.rs` fails
 when the workflow and the updater stop matching.
 
-The updater also needs `SHA256SUMS.txt`. It accepts a file only when the file's SHA-256 matches.
+It accepts a file only when its SHA-256 matches the one in `SHA256SUMS.txt`.
 
 The packaging scripts set `OPENSCRAP_PACKAGED=1` while they build. A build without it counts as one from source, and it
 never downloads an update.
