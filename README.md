@@ -126,3 +126,8 @@ These parts have their own licences:
   [`LICENSE-photocraft`](src/cutout/LICENSE-photocraft).
 - `dxcompiler.dll` and `dxil.dll` in the Windows download are Microsoft's, not part of openscrap. Their terms are in
   the download's `licenses` folder.
+- The Rust libraries built into openscrap, and the code in `src/cutout`: their licences and notices are in
+  `LIBRARY-LICENSES.txt`, in every download (the Windows installer puts it beside `openscrap.exe`). It is made from
+  `Cargo.lock` by `tools/library_notices.py`. `spellbook` and `option-ext` are under the Mozilla Public License 2.0.
+  openscrap uses them unchanged; their source is at [spellbook](https://github.com/helix-editor/spellbook) and
+  [option-ext](https://github.com/soc/option-ext), and the file links to the exact versions.

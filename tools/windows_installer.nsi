@@ -92,6 +92,7 @@ Section "openscrap"
   ; Last, so that the Start menu entry starts the program in this folder.
   SetOutPath "$INSTDIR"
   File "${FILES}/LICENSE.txt"
+  File "${FILES}/LIBRARY-LICENSES.txt"
   File "${FILES}/openscrap.exe"
 
   CreateShortcut "$SMPROGRAMS\openscrap.lnk" "$INSTDIR\openscrap.exe"
@@ -116,6 +117,7 @@ Section "Uninstall"
 
   Delete "$INSTDIR\openscrap.exe"
   Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\LIBRARY-LICENSES.txt"
   Delete "$INSTDIR\dxcompiler.dll"
   Delete "$INSTDIR\dxil.dll"
   Delete "$INSTDIR\licenses\DirectX Shader Compiler\LICENCE-MIT.txt"

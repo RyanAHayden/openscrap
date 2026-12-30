@@ -27,6 +27,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import library_notices
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "target/package"
 TARGET = "x86_64-pc-windows-gnu"
@@ -52,6 +54,7 @@ MS_TERMS = f"{LICENCE_FOLDER}/LICENSE-MS.txt"
 PACKAGED = [
     "openscrap.exe",
     "LICENSE.txt",
+    library_notices.NAME,
     *DXC_DLLS,
     *(f"{LICENCE_FOLDER}/{name}" for name in [*DXC_LICENCES, "ThirdPartyNotices.txt", "README.txt"]),
 ]
@@ -151,6 +154,8 @@ def main():
     files[f"{LICENCE_FOLDER}/README.txt"] = ABOUT_DXC.encode()
     # openscrap's own licence, with Windows' line ends.
     files["LICENSE.txt"] = (ROOT / "LICENSE").read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8-sig")
+    # Before the long build: it stops when a library has no licence text.
+    files[library_notices.NAME] = library_notices.notices().replace("\n", "\r\n").encode("utf-8-sig")
     files["openscrap.exe"] = build()
     check_no_console(files["openscrap.exe"])
     if sorted(files) != sorted(PACKAGED):
