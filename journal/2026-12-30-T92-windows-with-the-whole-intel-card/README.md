@@ -81,6 +81,7 @@ Result: not answered. No such PC could be reached. Giving the test VM the T490's
 ## What would answer it
 
 - A person turns on the work laptop, or any Windows PC with Intel graphics, and starts openscrap built with B78.
+  - Version 0.2.0 does not have B78. It needs a newer release, or a package from `tools/package_windows.py`.
 - Or the laptop comes online and an agent does it over ssh.
 
 ## Not verified
