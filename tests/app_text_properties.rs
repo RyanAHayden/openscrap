@@ -939,9 +939,7 @@ fn is_filled(h: &mut Harness<'_>, place: Rect) -> bool {
 fn ok_with_a_large_fill_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: a smaller one there.
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
-    noisy(width, height).save(&large).unwrap();
+    noisy(6000, 4000).save(&large).unwrap();
     let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for (filling, pressed) in [

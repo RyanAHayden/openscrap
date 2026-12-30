@@ -376,9 +376,7 @@ const TRIES: usize = if cfg!(debug_assertions) { 2 } else { 5 };
 fn a_large_photo_is_read_beside_the_window() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: a smaller one there.
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
-    image::RgbImage::from_pixel(width, height, image::Rgb(RED)).save(&large).unwrap();
+    image::RgbImage::from_pixel(6000, 4000, image::Rgb(RED)).save(&large).unwrap();
     let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     let mut slow = Vec::new();
     for window in WINDOWS {
@@ -501,7 +499,7 @@ enum Pressed {
 fn ok_with_a_large_photo_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    let (width, height) = (6000, 4000);
     // A little noise, so that the file is as long as a photo's.
     let grain = |x: u32, y: u32| {
         let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);

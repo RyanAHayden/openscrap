@@ -1,12 +1,12 @@
 # How fast a heavy page draws (B44a, B44c, B44d, B57)
 
-- Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine.
+- Two tables: before B44c (B44a, a short run of 5 frames) and after B44c (200 frames). Times are from a busy machine. The newest, a 200-frame run in release (B44a1), is at the end of this page.
 - Opening a page no longer freezes the window (B44d). The numbers are in "Opening a page, before and after B44d".
 - Fast now at Fit All: drag, resize and turn of an object without a shadow. Nothing happening, scrolling at 100 %, selecting, and opening Properties.
 - Zoom: done in B46. Middle about 6 ms, slowest about 10 ms. One open point, see "Zoom, before and after B46".
 - Resizing or turning a photo with a shadow no longer hitches (B51).
 - Zoomed-in pages with many large photos: done in F96. Only pictures in view count now.
-- B44b and B44c are done. B44d: opening is done. B44a1 does the full run.
+- B44b and B44c are done. B44d: opening is done. B44a1's full run and debug comparison are done: see "The full run in release, 200 frames (B44a1)" and "Debug builds: what was picked (B44a1)".
 
 ## What is measured
 
@@ -28,8 +28,10 @@
 - Full run, 200 frames:
 
   ```text
-  cargo test --release --test speed -- --ignored --nocapture
+  cargo test --release --test speed -- --ignored --nocapture --test-threads=1
   ```
+
+  - One test at a time, because the tests share page files. Two at once can fail for no real reason.
 
 - The drag check, which fails when a frame takes 16 ms or more:
 
@@ -103,7 +105,44 @@
 - Before B44c (B44a): the load before the run was 60.70, 53.90 and 49.13 (over 1, 5 and 15 minutes) on 32 threads.
 - After B44c: the load before the run was 74.37, 61.22 and 56.60.
 - So the times are too high by an unknown amount.
-- No debug build was measured yet. `Cargo.toml` still sets no build profile.
+- Debug builds: see "Debug builds: what was picked (B44a1)" below. `Cargo.toml` sets a build profile for them.
+
+## Debug builds: what was picked (B44a1)
+
+- Picked, in `Cargo.toml`: libraries at level 3, and our own code at level 1.
+- Why:
+  - A heavy page opens in 6 s, not 61 s.
+  - Running all tests takes about 90 s, not about 520 s. That is more than the slower builds below cost.
+  - A rebuild of the app takes about 3 s, not 5 s. One of three took 15.4 s.
+- Cost: a clean build is about 4 times slower. It happens once per target folder, and again when libraries change. CI keeps them in its cache.
+- Cost, too: building all tests is slower. The first time 213.5 s, not 131.1 s. After a change of one line 127.9 s, not 109.9 s (78.8 s with only the libraries optimised).
+- With only the libraries optimised, a change and a run of all tests is about 300 s. With the pick it is about 220 s. Plain, it is about 630 s.
+- Our own code at level 1 matters beyond the libraries. Generic library code (image's resize) is built with our code. Opening went from 15 s to 6 s.
+  - That generic code is the reason is inferred, not measured.
+
+Times are wall seconds, with cpu seconds in brackets where given.
+
+| what | plain | libraries at 3 | libraries at 3, ours at 1 |
+|---|---|---|---|
+| Clean build of the app (`cargo build`) | 150.1 (289.7) | 571.0 (1124.3) | 639.6 (1255.4) |
+| Then building the speed test (its extra libraries too) | 28.5 | 99.6 | 155.3 |
+| Rebuild of the app after a change of one line in `src/editor/zoom.rs`, 3 times | 5.4, 5.0, 4.4 | 3.4, 3.3, 3.2 | 15.4, 3.2, 3.2 |
+| Building all tests the first time | 131.1 (468.9) | 127.1 (429.0) | 213.5 (709.1) |
+| Building all tests after that one-line change | 109.9 (407.6) | 78.8 (333.0) | 127.9 (363.8) |
+| Running all tests (`cargo test --workspace`), twice | 479.1, 562.3 | 217.6, 223.7 | 92.7, 88.7 |
+| Page whole after opening | 61.3 and 60.7 s | 14.8 and 14.6 s | 6.0 and 6.7 s |
+| Double-click to Properties | 25.2 and 25.9 ms | 5.8 and 5.8 ms | 4.5 and 3.7 ms |
+| The speed test itself, whole | 73.0, 73.0 | 23.1, 23.3 | 11.4, 12.3 |
+| Size of the target folder | 29 GB | 28 GB | 29 GB |
+
+- The target folder size was taken after building the app, all tests and rebuilds.
+- Load was 9 to 28 (1 minute) during these, on 32 threads.
+- Cargo was limited to 10 jobs on this machine.
+- Each kind had its own target folder.
+- One clean build each, so the build times are rough.
+- The 15.4 s rebuild was not explained.
+- After the pick, the large-photo tests use the full 6000 x 4000 photo in debug builds too. See `journal/2026-12-29-B44a1-full-speed-run-and-debug-builds/README.md`.
+- One run of all tests took 151 s, including rebuilding the speed test.
 
 ## The table before B44c (B44a)
 
@@ -369,3 +408,412 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - They are always on.
 - Each step takes two clock readings.
 - Each thread keeps its own times. A step inside another counts only for itself, so the columns add up to the whole.
+
+## The full run in release, 200 frames (B44a1)
+
+- Command: `cargo test --release --test speed -- --ignored --nocapture --test-threads=1`
+- One test at a time, because the tests share files.
+- 7 of 7 passed, in 107 s.
+- Load 14 to 16.
+- Every row was under 16 ms, except one frame of 24.0 ms while opening the page. 15.3 ms of it was the App window's own part. This is in the table run.
+- The opening check itself had a slowest frame of 11.9 ms.
+- The times are lower than the older tables. But the load was lower too, so do not credit the code alone.
+
+### `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`
+
+- Load before: 13.99 16.30 24.67 6/5323 3524342
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Drag a photo, Fit All | 205 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.7 | 0.4 |
+| Drag a photo, Fit All | 205 | slowest | 6.1 | 0.4 | 0.0 | 0.0 | 0.1 | 4.8 | 0.7 |
+| Drag a photo with a shadow, Fit All | 205 | middle | 2.6 | 0.3 | 0.0 | 0.0 | 0.1 | 2.0 | 0.3 |
+| Drag a photo with a shadow, Fit All | 205 | slowest | 4.3 | 0.7 | 0.1 | 0.0 | 0.1 | 2.9 | 0.5 |
+| Drag a text with a shadow, Fit All | 205 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.8 | 0.3 |
+| Drag a text with a shadow, Fit All | 205 | slowest | 3.8 | 0.3 | 0.0 | 0.0 | 0.1 | 2.4 | 1.1 |
+| Drag ten photos, Fit All | 205 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.6 | 0.5 |
+| Drag ten photos, Fit All | 205 | slowest | 3.5 | 0.3 | 0.0 | 0.0 | 0.1 | 2.6 | 0.5 |
+| Drag a photo, 100 % | 205 | middle | 3.6 | 0.3 | 0.0 | 0.0 | 0.1 | 2.8 | 0.4 |
+| Drag a photo, 100 % | 205 | slowest | 7.6 | 0.6 | 0.1 | 0.0 | 0.1 | 6.0 | 0.9 |
+| Drag a photo with a shadow, 100 % | 205 | middle | 3.6 | 0.3 | 0.0 | 0.0 | 0.0 | 3.0 | 0.3 |
+| Drag a photo with a shadow, 100 % | 205 | slowest | 7.1 | 0.8 | 0.1 | 0.0 | 0.1 | 5.1 | 1.0 |
+| Drag a text with a shadow, 100 % | 205 | middle | 3.2 | 0.5 | 0.0 | 0.0 | 0.1 | 2.2 | 0.4 |
+| Drag a text with a shadow, 100 % | 205 | slowest | 7.5 | 0.4 | 0.0 | 0.0 | 0.1 | 5.8 | 1.1 |
+| Drag ten photos, 100 % | 205 | middle | 3.7 | 0.2 | 0.0 | 0.0 | 0.0 | 2.9 | 0.5 |
+| Drag ten photos, 100 % | 205 | slowest | 6.9 | 0.3 | 0.0 | 0.0 | 0.1 | 5.8 | 0.7 |
+| Drag a photo, 200 % | 205 | middle | 3.0 | 0.5 | 0.0 | 0.0 | 0.0 | 2.1 | 0.3 |
+| Drag a photo, 200 % | 205 | slowest | 4.6 | 0.5 | 0.0 | 0.0 | 0.2 | 3.4 | 0.4 |
+| Drag a photo with a shadow, 200 % | 205 | middle | 3.2 | 0.5 | 0.0 | 0.0 | 0.0 | 2.2 | 0.4 |
+| Drag a photo with a shadow, 200 % | 205 | slowest | 6.3 | 1.2 | 0.1 | 0.0 | 0.1 | 3.9 | 0.9 |
+| Drag a text with a shadow, 200 % | 205 | middle | 4.4 | 0.5 | 0.0 | 0.0 | 0.0 | 3.4 | 0.4 |
+| Drag a text with a shadow, 200 % | 205 | slowest | 7.5 | 1.1 | 0.1 | 0.0 | 0.1 | 4.9 | 1.3 |
+| Drag ten photos, 200 % | 205 | middle | 5.5 | 0.5 | 0.0 | 0.0 | 0.1 | 3.9 | 0.9 |
+| Drag ten photos, 200 % | 205 | slowest | 9.7 | 1.6 | 1.1 | 0.0 | 0.1 | 4.8 | 2.1 |
+| Drag a photo, 400 % | 205 | middle | 2.9 | 0.5 | 0.0 | 0.0 | 0.0 | 2.0 | 0.3 |
+| Drag a photo, 400 % | 205 | slowest | 5.1 | 0.5 | 0.0 | 0.0 | 0.0 | 3.6 | 0.9 |
+| Drag a photo with a shadow, 400 % | 205 | middle | 4.0 | 0.4 | 0.0 | 0.0 | 0.0 | 3.3 | 0.3 |
+| Drag a photo with a shadow, 400 % | 205 | slowest | 6.4 | 1.1 | 0.1 | 0.0 | 0.1 | 4.3 | 0.8 |
+| Drag a text with a shadow, 400 % | 205 | middle | 5.3 | 0.7 | 0.1 | 0.0 | 0.0 | 4.1 | 0.5 |
+| Drag a text with a shadow, 400 % | 205 | slowest | 10.3 | 1.1 | 0.1 | 0.0 | 0.1 | 7.8 | 1.2 |
+| Drag ten photos, 400 % | 205 | middle | 3.3 | 0.4 | 0.0 | 0.0 | 0.0 | 1.9 | 0.9 |
+| Drag ten photos, 400 % | 205 | slowest | 6.9 | 0.5 | 0.0 | 0.0 | 0.0 | 4.3 | 2.0 |
+
+- 0 of 20 double-clicks held a frame up
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| The slowest frame of each double-click | 20 | middle | 3.1 | 0.0 | 0.0 | 0.0 | 0.0 | 2.2 | 0.9 |
+| The slowest frame of each double-click | 20 | slowest | 8.5 | 0.0 | 0.0 | 0.0 | 0.0 | 7.5 | 1.0 |
+
+- Load after: 13.54 15.97 24.29 4/5320 3537749
+
+### `dragging_on_a_heavy_page_is_smooth`
+
+- Load before: 13.65 15.95 24.24 10/5314 3539725
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Drag one object | 205 | middle | 4.7 | 0.3 | 0.0 | 0.0 | 0.1 | 3.9 | 0.4 |
+| Drag one object | 205 | slowest | 7.6 | 0.7 | 0.1 | 0.0 | 0.1 | 4.9 | 1.9 |
+| Drag ten objects | 205 | middle | 2.9 | 0.4 | 0.0 | 0.0 | 0.1 | 1.9 | 0.6 |
+| Drag ten objects | 205 | slowest | 5.4 | 0.5 | 0.0 | 0.0 | 0.6 | 3.2 | 1.1 |
+
+- Load after: 14.00 15.99 24.20 9/5309 3540405
+
+### `opening_a_heavy_page_is_smooth`
+
+- Load before: 14.00 15.99 24.20 9/5310 3540566
+- The page was whole after 3299 ms
+- The page was whole after 3469 ms
+- The page was whole after 3355 ms
+- The page was whole after 3157 ms
+- The page was whole after 3332 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 9617 | middle | 1.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.5 |
+| Open the page | 9617 | slowest | 11.9 | 2.6 | 0.2 | 0.0 | 0.0 | 8.1 | 1.1 |
+
+- Load after: 15.06 16.12 24.12 14/5334 3548036
+
+### `resizing_and_turning_with_a_shadow_is_smooth`
+
+- Load before: 16.26 16.35 24.15 6/5361 3550226
+- Resize a photo with a shadow, Fit All: 0 frames of 16 ms or more
+- Turn a photo with a shadow, Fit All: 0 frames of 16 ms or more
+- Resize a photo with a shadow, 300 %: 0 frames of 16 ms or more
+- Turn a photo with a shadow, 300 %: 0 frames of 16 ms or more
+- Resize a caption with a shadow, 100 %: 0 frames of 16 ms or more
+- Turn a caption with a shadow, 100 %: 0 frames of 16 ms or more
+- Bend a ribbon text with a shadow, 100 %: 0 frames of 16 ms or more
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Resize a photo with a shadow, Fit All | 222 | middle | 3.8 | 0.2 | 0.0 | 0.0 | 0.1 | 3.1 | 0.3 |
+| Resize a photo with a shadow, Fit All | 222 | slowest | 8.6 | 2.7 | 0.1 | 0.0 | 0.1 | 4.9 | 0.9 |
+| Turn a photo with a shadow, Fit All | 222 | middle | 3.4 | 0.3 | 0.0 | 0.0 | 0.1 | 2.6 | 0.4 |
+| Turn a photo with a shadow, Fit All | 222 | slowest | 6.8 | 0.5 | 0.0 | 0.0 | 0.1 | 5.1 | 1.0 |
+| Resize a photo with a shadow, 300 % | 419 | middle | 2.2 | 0.0 | 0.0 | 0.0 | 0.0 | 1.3 | 0.9 |
+| Resize a photo with a shadow, 300 % | 419 | slowest | 8.5 | 0.3 | 0.0 | 0.0 | 0.0 | 7.7 | 0.4 |
+| Turn a photo with a shadow, 300 % | 366 | middle | 2.6 | 0.2 | 0.0 | 0.0 | 0.0 | 2.0 | 0.3 |
+| Turn a photo with a shadow, 300 % | 366 | slowest | 7.5 | 0.7 | 0.1 | 0.0 | 0.1 | 5.9 | 0.8 |
+| Resize a caption with a shadow, 100 % | 222 | middle | 3.0 | 0.2 | 0.0 | 0.0 | 0.0 | 2.4 | 0.3 |
+| Resize a caption with a shadow, 100 % | 222 | slowest | 4.3 | 0.3 | 0.0 | 0.0 | 0.0 | 3.4 | 0.5 |
+| Turn a caption with a shadow, 100 % | 222 | middle | 3.0 | 0.3 | 0.1 | 0.0 | 0.1 | 2.2 | 0.4 |
+| Turn a caption with a shadow, 100 % | 222 | slowest | 4.9 | 0.4 | 0.0 | 0.0 | 0.1 | 3.6 | 0.8 |
+| Bend a ribbon text with a shadow, 100 % | 222 | middle | 4.6 | 0.3 | 0.3 | 0.0 | 0.0 | 3.7 | 0.3 |
+| Bend a ribbon text with a shadow, 100 % | 222 | slowest | 8.5 | 0.8 | 0.8 | 0.0 | 0.1 | 5.9 | 0.9 |
+
+- Load after: 15.76 16.24 24.07 3/5307 3553347
+
+### `the_speed_of_a_heavy_page`
+
+- release build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 15.76 16.24 24.07 8/5307 3553443
+- The page was whole after 3372 ms
+- The page was whole after 3247 ms
+- The page was whole after 3413 ms
+- The page was whole after 3262 ms
+- The page was whole after 3331 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 9534 | middle | 1.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.5 |
+| Open the page | 9534 | slowest | 24.0 | 3.8 | 0.0 | 0.0 | 0.0 | 4.8 | 15.3 |
+| Nothing happens | 200 | middle | 0.6 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 0.2 |
+| Nothing happens | 200 | slowest | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.6 | 0.4 |
+| Drag one object | 200 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.8 | 0.4 |
+| Drag one object | 200 | slowest | 4.0 | 0.6 | 0.0 | 0.0 | 0.2 | 2.7 | 0.5 |
+| Drag ten objects | 200 | middle | 3.7 | 0.4 | 0.0 | 0.0 | 0.1 | 1.5 | 1.7 |
+| Drag ten objects | 200 | slowest | 7.0 | 1.2 | 0.2 | 0.0 | 0.1 | 3.8 | 1.6 |
+| Resize one object | 200 | middle | 2.7 | 0.3 | 0.0 | 0.0 | 0.1 | 1.9 | 0.4 |
+| Resize one object | 200 | slowest | 6.1 | 0.7 | 0.1 | 0.0 | 0.1 | 4.5 | 0.7 |
+| Turn one object | 200 | middle | 3.8 | 0.3 | 0.0 | 0.0 | 0.1 | 2.9 | 0.4 |
+| Turn one object | 200 | slowest | 8.0 | 1.8 | 0.1 | 0.0 | 0.1 | 5.0 | 0.9 |
+| Resize a photo with a shadow | 200 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.7 | 0.4 |
+| Resize a photo with a shadow | 200 | slowest | 5.0 | 0.8 | 0.1 | 0.0 | 0.2 | 2.7 | 1.3 |
+| Turn a photo with a shadow | 200 | middle | 2.5 | 0.3 | 0.0 | 0.0 | 0.1 | 1.8 | 0.3 |
+| Turn a photo with a shadow | 200 | slowest | 5.0 | 0.7 | 0.1 | 0.0 | 0.1 | 3.2 | 0.9 |
+| Zoom | 200 | middle | 3.2 | 0.4 | 0.0 | 0.0 | 0.0 | 2.3 | 0.4 |
+| Zoom | 200 | slowest | 5.5 | 0.4 | 0.0 | 0.0 | 0.0 | 4.2 | 0.9 |
+| Get sharp after a zoom | 1535 | middle | 0.8 | 0.0 | 0.0 | 0.0 | 0.0 | 0.5 | 0.3 |
+| Get sharp after a zoom | 1535 | slowest | 14.6 | 2.0 | 0.1 | 0.0 | 0.1 | 10.7 | 1.7 |
+| Scroll at 100% | 200 | middle | 3.4 | 0.0 | 0.0 | 0.0 | 0.0 | 2.7 | 0.6 |
+| Scroll at 100% | 200 | slowest | 5.2 | 0.0 | 0.0 | 0.0 | 0.0 | 4.2 | 1.1 |
+| Scroll at 300% | 200 | middle | 4.3 | 0.0 | 0.0 | 0.0 | 0.0 | 4.0 | 0.3 |
+| Scroll at 300% | 200 | slowest | 8.2 | 1.5 | 0.1 | 0.0 | 0.1 | 5.6 | 0.9 |
+| Select | 200 | middle | 1.3 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.3 |
+| Select | 200 | slowest | 2.1 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.1 |
+| Double-click to Properties | 20 | middle | 1.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.7 | 0.5 |
+| Double-click to Properties | 20 | slowest | 6.6 | 0.0 | 0.0 | 0.0 | 0.0 | 2.6 | 4.0 |
+
+
+### `zooming_on_a_heavy_page_is_smooth`
+
+- Load before: 15.80 16.25 23.79 7/5310 3567599
+- Zoom: 0 frames of 16 ms or more
+- Get sharp after a zoom: 0 frames of 16 ms or more
+- Scroll at 300%: 0 frames of 16 ms or more
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Zoom | 200 | middle | 3.3 | 0.3 | 0.0 | 0.0 | 0.0 | 2.6 | 0.4 |
+| Zoom | 200 | slowest | 6.3 | 0.3 | 0.0 | 0.0 | 0.0 | 5.5 | 0.5 |
+| Get sharp after a zoom | 1422 | middle | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.5 | 0.3 |
+| Get sharp after a zoom | 1422 | slowest | 13.6 | 1.1 | 0.1 | 0.0 | 0.1 | 11.4 | 0.9 |
+| Scroll at 300% | 200 | middle | 3.4 | 0.0 | 0.0 | 0.0 | 0.0 | 2.7 | 0.6 |
+| Scroll at 300% | 200 | slowest | 7.2 | 0.4 | 0.0 | 0.0 | 0.0 | 6.3 | 0.6 |
+
+- Load after: 15.81 16.25 23.74 8/5359 3569527
+
+## Debug builds compared (B44a1)
+
+These are two runs each, with `OPENSCRAP_SPEED_FRAMES=1` and the `the_speed` test only. The other tests of the file are pass/fail checks meant for release.
+
+### Plain, run 1
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 25.65 19.62 17.99 8/5263 818941
+- The page was whole after 61287 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 16045 | middle | 3.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.7 |
+| Open the page | 16045 | slowest | 27.4 | 6.5 | 0.0 | 0.0 | 0.0 | 2.3 | 18.5 |
+| Nothing happens | 1 | middle | 2.4 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.4 |
+| Nothing happens | 1 | slowest | 2.4 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.4 |
+| Drag one object | 1 | middle | 8.5 | 1.4 | 0.1 | 0.0 | 0.3 | 4.6 | 2.1 |
+| Drag one object | 1 | slowest | 8.5 | 1.4 | 0.1 | 0.0 | 0.3 | 4.6 | 2.1 |
+| Drag ten objects | 1 | middle | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.3 | 2.8 |
+| Drag ten objects | 1 | slowest | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.3 | 2.8 |
+| Resize one object | 1 | middle | 5.7 | 1.4 | 0.1 | 0.0 | 0.3 | 2.1 | 1.8 |
+| Resize one object | 1 | slowest | 5.7 | 1.4 | 0.1 | 0.0 | 0.3 | 2.1 | 1.8 |
+| Turn one object | 1 | middle | 6.5 | 1.4 | 0.1 | 0.0 | 0.3 | 2.3 | 2.3 |
+| Turn one object | 1 | slowest | 6.5 | 1.4 | 0.1 | 0.0 | 0.3 | 2.3 | 2.3 |
+| Resize a photo with a shadow | 1 | middle | 6.8 | 1.4 | 0.1 | 0.0 | 0.3 | 3.0 | 1.9 |
+| Resize a photo with a shadow | 1 | slowest | 6.8 | 1.4 | 0.1 | 0.0 | 0.3 | 3.0 | 1.9 |
+| Turn a photo with a shadow | 1 | middle | 7.0 | 1.5 | 0.1 | 0.0 | 0.3 | 3.0 | 2.1 |
+| Turn a photo with a shadow | 1 | slowest | 7.0 | 1.5 | 0.1 | 0.0 | 0.3 | 3.0 | 2.1 |
+| Zoom | 1 | middle | 9.0 | 2.6 | 0.2 | 0.0 | 0.2 | 3.1 | 2.8 |
+| Zoom | 1 | slowest | 9.0 | 2.6 | 0.2 | 0.0 | 0.2 | 3.1 | 2.8 |
+| Get sharp after a zoom | 1365 | middle | 3.1 | 0.0 | 0.0 | 0.0 | 0.0 | 1.1 | 2.0 |
+| Get sharp after a zoom | 1365 | slowest | 26.4 | 8.8 | 0.5 | 0.0 | 0.9 | 10.1 | 6.2 |
+| Scroll at 100% | 1 | middle | 14.3 | 1.8 | 0.1 | 0.0 | 0.3 | 8.3 | 3.8 |
+| Scroll at 100% | 1 | slowest | 14.3 | 1.8 | 0.1 | 0.0 | 0.3 | 8.3 | 3.8 |
+| Scroll at 300% | 1 | middle | 9.2 | 0.0 | 0.0 | 0.0 | 0.0 | 7.0 | 2.2 |
+| Scroll at 300% | 1 | slowest | 9.2 | 0.0 | 0.0 | 0.0 | 0.0 | 7.0 | 2.2 |
+| Select | 2 | middle | 3.1 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.1 |
+| Select | 2 | slowest | 3.1 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.1 |
+| Double-click to Properties | 1 | middle | 25.2 | 0.0 | 0.0 | 0.0 | 0.0 | 2.6 | 22.6 |
+| Double-click to Properties | 1 | slowest | 25.2 | 0.0 | 0.0 | 0.0 | 0.0 | 2.6 | 22.6 |
+
+
+### Plain, run 2
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 19.81 19.29 18.00 4/5280 855410
+- The page was whole after 60686 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 15736 | middle | 3.8 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.7 |
+| Open the page | 15736 | slowest | 24.4 | 0.0 | 0.0 | 0.0 | 0.0 | 21.2 | 3.3 |
+| Nothing happens | 1 | middle | 2.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.5 |
+| Nothing happens | 1 | slowest | 2.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.5 |
+| Drag one object | 1 | middle | 9.1 | 1.5 | 0.1 | 0.0 | 0.4 | 4.5 | 2.6 |
+| Drag one object | 1 | slowest | 9.1 | 1.5 | 0.1 | 0.0 | 0.4 | 4.5 | 2.6 |
+| Drag ten objects | 1 | middle | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.4 | 2.8 |
+| Drag ten objects | 1 | slowest | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.4 | 2.8 |
+| Resize one object | 1 | middle | 6.1 | 1.4 | 0.1 | 0.0 | 0.3 | 2.2 | 2.1 |
+| Resize one object | 1 | slowest | 6.1 | 1.4 | 0.1 | 0.0 | 0.3 | 2.2 | 2.1 |
+| Turn one object | 1 | middle | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.9 | 2.3 |
+| Turn one object | 1 | slowest | 6.0 | 1.4 | 0.1 | 0.0 | 0.3 | 1.9 | 2.3 |
+| Resize a photo with a shadow | 1 | middle | 9.1 | 1.6 | 0.1 | 0.0 | 0.4 | 4.6 | 2.5 |
+| Resize a photo with a shadow | 1 | slowest | 9.1 | 1.6 | 0.1 | 0.0 | 0.4 | 4.6 | 2.5 |
+| Turn a photo with a shadow | 1 | middle | 6.1 | 1.4 | 0.1 | 0.0 | 0.3 | 2.5 | 1.8 |
+| Turn a photo with a shadow | 1 | slowest | 6.1 | 1.4 | 0.1 | 0.0 | 0.3 | 2.5 | 1.8 |
+| Zoom | 1 | middle | 6.1 | 1.5 | 0.1 | 0.0 | 0.2 | 2.2 | 2.1 |
+| Zoom | 1 | slowest | 6.1 | 1.5 | 0.1 | 0.0 | 0.2 | 2.2 | 2.1 |
+| Get sharp after a zoom | 1291 | middle | 3.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.6 | 2.9 |
+| Get sharp after a zoom | 1291 | slowest | 25.3 | 10.6 | 0.7 | 0.0 | 1.0 | 7.2 | 5.8 |
+| Scroll at 100% | 1 | middle | 14.4 | 1.8 | 0.1 | 0.0 | 0.3 | 8.4 | 3.7 |
+| Scroll at 100% | 1 | slowest | 14.4 | 1.8 | 0.1 | 0.0 | 0.3 | 8.4 | 3.7 |
+| Scroll at 300% | 1 | middle | 9.7 | 0.0 | 0.0 | 0.0 | 0.1 | 7.0 | 2.6 |
+| Scroll at 300% | 1 | slowest | 9.7 | 0.0 | 0.0 | 0.0 | 0.1 | 7.0 | 2.6 |
+| Select | 2 | middle | 3.4 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.4 |
+| Select | 2 | slowest | 3.4 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 2.4 |
+| Double-click to Properties | 1 | middle | 25.9 | 0.0 | 0.0 | 0.0 | 0.0 | 2.5 | 23.3 |
+| Double-click to Properties | 1 | slowest | 25.9 | 0.0 | 0.0 | 0.0 | 0.0 | 2.5 | 23.3 |
+
+
+### Libraries optimised, run 1
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 18.01 18.83 17.94 7/5301 890228
+- The page was whole after 14836 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 5839 | middle | 2.4 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.4 |
+| Open the page | 5839 | slowest | 15.7 | 0.0 | 0.0 | 0.0 | 0.0 | 4.6 | 11.1 |
+| Nothing happens | 1 | middle | 1.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.7 |
+| Nothing happens | 1 | slowest | 1.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.7 |
+| Drag one object | 1 | middle | 5.0 | 0.8 | 0.0 | 0.0 | 0.1 | 3.1 | 0.9 |
+| Drag one object | 1 | slowest | 5.0 | 0.8 | 0.0 | 0.0 | 0.1 | 3.1 | 0.9 |
+| Drag ten objects | 1 | middle | 7.3 | 0.9 | 0.0 | 0.0 | 0.2 | 4.2 | 2.0 |
+| Drag ten objects | 1 | slowest | 7.3 | 0.9 | 0.0 | 0.0 | 0.2 | 4.2 | 2.0 |
+| Resize one object | 1 | middle | 6.3 | 1.2 | 0.0 | 0.0 | 0.2 | 3.7 | 1.2 |
+| Resize one object | 1 | slowest | 6.3 | 1.2 | 0.0 | 0.0 | 0.2 | 3.7 | 1.2 |
+| Turn one object | 1 | middle | 4.1 | 0.8 | 0.0 | 0.0 | 0.1 | 2.2 | 0.9 |
+| Turn one object | 1 | slowest | 4.1 | 0.8 | 0.0 | 0.0 | 0.1 | 2.2 | 0.9 |
+| Resize a photo with a shadow | 1 | middle | 6.0 | 1.1 | 0.0 | 0.0 | 0.1 | 3.6 | 1.2 |
+| Resize a photo with a shadow | 1 | slowest | 6.0 | 1.1 | 0.0 | 0.0 | 0.1 | 3.6 | 1.2 |
+| Turn a photo with a shadow | 1 | middle | 4.8 | 0.8 | 0.0 | 0.0 | 0.1 | 3.0 | 0.8 |
+| Turn a photo with a shadow | 1 | slowest | 4.8 | 0.8 | 0.0 | 0.0 | 0.1 | 3.0 | 0.8 |
+| Zoom | 1 | middle | 6.0 | 1.0 | 0.1 | 0.0 | 0.1 | 3.9 | 1.0 |
+| Zoom | 1 | slowest | 6.0 | 1.0 | 0.1 | 0.0 | 0.1 | 3.9 | 1.0 |
+| Get sharp after a zoom | 1601 | middle | 2.0 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.0 |
+| Get sharp after a zoom | 1601 | slowest | 17.0 | 5.6 | 0.2 | 0.0 | 0.3 | 8.1 | 2.8 |
+| Scroll at 100% | 1 | middle | 8.4 | 1.1 | 0.0 | 0.0 | 0.2 | 5.9 | 1.2 |
+| Scroll at 100% | 1 | slowest | 8.4 | 1.1 | 0.0 | 0.0 | 0.2 | 5.9 | 1.2 |
+| Scroll at 300% | 1 | middle | 5.4 | 0.0 | 0.0 | 0.0 | 0.0 | 4.3 | 1.1 |
+| Scroll at 300% | 1 | slowest | 5.4 | 0.0 | 0.0 | 0.0 | 0.0 | 4.3 | 1.1 |
+| Select | 2 | middle | 1.8 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.9 |
+| Select | 2 | slowest | 1.8 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.9 |
+| Double-click to Properties | 1 | middle | 5.8 | 0.0 | 0.0 | 0.0 | 0.0 | 2.4 | 3.4 |
+| Double-click to Properties | 1 | slowest | 5.8 | 0.0 | 0.0 | 0.0 | 0.0 | 2.4 | 3.4 |
+
+
+### Libraries optimised, run 2
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 19.00 19.05 18.04 6/5286 900393
+- The page was whole after 14643 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 5585 | middle | 2.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.5 |
+| Open the page | 5585 | slowest | 11.9 | 3.4 | 0.0 | 0.0 | 0.0 | 3.1 | 5.3 |
+| Nothing happens | 1 | middle | 1.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.7 |
+| Nothing happens | 1 | slowest | 1.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.7 |
+| Drag one object | 1 | middle | 4.9 | 0.8 | 0.0 | 0.0 | 0.1 | 3.2 | 0.8 |
+| Drag one object | 1 | slowest | 4.9 | 0.8 | 0.0 | 0.0 | 0.1 | 3.2 | 0.8 |
+| Drag ten objects | 1 | middle | 6.4 | 0.8 | 0.0 | 0.0 | 0.1 | 3.9 | 1.5 |
+| Drag ten objects | 1 | slowest | 6.4 | 0.8 | 0.0 | 0.0 | 0.1 | 3.9 | 1.5 |
+| Resize one object | 1 | middle | 4.1 | 0.8 | 0.0 | 0.0 | 0.1 | 2.4 | 0.8 |
+| Resize one object | 1 | slowest | 4.1 | 0.8 | 0.0 | 0.0 | 0.1 | 2.4 | 0.8 |
+| Turn one object | 1 | middle | 5.3 | 0.9 | 0.0 | 0.0 | 0.2 | 3.0 | 1.2 |
+| Turn one object | 1 | slowest | 5.3 | 0.9 | 0.0 | 0.0 | 0.2 | 3.0 | 1.2 |
+| Resize a photo with a shadow | 1 | middle | 4.7 | 0.9 | 0.0 | 0.0 | 0.1 | 2.6 | 1.0 |
+| Resize a photo with a shadow | 1 | slowest | 4.7 | 0.9 | 0.0 | 0.0 | 0.1 | 2.6 | 1.0 |
+| Turn a photo with a shadow | 1 | middle | 4.7 | 0.8 | 0.0 | 0.0 | 0.1 | 2.9 | 0.8 |
+| Turn a photo with a shadow | 1 | slowest | 4.7 | 0.8 | 0.0 | 0.0 | 0.1 | 2.9 | 0.8 |
+| Zoom | 1 | middle | 7.0 | 1.0 | 0.0 | 0.0 | 0.1 | 4.9 | 1.0 |
+| Zoom | 1 | slowest | 7.0 | 1.0 | 0.0 | 0.0 | 0.1 | 4.9 | 1.0 |
+| Get sharp after a zoom | 1554 | middle | 2.1 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 1.1 |
+| Get sharp after a zoom | 1554 | slowest | 16.9 | 5.2 | 0.3 | 0.0 | 0.4 | 8.0 | 3.0 |
+| Scroll at 100% | 1 | middle | 7.5 | 1.0 | 0.0 | 0.0 | 0.1 | 5.0 | 1.3 |
+| Scroll at 100% | 1 | slowest | 7.5 | 1.0 | 0.0 | 0.0 | 0.1 | 5.0 | 1.3 |
+| Scroll at 300% | 1 | middle | 8.1 | 0.0 | 0.0 | 0.0 | 0.0 | 7.2 | 1.0 |
+| Scroll at 300% | 1 | slowest | 8.1 | 0.0 | 0.0 | 0.0 | 0.0 | 7.2 | 1.0 |
+| Select | 2 | middle | 1.9 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.9 |
+| Select | 2 | slowest | 1.9 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.9 |
+| Double-click to Properties | 1 | middle | 5.8 | 0.0 | 0.0 | 0.0 | 0.0 | 2.5 | 3.3 |
+| Double-click to Properties | 1 | slowest | 5.8 | 0.0 | 0.0 | 0.0 | 0.0 | 2.5 | 3.3 |
+
+
+### Libraries optimised, our own code at level 1, run 1
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 16.73 18.51 17.89 4/5283 911470
+- The page was whole after 6033 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 3638 | middle | 1.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.5 |
+| Open the page | 3638 | slowest | 14.3 | 0.0 | 0.0 | 0.0 | 0.0 | 8.5 | 5.9 |
+| Nothing happens | 1 | middle | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.7 | 0.2 |
+| Nothing happens | 1 | slowest | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.7 | 0.2 |
+| Drag one object | 1 | middle | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Drag one object | 1 | slowest | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Drag ten objects | 1 | middle | 4.5 | 0.4 | 0.0 | 0.0 | 0.1 | 3.3 | 0.8 |
+| Drag ten objects | 1 | slowest | 4.5 | 0.4 | 0.0 | 0.0 | 0.1 | 3.3 | 0.8 |
+| Resize one object | 1 | middle | 4.0 | 0.4 | 0.0 | 0.0 | 0.1 | 3.1 | 0.4 |
+| Resize one object | 1 | slowest | 4.0 | 0.4 | 0.0 | 0.0 | 0.1 | 3.1 | 0.4 |
+| Turn one object | 1 | middle | 5.8 | 0.4 | 0.0 | 0.0 | 0.1 | 4.2 | 1.0 |
+| Turn one object | 1 | slowest | 5.8 | 0.4 | 0.0 | 0.0 | 0.1 | 4.2 | 1.0 |
+| Resize a photo with a shadow | 1 | middle | 5.9 | 0.4 | 0.0 | 0.0 | 0.1 | 4.8 | 0.6 |
+| Resize a photo with a shadow | 1 | slowest | 5.9 | 0.4 | 0.0 | 0.0 | 0.1 | 4.8 | 0.6 |
+| Turn a photo with a shadow | 1 | middle | 4.5 | 0.3 | 0.0 | 0.0 | 0.1 | 3.6 | 0.5 |
+| Turn a photo with a shadow | 1 | slowest | 4.5 | 0.3 | 0.0 | 0.0 | 0.1 | 3.6 | 0.5 |
+| Zoom | 1 | middle | 4.1 | 0.4 | 0.0 | 0.0 | 0.0 | 3.2 | 0.5 |
+| Zoom | 1 | slowest | 4.1 | 0.4 | 0.0 | 0.0 | 0.0 | 3.2 | 0.5 |
+| Get sharp after a zoom | 1514 | middle | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.6 | 0.3 |
+| Get sharp after a zoom | 1514 | slowest | 12.7 | 2.9 | 0.1 | 0.0 | 0.1 | 8.4 | 1.2 |
+| Scroll at 100% | 1 | middle | 8.8 | 0.6 | 0.0 | 0.0 | 0.1 | 7.5 | 0.7 |
+| Scroll at 100% | 1 | slowest | 8.8 | 0.6 | 0.0 | 0.0 | 0.1 | 7.5 | 0.7 |
+| Scroll at 300% | 1 | middle | 7.8 | 0.0 | 0.0 | 0.0 | 0.0 | 7.0 | 0.8 |
+| Scroll at 300% | 1 | slowest | 7.8 | 0.0 | 0.0 | 0.0 | 0.0 | 7.0 | 0.8 |
+| Select | 2 | middle | 1.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.8 | 0.4 |
+| Select | 2 | slowest | 1.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.8 | 0.4 |
+| Double-click to Properties | 1 | middle | 4.5 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | 2.4 |
+| Double-click to Properties | 1 | slowest | 4.5 | 0.0 | 0.0 | 0.0 | 0.0 | 2.0 | 2.4 |
+
+
+### Libraries optimised, our own code at level 1, run 2
+
+- debug build, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 130477976 kB, AMD Radeon 8060S Graphics (RADV STRIX_HALO) (Vulkan)
+- Load before: 17.80 18.67 17.95 12/5312 916998
+- The page was whole after 6653 ms
+
+| what | frames | which | whole ms | scene | shadows | reading | fitting | card | window |
+|---|---|---|---|---|---|---|---|---|---|
+| Open the page | 4077 | middle | 1.5 | 0.0 | 0.0 | 0.0 | 0.0 | 1.0 | 0.5 |
+| Open the page | 4077 | slowest | 15.3 | 5.0 | 0.0 | 0.0 | 0.0 | 3.1 | 7.1 |
+| Nothing happens | 1 | middle | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.7 | 0.2 |
+| Nothing happens | 1 | slowest | 0.9 | 0.0 | 0.0 | 0.0 | 0.0 | 0.7 | 0.2 |
+| Drag one object | 1 | middle | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Drag one object | 1 | slowest | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Drag ten objects | 1 | middle | 5.2 | 0.4 | 0.0 | 0.0 | 0.1 | 3.8 | 0.9 |
+| Drag ten objects | 1 | slowest | 5.2 | 0.4 | 0.0 | 0.0 | 0.1 | 3.8 | 0.9 |
+| Resize one object | 1 | middle | 6.0 | 0.4 | 0.0 | 0.0 | 0.1 | 4.9 | 0.6 |
+| Resize one object | 1 | slowest | 6.0 | 0.4 | 0.0 | 0.0 | 0.1 | 4.9 | 0.6 |
+| Turn one object | 1 | middle | 5.5 | 0.3 | 0.0 | 0.0 | 0.1 | 4.6 | 0.5 |
+| Turn one object | 1 | slowest | 5.5 | 0.3 | 0.0 | 0.0 | 0.1 | 4.6 | 0.5 |
+| Resize a photo with a shadow | 1 | middle | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Resize a photo with a shadow | 1 | slowest | 4.0 | 0.3 | 0.0 | 0.0 | 0.1 | 3.2 | 0.4 |
+| Turn a photo with a shadow | 1 | middle | 4.8 | 0.3 | 0.0 | 0.0 | 0.1 | 4.0 | 0.4 |
+| Turn a photo with a shadow | 1 | slowest | 4.8 | 0.3 | 0.0 | 0.0 | 0.1 | 4.0 | 0.4 |
+| Zoom | 1 | middle | 4.2 | 0.4 | 0.0 | 0.0 | 0.0 | 3.2 | 0.5 |
+| Zoom | 1 | slowest | 4.2 | 0.4 | 0.0 | 0.0 | 0.0 | 3.2 | 0.5 |
+| Get sharp after a zoom | 1297 | middle | 1.2 | 0.0 | 0.0 | 0.0 | 0.0 | 0.9 | 0.3 |
+| Get sharp after a zoom | 1297 | slowest | 14.2 | 0.0 | 0.0 | 0.0 | 0.0 | 3.9 | 10.3 |
+| Scroll at 100% | 1 | middle | 6.7 | 0.7 | 0.0 | 0.0 | 0.1 | 5.2 | 0.7 |
+| Scroll at 100% | 1 | slowest | 6.7 | 0.7 | 0.0 | 0.0 | 0.1 | 5.2 | 0.7 |
+| Scroll at 300% | 1 | middle | 3.2 | 0.0 | 0.0 | 0.0 | 0.0 | 2.8 | 0.4 |
+| Scroll at 300% | 1 | slowest | 3.2 | 0.0 | 0.0 | 0.0 | 0.0 | 2.8 | 0.4 |
+| Select | 2 | middle | 0.7 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 0.3 |
+| Select | 2 | slowest | 0.7 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 0.3 |
+| Double-click to Properties | 1 | middle | 3.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.4 | 2.3 |
+| Double-click to Properties | 1 | slowest | 3.7 | 0.0 | 0.0 | 0.0 | 0.0 | 1.4 | 2.3 |
+

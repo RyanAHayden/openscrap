@@ -49,8 +49,8 @@ impl Took {
     /// takes that long.
     ///
     /// The thread's own work may be a small part of the reading: a 50th, which was 10 to 15 ms where
-    /// it was measured. In a debug build, where a frame is many times slower and the
-    /// picture is smaller, a quarter.
+    /// it was measured. In a debug build, where a frame is slower, a
+    /// quarter.
     ///
     /// Real time also has the waits, for the reading thread or for other programs: a quarter. In a
     /// debug build it counts only where the own work is not known. A frame can also wait for the

@@ -833,8 +833,7 @@ fn is_cut(h: &mut Harness<'_>, place: Rect, invert: bool) -> bool {
 fn ok_with_a_large_shape_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: a smaller one there.
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
+    let (width, height) = (6000, 4000);
     // Its left half is kept. A little noise, so that the file is as long as a real one.
     let grain = |x: u32, y: u32| {
         let mixed = (x ^ (y << 13)).wrapping_mul(0x9e37_79b1).rotate_left(13);
