@@ -208,6 +208,51 @@ fn a_shadow_follows_its_object_and_gets_sharp_after_it() {
     }
 }
 
+/// Drag an object with the strongest blur there is, 50 pixels, by a handle to so many times its size.
+/// How far the picture during the drag is from the one with the sharp shadow, at most; `None` without a
+/// graphics card.
+fn off_while_resized(
+    what: &str,
+    (mut page, id, images): (Page, ItemId, Images),
+    shape: Option<Mask>,
+    handle: Handle,
+    times: f32,
+) -> Option<u8> {
+    let theirs = card()?;
+    let style = ShadowStyle { distance: 0.15, blur: 0.25, ..Shadow::default().style };
+    let shadow = Shadow { enabled: true, global: false, style };
+    page.set_look(id, PictureLook { shadow, shape, ..PictureLook::default() }).unwrap();
+    let width = page.items()[0].placement.size.width;
+    let mut window = Window::new(theirs, page, &images);
+    window.rest();
+    window.editor.select(vec![id]);
+    window.rest();
+    let place = |handle| window.editor.handles().into_iter().find(|(h, _)| *h == handle).unwrap().1;
+    let side = handle == Handle::Side(1);
+    let opposite = if side { Handle::Side(3) } else { Handle::Corner(0) };
+    let way = (place(handle) - place(opposite)) * (times - 1.0);
+    // Just outside a side it would be turned.
+    let from = place(handle) - if side { vec2(2.0, 0.0) } else { Vec2::ZERO };
+    window.frame(vec![Event::PointerMoved(from)]);
+    window.button(from, true);
+    for i in 1..=20 {
+        window.frame(vec![Event::PointerMoved(from + way * (i as f32 / 20.0))]);
+        assert!(window.editor.page_loads(), "{what}: a sharp shadow was waited for");
+    }
+    let meanwhile = window.shown();
+    window.rest();
+    let held = window.shown();
+    window.button(from + way, false);
+    let now = window.editor.page.items()[0].placement.size.width;
+    let wanted = width * f64::from(times);
+    assert!((now / wanted - 1.0).abs() < 0.05, "{what}: {now} in wide, not {wanted}");
+    keep(what, "1 meanwhile", &meanwhile);
+    keep(what, "2 held", &held);
+    let (most, mean) = apart(&meanwhile, &held);
+    println!("{what}: {most} at most, {mean:.2} in the mean, from the sharp shadow");
+    Some(most)
+}
+
 /// A shadow's blur is as wide on a large photo as on a small one: also while the photo is dragged to
 /// another size.
 #[test]
@@ -230,41 +275,38 @@ fn a_blur_keeps_its_width_while_a_photo_is_resized() {
     ];
     let mut far = Vec::new();
     for (what, placement, shape, handle, times) in drags {
-        let Some(theirs) = card() else { return };
-        let (mut page, id, mut images) =
-            page(ItemKind::Photo { source: "photo".into() }, placement);
+        let (page, id, mut images) = page(ItemKind::Photo { source: "photo".into() }, placement);
         images.mask_added(&oval, None, picture_from_rgba(white.clone()));
-        // The strongest blur there is: 50 pixels.
-        let style = ShadowStyle { distance: 0.15, blur: 0.25, ..Shadow::default().style };
-        let shadow = Shadow { enabled: true, global: false, style };
-        page.set_look(id, PictureLook { shadow, shape, ..PictureLook::default() }).unwrap();
-        let mut window = Window::new(theirs, page, &images);
-        window.rest();
-        window.editor.select(vec![id]);
-        window.rest();
-        let place =
-            |handle| window.editor.handles().into_iter().find(|(h, _)| *h == handle).unwrap().1;
-        let opposite = if handle == side { Handle::Side(3) } else { Handle::Corner(0) };
-        let way = (place(handle) - place(opposite)) * (times - 1.0);
-        // Just outside a side it would be turned.
-        let from = place(handle) - if handle == side { vec2(2.0, 0.0) } else { Vec2::ZERO };
-        window.frame(vec![Event::PointerMoved(from)]);
-        window.button(from, true);
-        for i in 1..=20 {
-            window.frame(vec![Event::PointerMoved(from + way * (i as f32 / 20.0))]);
-            assert!(window.editor.page_loads(), "{what}: a sharp shadow was waited for");
+        let made = (page, id, images);
+        let Some(most) = off_while_resized(what, made, shape, handle, times) else { return };
+        if most > 12 {
+            far.push(format!("{what}: {most}"));
         }
-        let meanwhile = window.shown();
-        window.rest();
-        let held = window.shown();
-        window.button(from + way, false);
-        let now = window.editor.page.items()[0].placement.size.width;
-        let wanted = placement.size.width * f64::from(times);
-        assert!((now / wanted - 1.0).abs() < 0.05, "{what}: {now} in wide, not {wanted}");
-        keep(what, "1 meanwhile", &meanwhile);
-        keep(what, "2 held", &held);
-        let (most, mean) = apart(&meanwhile, &held);
-        println!("{what}: {most} at most, {mean:.2} in the mean, from the sharp shadow");
+    }
+    assert!(far.is_empty(), "too far from the sharp shadow: {far:?}");
+}
+
+/// So it is on a caption.
+#[test]
+fn a_blur_keeps_its_width_while_a_caption_is_resized() {
+    let small = Placement::new(0.8, 0.8, 2.6, 0.9);
+    let large = Placement::new(0.8, 0.8, 5.2, 1.8);
+    let plain = TextItem::caption("Summer by the sea");
+    let mut outlined = plain.clone();
+    outlined.style.outline.visible = true;
+    outlined.style.outline.thickness = 0.04;
+    let (corner, side) = (Handle::Corner(2), Handle::Side(1));
+    let drags = [
+        ("a caption, twice the size", small, &plain, corner, 2.0),
+        ("a caption, half the size", large, &plain, corner, 0.5),
+        ("a turned caption, twice the size", small.rotated(20.0), &plain, corner, 2.0),
+        ("an outlined caption, twice the size", small, &outlined, corner, 2.0),
+        ("a caption, twice as wide", small, &plain, side, 2.0),
+    ];
+    let mut far = Vec::new();
+    for (what, placement, text, handle, times) in drags {
+        let made = page(ItemKind::Text(text.clone()), placement);
+        let Some(most) = off_while_resized(what, made, None, handle, times) else { return };
         if most > 12 {
             far.push(format!("{what}: {most}"));
         }

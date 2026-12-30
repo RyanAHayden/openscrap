@@ -497,13 +497,14 @@ pub(super) fn draw_text_shadow(
     let name = ShadowName { look, shape, pixels_per_inch, phase };
     let room = blur + 4.0;
     let seen = images.in_view(ink.inflate(room, room) + Vec2::new(dx, dy) / scale);
-    let work = |scale: f64| {
+    let work = |(scale, radius): (f64, usize)| {
         // The letters with their frame's corner at the phase.
         let place = Affine::translate(phase) * Affine::scale(scale) * from_corner;
         let (text, units) = (text.clone(), units.to_vec());
-        let sizes = (scale, (blur * scale).round() as usize);
+        let sizes = (scale, radius);
         move || make_text_shadow(place, shape, pixels_per_inch, style, &text, &units, sizes)
     };
+    let sized = |scale: f64| (scale, (blur * scale).round() as usize);
     // None that fits these letters, as while they are bent: a small one is made at once. When the card
     // has no room even for that, the letters themselves are drawn, as pale as a blur.
     if images.can_be_rough() && images.lacks_shadow(&name.look) {
@@ -512,7 +513,7 @@ pub(super) fn draw_text_shadow(
         }
         match images.kept_shadow(&name.key()) {
             Some(made) => images.shadow_waits_for_room(&made.image),
-            None => images.shadow_follows(&name.key(), work(scale)),
+            None => images.shadow_follows(&name.key(), work(sized(scale))),
         }
         if images.card_is_full() {
             let place = Affine::translate(Vec2::new(dx, dy) / scale) * place;
@@ -523,12 +524,24 @@ pub(super) fn draw_text_shadow(
             return;
         }
         let small = small_scale(blur, longest).min(scale);
-        let made = during(Step::Shadows, work(small));
+        let made = during(Step::Shadows, work(sized(small)));
         let now = ShadowNow { made, sharp: None };
         draw_made(s, &now, pixels_per_inch, (corner, Affine::IDENTITY), opacity, images);
         return;
     }
-    let made = shadow_now(&name, seen, images, |_, _| work(scale));
+    // While a caption is resized its blur is to stay as wide as it is, as a picture's.
+    if seen && text.kind == TextKind::Caption && images.kept_shadow(&name.key()).is_none() {
+        // Its letters are one path, and so is their outline: each goes over all the pixels once.
+        let each = 1 + units.len() * (1 + usize::from(outline_stroke(text).is_some()));
+        let small = small_size(blur, longest, small_side(each));
+        let reads = (longest * small.0).powi(2) as usize * each;
+        // Without a radius it is too small for a blur as narrow as this: a stretched one looks better.
+        if small.1 > 0 && images.wants_small_shadow(&name.look, &shape, blur, reads) {
+            let made = during(Step::Shadows, work(small));
+            images.small_shadows.keep(&name.look, made);
+        }
+    }
+    let made = shadow_now(&name, seen, images, |_, _| work(sized(scale)));
     if let Some(made) = made.filter(|_| seen) {
         let reshape = made.made.shape.to_from_corner(&shape);
         draw_made(s, &made, pixels_per_inch, (corner, reshape), opacity, images);

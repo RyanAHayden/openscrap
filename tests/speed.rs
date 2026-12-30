@@ -910,8 +910,12 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
     let (photo, cut, light) = (photos[18], photos[21], photos[9]);
     let texts = of(|kind| matches!(kind, ItemKind::Text(_)));
     let (caption, ribbon) = (texts[0], texts[5]);
+    // One more caption, with the strongest blur.
+    let blurred = texts[3];
     let style = ShadowStyle { blur: 50.0 / 400.0, ..Shadow::default().style };
     window.app.editor.page.set_shadow(cut, Shadow { enabled: true, global: false, style }).unwrap();
+    let shadow = Shadow { enabled: true, global: false, style };
+    window.app.editor.page.set_shadow(blurred, shadow).unwrap();
     let style = ShadowStyle { blur: 12.0 / 400.0, ..style };
     let shadow = Shadow { enabled: true, global: false, style };
     window.app.editor.page.set_shadow(light, shadow).unwrap();
@@ -926,6 +930,8 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
         ("Resize a cut photo, light blur", light, "object resize", None),
         ("Resize a cut photo, light blur", light, "object resize", Some(300.0)),
         ("Resize a caption", caption, "object resize", Some(100.0)),
+        ("Resize a caption, strong blur", blurred, "object resize", None),
+        ("Resize a caption, strong blur", blurred, "object resize", Some(300.0)),
         ("Turn a caption", caption, "object rotate", Some(100.0)),
         ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),
     ];
