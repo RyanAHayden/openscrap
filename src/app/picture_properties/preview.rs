@@ -411,7 +411,7 @@ impl State {
         if self.shown.as_ref().is_some_and(|(drawn, _)| *drawn == wanted) {
             return;
         }
-        let made = drawer.picture_of(&wanted.0, &mut self.images, wanted.1);
+        let made = drawer.preview_of(&wanted.0, &mut self.images, wanted.1);
         let made = made.and_then(|made| {
             made.inspect_err(|why| eprintln!("the preview could not be drawn: {why}")).ok()
         });

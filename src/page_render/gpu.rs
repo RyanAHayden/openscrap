@@ -149,6 +149,12 @@ impl Gpu {
         during(Step::Fit, || self.atlas.as_mut().is_some_and(|atlas| atlas.draw(&pictures)))
     }
 
+    /// Whether the pictures of this scene surely have room on the graphics card as it is. Asking leaves
+    /// the room as it is, even when they have none.
+    pub(crate) fn has_place_for(&self, scene: &Scene) -> bool {
+        self.atlas.as_ref().is_some_and(|atlas| atlas.has_place_for(&pictures(scene)))
+    }
+
     /// Render with this new renderer from now on, and the pictures it has. Gives back the old one.
     pub(super) fn go_on_with(&mut self, filled: Filled) -> Renderer {
         let old = self.start_over(filled.renderer);
