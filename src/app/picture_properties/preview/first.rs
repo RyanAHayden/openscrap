@@ -66,7 +66,9 @@ impl Preview {
         let look = &shown.look;
         let opacity = look.opacity as f32;
         let mut state = self.state();
-        let Some(first) = state.first.as_mut().filter(|_| !shown.empty) else {
+        // While a file is being read the window says so, until all of it is ready for the page.
+        let there = !shown.empty && !state.reading;
+        let Some(first) = state.first.as_mut().filter(|_| there) else {
             let grey = page_render::NOT_READ;
             let [r, g, b, _] = page_render::EMPTY_FRAME;
             let [r, g, b] = if shown.empty { [r, g, b] } else { [grey; 3] };

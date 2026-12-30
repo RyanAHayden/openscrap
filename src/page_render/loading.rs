@@ -23,6 +23,7 @@ use crate::model::{Item, ItemId, ItemKind, Mask, Page, TextFill};
 
 /// What is drawn for a picture that is not read yet: a light grey, seen on white too.
 const STAND_IN: Color = Color::from_rgb8(NOT_READ, NOT_READ, NOT_READ);
+/// Its red, its green and its blue.
 pub(crate) const NOT_READ: u8 = 228;
 /// The halves of a picture of at most this many pixels are made at once: that takes a moment.
 const AT_ONCE: u64 = 256 * 256;

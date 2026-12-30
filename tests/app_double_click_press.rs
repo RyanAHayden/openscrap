@@ -264,8 +264,8 @@ impl Drop for File {
     }
 }
 
-/// While a photo is still being read there is no window yet, and the button is still held over the
-/// page: it drags nothing then either, and the window comes.
+/// The window of a photo that is still being read is there, and the button is still held over the page:
+/// it drags nothing then either.
 #[test]
 fn a_photo_that_is_still_read_is_not_dragged() {
     let Some(made) = graphics() else { return };

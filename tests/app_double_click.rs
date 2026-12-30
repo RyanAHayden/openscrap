@@ -294,9 +294,9 @@ fn a_large_photo_opens_at_once() {
     is_quick("the second time", &second, slow);
 }
 
-/// The app on a page with only this object, and with a large photo that is not read yet: only now can the
-/// page be drawn with it. `None` without a graphics card.
-fn still_reading<'a>(app: &'a RefCell<App>) -> Option<Harness<'a>> {
+/// The window of this app, whose page has just begun to read its photo: only now can the page be drawn
+/// with it. `None` without a graphics card.
+fn still_reading(app: &RefCell<App>) -> Option<Harness<'_>> {
     let made = graphics()?;
     let mut h = harness(app);
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
