@@ -181,6 +181,8 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Type a word and press Enter. For one shape only, pick Landscape, Portrait or Square.
 - Each photo has a badge: CC0, PD, Pexels or Unsplash. Hover over a photo to see its title, photographer, license and source.
 - Load More shows the next part of the results.
+- A photo shows "Loading..." on grey while it comes. If it does not come, it is tried again a few times. Then it shows "No preview" with a faded icon.
+- You can still click a photo that says "No preview" to try to add it.
 - When Commons is busy, Openverse is asked too after about 2 seconds, and the first answer is shown.
 - The window says the search is busy only when that takes longer than about 5 seconds. Then it tries again for about a minute.
 - Openverse allows only a few searches a day, so the last few are kept for when Commons stays busy for longer.
