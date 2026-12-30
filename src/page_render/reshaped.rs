@@ -1,11 +1,14 @@
 //! The shadow of an object while it is resized, turned or bent: the window does not wait for a sharp
 //! one at every step. It is drawn from one made for another size or turn of the same object, stretched
 //! and turned to where the object is now. A text whose letters lie otherwise than before has a small one
-//! made of them at once ([`small_scale`]). The sharp shadow is made beside the window once the object stays as it is
+//! made of them at once ([`small_scale`]). So has a picture that is stretched so far that its blur would be
+//! seen to widen or narrow with it ([`small_size`]). The sharp shadow is made beside the window once the object stays as it is
 //! ([`super::follow`]).
 
 use vello::kurbo::{Affine, Vec2};
 
+use super::follow::READ_AT_ONCE;
+use super::shadow::ShadowPicture;
 use crate::model::Placement;
 
 /// The size (inches) and the turn (degrees) of the object a shadow is of.
@@ -25,6 +28,13 @@ impl Shape {
     pub(super) fn apart(&self, other: &Shape) -> f64 {
         let stretched = |a: f64, b: f64| if a == b { 0.0 } else { (a / b).abs().ln().abs() };
         stretched(self.size.0, other.size.0) + stretched(self.size.1, other.size.1)
+    }
+
+    /// How much wider or narrower a blur made for this shape gets when it is stretched to the other, as a
+    /// part of its width, on the side where that is most.
+    pub(super) fn blur_off(&self, other: &Shape) -> f64 {
+        let off = |from: f64, to: f64| if from == to { 0.0 } else { (to / from - 1.0).abs() };
+        off(self.size.0, other.size.0).max(off(self.size.1, other.size.1))
     }
 
     /// Takes the places round the middle of an object of this shape to those round the middle of one
@@ -60,6 +70,51 @@ const SMALL_SIDE: f64 = 512.0;
 /// there. It is made in a moment, and looks much like the sharp one, as a blur has nothing fine in it.
 pub(super) fn small_scale(blur: f64, longest: f64) -> f64 {
     (SMALL_BLUR / blur.max(SMALL_BLUR)).min(SMALL_SIDE / longest.max(SMALL_SIDE))
+}
+
+/// How many steps the blur of a small shadow of a picture has from its middle to its end, at most.
+const SMALL_STEPS: f64 = 8.0;
+
+/// How many pixels a small shadow of a picture has for one of the page's, and how many it is blurred
+/// over, when it is blurred this far and this long there. Its blur is just as wide as the sharp one's,
+/// so that nothing is seen to jump when that takes its place. It is no longer than `side` pixels.
+pub(super) fn small_size(blur: f64, longest: f64, side: f64) -> (f64, usize) {
+    // A blur over so many pixels ends one further.
+    let steps = blur.round() + 1.0;
+    let most = side / longest.max(side);
+    let small = (steps * most).floor().min(SMALL_STEPS);
+    if small < 1.0 { (most, 0) } else { (small / steps, small as usize - 1) }
+}
+
+/// The longest side of a small shadow of a picture for which this many places are read for each of its
+/// pixels: one is never more work than is done for one drawing.
+pub(super) fn small_side(reads: usize) -> f64 {
+    (READ_AT_ONCE as f64 / reads as f64).sqrt().floor().min(SMALL_SIDE)
+}
+
+/// The small shadows of the pictures being resized, until the sharp ones are there.
+#[derive(Debug, Clone, Default)]
+pub(super) struct SmallShadows(Vec<(String, ShadowPicture)>);
+
+/// How many of them are kept: enough to go back and forth without making them again.
+const KEPT_SMALL: usize = 32;
+
+impl SmallShadows {
+    pub(super) fn keep(&mut self, look: &str, shadow: ShadowPicture) {
+        if self.0.len() >= KEPT_SMALL {
+            self.0.remove(0);
+        }
+        self.0.push((look.to_string(), shadow));
+    }
+
+    /// Those that look like this.
+    pub(super) fn of(&self, look: &str) -> impl Iterator<Item = &ShadowPicture> {
+        self.0.iter().filter(move |(of, _)| of == look).map(|(_, shadow)| shadow)
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.0.clear();
+    }
 }
 
 #[cfg(test)]
@@ -103,6 +158,28 @@ mod tests {
         // One that is hardly blurred keeps its size, unless it is long.
         assert_eq!(small_scale(1.0, 300.0), 1.0);
         assert_eq!(small_scale(1.0, 2048.0), 0.25);
+    }
+
+    #[test]
+    fn a_small_shadow_of_a_picture_has_a_blur_as_wide_as_the_sharp_one() {
+        for (blur, longest) in [(50.0, 1000.0), (12.0, 3000.0), (5.0, 300.0), (30.0, 9000.0)] {
+            let (scale, radius) = small_size(blur, longest, SMALL_SIDE);
+            assert!(longest * scale <= SMALL_SIDE && scale <= 1.0);
+            assert!(
+                ((radius as f64 + 1.0) / scale - (blur + 1.0)).abs() < 1e-9,
+                "{blur} {longest}"
+            );
+        }
+        // One too long for its blur has none.
+        assert_eq!(small_size(1.0, 2048.0, SMALL_SIDE), (0.25, 0));
+    }
+
+    #[test]
+    fn a_blur_is_off_as_much_as_its_object_is_stretched() {
+        let shape = |w, h, turn| Shape::of(&Placement::new(0.0, 0.0, w, h).rotated(turn));
+        assert_eq!(shape(2.0, 1.0, 0.0).blur_off(&shape(2.0, 1.0, 30.0)), 0.0);
+        assert_eq!(shape(2.0, 1.0, 0.0).blur_off(&shape(4.0, 1.5, 0.0)), 1.0);
+        assert_eq!(shape(2.0, 1.0, 0.0).blur_off(&shape(1.0, 1.0, 0.0)), 0.5);
     }
 
     /// The ids of the pictures on the page as the window draws it, for a card with this on it.

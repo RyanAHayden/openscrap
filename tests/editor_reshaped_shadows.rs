@@ -13,7 +13,8 @@ use openscrap::app::device;
 use openscrap::editor::{Editor, Handle};
 use openscrap::features::Extras;
 use openscrap::model::{
-    ItemId, ItemKind, Page, PictureLook, Placement, Resolution, Shadow, ShadowStyle, Size, TextItem,
+    ItemId, ItemKind, Mask, Page, PictureLook, Placement, Resolution, Shadow, ShadowStyle, Size,
+    TextItem,
 };
 use openscrap::page_render::{Images, picture_from_rgba};
 use vello::wgpu;
@@ -205,4 +206,68 @@ fn a_shadow_follows_its_object_and_gets_sharp_after_it() {
         println!("{what}: {off:.2} off meanwhile, {without:.2} without a shadow");
         assert!(off < without / 4.0, "{what}: {off} off meanwhile, {without} without a shadow");
     }
+}
+
+/// A shadow's blur is as wide on a large photo as on a small one: also while the photo is dragged to
+/// another size.
+#[test]
+fn a_blur_keeps_its_width_while_a_photo_is_resized() {
+    let small = Placement::new(0.8, 0.8, 2.4, 1.8);
+    let large = Placement::new(0.8, 0.8, 4.8, 3.6);
+    let oval = Mask { source: "oval".into(), invert: false };
+    let white = RgbaImage::from_fn(300, 200, |x, y| {
+        let (x, y) = (f64::from(x) / 150.0 - 1.0, f64::from(y) / 100.0 - 1.0);
+        let grey = if x.hypot(y) < 1.0 { 255 } else { 0 };
+        Rgba([grey, grey, grey, 255])
+    });
+    let (whole, corner, side) = (None, Handle::Corner(2), Handle::Side(1));
+    let drags = [
+        ("twice the size", small, whole.clone(), corner, 2.0),
+        ("half the size", large, whole.clone(), corner, 0.5),
+        ("turned, twice the size", small.rotated(20.0), whole.clone(), corner, 2.0),
+        ("an oval, twice the size", small, Some(oval.clone()), corner, 2.0),
+        ("twice as wide", small, whole, side, 2.0),
+    ];
+    let mut far = Vec::new();
+    for (what, placement, shape, handle, times) in drags {
+        let Some(theirs) = card() else { return };
+        let (mut page, id, mut images) =
+            page(ItemKind::Photo { source: "photo".into() }, placement);
+        images.mask_added(&oval, None, picture_from_rgba(white.clone()));
+        // The strongest blur there is: 50 pixels.
+        let style = ShadowStyle { distance: 0.15, blur: 0.25, ..Shadow::default().style };
+        let shadow = Shadow { enabled: true, global: false, style };
+        page.set_look(id, PictureLook { shadow, shape, ..PictureLook::default() }).unwrap();
+        let mut window = Window::new(theirs, page, &images);
+        window.rest();
+        window.editor.select(vec![id]);
+        window.rest();
+        let place =
+            |handle| window.editor.handles().into_iter().find(|(h, _)| *h == handle).unwrap().1;
+        let opposite = if handle == side { Handle::Side(3) } else { Handle::Corner(0) };
+        let way = (place(handle) - place(opposite)) * (times - 1.0);
+        // Just outside a side it would be turned.
+        let from = place(handle) - if handle == side { vec2(2.0, 0.0) } else { Vec2::ZERO };
+        window.frame(vec![Event::PointerMoved(from)]);
+        window.button(from, true);
+        for i in 1..=20 {
+            window.frame(vec![Event::PointerMoved(from + way * (i as f32 / 20.0))]);
+            assert!(window.editor.page_loads(), "{what}: a sharp shadow was waited for");
+        }
+        let meanwhile = window.shown();
+        window.rest();
+        let held = window.shown();
+        window.button(from + way, false);
+        let now = window.editor.page.items()[0].placement.size.width;
+        let wanted = placement.size.width * f64::from(times);
+        assert!((now / wanted - 1.0).abs() < 0.05, "{what}: {now} in wide, not {wanted}");
+        keep(what, "1 meanwhile", &meanwhile);
+        keep(what, "2 held", &held);
+        let (most, mean) = apart(&meanwhile, &held);
+        println!("{what}: {most} at most, {mean:.2} in the mean, from the sharp shadow");
+        if most > 12 {
+            far.push(format!("{what}: {most}"));
+        }
+    }
+    assert!(far.is_empty(), "too far from the sharp shadow: {far:?}");
 }

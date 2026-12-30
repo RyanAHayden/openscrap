@@ -34,7 +34,8 @@ use openscrap::app::{App, device};
 use openscrap::editor::{Editor, Handle};
 use openscrap::features::Extras;
 use openscrap::model::{
-    ItemId, ItemKind, Mask, Page, Paper, PictureLook, Placement, Resolution, Shadow, Size, TextItem,
+    ItemId, ItemKind, Mask, Page, Paper, PictureLook, Placement, Resolution, Shadow, ShadowStyle,
+    Size, TextItem,
 };
 use openscrap::page_render::{Step, StepTimes, take_step_times};
 use vello::wgpu;
@@ -903,15 +904,27 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
     let of = |wanted: fn(&ItemKind) -> bool| -> Vec<ItemId> {
         items.iter().filter(|item| wanted(&item.kind)).map(|item| item.id).collect()
     };
-    let photo = of(|kind| matches!(kind, ItemKind::Photo { .. }))[18];
+    let photos = of(|kind| matches!(kind, ItemKind::Photo { .. }));
+    // The second is cut by a shape, and has the strongest blur there is: 50 pixels.
+    // The third is cut too, and has a light one: its small shadows are the most work.
+    let (photo, cut, light) = (photos[18], photos[21], photos[9]);
     let texts = of(|kind| matches!(kind, ItemKind::Text(_)));
     let (caption, ribbon) = (texts[0], texts[5]);
+    let style = ShadowStyle { blur: 50.0 / 400.0, ..Shadow::default().style };
+    window.app.editor.page.set_shadow(cut, Shadow { enabled: true, global: false, style }).unwrap();
+    let style = ShadowStyle { blur: 12.0 / 400.0, ..style };
+    let shadow = Shadow { enabled: true, global: false, style };
+    window.app.editor.page.set_shadow(light, shadow).unwrap();
     println!("Load before: {}", first_line_with("/proc/loadavg", ""));
     let gestures = [
         ("Resize a photo", photo, "object resize", None),
         ("Turn a photo", photo, "object rotate", None),
         ("Resize a photo", photo, "object resize", Some(300.0)),
         ("Turn a photo", photo, "object rotate", Some(300.0)),
+        ("Resize a cut photo", cut, "object resize", None),
+        ("Resize a cut photo", cut, "object resize", Some(300.0)),
+        ("Resize a cut photo, light blur", light, "object resize", None),
+        ("Resize a cut photo, light blur", light, "object resize", Some(300.0)),
         ("Resize a caption", caption, "object resize", Some(100.0)),
         ("Turn a caption", caption, "object rotate", Some(100.0)),
         ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),
