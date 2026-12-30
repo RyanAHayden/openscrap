@@ -136,7 +136,7 @@ These are openscrap's own rules (F106a, asked by the person on 2026-12-30). They
 - Ctrl held stops snapping, from the next pointer move on.
 - The switch `Editor::snap` is on at first. Off stops snapping too. F106b puts it in the app.
 - A direction that Shift keeps still does not snap, and a snap it already has stays. Ctrl and the switch end that one too.
-- Resizing and turning do not snap.
+- Turning does not snap. Resizing does since F106c, see "Snapping while resizing" below.
 - Guide lines (`Editor::snap_guides`):
   - A line one screen point wide, in magenta (`SNAP_GUIDE`).
   - One for each line of the moved box that lies on a target's line, in a direction that snaps. So three when the object is exactly as wide as the target.
@@ -146,9 +146,35 @@ These are openscrap's own rules (F106a, asked by the person on 2026-12-30). They
 - Speed: the lines are measured once, when the drag starts, so a page with many objects stays quick. With 61 objects (20 captions), the drag's first frame took 0.25 ms and later ones 0.03 ms. That is the same as without snapping (test build, no graphics card drawing).
 - Decided here, not in the ask: any-to-any lines; pinned, locked and off-page targets; the guide's colour and length.
 
+## Snapping while resizing
+
+These are openscrap's own rules (F106c). The original does not snap a resize.
+
+- The dragged edge, or the two edges of the dragged corner, snap.
+- The object's middle and the edges that stay do not snap.
+- Edges that only grow along do not snap: a side dragged with the shape kept.
+- Same targets, reach (a gap under 8 screen points, `SNAP_REACH`), guide lines, Ctrl and switch (`Editor::snap`) as a move.
+- The gap is measured from where the pointer alone would put the edge.
+- A free side or corner: each direction by itself, nearest line.
+- Kept shape (a photo's corner, a side with Shift, a group, several objects): the nearest line of both directions sets the size. The other edge follows from the shape.
+  - Equally near: the across line wins.
+  - In a long thin object the long side can so move more than 8 points. That is accepted.
+- A line that would make the object smaller than the smallest a resize allows is not snapped to.
+- A line that is past the edge that stays is not snapped to.
+- When the shape is kept, a side shorter than `MIN_SIDE` at the start (flat ribbon text) does not snap: it would scale wildly.
+- A turned object does not snap, not even at 90 degrees.
+- Several objects snap by the upright box round them, or, when the handles are on the dominant object, by its frame. This holds even when one of them is turned.
+- Texts snap by the frame the handles are on, not by their letters as in a move. That edge is the one dragged.
+- As targets, texts still count by their letters.
+- Ctrl and the switch take effect at once, also with the pointer still.
+- Back exactly where the drag started, the object is as it was, with no guide line.
+- Letting go of Shift mid-resize goes on from the snapped shape.
+- Guide lines: one for each dragged edge that lies on a target's line. Each runs along the resized box and all targets on that line.
+- Decided here, not in the ask: text by its frame; several objects snapping too; ties; the smallest-size rule.
+
 ## openscrap
 
-- Files: `src/editor/snap.rs`, `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs` and `tests/editor_snapping.rs`.
+- Files: `src/editor/snap.rs`, `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs`, `tests/editor_snapping.rs` and `tests/editor_resize_snapping.rs`.
 - Letting go of Shift mid-resize (B16a, B16b):
   - A caption whose resize started with Shift keeps its aspect, as in the original.
   - A photo's corner keeps the aspect it had at that moment, and journal text's right side the height it had then, as in the original.

@@ -5,7 +5,7 @@ use egui::{FocusDirection, Key, Modifiers, Pos2};
 
 use super::bend::Grab;
 use super::geometry::{keeps_shift, shape_when_shift_let_go};
-use super::snap::{SNAP_REACH, Snapping};
+use super::snap::{ResizeSnapping, Snapping};
 use super::{
     Editor, Handle, handle_point, keeps_aspect, resized, resized_together, resizes_with_shift_only,
     rotated, turned_together,
@@ -55,6 +55,7 @@ pub(super) enum Gesture {
         from: (f64, f64),
         /// Whether the frame is the box round them all, not the dominant item.
         boxed: bool,
+        snapping: ResizeSnapping,
     },
     /// Resizing or turning an item by a handle: where it was placed and grabbed at the start, or
     /// when Shift was let go since ([`shape_when_shift_let_go`]).
@@ -65,6 +66,7 @@ pub(super) enum Gesture {
         from: (f64, f64),
         /// Whether Shift was held last frame.
         shifted: bool,
+        snapping: ResizeSnapping,
     },
 }
 
@@ -111,8 +113,8 @@ impl Editor {
                 // Ctrl stops all snapping, as the switch does. Else a direction the move does not go
                 // in stays as it is.
                 let free = held.command || !self.snap;
-                let reach = if free { 0.0 } else { SNAP_REACH / self.points_per_inch };
-                let snaps = |other: Line| (free || line != Some(other)).then_some(f64::from(reach));
+                let reach = self.snap_reach(held);
+                let snaps = |other: Line| (free || line != Some(other)).then_some(reach);
                 let reach = (snaps(Line::UpDown), snaps(Line::Sideways));
                 let step = snapping.step(step, reach);
                 for item in &items {
@@ -128,12 +130,17 @@ impl Editor {
             }
             Some(Gesture::Together { items, starts, handle, frame, from, .. }) => {
                 let placed = if point == from {
+                    self.clear_resize_guides();
                     starts
                 } else if handle == Handle::Rotate {
                     turned_together(&frame, &starts, from, point)
                 } else {
                     let at = handle_point(&frame, handle);
                     let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
+                    // The frame goes along as one more, to tell where its edges come.
+                    let all: Vec<_> = starts.iter().copied().chain([frame]).collect();
+                    let shape = |to| resized_together(&frame, &all, handle, to)[starts.len()];
+                    let to = self.snap_resize((&frame, handle), to, true, held, shape);
                     resized_together(&frame, &starts, handle, to)
                 };
                 for (item, placement) in items.into_iter().zip(placed) {
@@ -142,6 +149,7 @@ impl Editor {
             }
             // Back where the drag started: the item is as it was.
             Some(Gesture::Handle { item, start, from, .. }) if point == from => {
+                self.clear_resize_guides();
                 self.drag_place(item, start, true);
             }
             Some(Gesture::Handle { item, handle: Handle::Rotate, start, from, .. }) => {
@@ -157,7 +165,9 @@ impl Editor {
                 // The handle follows the pointer, wherever on the handle it was grabbed.
                 let at = handle_point(&start, handle);
                 let to = (at.0 + point.0 - from.0, at.1 + point.1 - from.1);
-                self.drag_place(item, resized(&start, handle, to, keep), true);
+                let shape = |to| resized(&start, handle, to, keep);
+                let to = self.snap_resize((&start, handle), to, keep, held, shape);
+                self.drag_place(item, shape(to), true);
             }
             None => {}
         }
@@ -166,7 +176,8 @@ impl Editor {
     /// Tell a resize whether Shift is held now. When it was just let go, the resize goes on from
     /// the shape the item has at this moment, for the kinds [`shape_when_shift_let_go`] names.
     fn note_shift(&mut self, shift: bool) {
-        let Some(Gesture::Handle { item, handle, start, from, shifted }) = &mut self.gesture else {
+        let Some(Gesture::Handle { item, handle, start, from, shifted, .. }) = &mut self.gesture
+        else {
             return;
         };
         let let_go = std::mem::replace(shifted, shift) && !shift;
@@ -226,10 +237,13 @@ impl Editor {
         if let Some((handle, item)) = self.handle_at(at).zip(self.selected) {
             if !self.several() {
                 let start = self.page.placement(item)?;
-                return Some(Gesture::Handle { item, handle, start, from, shifted: held.shift });
+                let snapping = self.resize_snapping(&[item]);
+                let shifted = held.shift;
+                return Some(Gesture::Handle { item, handle, start, from, shifted, snapping });
             }
             let items = self.unpinned();
             let starts = items.iter().filter_map(|id| self.page.placement(*id)).collect();
+            let snapping = self.resize_snapping(&items);
             return Some(Gesture::Together {
                 items,
                 starts,
@@ -237,6 +251,7 @@ impl Editor {
                 frame: self.handle_frame()?,
                 from,
                 boxed: self.boxed(),
+                snapping,
             });
         }
         if self.click_at(at, held) {
