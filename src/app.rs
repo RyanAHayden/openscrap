@@ -33,6 +33,7 @@ pub mod eraser;
 mod extra_mark;
 pub mod file;
 mod fill_picker;
+pub mod first_frame;
 mod font_picker;
 pub mod help;
 pub mod icons;

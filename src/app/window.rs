@@ -29,7 +29,8 @@ pub fn run(mut app: App) -> Result<(), String> {
     app.printing.use_system(SystemPrinting::default());
     let mut tried_gpu = false;
     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
-        if !tried_gpu {
+        let first = !tried_gpu;
+        if first {
             tried_gpu = true;
             match frame.wgpu_render_state() {
                 Some(rs) => {
@@ -44,6 +45,9 @@ pub fn run(mut app: App) -> Result<(), String> {
             app.own_file_windows(frame);
         }
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
+        if first && let Some(rs) = frame.wgpu_render_state() {
+            super::first_frame::wait_until_drawn(&rs.device);
+        }
     })
     .map_err(|e| e.to_string())
 }

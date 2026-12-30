@@ -110,6 +110,12 @@ impl Editor {
         self.painted = Some(painted);
         true
     }
+
+    /// Whether what [`Editor::paint_page_texture`] painted last covers all of the stage in view. A
+    /// window larger than a texture can be is not covered.
+    pub(in crate::editor) fn page_picture_covers_stage(&self) -> bool {
+        self.painted.as_ref().is_some_and(|painted| painted.size == painted.part.size)
+    }
 }
 
 /// How soon to look again whether the page renderer is free.

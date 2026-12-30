@@ -621,7 +621,9 @@ impl Editor {
         self.lay_out(ui, room);
         let painter = ui.painter_at(self.stage);
         let stage = self.stage_colour(ui.ctx());
-        painter.rect_filled(self.stage, CornerRadius::ZERO, stage);
+        // Filled below, unless the page's picture covers it: painting it twice is slow without a
+        // graphics card.
+        let below = painter.add(Shape::Noop);
         let page_size =
             vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
         let page_rect = Rect::from_min_size(self.origin, page_size);
@@ -639,6 +641,9 @@ impl Editor {
         // The page with its pictures, through vello, when the editor has a GPU; else egui's
         // painter draws plain stand-ins.
         let on_gpu = self.paint_page_texture(&painter, stage);
+        if !(on_gpu && self.page_picture_covers_stage()) {
+            painter.set(below, Shape::rect_filled(self.stage, CornerRadius::ZERO, stage));
+        }
         if !on_gpu {
             painter.rect_filled(page_rect, CornerRadius::ZERO, paper_colour(&self.page.background));
         }
