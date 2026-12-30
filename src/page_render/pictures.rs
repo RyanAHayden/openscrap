@@ -17,6 +17,7 @@ use super::halves::Halves;
 use super::in_view::View;
 use super::loading::{Loading, What};
 use super::recolour::Recolouring;
+use super::reshaped::SmallShadows;
 use super::shadow::{KEPT_SHADOWS, ShadowPicture};
 use super::steps::{Step, during};
 use crate::gallery;
@@ -77,6 +78,8 @@ pub struct Images {
     adjusted: Vec<(String, AdjustColour, Picture)>,
     /// The shadows made, by what they were made from.
     shadows: HashMap<String, (u64, ShadowPicture)>,
+    /// Small ones of pictures being resized.
+    pub(super) small_shadows: SmallShadows,
     /// Whether a picture has see-through pixels, by the id of its pixels: looking takes long.
     see_through: HashMap<u64, bool>,
     /// Counts the scenes made; each shadow has the number of the last one it was in.
@@ -125,6 +128,7 @@ impl Images {
             self.cache.retain(|_, found| found.is_some());
             self.masks.retain(|_, found| found.is_some());
             self.shadows.clear();
+            self.small_shadows.clear();
             self.loading.folders_changed();
             self.generation += 1;
         }
@@ -260,6 +264,7 @@ impl Images {
         self.recolouring.file_changed(source);
         self.loading.file_changed(source);
         self.shadows.clear();
+        self.small_shadows.clear();
         self.generation += 1;
     }
 
@@ -277,6 +282,7 @@ impl Images {
             // The file may have been changed since: what was made from it is of no use then.
             self.masks.retain(|(name, _), _| name != source);
             self.shadows.clear();
+            self.small_shadows.clear();
         }
         if let Some(file) = file {
             self.outside.insert(source.clone(), file);

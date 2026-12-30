@@ -11,7 +11,7 @@ use vello::kurbo::{
 use vello::peniko::{Blob, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
 use super::pictures::{Content, Images, Picture, any_see_through};
-use super::reshaped::{Shape as Reshaped, small_scale};
+use super::reshaped::{Shape as Reshaped, small_scale, small_size};
 use super::steps::{Step, during};
 use super::text::{Unit, outline_stroke};
 use super::{color, item_transform};
@@ -20,6 +20,9 @@ use crate::model::{PictureLook, Placement, Rgba, Shadow, ShadowStyle, TextItem, 
 /// The longest side a shadow is worked out at, in pixels; a bigger one is made smaller and
 /// stretched, to stay inside the GPU's image limits.
 const MAX_SHADOW_SIDE: f64 = 4096.0;
+/// How often a picture is read along each side of a shadow's pixel, at most, and for a small shadow.
+const READINGS: usize = 4;
+const SMALL_READINGS: usize = 2;
 /// How many shadows [`Images`] keeps, or as many as one page has.
 pub(super) const KEPT_SHADOWS: usize = 64;
 
@@ -91,11 +94,11 @@ pub(super) fn draw_shadow(
     );
     let shape = Reshaped::of(p);
     let name = ShadowName { look: look_alike, shape, pixels_per_inch: ppi, phase };
+    if seen && images.kept_shadow(&name.key()).is_none() {
+        make_small_shadow(p, ppi, look, content, &name, images);
+    }
     let made = shadow_now(&name, seen, images, |images, now| {
-        let cuts = Cuts {
-            eraser: look.eraser.as_ref().and_then(|m| images.mask(m)),
-            shape: look.shape.as_ref().and_then(|m| images.mask(m)),
-        };
+        let cuts = Cuts::of(look, images);
         let picture = content.picture().cloned();
         let known = picture.as_ref().and_then(|pic| {
             if now {
@@ -114,13 +117,55 @@ pub(super) fn draw_shadow(
                 // An empty frame's too: with no picture they are the same.
                 None => Content::Stretched(picture.as_ref()),
             };
-            make_shadow(&p, ppi, &look, &content, (&cuts, see_through), phase)
+            make_shadow(&p, ppi, &look, &content, (&cuts, see_through), phase, false)
         }
     });
     if let Some(made) = made.filter(|_| seen) {
         let reshape = made.made.shape.to(&shape);
         draw_made(s, &made, ppi, (at, reshape), opacity, images);
     }
+}
+
+/// While a picture is resized, make a small shadow for the size it has now, when the ones there are
+/// would be stretched too far: its blur is to stay as wide as it is.
+fn make_small_shadow(
+    p: &Placement,
+    ppi: f64,
+    look: &PictureLook,
+    content: &Content,
+    name: &ShadowName,
+    images: &mut Images,
+) {
+    let see_through = match content.picture() {
+        // Looking for it takes too long for now.
+        Some(pic) => match images.known_see_through(&pic.data) {
+            Some(see_through) => see_through,
+            None => return,
+        },
+        None => false,
+    };
+    let blur = look.shadow.style.blur.max(0.0) * ppi;
+    let (across, down) = half_sides(p);
+    let (across, down) = ((across * ppi + blur) * 2.0 + 8.0, (down * ppi + blur) * 2.0 + 8.0);
+    let (scale, _) = small_size(blur, across.max(down));
+    let cut_by = [see_through, look.eraser.is_some(), look.shape.is_some()];
+    let each = 1 + cut_by.into_iter().filter(|cut| *cut).count() * SMALL_READINGS * SMALL_READINGS;
+    let reads = (across * down * scale * scale) as usize * each;
+    if !images.wants_small_shadow(&name.look, &name.shape, blur, reads) {
+        return;
+    }
+    let made = during(Step::Shadows, || {
+        let cuts = Cuts::of(look, images);
+        make_shadow(p, ppi, look, content, (&cuts, see_through), name.phase, true)
+    });
+    images.small_shadows.keep(&name.look, made);
+}
+
+/// Half the width and height, in inches, of the upright box round a picture placed so.
+fn half_sides(p: &Placement) -> (f64, f64) {
+    let (w, h) = (p.size.width, p.size.height);
+    let (sin, cos) = p.rotation.to_radians().sin_cos();
+    ((w * cos.abs() + h * sin.abs()) / 2.0, (w * sin.abs() + h * cos.abs()) / 2.0)
 }
 
 /// What a shadow is kept by.
@@ -213,7 +258,17 @@ struct Cuts {
     shape: Option<Picture>,
 }
 
-/// The shadow of a picture in its frame. `see_through`: whether any of its own pixels are.
+impl Cuts {
+    fn of(look: &PictureLook, images: &mut Images) -> Cuts {
+        Cuts {
+            eraser: look.eraser.as_ref().and_then(|m| images.mask(m)),
+            shape: look.shape.as_ref().and_then(|m| images.mask(m)),
+        }
+    }
+}
+
+/// The shadow of a picture in its frame. `see_through`: whether any of its own pixels are. `small`: it
+/// is one to be made in a moment, drawn until the sharp one is there.
 fn make_shadow(
     p: &Placement,
     ppi: f64,
@@ -221,17 +276,22 @@ fn make_shadow(
     content: &Content,
     (cuts, see_through): (&Cuts, bool),
     phase: (f64, f64),
+    small: bool,
 ) -> ShadowPicture {
     let (w, h) = (p.size.width, p.size.height);
     let (sin, cos) = p.rotation.to_radians().sin_cos();
     let blur = look.shadow.style.blur.max(0.0);
-    let half_w = (w * cos.abs() + h * sin.abs()) / 2.0;
-    let half_h = (w * sin.abs() + h * cos.abs()) / 2.0;
+    let (half_w, half_h) = half_sides(p);
     let longest = (half_w.max(half_h) + blur) * 2.0 * ppi + 8.0;
-    let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
+    let (scale, radius) = if small {
+        small_size(blur * ppi, longest)
+    } else {
+        let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
+        (scale, (blur * ppi * scale).round() as usize)
+    };
     let pixels_per_inch = ppi;
     let ppi = ppi * scale;
-    let radius = (blur * ppi).round() as usize;
+    let readings = if small { SMALL_READINGS } else { READINGS };
     let side = |half: f64| (half * ppi).ceil() as usize + radius + 2;
     let (left, top) = (side(half_w), side(half_h));
     let (bw, bh) = (left * 2 + 1, top * 2 + 1);
@@ -242,11 +302,11 @@ fn make_shadow(
     // From the frame (inches) to each picture's pixels.
     let from_frame = |pic: &Picture| content.to_frame(look, w, h, pic).inverse();
     let samplers = [
-        picture.map(|pic| Sampler::new(pic, from_frame(pic), 3, content.tiled(), ppi)),
-        eraser.as_ref().map(|m| Sampler::new(m, from_frame(m), 0, false, ppi)),
+        picture.map(|pic| Sampler::new(pic, from_frame(pic), 3, content.tiled(), (ppi, readings))),
+        eraser.as_ref().map(|m| Sampler::new(m, from_frame(m), 0, false, (ppi, readings))),
         shape.as_ref().map(|m| {
             let fit = Affine::scale_non_uniform(f64::from(m.width) / w, f64::from(m.height) / h);
-            Sampler::new(m, fit, 0, false, ppi)
+            Sampler::new(m, fit, 0, false, (ppi, readings))
         }),
     ];
 
@@ -293,11 +353,11 @@ impl<'a> Sampler<'a> {
         from_frame: Affine,
         channel: usize,
         tiled: bool,
-        ppi: f64,
+        (ppi, most): (f64, usize),
     ) -> Sampler<'a> {
         let c = from_frame.as_coeffs();
         let shrink = c[0].hypot(c[1]).max(c[2].hypot(c[3])) / ppi;
-        let steps = shrink.ceil().clamp(1.0, 4.0) as usize;
+        let steps = (shrink.ceil().max(1.0) as usize).min(most);
         Sampler {
             pixels: pic.data.data.data(),
             width: i64::from(pic.width),

@@ -22,6 +22,14 @@ const SENT_AT_ONCE: usize = 16 << 20;
 /// others go first.
 const SMALL: u32 = 256;
 
+/// How far, as a part of its width and in page pixels, the blur of a stretched shadow may be off before a
+/// small one is made.
+const BLUR_OFF: f64 = 1.0 / 32.0;
+const BLUR_OFF_PIXELS: f64 = 1.0;
+/// How many places of pictures are read for the small shadows of one drawing, or for one shadow when
+/// that is more: some 4 ms.
+const READ_AT_ONCE: usize = 400_000;
+
 /// The pictures on the graphics card.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct OnCard {
@@ -43,6 +51,8 @@ pub(super) struct Follow {
     /// The pictures this scene gives it, and how many bytes these are.
     sent: HashSet<u64>,
     sent_bytes: usize,
+    /// How many places of pictures were read for small shadows.
+    read: usize,
     /// The pictures the scene would have if it did not wait for any.
     wanted: Vec<ImageData>,
     /// Whether something is drawn from another size than it will be.
@@ -78,6 +88,9 @@ impl Images {
     /// After a scene for the screen: what it still lacks. The next scenes are not for the screen.
     pub fn unfinished(&mut self) -> Unfinished {
         let Follow { rough, more, .. } = std::mem::take(&mut self.follow);
+        if !rough {
+            self.small_shadows.clear();
+        }
         Unfinished { rough, again: more }
     }
 
@@ -221,6 +234,34 @@ impl Images {
         !self.shadows_of(look).any(|(_, shadow)| !full || self.is_on_card(&shadow.image))
     }
 
+    /// Whether to make a small shadow now, for a picture whose blur is this many page pixels wide: those
+    /// there are would be stretched so far that the blur is seen to be too wide or too narrow. Making it
+    /// reads `reads` places of pictures; while the page is zoomed, the graphics card has no room, or
+    /// enough were read for this drawing, it is not made.
+    pub(super) fn wants_small_shadow(
+        &mut self,
+        look: &str,
+        shape: &Shape,
+        blur: f64,
+        reads: usize,
+    ) -> bool {
+        if !self.can_be_rough() || self.zooming() || self.card_is_full() {
+            return false;
+        }
+        let there = self.shadows_of(look).map(|(_, shadow)| shadow);
+        let off = there.chain(self.small_shadows.of(look)).map(|made| made.shape.blur_off(shape));
+        // With none at all, the sharp one is waited for.
+        let Some(off) = off.reduce(f64::min) else { return false };
+        if off <= BLUR_OFF || off * blur <= BLUR_OFF_PIXELS {
+            return false;
+        }
+        if self.follow.read > 0 && self.follow.read + reads > READ_AT_ONCE {
+            return false;
+        }
+        self.follow.read += reads;
+        true
+    }
+
     /// The same shadow as it was made for another zoom, or for another size or turn of its object, to
     /// be stretched: one the graphics card has before others, then the one that is stretched least.
     /// `None` where the sharp one is waited for.
@@ -238,11 +279,22 @@ impl Images {
             let zoomed = (shadow.pixels_per_inch / pixels_per_inch).ln().abs();
             (!on_card, zoomed + shadow.shape.apart(shape))
         };
-        let near = self.shadows_of(look).min_by(|(_, a), (_, b)| {
-            let (a, b) = (off(a), off(b));
-            a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+        let nearer = |a: &(bool, f64), b: &(bool, f64)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1));
+        let near = self.shadows_of(look).map(|(name, shadow)| (off(shadow), name));
+        let near = near.min_by(|(a, _), (b, _)| nearer(a, b));
+        // A small one is sent in no time.
+        let can_send = !self.zooming() && !self.card_is_full();
+        let small = self.small_shadows.of(look).map(|shadow| {
+            let (not_there, far) = off(shadow);
+            ((not_there && !can_send, far), shadow)
         });
-        let name = near?.0.clone();
+        let small = small.min_by(|(a, _), (b, _)| nearer(a, b));
+        if let Some((how, small)) = small
+            && near.as_ref().is_none_or(|(near, _)| nearer(&how, near).is_lt())
+        {
+            return Some(small.clone());
+        }
+        let name = near?.1.clone();
         // It is kept, as it is drawn.
         self.kept_shadow(&name)
     }
