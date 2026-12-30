@@ -4,6 +4,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use egui::{
     Align, Align2, Button, Color32, CornerRadius, FontId, Key, Layout, Rect, RichText, Role,
@@ -49,7 +50,8 @@ struct State {
     found: Arc<Vec<Found>>,
     more: Option<More>,
     busy: Option<Task>,
-    /// Whether that waits for a service that is busy.
+    /// Since when, and whether that waits for a service that is busy.
+    since: Option<Instant>,
     waiting: bool,
     failed: Option<(SearchError, Task)>,
     /// The picture that is ready to be put on the page.
@@ -151,6 +153,7 @@ impl Clipart {
         state.turn += 1;
         state.failed = None;
         state.busy = Some(task.clone());
+        state.since = Some(Instant::now());
         state.waiting = false;
         let (turn, words) = (state.turn, state.asked.clone());
         drop(state);
@@ -207,7 +210,15 @@ pub(super) fn view(ui: &mut Ui, clipart: &Clipart) {
 
     let state = clipart.state();
     let (found, asked, list_number) = (state.found.clone(), state.asked.clone(), state.list);
-    let (busy, failed, waiting) = (state.busy.clone(), state.failed.clone(), state.waiting);
+    let (busy, failed) = (state.busy.clone(), state.failed.clone());
+    // A busy service is often waited for only shortly, and that is not worth a word. This is 5 s
+    // with the app's pause.
+    let quiet = clipart.http.pause * 5 / 2;
+    let quiet = quiet.saturating_sub(state.since.map_or(Duration::ZERO, |since| since.elapsed()));
+    let waiting = state.waiting && quiet.is_zero();
+    if state.waiting && !waiting {
+        ui.ctx().request_repaint_after(quiet);
+    }
     drop(state);
 
     let inside = white(ui, list);

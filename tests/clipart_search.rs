@@ -40,11 +40,21 @@ struct Served {
     refuses: Option<u32>,
     /// The same for Commons.
     commons_refuses: Option<u32>,
+    /// How many searches Openverse says are left today, when it answers.
+    left: Option<u32>,
+    /// Whether that answer is an old one that something on the way kept.
+    old: bool,
+    /// Whether Openverse holds its answer back until this changes.
+    openverse_stuck: bool,
+    /// Whether Openverse finds nothing.
+    openverse_empty: bool,
     /// Whether Commons sends no originals.
     no_originals: bool,
     /// Commons is busy for questions with this in them. It answers the first, and holds the others
     /// back until this changes.
     stuck: Option<&'static str>,
+    /// How many questions Commons answers. It holds the others back until this changes.
+    commons_answers: Option<usize>,
     /// Whether nothing works.
     down: bool,
     /// How long a picture for the page takes to come.
@@ -101,7 +111,8 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
     // The rest is read too: closing before that would cut the answer off.
     lines.take_while(|line| !line.is_empty()).for_each(drop);
     let path = first.split(' ').nth(1).unwrap_or_default().to_string();
-    let (busy, refuses, down, slow) = {
+    let mut about = String::new();
+    let (busy, refuses, down, slow, empty) = {
         let mut state = shared.lock().unwrap();
         state.asked.push(path.clone());
         let stuck = state.stuck.filter(|it| path.starts_with("/commons") && path.contains(it));
@@ -111,6 +122,27 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
                 drop(state);
                 std::thread::sleep(Duration::from_millis(1));
                 state = shared.lock().unwrap();
+            }
+        }
+        if path.starts_with("/commons") {
+            let number = state.asked.iter().filter(|one| one.starts_with("/commons")).count();
+            while state.commons_answers.is_some_and(|answers| number > answers) {
+                drop(state);
+                std::thread::sleep(Duration::from_millis(1));
+                state = shared.lock().unwrap();
+            }
+        }
+        if path.starts_with("/openverse") {
+            while state.openverse_stuck {
+                drop(state);
+                std::thread::sleep(Duration::from_millis(1));
+                state = shared.lock().unwrap();
+            }
+            if let Some(left) = state.left {
+                about = format!("x-ratelimit-available-anon_search: {left}\r\n");
+            }
+            if state.old {
+                about += "Age: 2019\r\n";
             }
         }
         let counted = path.starts_with("/commons") && state.busy > 0;
@@ -123,7 +155,7 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
         } else {
             state.commons_refuses.filter(|_| path.starts_with("/commons"))
         };
-        (busy, refuses, state.down, state.slow)
+        (busy, refuses, state.down, state.slow, state.openverse_empty)
     };
     if down {
         return;
@@ -142,6 +174,8 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
         } else {
             commons(&path, address).into_bytes()
         }
+    } else if path.starts_with("/openverse") && empty {
+        br#"{"page_count":0,"results":[]}"#.to_vec()
     } else if path.starts_with("/openverse") {
         openverse(&path, address).into_bytes()
     } else if path.ends_with(".svg") {
@@ -154,8 +188,9 @@ fn answer(mut stream: TcpStream, shared: &Mutex<Served>, address: &str) {
     } else {
         b"no picture".to_vec()
     };
+    let length = body.len();
     let head =
-        format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+        format!("HTTP/1.1 200 OK\r\n{about}Content-Length: {length}\r\nConnection: close\r\n\r\n");
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
 }
 
@@ -377,7 +412,7 @@ fn clipart_that_is_no_drawing_is_added_while_commons_refuses_to_send_originals()
 fn a_busy_service_is_asked_again_and_then_the_other_one() {
     let internet = Internet::new();
     let (http, services) = (http(), internet.services());
-    internet.set(|served| served.busy = 2);
+    internet.set(|served| served.busy = 1);
     let found = search(&http, &services, "flower", None).unwrap();
     assert_eq!(found.more, Some(More::Commons(20)));
     assert!(internet.asked("/openverse").is_empty());
@@ -428,12 +463,98 @@ fn a_commons_that_wants_to_be_left_alone_is_not_waited_for() {
 fn a_search_that_is_stopped_while_commons_answers_does_not_ask_openverse() {
     let internet = Internet::new();
     internet.set(|served| served.busy = 1000);
-    // Not wanted any more once Commons was asked for the fifth time.
-    let wanted = |_| internet.asked("/commons").len() < 5;
+    // Not wanted any more once Commons was asked for the second time.
+    let wanted = |_| internet.asked("/commons").len() < 2;
     let stopped = search_while(&http(), &internet.services(), "flower", None, &wanted);
     assert_eq!(stopped, Err(SearchError::Busy));
-    assert_eq!(internet.asked("/commons").len(), 5);
+    assert_eq!(internet.asked("/commons").len(), 2);
     assert!(internet.asked("/openverse").is_empty());
+}
+
+/// How often Commons was asked before Openverse was, if it was.
+fn before_openverse(internet: &Internet) -> Option<usize> {
+    internet.asked("").iter().position(|one| one.starts_with("/openverse"))
+}
+
+/// With the app's own pauses: this is what the person waits for.
+#[test]
+fn openverse_is_asked_as_soon_as_commons_is_busy_twice() {
+    let internet = Internet::new();
+    internet.set(|served| served.busy = 5);
+    let found = search(&Http::default(), &internet.services(), "flower", None).unwrap();
+    assert_eq!(before_openverse(&internet), Some(2), "after one pause");
+    assert_eq!((found.found.len(), found.more), (2, Some(More::Openverse(2))));
+    assert_eq!(internet.asked("/openverse").len(), 1);
+}
+
+#[test]
+fn commons_is_asked_on_while_openverse_thinks_and_the_first_answer_is_shown() {
+    let internet = Internet::new();
+    internet.set(|served| (served.busy, served.openverse_stuck) = (5, true));
+    let found = search(&http(), &internet.services(), "flower", None);
+    internet.set(|served| served.openverse_stuck = false);
+    assert_eq!(found.unwrap().more, Some(More::Commons(20)));
+    assert_eq!(internet.asked("/commons").len(), 6);
+}
+
+#[test]
+fn an_answer_of_openverse_is_shown_while_commons_does_not_answer() {
+    let internet = Internet::new();
+    // Openverse answers only once Commons holds its third question back.
+    internet.set(|served| {
+        served.busy = 1000;
+        served.openverse_stuck = true;
+        served.commons_answers = Some(2);
+    });
+    let (http, services) = (http(), internet.services());
+    let searching = std::thread::spawn(move || search(&http, &services, "flower", None));
+    let end = Instant::now() + Duration::from_secs(30);
+    while internet.asked("/commons").len() < 3 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    internet.set(|served| served.openverse_stuck = false);
+    // Gives up on Commons only after 60 s.
+    while !searching.is_finished() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(searching.is_finished(), "Commons is waited for");
+    assert_eq!(searching.join().unwrap().unwrap().more, Some(More::Openverse(2)));
+    internet.set(|served| served.commons_answers = None);
+}
+
+#[test]
+fn the_last_searches_of_openverse_are_kept_for_a_commons_that_stays_busy() {
+    let internet = Internet::new();
+    let (http, services) = (http(), internet.services());
+    let ask = |http: &Http, busy| {
+        internet.set(|served| {
+            served.asked.clear();
+            served.busy = busy;
+        });
+        search(http, &services, "flower", None).unwrap().more
+    };
+    // An answer that was kept on the way says nothing of what is left now.
+    internet.set(|served| (served.left, served.old) = (Some(0), true));
+    assert_eq!(ask(&http, 1000), Some(More::Openverse(2)));
+    internet.set(|served| (served.left, served.old) = (Some(3), false));
+    assert_eq!(ask(&http, 1000), Some(More::Openverse(2)));
+    assert!(before_openverse(&internet).is_some_and(|asked| asked < 5), "not known to be few");
+
+    assert_eq!(ask(&http, 4), Some(More::Commons(20)));
+    assert_eq!(before_openverse(&internet), None, "Commons was not busy for long");
+    assert_eq!(ask(&http, 1000), Some(More::Openverse(2)));
+    assert!(before_openverse(&internet).is_some_and(|asked| asked >= 5));
+}
+
+#[test]
+fn when_openverse_finds_nothing_commons_still_gets_its_time() {
+    let internet = Internet::new();
+    internet.set(|served| (served.busy, served.openverse_empty) = (4, true));
+    let found = search(&http(), &internet.services(), "flower", None).unwrap();
+    assert_eq!(found.more, Some(More::Commons(20)));
+    internet.set(|served| served.busy = 1000);
+    let found = search(&http(), &internet.services(), "flower", None).unwrap();
+    assert!(found.found.is_empty() && found.more.is_none());
 }
 
 #[test]
@@ -510,6 +631,38 @@ fn the_window_says_that_it_tries_again_until_a_new_search_or_until_it_is_closed(
     stopped("pot");
     open(&mut h);
     assert!(says(&h, "Type what you are looking for"));
+}
+
+#[test]
+fn the_window_says_that_the_search_is_busy_only_after_a_while() {
+    let internet = Internet::new();
+    let folder = Folder::new();
+    let app = folder.app(internet.services());
+    let mut slower = http();
+    slower.pause = Duration::from_millis(400);
+    // 5 s with the app's pause of 2 s.
+    let quiet = slower.pause * 5 / 2;
+    let clipart = Clipart::new(slower, internet.services(), folder.0.join("downloads"));
+    app.borrow_mut().pictures.clipart = clipart;
+    internet.set(|served| (served.busy, served.refuses) = (1000, Some(49509)));
+    let mut h = window(&app);
+    open(&mut h);
+    let start = Instant::now();
+    find(&mut h, "flower");
+    let end = start + Duration::from_secs(60);
+    loop {
+        h.run();
+        let busy = says(&h, "is busy.\nTrying again");
+        if start.elapsed() < quiet {
+            assert!(!busy, "it says so after {:?}", start.elapsed());
+            assert!(says(&h, "Searching for \"flower\"..."));
+        } else if busy {
+            break;
+        }
+        assert!(Instant::now() < end, "it never says so");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    press(&mut h, "Cancel");
 }
 
 #[test]

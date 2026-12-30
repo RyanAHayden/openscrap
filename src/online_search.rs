@@ -110,6 +110,8 @@ pub struct Http {
     pub pause: Duration,
     /// The services that are not asked for now.
     refusals: waiting::Refusals,
+    /// How many searches the services still allow today.
+    searches_left: waiting::SearchesLeft,
     /// Where what was found is kept, if it is.
     cache: Option<cache::Cache>,
 }
@@ -126,6 +128,7 @@ impl Default for Http {
             agent: config.into(),
             pause: Duration::from_secs(2),
             refusals: waiting::Refusals::default(),
+            searches_left: waiting::SearchesLeft::default(),
             cache: None,
         }
     }
@@ -163,11 +166,17 @@ impl Http {
             request = request.header("Authorization", key);
         }
         let mut answer = request.call().map_err(failure)?;
+        let said = |name: &str| answer.headers().get(name).and_then(|it| it.to_str().ok());
+        // An answer with an age was kept on the way: its number is an old one.
+        if said("age").is_none_or(|age| age.trim() == "0")
+            && let Some(left) = said("x-ratelimit-available-anon_search")
+        {
+            self.searches_left.note(address, left);
+        }
         match answer.status().as_u16() {
             200 => {}
             429 => {
-                let after = answer.headers().get("retry-after").and_then(|it| it.to_str().ok());
-                self.refusals.note(address, after.unwrap_or_default());
+                self.refusals.note(address, said("retry-after").unwrap_or_default());
                 return Err(SearchError::Busy);
             }
             503 => return Err(SearchError::Busy),
