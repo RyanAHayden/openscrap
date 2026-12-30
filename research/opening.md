@@ -135,6 +135,13 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with the unchan
 - Online-only project files (cloud sync folder, Windows Cloud Files API):
   - All four are still listed after a restart of openscrap.
   - With no sync program running, opening one gives a Notice: "The scrapbook could not be opened. ... The cloud file provider is not running. (os error 362)". No crash.
+- With a sync program running [seen T81]. The sync program was a stand-in using the Cloud Files API, not the real OneDrive program:
+  - All three scrapbooks in the moved folder are listed. Listing downloads nothing.
+  - At 2 s per download, opening one works and both pictures are drawn. The window's longest wait was 1.9 s.
+  - At 6 s per download, opening works. The window gave no answer for 5.8 s while the project file downloaded. The pictures did not hold it up: they show grey until they arrive.
+  - A failed download gives the Notice "The scrapbook could not be opened. ... project file: The version of the cloud file property store is not supported. (os error 375)". The open scrapbook stays.
+    - The words come from the stand-in's status, not from a real network failure.
+  - The slow project file read is filed as B75.
 
 ## Not checked
 
