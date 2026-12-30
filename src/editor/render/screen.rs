@@ -158,6 +158,23 @@ pub(in crate::editor) struct Painted {
 }
 
 impl Painted {
+    pub(super) fn texture(&self) -> TextureId {
+        self.texture
+    }
+
+    /// Whether this page is what it shows.
+    pub(super) fn is_of(&self, page: &Page) -> bool {
+        self.page == *page
+    }
+
+    /// Where a point of the page (inches) is in the texture, which counts as 1 by 1.
+    pub(super) fn place_in_texture(&self, (x, y): (f64, f64)) -> Pos2 {
+        let along = |at: f64, corner: i32, size: u32| {
+            ((at * self.part.pixels_per_inch - f64::from(corner)) / f64::from(size)) as f32
+        };
+        pos2(along(x, self.part.corner.0, self.size.0), along(y, self.part.corner.1, self.size.1))
+    }
+
     /// Paint it, with the page's corner there.
     fn show(&self, painter: &egui::Painter, origin: Pos2) {
         let ppp = painter.pixels_per_point();

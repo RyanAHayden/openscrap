@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 use egui::{Key, Modifiers, PointerButton, Pos2, Role, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use openscrap::app::recent::Recent;
-use openscrap::app::{App, page};
+use openscrap::app::{App, object, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::model::{ItemKind, Page, Placement, Size, TextItem};
+use openscrap::model::{ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, Size, TextItem};
 use took::Took;
 
 mod took;
@@ -294,38 +294,235 @@ fn a_large_photo_opens_at_once() {
     is_quick("the second time", &second, slow);
 }
 
-/// A double click on a photo that is still being read does not hold the window up: its Properties
-/// open once it is there.
-#[test]
-fn a_photo_that_is_not_read_yet_opens_when_it_is() {
-    let Some(made) = graphics() else { return };
-    let folder = Folder::new();
-    let file = folder.0.join("unread.jpg");
-    image::RgbImage::from_pixel(3000, 2000, image::Rgb([200, 30, 30])).save(&file).unwrap();
-    let mut page = Page::new(Size::new(8.0, 8.0));
-    let photo = ItemKind::Photo { source: file.to_str().unwrap().to_string() };
-    page.add(photo, Placement::new(1.0, 1.0, 6.0, 4.0));
-    let app = folder.app_on(page);
-    let mut h = harness(&app);
-    let at = app.borrow().editor.to_screen((4.0, 3.0));
-    // Only now can the page be drawn with its photo.
+/// The window of this app, whose page has just begun to read its photo: only now can the page be drawn
+/// with it. `None` without a graphics card.
+fn still_reading(app: &RefCell<App>) -> Option<Harness<'_>> {
+    let made = graphics()?;
+    let mut h = harness(app);
     app.borrow_mut().editor.attach_gpu(&made).unwrap();
     h.step();
     assert!(app.borrow().editor.page_loads());
-    click(&mut h, at);
-    h.step();
-    click(&mut h, at);
-    h.step();
-    let open = |h: &Harness<'_>| h.query_by_role_and_label(Role::Button, "Cancel").is_some();
+    Some(h)
+}
+
+/// A page with one photo, of this file.
+fn page_with(file: &Path) -> Page {
+    let mut page = Page::new(Size::new(8.0, 8.0));
+    let photo = ItemKind::Photo { source: file.to_str().unwrap().to_string() };
+    page.add(photo, Placement::new(1.0, 1.0, 6.0, 4.0));
+    page
+}
+
+fn is_open(h: &Harness<'_>) -> bool {
+    h.query_by_role_and_label(Role::Button, "Cancel").is_some()
+}
+
+fn can_crop(h: &Harness<'_>) -> bool {
+    !h.get_by_role_and_label(Role::Button, "Crop").accesskit_node().is_disabled()
+}
+
+/// Frames until the page has all its pictures.
+fn wait_for_page(h: &mut Harness<'_>, app: &RefCell<App>) {
     let until = Instant::now() + Duration::from_secs(60);
     while app.borrow().editor.page_loads() {
-        assert!(!open(&h), "the window waited for the photo");
         assert!(Instant::now() < until, "the photo never came");
         std::thread::sleep(Duration::from_millis(2));
         h.step();
     }
     h.step();
-    assert!(open(&h), "Properties did not open");
+}
+
+const LOADING: &str = "Loading the picture...";
+
+/// A double-click on a photo that is still being read opens its Properties at once. They say so, and
+/// get the photo once it is there.
+#[test]
+fn a_photo_that_is_not_read_yet_opens_at_once() {
+    let folder = Folder::new();
+    let file = folder.0.join("unread.jpg");
+    image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])).save(&file).unwrap();
+    let app = folder.app_on(page_with(&file));
+    let Some(mut h) = still_reading(&app) else { return };
+    let at = app.borrow().editor.to_screen((4.0, 3.0));
+    double_click(&mut h, at);
+    assert!(app.borrow().editor.page_loads(), "the window waited for the photo");
+    assert!(h.query_by_label(LOADING).is_some(), "it does not say that the photo is loading");
+    assert!(!can_crop(&h), "there is nothing to crop yet");
+    wait_for_page(&mut h, &app);
+    assert!(is_open(&h));
+    assert!(h.query_by_label(LOADING).is_none(), "it still says that the photo is loading");
+    assert!(can_crop(&h), "the photo cannot be cropped");
+}
+
+#[test]
+fn properties_of_a_photo_that_is_not_read_yet_can_be_cancelled() {
+    let folder = Folder::new();
+    let file = folder.0.join("unread.jpg");
+    image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])).save(&file).unwrap();
+    let app = folder.app_on(page_with(&file));
+    let Some(mut h) = still_reading(&app) else { return };
+    let at = app.borrow().editor.to_screen((4.0, 3.0));
+    double_click(&mut h, at);
+    h.get_by_role_and_label(Role::Button, "Cancel").click();
+    h.step();
+    h.step();
+    assert!(!is_open(&h), "Cancel does nothing");
+    assert!(app.borrow().editor.page_loads(), "Cancel waited for the photo");
+    wait_for_page(&mut h, &app);
+    assert!(!is_open(&h), "it opened again");
+    assert!(!app.borrow().editor.can_undo());
+}
+
+/// One that is broken and one that is gone, while the page still looks for them and when it is known.
+#[test]
+fn a_picture_that_cannot_be_read_says_so() {
+    let folder = Folder::new();
+    let broken = folder.0.join("broken.jpg");
+    fs::write(&broken, "no picture").unwrap();
+    for (file, says) in [
+        (broken, "The picture cannot be read."),
+        (folder.0.join("gone.jpg"), "The object's picture is not found."),
+    ] {
+        for known in [false, true] {
+            let Some(made) = graphics() else { return };
+            let app = folder.app_on(page_with(&file));
+            let mut h = harness(&app);
+            app.borrow_mut().editor.attach_gpu(&made).unwrap();
+            h.step();
+            if known {
+                wait_for_page(&mut h, &app);
+            }
+            let at = app.borrow().editor.to_screen((4.0, 3.0));
+            double_click(&mut h, at);
+            wait_for_page(&mut h, &app);
+            assert!(h.query_by_label(says).is_some(), "it does not say: {says}");
+            assert!(h.query_by_label(LOADING).is_none());
+            assert!(!can_crop(&h));
+        }
+    }
+}
+
+/// The preview of a picture the page shows has it from the window's first frame on, before its own is
+/// drawn: also turned, under another object, partly out of view, and a paper scrap.
+#[test]
+fn the_preview_of_a_picture_the_page_shows_is_never_empty() {
+    let folder = Folder::new();
+    let file = folder.0.join("shown.png");
+    // Left half red, right half blue.
+    let halves = |x: u32, _: u32| image::Rgb(if x < 3000 { [200, 30, 30] } else { [40, 60, 200] });
+    image::RgbImage::from_fn(6000, 4000, halves).save(&file).unwrap();
+    let source = file.to_str().unwrap().to_string();
+    let photo = ItemKind::Photo { source: source.clone() };
+    let scrap = ItemKind::Paper { paper: Paper::Image(source) };
+    let place = Placement::new(1.0, 1.0, 6.0, 4.0);
+    // As wide as the picture is at the page's 200 pixels per inch.
+    let whole = Placement::new(-11.0, -6.0, 30.0, 20.0);
+    for (what, kind, place, covered) in [
+        ("a photo", &photo, place, false),
+        ("a turned photo", &photo, place.rotated(200.0), false),
+        ("a photo under another object", &photo, place, true),
+        ("a photo partly out of view", &photo, whole, false),
+        ("a paper scrap", &scrap, whole, false),
+    ] {
+        let Some(made) = graphics() else { return };
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        let id = page.add(kind.clone(), place);
+        if covered {
+            let green = Rgba { r: 30, g: 160, b: 60, a: 255 };
+            page.add(ItemKind::Paper { paper: Paper::Solid(green) }, place);
+        }
+        let app = folder.app_on(page);
+        app.borrow_mut().editor.attach_gpu(&made).unwrap();
+        let mut h = Harness::builder()
+            .with_size(vec2(1000.0, 720.0))
+            .with_max_steps(200)
+            .with_step_dt(1.0 / 60.0)
+            .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+            .build_ui(|ui| app.borrow_mut().ui(ui));
+        h.run();
+        h.render().unwrap();
+        wait_for_page(&mut h, &app);
+        app.borrow_mut().editor.select(vec![id]);
+        h.step();
+        assert!(object::PROPERTIES.run(&mut app.borrow_mut()));
+        // The window is there in the frame after this one.
+        h.step();
+        // The first frames, and those in which its own takes the place.
+        for frame in 0..40 {
+            h.step();
+            let top = h.get_by_label("Preview").rect().bottom();
+            let below = h.get_by_role_and_label(Role::Button, "Change Picture...").rect().top();
+            let shot = h.render().unwrap();
+            let middle = ((top + below) / 2.0) as u32;
+            let [left, right] = [440, 560].map(|x| shot.get_pixel(x, middle).0);
+            assert!(left[0] > 150 && left[1] < 80, "{what}, frame {frame}: {left:?} is not red");
+            assert!(right[2] > 150 && right[0] < 80, "{what}, frame {frame}: {right:?}, not blue");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+/// The same for one that is cut by a shape and by the eraser, partly out of view: what is cut away is not
+/// seen before the preview's own drawing, either.
+#[test]
+fn the_first_preview_is_cut_as_on_the_page() {
+    let folder = Folder::new();
+    let save = |name: &str, picture: image::RgbImage| {
+        let file = folder.0.join(name);
+        picture.save(&file).unwrap();
+        file.to_str().unwrap().to_string()
+    };
+    let source =
+        save("red.png", image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])));
+    let kept = |keep: bool| image::Rgb([if keep { 255 } else { 0 }; 3]);
+    // The shape keeps the left two thirds of the frame, and the eraser the right two thirds of the
+    // picture, which is mirrored: the left two thirds, too, but for the top half.
+    let shape = save("shape.png", image::RgbImage::from_fn(90, 60, |x, _| kept(x < 60)));
+    let eraser =
+        save("eraser.png", image::RgbImage::from_fn(90, 60, |x, y| kept(x > 30 && y > 30)));
+    let photo = ItemKind::Photo { source: source.clone() };
+    let scrap = ItemKind::Paper { paper: Paper::Image(source) };
+    for (what, kind) in [("a photo", photo), ("a paper scrap", scrap)] {
+        let Some(made) = graphics() else { return };
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        let id = page.add(kind, Placement::new(-11.0, -6.0, 30.0, 20.0));
+        let mask = |source: &String| Some(Mask { source: source.clone(), invert: false });
+        let look = PictureLook {
+            shape: mask(&shape),
+            eraser: mask(&eraser),
+            flip_x: true,
+            ..PictureLook::default()
+        };
+        page.set_look(id, look).unwrap();
+        let app = folder.app_on(page);
+        app.borrow_mut().editor.attach_gpu(&made).unwrap();
+        let mut h = Harness::builder()
+            .with_size(vec2(1000.0, 720.0))
+            .with_max_steps(200)
+            .with_step_dt(1.0 / 60.0)
+            .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+            .build_ui(|ui| app.borrow_mut().ui(ui));
+        h.run();
+        h.render().unwrap();
+        wait_for_page(&mut h, &app);
+        app.borrow_mut().editor.select(vec![id]);
+        h.step();
+        assert!(object::PROPERTIES.run(&mut app.borrow_mut()));
+        h.step();
+        for frame in 0..40 {
+            h.step();
+            let top = h.get_by_label("Preview").rect().bottom();
+            let below = h.get_by_role_and_label(Role::Button, "Change Picture...").rect().top();
+            let shot = h.render().unwrap();
+            let middle = (top + below) / 2.0;
+            let red = [(440, 50.0), (440, -50.0), (610, 50.0)].map(|(x, down)| {
+                let [r, g, ..] = shot.get_pixel(x, (middle + down) as u32).0;
+                r > 150 && g < 80
+            });
+            assert_eq!(red, [true, false, false], "{what}, frame {frame}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
 }
 
 #[test]

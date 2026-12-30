@@ -2,6 +2,7 @@
 //! This file holds the renderer's state; its children draw with it.
 
 mod apart;
+mod on_page;
 mod page_picture;
 #[cfg(test)]
 mod preview_frames;

@@ -22,7 +22,9 @@ use super::shadow::ShadowPicture;
 use crate::model::{Item, ItemId, ItemKind, Mask, Page, TextFill};
 
 /// What is drawn for a picture that is not read yet: a light grey, seen on white too.
-const STAND_IN: Color = Color::from_rgb8(228, 228, 228);
+const STAND_IN: Color = Color::from_rgb8(NOT_READ, NOT_READ, NOT_READ);
+/// Its red, its green and its blue.
+pub(crate) const NOT_READ: u8 = 228;
 /// The halves of a picture of at most this many pixels are made at once: that takes a moment.
 const AT_ONCE: u64 = 256 * 256;
 
@@ -291,6 +293,16 @@ impl Images {
             && item_source(item).is_some_and(unread)
     }
 
+    /// Whether the page shows a stand-in for this item, as something of it is not there yet.
+    pub(crate) fn item_waits(&self, id: ItemId) -> bool {
+        self.page_loads() && self.loading.items.contains(&id)
+    }
+
+    /// The mask, inverted as it says, when it was looked for: `None` inside when it cannot be read.
+    pub(crate) fn known_mask(&self, mask: &Mask) -> Option<Option<Picture>> {
+        self.kept_mask(&(mask.source.clone(), mask.invert))
+    }
+
     /// Take in one of the things read and made since the last time, so that no frame has to give
     /// the graphics card many. [`Images::generation`] changes when there is one. True when there may
     /// be more: draw another frame.
@@ -526,7 +538,7 @@ impl Images {
 }
 
 /// The picture an item is drawn from, or its letters are filled with.
-pub(super) fn item_source(item: &Item) -> Option<&str> {
+pub(crate) fn item_source(item: &Item) -> Option<&str> {
     use crate::model::Paper;
     let source = match &item.kind {
         ItemKind::Photo { source }
