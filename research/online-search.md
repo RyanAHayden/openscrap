@@ -102,6 +102,8 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Windows: `%LOCALAPPDATA%\openscrap\cache\online-search`.
 - New folders are readable by the user only, on Linux and Mac.
 - Deleting the folder forgets everything.
+- `tests/online_search_user_folder.rs` checks the folder of the system it runs on. It passed on Linux and Windows. It has not run on a Mac yet (T98).
+- On Windows also with the real app, on 2026-12-30 (T95).
 
 ### Limits and damage
 
