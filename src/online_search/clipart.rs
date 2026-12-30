@@ -1,10 +1,12 @@
 //! Clipart that is free to use: drawings in Wikimedia Commons, or those Openverse knows when
 //! Commons is too busy. Neither needs an account or a key.
 
+use std::time::Duration;
+
 use serde_json::Value;
 
 use super::cache::{Asked, COMMONS, List, OPENVERSE};
-use super::waiting::Waiting;
+use super::waiting::{Coming, Waiting};
 use super::{Found, Http, License, SearchError};
 
 /// How many pictures are asked for at once: the most Openverse gives without an account.
@@ -148,36 +150,98 @@ fn ask(
     }
 }
 
-/// The first part: from Commons, or from Openverse when Commons does not work or is busy for long.
-/// When both are busy, Commons is waited for, as that is often over in seconds.
+/// What Openverse is asked beside a busy Commons, once in a search.
+#[derive(Default)]
+struct Beside {
+    asked: bool,
+    coming: Option<Coming<Part>>,
+    /// It answered, but found nothing.
+    nothing: Option<Part>,
+    found: Option<Part>,
+    /// It does not work, and not because it is busy: asking again would only cost a search.
+    failed: bool,
+}
+
+impl Beside {
+    fn ask(&mut self, http: &Http, services: &Services, words: &str) {
+        self.asked = true;
+        let (http, services, words) = (http.clone(), services.clone(), words.to_string());
+        self.coming = Some(Coming::of(move || openverse(&http, &services, &words, 1)));
+    }
+
+    fn take(&mut self, answer: Result<Part, SearchError>) {
+        self.coming = None;
+        match answer {
+            Ok(part) if part.found.is_empty() => self.nothing = Some(part),
+            Ok(part) => self.found = Some(part),
+            Err(why) => self.failed = why != SearchError::Busy,
+        }
+    }
+
+    /// Whether it has found something by now.
+    fn has_found(&mut self) -> bool {
+        let answer = self.coming.as_ref().and_then(|coming| coming.within(Duration::ZERO));
+        if let Some(answer) = answer {
+            self.take(answer);
+        }
+        self.found.is_some()
+    }
+}
+
+/// The first part: from Commons, or from Openverse when Commons does not work. When Commons stays
+/// busy, Openverse is asked too, and the first answer is taken: that of Commons also when it finds
+/// nothing. When both are busy, Commons is waited for, as that is often over in seconds.
 fn first(
     http: &Http,
     services: &Services,
     words: &str,
     waiting: &mut Waiting<'_>,
 ) -> Result<Part, SearchError> {
-    let mut tried = false;
+    let mut beside = Beside::default();
     loop {
-        let why = match commons(http, services, words, 0) {
-            Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
-            done => return done,
+        let own = {
+            let (http, services, words) = (http.clone(), services.clone(), words.to_string());
+            Coming::of(move || commons(&http, &services, &words, 0))
+        };
+        let why = match waiting.wait_for(&own, || beside.has_found()) {
+            Some(Err(why @ (SearchError::Busy | SearchError::Broken(_)))) => why,
+            Some(done) => return done,
+            // Openverse was first, or the search is not wanted any more.
+            None => return beside.found.ok_or(SearchError::Busy),
         };
         if waiting.is_over(why == SearchError::Busy) {
             return Err(why);
         }
         if why != SearchError::Busy || http.refusals.holds(&services.commons) {
             // Waiting for Commons is no use.
+            if let Some(coming) = &beside.coming
+                && let Some(answer) = waiting.wait_for(coming, || false)
+            {
+                beside.take(answer);
+            }
+            if let Some(part) = beside.found.or(beside.nothing) {
+                return Ok(part);
+            }
+            if beside.failed || waiting.is_over(why == SearchError::Busy) {
+                return Err(why);
+            }
             let other = || openverse(http, services, words, 1);
             return waiting.ask(&services.openverse, other).map_err(|_| why);
         }
-        if waiting.is_long() && !tried {
-            tried = true;
-            if let Ok(part) = openverse(http, services, words, 1) {
-                return Ok(part);
-            }
+        // Commons may know what Openverse does not, but is not waited for much longer then.
+        if waiting.is_long()
+            && let Some(part) = beside.nothing.take()
+        {
+            return Ok(part);
         }
-        if !waiting.pause() {
+        if !beside.asked && waiting.is_time_for(&services.openverse) {
+            beside.ask(http, services, words);
+        }
+        if !waiting.pause_unless(|| beside.has_found()) {
             return Err(why);
+        }
+        if let Some(part) = beside.found.take() {
+            return Ok(part);
         }
     }
 }

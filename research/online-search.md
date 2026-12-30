@@ -17,13 +17,24 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 ## When Commons is busy
 
+- This section is about Clipart Search. Stock Photo Search is in "Free photos (F80)" below.
 - Commons often answers `cirrussearch-too-busy-error` inside a 200 answer.
-- Commons is asked 5 times, 2 s apart.
-- If it is still busy, Openverse is asked once. This happens for the first part of a search only.
-- If Openverse is busy or fails too, Commons is asked again after pauses of 4, 6, 8, 10, 12 and 12 s. With the first four that is 60 s of pauses in all.
+- Commons is asked at the same pace as before: pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s, 60 s in all.
+  - Not faster: every 0.5 s soon gave 429 (measured 2026-12-30).
+- Each question runs on a thread of its own, so a slow service does not hold back the other's answer.
+- When Commons is still busy at its second question (about 2 s), Openverse is asked at once.
+  - Once per search. Commons goes on being asked meanwhile.
+  - The first answer is shown. An answer of Commons counts also when it found nothing.
+- Openverse's header `x-ratelimit-available-anon_search` says how many of the day's 10 searches are left.
+  - With 3 or fewer left, Openverse is asked only after 4 pauses (8 s).
+  - The number is kept in memory only, per address, for at most a day. Unknown counts as enough.
+  - The header is not believed when the answer has an Age header above 0. Cloudflare keeps Openverse's answers, and such an answer carries the number from when it was first made. Measured 2026-12-30: "computer" gave `cf-cache-status` HIT, age 2019, available 7.
+- If Openverse finds nothing, Commons is still asked until 8 s are over, then "nothing was found" is shown.
+- If Openverse is refused or fails, it is not asked again in that search. Only when it was just busy and Commons itself stops working is it asked again. Commons is waited for up to the 60 s.
 - A Commons that itself sends a 429 with a long retry-after is not waited for: Openverse is asked at once.
 - If Commons is still busy, the message is Commons' busy message, with Try Again.
-- Meanwhile the window says "The online search is busy. Trying again for up to a minute...".
+- The window says "Searching for ..." (Load More: "Loading more...") for the first 5 s (2.5 pauses). Only then does it say the search is busy: "The online search is busy. Trying again for up to a minute...".
+- Measured 2026-12-30 in the app's window with real Openverse and a Commons made to be busy 5 times: pictures after 2.3 s, no busy text. Before, Openverse was asked only after 4 pauses (8 s).
 - A new search, closing the window or going to the Gallery tab stops the asking. A stopped search shows the start text again. A stopped Load More keeps what was found.
 - When Commons gives an answer the app cannot read, Openverse is asked at once. It is waited for if busy.
 - Load More waits up to the same 60 s, on its own service only.
@@ -148,7 +159,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - Then Wikimedia Commons, then Openverse. Neither needs a key.
 - The services are asked in turn. A busy one is asked again until the first 8 s are used, then the next one is asked.
 - The 8 s are shared. Once they are used up, each later service is asked once.
-- One search waits 60 s in all, in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s. This is the same as Clipart Search.
+- One search waits 60 s in all, in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s. The pauses are the same as Clipart Search's. Its Openverse wait stays at 8 s until B85b.
 - When all failed, Commons is asked until the 60 s are over, if it was only busy.
 - If Commons is refused for long (429 with a long retry-after) or its answer cannot be read, Openverse is waited for instead. This happens if it was only busy and is not refused for long.
 - Pexels and Unsplash are not waited for beyond their turn.
@@ -158,7 +169,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - Load More waits up to the full 60 s, on its own service only. It stays on its service.
 - With a shape wanted, Commons is asked for further parts. Once there are photos to show, a further part is waited for only within the first 8 s. Then what is there is shown, and Load More goes on from there.
 - A search no longer wanted asks nothing more.
-- While a busy service is waited for, the window says the same as Clipart Search: "The online search is busy. Trying again for up to a minute...".
+- While a busy service is waited for, the window says the same text as Clipart Search: "The online search is busy. Trying again for up to a minute...". Clipart Search says it only after 5 s. Stock Photo Search says it at once until B85b.
 - A new search, closing the window or going to another tab of Select Photo stops the asking.
 - A stopped search shows the start text again.
 - A stopped Load More keeps what was found.
