@@ -33,11 +33,18 @@ struct State {
 }
 
 /// Makes the small picture of a file, or of something else that has a name like one.
-type Read = dyn Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync;
+type Read = dyn Fn(&Path, u32) -> Result<image::RgbaImage, Failed> + Send + Sync;
+
+/// Whether what could not be read is worth another try.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Failed {
+    TryAgain,
+    ForGood,
+}
 
 /// Reads small pictures. Its copies share what they read.
 #[derive(Clone)]
-pub(super) struct Loader(Arc<Mutex<State>>, Arc<Read>, Option<Duration>);
+pub(super) struct Loader(Arc<Mutex<State>>, Arc<Read>, Duration);
 
 impl Default for Loader {
     fn default() -> Loader {
@@ -56,13 +63,17 @@ impl Loader {
     pub(super) fn reading(
         read: impl Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync + 'static,
     ) -> Loader {
-        Loader(Arc::default(), Arc::new(read), None)
+        let read = move |file: &Path, side| read(file, side).ok_or(Failed::ForGood);
+        Loader(Arc::default(), Arc::new(read), Duration::ZERO)
     }
 
-    /// The same, but what could not be read is tried again after this pause, and then after longer
+    /// The same, but what is worth another try gets one after this pause, and then after longer
     /// ones, while it is in view.
-    pub(super) fn trying_again(self, pause: Duration) -> Loader {
-        Loader(self.0, self.1, Some(pause))
+    pub(super) fn trying_again(
+        pause: Duration,
+        read: impl Fn(&Path, u32) -> Result<image::RgbaImage, Failed> + Send + Sync + 'static,
+    ) -> Loader {
+        Loader(Arc::default(), Arc::new(read), pause)
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -132,20 +143,18 @@ impl Loader {
             };
             // A broken file must not end the reading of the others.
             let small = catch_unwind(AssertUnwindSafe(|| (self.1)(&wanted.0, wanted.1)));
-            let small = small.unwrap_or_default();
+            let small = small.unwrap_or(Err(Failed::ForGood));
+            let again = matches!(small, Err(Failed::TryAgain));
             let contrast = small.as_ref().map_or(Contrast::ENOUGH, Contrast::of);
-            let picture = Picture::load(ctx, &wanted.0.to_string_lossy(), small);
+            let picture = Picture::load(ctx, &wanted.0.to_string_lossy(), small.ok());
             let mut state = self.state();
             state.busy.remove(&wanted);
             let failed = state.failed.remove(&wanted).map_or(0, |(times, _)| times);
-            match self.2 {
-                Some(pause) if picture == Picture::Missing && failed < AGAIN => {
-                    let at = Instant::now() + pause * 2_u32.pow(failed);
-                    state.failed.insert(wanted, (failed + 1, at));
-                }
-                _ => {
-                    state.read.insert(wanted, (picture, contrast));
-                }
+            if again && failed < AGAIN {
+                let at = Instant::now() + self.2 * 2_u32.pow(failed);
+                state.failed.insert(wanted, (failed + 1, at));
+            } else {
+                state.read.insert(wanted, (picture, contrast));
             }
             drop(state);
             ctx.request_repaint();

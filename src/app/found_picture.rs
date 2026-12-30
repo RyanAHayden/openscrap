@@ -12,7 +12,7 @@ use super::open::Picture;
 /// Behind a drawing that would not be seen: white, black and strong colours all are on this.
 const GROUND: Color32 = Color32::from_gray(200);
 /// How much lighter or darker than the tile a pixel is that can be seen.
-const SEEN: i32 = 24;
+const SEEN: i32 = 32;
 
 /// Whether a picture can be seen on a tile, in the light look and in Dark Mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +102,7 @@ mod tests {
     fn a_drawing_is_seen_only_where_it_is_not_like_the_tile() {
         let seen = |light, dark| Contrast { light, dark };
         assert_eq!(bar([250, 250, 250, 255]), seen(false, true));
+        assert_eq!(bar([255, 255, 230, 255]), seen(false, true), "pale cream");
         assert_eq!(bar([20, 20, 20, 255]), seen(true, false));
         assert_eq!(bar([220, 30, 40, 255]), seen(true, true));
         assert_eq!(bar([0, 0, 0, 12]), seen(false, false), "nearly clear");

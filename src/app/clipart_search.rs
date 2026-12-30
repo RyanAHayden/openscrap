@@ -12,7 +12,7 @@ use egui::{
 };
 
 use super::open::Picture;
-use super::picture_loader::Loader;
+use super::picture_loader::{Failed, Loader};
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
 use super::readable::readable;
 use crate::online_search::clipart::{self, More, Part, Services};
@@ -89,10 +89,13 @@ impl Clipart {
     /// A search that asks these services and downloads to this folder.
     pub fn new(http: Http, services: Services, folder: PathBuf) -> Clipart {
         let asked = http.clone();
-        let small = Loader::reading(move |address, side| {
-            asked.small(&address.to_string_lossy(), side).ok()
+        let small = Loader::trying_again(http.pause, move |address, side| {
+            asked.small(&address.to_string_lossy(), side).map_err(|why| match why {
+                // It was asked several times already.
+                SearchError::Busy => Failed::ForGood,
+                _ => Failed::TryAgain,
+            })
         });
-        let small = small.trying_again(http.pause);
         Clipart { http, services, folder, state: Arc::default(), small }
     }
 

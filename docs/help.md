@@ -167,6 +167,9 @@ You can change the menu bar in the Customize window. Changes are kept for the ne
 - Type a word and press Enter or Search. English words work best.
 - Each picture has a badge: CC0 or PD. Both mean free to use. Hover over a picture to see its title, maker and source.
 - Load More shows the next part of the results. Click a picture, and its Properties window opens. OK adds it to the page.
+- A picture shows "Loading..." on grey while it comes. If it does not come, it is tried again a few times. Then it shows "No preview" with a faded icon.
+- You can still click a picture that says "No preview" to try to add it.
+- A drawing that would not show on the tile has a grey ground behind it. White drawings get it in the light look, and black ones in Dark Mode.
 - You need the internet to add what you found, and to search for words not yet remembered. After that the picture is kept in the scrapbook. The words go to Wikimedia Commons, or to Openverse when Commons is busy.
 - When Commons is busy, Openverse is asked too after about 2 seconds, and the first answer is shown.
 - The window says the search is busy only when that takes longer than about 5 seconds. Then it tries again for about a minute.

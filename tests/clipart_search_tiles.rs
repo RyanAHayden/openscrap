@@ -22,7 +22,7 @@ use openscrap::online_search::Http;
 use openscrap::online_search::clipart::Services;
 
 /// What the search finds, in this order.
-const FOUND: [&str; 6] = ["Plain", "Slow", "Broken", "Shy", "White", "Black"];
+const FOUND: [&str; 7] = ["Plain", "Slow", "Broken", "Shy", "White", "Black", "Busy"];
 
 #[derive(Default)]
 struct Served {
@@ -31,7 +31,7 @@ struct Served {
     released: bool,
 }
 
-/// A server on this computer that knows the six pictures.
+/// A server on this computer that knows these pictures.
 struct Internet(String, Arc<Mutex<Served>>);
 
 impl Internet {
@@ -81,7 +81,8 @@ fn answer(mut stream: TcpStream, served: &Mutex<Served>, address: &str) {
         }
         ring(Rgba([220, 30, 40, 255]), clear)
     };
-    let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n", body.len());
+    let status = if path.contains("Busy") { "503 Service Unavailable" } else { "200 OK" };
+    let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n", body.len());
     let _ = stream.write_all(format!("{head}Connection: close\r\n\r\n").as_bytes());
     let _ = stream.write_all(&body);
 }
@@ -212,7 +213,7 @@ fn searched(name: &str, dark: bool, then: impl FnOnce(&mut Window<'_>, &Internet
     let mut window = Window { h, shots };
     window.until("found", |w| {
         w.h.run();
-        w.h.query_by_label_contains("6 found").is_some()
+        w.h.query_by_label_contains("7 found").is_some()
     });
     window.until("a picture", |w| w.drawn("Plain") > 1000);
     then(&mut window, &internet);
@@ -240,8 +241,13 @@ fn a_picture_that_failed_is_tried_again_and_else_shows_that_it_is_missing() {
             w.h.run();
             w.h.query_by_label_contains("Broken, CC0, no preview").is_some()
         });
-        window.shot("missing");
         assert_eq!(internet.asked("Broken"), 4, "not for ever");
+        window.until("the busy one is given up", |w| {
+            w.h.run();
+            w.h.query_by_label_contains("Busy, CC0, no preview").is_some()
+        });
+        window.shot("missing");
+        assert_eq!(internet.asked("Busy"), 5, "a busy server is not asked even more");
     });
 }
 
