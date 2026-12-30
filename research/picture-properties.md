@@ -32,7 +32,10 @@ Terms are in GLOSSARY.md: Picture look, Global shadow, Empty photo frame, Pictur
 - An embellishment's saved shape is kept in the file, but not shown or changed in its window.
 - The preview is drawn by the Page renderer from a copy with a longest side of at most 900 px.
 - The preview is always drawn beside the App window, and the copy is made there too (B79). This is the same for an empty photo frame's preview, Adjust to Fit and the Drag and Drop Assistant.
-  - One drawing at a time. Until it is done, the last preview stays, or only the checkers show the first time.
+  - One drawing at a time. Until it is done, the last preview stays. The first time, the preview shows (B87b):
+    - the object cut out of the page's own texture, when the page shows all of it, uncovered and unchanged;
+    - else a coarse copy of the picture, at most 384 px, with its colours, crop, flips, transparency, shape and eraser, but no shadow (`src/app/picture_properties/preview/first.rs`);
+    - while the file is read, the page's grey (228).
   - When it is done, the newest state is drawn next. What changed in between is skipped.
   - A preview that has not changed is not drawn again.
   - The small copies of the last 16 pictures are kept while the program runs.
@@ -40,6 +43,9 @@ Terms are in GLOSSARY.md: Picture look, Global shadow, Empty photo frame, Pictur
   - OK gives the page that same picture, and waits beside the window if it is still being read. See Adjust to Fit in `research/adding-pictures.md` (B50).
   - A newly picked Custom shape is read once, beside the window, both plain and inverted. OK gives the page that mask, or waits if it is still being read (B53).
   - A broken or gone shape file is told at OK, and the window stays.
+  - A photo still being read opens its Properties at once (B87b). The window says "Loading the picture..." and asks for the picture in each frame until the page has it.
+  - While loading, Crop and a paper scrap's pattern dragging are greyed. OK, Transparency, Custom shape, Shadow and Change Picture stay usable.
+  - A missing file says "The object's picture is not found.", a broken one "The picture cannot be read.".
 - Without a graphics card, the preview shows only the crop, the flips and the transparency. It shows no shadow, shape, eraser or colour.
 - Ticking Shadow on a Global shadow gives it the page's shared settings, unless Shadow Settings was answered in this window.
 - OK in Shadow Settings only keeps its settings for the Properties window. Its Cancel changes nothing.

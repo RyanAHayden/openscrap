@@ -16,7 +16,7 @@ use openscrap::app::recent::Recent;
 use openscrap::app::{App, object, page};
 use openscrap::editor::Editor;
 use openscrap::features::Extras;
-use openscrap::model::{ItemKind, Page, Paper, Placement, Rgba, Size, TextItem};
+use openscrap::model::{ItemKind, Mask, Page, Paper, PictureLook, Placement, Rgba, Size, TextItem};
 use took::Took;
 
 mod took;
@@ -457,6 +457,69 @@ fn the_preview_of_a_picture_the_page_shows_is_never_empty() {
             let [left, right] = [440, 560].map(|x| shot.get_pixel(x, middle).0);
             assert!(left[0] > 150 && left[1] < 80, "{what}, frame {frame}: {left:?} is not red");
             assert!(right[2] > 150 && right[0] < 80, "{what}, frame {frame}: {right:?}, not blue");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+/// The same for one that is cut by a shape and by the eraser, partly out of view: what is cut away is not
+/// seen before the preview's own drawing, either.
+#[test]
+fn the_first_preview_is_cut_as_on_the_page() {
+    let folder = Folder::new();
+    let save = |name: &str, picture: image::RgbImage| {
+        let file = folder.0.join(name);
+        picture.save(&file).unwrap();
+        file.to_str().unwrap().to_string()
+    };
+    let source =
+        save("red.png", image::RgbImage::from_pixel(6000, 4000, image::Rgb([200, 30, 30])));
+    let kept = |keep: bool| image::Rgb([if keep { 255 } else { 0 }; 3]);
+    // The shape keeps the left two thirds of the frame, and the eraser the right two thirds of the
+    // picture, which is mirrored: the left two thirds, too, but for the top half.
+    let shape = save("shape.png", image::RgbImage::from_fn(90, 60, |x, _| kept(x < 60)));
+    let eraser =
+        save("eraser.png", image::RgbImage::from_fn(90, 60, |x, y| kept(x > 30 && y > 30)));
+    let photo = ItemKind::Photo { source: source.clone() };
+    let scrap = ItemKind::Paper { paper: Paper::Image(source) };
+    for (what, kind) in [("a photo", photo), ("a paper scrap", scrap)] {
+        let Some(made) = graphics() else { return };
+        let mut page = Page::new(Size::new(8.0, 8.0));
+        let id = page.add(kind, Placement::new(-11.0, -6.0, 30.0, 20.0));
+        let mask = |source: &String| Some(Mask { source: source.clone(), invert: false });
+        let look = PictureLook {
+            shape: mask(&shape),
+            eraser: mask(&eraser),
+            flip_x: true,
+            ..PictureLook::default()
+        };
+        page.set_look(id, look).unwrap();
+        let app = folder.app_on(page);
+        app.borrow_mut().editor.attach_gpu(&made).unwrap();
+        let mut h = Harness::builder()
+            .with_size(vec2(1000.0, 720.0))
+            .with_max_steps(200)
+            .with_step_dt(1.0 / 60.0)
+            .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+            .build_ui(|ui| app.borrow_mut().ui(ui));
+        h.run();
+        h.render().unwrap();
+        wait_for_page(&mut h, &app);
+        app.borrow_mut().editor.select(vec![id]);
+        h.step();
+        assert!(object::PROPERTIES.run(&mut app.borrow_mut()));
+        h.step();
+        for frame in 0..40 {
+            h.step();
+            let top = h.get_by_label("Preview").rect().bottom();
+            let below = h.get_by_role_and_label(Role::Button, "Change Picture...").rect().top();
+            let shot = h.render().unwrap();
+            let middle = (top + below) / 2.0;
+            let red = [(440, 50.0), (440, -50.0), (610, 50.0)].map(|(x, down)| {
+                let [r, g, ..] = shot.get_pixel(x, (middle + down) as u32).0;
+                r > 150 && g < 80
+            });
+            assert_eq!(red, [true, false, false], "{what}, frame {frame}");
             std::thread::sleep(Duration::from_millis(5));
         }
     }

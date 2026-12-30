@@ -298,6 +298,11 @@ impl Images {
         self.page_loads() && self.loading.items.contains(&id)
     }
 
+    /// The mask, inverted as it says, when it was looked for: `None` inside when it cannot be read.
+    pub(crate) fn known_mask(&self, mask: &Mask) -> Option<Option<Picture>> {
+        self.kept_mask(&(mask.source.clone(), mask.invert))
+    }
+
     /// Take in one of the things read and made since the last time, so that no frame has to give
     /// the graphics card many. [`Images::generation`] changes when there is one. True when there may
     /// be more: draw another frame.

@@ -28,6 +28,7 @@ pub(super) mod crop;
 mod pattern;
 pub(super) mod preview;
 
+use preview::first::Masks;
 use preview::{ERASER, Preview, SHAPE, Shown};
 
 const WINDOW: egui::Vec2 = vec2(400.0, 566.0);
@@ -171,9 +172,22 @@ impl Properties {
     fn take_picture(&mut self, editor: &mut Editor) {
         let Of::Item(id) = self.of else { return };
         let Some(item) = editor.page.get(id).filter(|_| self.loading) else { return };
-        if editor.images.is_read_beside(item) {
+        let known = |mask: &Option<Mask>| mask.as_ref().map(|mask| editor.images.known_mask(mask));
+        // An embellishment is not cut by its shape.
+        let shape = item.look.shape.clone().filter(|_| self.has_shape());
+        let (shape_known, eraser_known) = (known(&shape), known(&item.look.eraser));
+        // It is shown cut from the start.
+        let cut_later = [&shape_known, &eraser_known].into_iter().any(|m| matches!(m, Some(None)));
+        if editor.images.is_read_beside(item) || cut_later && editor.images.item_waits(id) {
             return;
         }
+        let with = |known: Option<Option<Option<Picture>>>, mask: &Option<Mask>| {
+            known.flatten().flatten().zip(mask.as_ref().map(|mask| mask.invert))
+        };
+        let masks = Masks {
+            shape: with(shape_known, &shape),
+            eraser: with(eraser_known, &item.look.eraser),
+        };
         self.loading = false;
         let Some(source) = page_render::item_source(item).map(str::to_string) else { return };
         let file = editor.images.resolve(&source);
@@ -181,6 +195,7 @@ impl Properties {
             Some(picture) => {
                 self.pixels = Some(picture.own_size);
                 self.preview.use_picture(&picture, file);
+                self.preview.cut_first_by(masks);
             }
             None if file.is_none() => self.unreadable = Some(NOT_FOUND),
             None => self.unreadable = Some("The picture cannot be read."),
