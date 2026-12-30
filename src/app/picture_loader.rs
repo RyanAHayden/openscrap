@@ -5,7 +5,9 @@ use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
+use super::found_picture::Contrast;
 use super::open::Picture;
 use crate::gallery;
 
@@ -13,6 +15,8 @@ use crate::gallery;
 const READERS: usize = 4;
 /// How many small pictures are kept from one window to the next.
 const KEPT: usize = 1000;
+/// How often one that could not be read is tried again, by a loader that does that.
+const AGAIN: u32 = 3;
 
 /// A file, and how many pixels its small picture has at most each way.
 type Wanted = (PathBuf, u32);
@@ -23,7 +27,9 @@ struct State {
     waiting: Vec<Wanted>,
     busy: HashSet<Wanted>,
     readers: usize,
-    read: HashMap<Wanted, Picture>,
+    read: HashMap<Wanted, (Picture, Contrast)>,
+    /// Those that could not be read and are tried again: how often that was, and when it is time.
+    failed: HashMap<Wanted, (u32, Instant)>,
 }
 
 /// Makes the small picture of a file, or of something else that has a name like one.
@@ -31,7 +37,7 @@ type Read = dyn Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync;
 
 /// Reads small pictures. Its copies share what they read.
 #[derive(Clone)]
-pub(super) struct Loader(Arc<Mutex<State>>, Arc<Read>);
+pub(super) struct Loader(Arc<Mutex<State>>, Arc<Read>, Option<Duration>);
 
 impl Default for Loader {
     fn default() -> Loader {
@@ -50,7 +56,13 @@ impl Loader {
     pub(super) fn reading(
         read: impl Fn(&Path, u32) -> Option<image::RgbaImage> + Send + Sync + 'static,
     ) -> Loader {
-        Loader(Arc::default(), Arc::new(read))
+        Loader(Arc::default(), Arc::new(read), None)
+    }
+
+    /// The same, but what could not be read is tried again after this pause, and then after longer
+    /// ones, while it is in view.
+    pub(super) fn trying_again(self, pause: Duration) -> Loader {
+        Loader(self.0, self.1, Some(pause))
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -60,12 +72,25 @@ impl Loader {
     /// The small picture of this file, or [`Picture::NotRead`] while it is still being read; the
     /// window is drawn again once it is there.
     pub(super) fn get(&self, ctx: &egui::Context, file: &Path, side: u32) -> Picture {
+        self.get_with_contrast(ctx, file, side).0
+    }
+
+    /// The same, and where it can be seen.
+    pub(super) fn get_with_contrast(
+        &self,
+        ctx: &egui::Context,
+        file: &Path,
+        side: u32,
+    ) -> (Picture, Contrast) {
         let wanted = (file.to_path_buf(), side);
         let mut state = self.state();
         if let Some(read) = state.read.get(&wanted) {
             return read.clone();
         }
-        if !state.busy.contains(&wanted) && !state.waiting.contains(&wanted) {
+        let early = state.failed.get(&wanted).map(|(_, at)| at.duration_since(Instant::now()));
+        if let Some(early) = early.filter(|early| !early.is_zero()) {
+            ctx.request_repaint_after(early);
+        } else if !state.busy.contains(&wanted) && !state.waiting.contains(&wanted) {
             state.waiting.push(wanted);
             if state.readers < READERS {
                 state.readers += 1;
@@ -73,7 +98,7 @@ impl Loader {
                 std::thread::spawn(move || loader.read_all(&ctx));
             }
         }
-        Picture::NotRead
+        (Picture::NotRead, Contrast::ENOUGH)
     }
 
     /// Another list is shown: what is not read yet of the old one need not be. Too many kept ones
@@ -88,7 +113,9 @@ impl Loader {
 
     /// Try again to read those that could not be read.
     pub(super) fn forget_missing(&self) {
-        self.state().read.retain(|_, picture| *picture != Picture::Missing);
+        let mut state = self.state();
+        state.read.retain(|_, (picture, _)| *picture != Picture::Missing);
+        state.failed.clear();
     }
 
     /// Read what waits until nothing does.
@@ -105,11 +132,21 @@ impl Loader {
             };
             // A broken file must not end the reading of the others.
             let small = catch_unwind(AssertUnwindSafe(|| (self.1)(&wanted.0, wanted.1)));
-            let picture =
-                Picture::load(ctx, &wanted.0.to_string_lossy(), small.unwrap_or_default());
+            let small = small.unwrap_or_default();
+            let contrast = small.as_ref().map_or(Contrast::ENOUGH, Contrast::of);
+            let picture = Picture::load(ctx, &wanted.0.to_string_lossy(), small);
             let mut state = self.state();
             state.busy.remove(&wanted);
-            state.read.insert(wanted, picture);
+            let failed = state.failed.remove(&wanted).map_or(0, |(times, _)| times);
+            match self.2 {
+                Some(pause) if picture == Picture::Missing && failed < AGAIN => {
+                    let at = Instant::now() + pause * 2_u32.pow(failed);
+                    state.failed.insert(wanted, (failed + 1, at));
+                }
+                _ => {
+                    state.read.insert(wanted, (picture, contrast));
+                }
+            }
             drop(state);
             ctx.request_repaint();
         }

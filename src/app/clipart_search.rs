@@ -11,6 +11,7 @@ use egui::{
     ScrollArea, Sense, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
+use super::open::Picture;
 use super::picture_loader::Loader;
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
 use super::readable::readable;
@@ -91,6 +92,7 @@ impl Clipart {
         let small = Loader::reading(move |address, side| {
             asked.small(&address.to_string_lossy(), side).ok()
         });
+        let small = small.trying_again(http.pause);
         Clipart { http, services, folder, state: Arc::default(), small }
     }
 
@@ -327,13 +329,16 @@ fn pictures(
             for (column, one) in found.iter().skip(row * columns).take(columns).enumerate() {
                 let at = row_at.min + vec2(column as f32 * FILE, 0.0);
                 let at = Rect::from_min_size(at, vec2(FILE, FILE));
-                let picture = clipart.small.get(ui.ctx(), one.small.as_ref(), SIDE as u32);
+                let small = &clipart.small;
+                let (picture, contrast) =
+                    small.get_with_contrast(ui.ctx(), one.small.as_ref(), SIDE as u32);
+                let missing = if picture == Picture::Missing { ", no preview" } else { "" };
                 let id = ("clipart", row * columns + column);
-                let face = Face::Picture(picture);
+                let face = Face::Found(picture, contrast);
                 let title = readable(ui, &one.title, UNNAMED);
                 let response = tile(ui, at, id, &title, &face, false, false);
                 let badge = one.license.badge();
-                let name = format!("{}, {badge}", one.title);
+                let name = format!("{}, {badge}{missing}", one.title);
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
                 draw_badge(ui, at, badge);
                 if response.clicked() {
