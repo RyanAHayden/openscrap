@@ -823,6 +823,7 @@ fn busy_services_with_a_key_keep_their_place_before_commons_and_openverse() {
     assert_eq!(order.iter().filter(|one| **one == "pexels").count(), 5);
     order.dedup();
     assert_eq!(order[..4], ["pexels", "unsplash", "commons", "openverse"]);
+    assert_eq!(before_openverse(&internet), Some(2), "Commons gets its second try");
 }
 
 #[test]

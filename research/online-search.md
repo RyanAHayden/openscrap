@@ -159,7 +159,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - Then Wikimedia Commons, then Openverse. Neither needs a key.
 - With a key, Pexels and Unsplash are asked in turn, before Commons. A busy one is asked again until the first 8 s are used, then the next one is asked.
 - The 8 s are shared. Once they are used up, the rest of Pexels and Unsplash are asked once each, and Commons goes on at its own pace.
-- Their pauses count too. After such a wait, Openverse is asked as soon as Commons is busy once.
+- Their pauses count too: after such a wait the next pause of Commons may be longer than 2 s. Openverse is still asked only when Commons is busy at its second question. The 8 s for which its last few searches are kept back may then be over already.
 - Commons is asked in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s, 60 s in all. The pauses are the same as Clipart Search's.
 - When Commons is still busy at its second question (about 2 s), Openverse is asked at once, once. Commons goes on being asked. The first answer is shown.
 - With 3 or fewer of Openverse's 10 daily searches left, Openverse is asked only after 4 pauses (8 s). The rule is the same as Clipart Search's.

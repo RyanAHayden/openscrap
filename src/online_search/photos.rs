@@ -267,6 +267,8 @@ fn ask_services(
 /// What Openverse is asked beside a busy Commons, once in a search.
 #[derive(Default)]
 struct Beside {
+    /// How often Commons said that it is busy.
+    busy: u32,
     asked: bool,
     coming: Option<Coming<Part>>,
     /// It answered, but found nothing.
@@ -327,7 +329,7 @@ impl Beside {
                 Coming::of(move || commons(&http, &services, &question, from))
             };
             match waiting.wait_for(&own, || self.has_found()) {
-                Some(Err(SearchError::Busy)) => {}
+                Some(Err(SearchError::Busy)) => self.busy += 1,
                 Some(done) => return done,
                 // Openverse was first, or the search is not wanted any more.
                 None => return Err(SearchError::Busy),
@@ -337,7 +339,8 @@ impl Beside {
             if enough || http.refusals.holds(&services.commons) || waiting.is_over(true) {
                 return Err(SearchError::Busy);
             }
-            if !self.asked && waiting.is_time_for(&services.openverse) {
+            // The search may have waited for a service with a key before: Commons gets its second try.
+            if !self.asked && self.busy > 1 && waiting.is_time_for(&services.openverse) {
                 self.ask(http, services, question);
             }
             if !waiting.pause_unless(|| self.has_found()) || self.found.is_some() {
