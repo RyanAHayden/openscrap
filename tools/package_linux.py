@@ -50,7 +50,9 @@ def main():
 
     folder = ROOT / "target"
     command = [cargo, "build", "--release", "--locked", "--bin", "openscrap", "--target", TARGET]
-    subprocess.run([*command, "--target-dir", str(folder)], cwd=ROOT, check=True)
+    # Tells the program that it may be updated with the next download: src/update/download.rs.
+    marked = {**os.environ, "OPENSCRAP_PACKAGED": "1"}
+    subprocess.run([*command, "--target-dir", str(folder)], cwd=ROOT, check=True, env=marked)
     program = folder / TARGET / "release/openscrap"
     answer = subprocess.run([program, "--version"], check=True, stdout=subprocess.PIPE, text=True).stdout
     if version not in answer:

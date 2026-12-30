@@ -7,6 +7,12 @@ use std::fmt;
 use std::time::Duration;
 
 use serde_json::Value;
+use ureq::Body;
+use ureq::config::ConfigBuilder;
+use ureq::http::Response;
+use ureq::typestate::AgentScope;
+
+pub mod download;
 
 /// Where GitHub tells of the newest release.
 pub const LATEST: &str = "https://api.github.com/repos/RyanAHayden/openscrap/releases/latest";
@@ -103,19 +109,25 @@ impl Releases {
     }
 
     fn ask(&self) -> Result<Vec<u8>, UpdateError> {
-        let config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .timeout_global(Some(self.patience))
-            .user_agent(USER_AGENT)
-            .build();
-        let mut answer = ureq::Agent::from(config).get(&self.address).call().map_err(failure)?;
-        match answer.status().as_u16() {
-            200 => {}
-            // GitHub says 403 as well as 429 to an address that has asked too often.
-            403 | 429 | 500..=599 => return Err(UpdateError::Busy),
-            other => return Err(broken(&format!("error {other}"))),
-        }
+        let agent: ureq::Agent = agent().timeout_global(Some(self.patience)).build().into();
+        let mut answer = answered(agent.get(&self.address).call())?;
         answer.body_mut().with_config().limit(LARGEST).read_to_vec().map_err(failure)
+    }
+}
+
+/// What asks GitHub, for the caller to give time limits.
+fn agent() -> ConfigBuilder<AgentScope> {
+    ureq::Agent::config_builder().http_status_as_error(false).user_agent(USER_AGENT)
+}
+
+/// The answer, if it is what was asked for.
+fn answered(answer: Result<Response<Body>, ureq::Error>) -> Result<Response<Body>, UpdateError> {
+    let answer = answer.map_err(failure)?;
+    match answer.status().as_u16() {
+        200 => Ok(answer),
+        // GitHub says 403 as well as 429 to an address that has asked too often.
+        403 | 429 | 500..=599 => Err(UpdateError::Busy),
+        other => Err(broken(&format!("error {other}"))),
     }
 }
 

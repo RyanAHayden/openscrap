@@ -33,6 +33,15 @@ GitHub. Nobody uploads a file by hand.
 - `openscrap-X.Y.Z-linux-x64.tar.gz`.
 - `SHA256SUMS.txt`, with the SHA-256 of those three.
 
+openscrap's updater relies on these four names (`src/update/download.rs`). Every copy already out there looks for its
+update by exactly these names, so a changed name means older copies find no update. `tests/release_workflow.rs` fails
+when the workflow and the updater stop matching.
+
+The updater also needs `SHA256SUMS.txt`. It accepts a file only when the file's SHA-256 matches.
+
+The packaging scripts set `OPENSCRAP_PACKAGED=1` while they build. A build without it counts as one from source, and it
+never downloads an update.
+
 ## When it fails
 
 - The tag must be `v` and the version in `Cargo.toml`. If not, the workflow stops before it builds.

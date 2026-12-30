@@ -88,7 +88,9 @@ def build():
     cargo = os.environ.get("CARGO") or (str(rustup) if rustup.exists() else "cargo")
     command = [cargo, "build", "--release", "--locked", "--bin", "openscrap", "--target", TARGET]
     folder = ROOT / "target"
-    subprocess.run([*command, "--target-dir", str(folder)], cwd=ROOT, check=True)
+    # Tells the program that it may be updated with the next download: src/update/download.rs.
+    marked = {**os.environ, "OPENSCRAP_PACKAGED": "1"}
+    subprocess.run([*command, "--target-dir", str(folder)], cwd=ROOT, check=True, env=marked)
     return (folder / TARGET / "release/openscrap.exe").read_bytes()
 
 
