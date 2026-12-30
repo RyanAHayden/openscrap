@@ -158,6 +158,11 @@ impl Images {
         !(self.follow.zooming || self.card_is_full()) || self.is_on_card(shadow)
     }
 
+    /// The ids of the pictures the graphics card is known to have, for a scene for the screen.
+    pub(super) fn ids_on_card(&self) -> HashSet<u64> {
+        self.follow.card.as_ref().map(|card| card.pictures.clone()).unwrap_or_default()
+    }
+
     fn is_on_card(&self, image: &ImageData) -> bool {
         let id = image.data.id();
         self.follow.card.as_ref().is_none_or(|card| card.pictures.contains(&id))

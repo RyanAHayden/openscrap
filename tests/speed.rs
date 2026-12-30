@@ -947,6 +947,8 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
         ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),
         ("Resize journal text, strong blur", journal, "object resize", None),
         ("Bend a ribbon text, strong blur", soft_ribbon, "bend text", None),
+        ("Resize journal text, strong blur", journal, "object resize", Some(300.0)),
+        ("Bend a ribbon text, strong blur", soft_ribbon, "bend text", Some(300.0)),
     ];
     let mut slow = Vec::new();
     for (what, id, name, zoom) in gestures {

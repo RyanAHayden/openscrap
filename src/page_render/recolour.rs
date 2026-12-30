@@ -136,6 +136,7 @@ pub fn screen_scene(
     images.recolouring.wake = Some(wake);
     images.halves.start_screen();
     let scene = super::scene(page, images, pixels_per_inch);
+    images.keep_halves_of_shadows();
     images.halves.end_screen();
     images.end_loading_scene();
     images.recolouring.wake = None;

@@ -102,6 +102,14 @@ impl Images {
         self.halves.add(picture, halves);
     }
 
+    /// The shadows that are kept keep their halves too, those not in this scene as well: after an Undo
+    /// one is drawn again, and halving a large one takes some 15 ms.
+    pub(super) fn keep_halves_of_shadows(&mut self) {
+        let shadows: Vec<u64> =
+            self.shadows_of("").map(|(_, shadow)| shadow.image.data.id()).collect();
+        self.halves.used.extend(shadows);
+    }
+
     /// Whether the scene being made is for the screen.
     pub(super) fn for_screen(&self) -> bool {
         self.halves.on
@@ -307,7 +315,8 @@ fn mean_by_alpha(four: [[u8; 4]; 4]) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::page_render::picture_from_rgba;
+    use crate::model::{ItemKind, Page, Placement, Shadow, Size};
+    use crate::page_render::{picture_from_rgba, screen_scene};
 
     fn plain(width: u32, height: u32) -> ImageData {
         let colour = image::Rgba([200, 100, 50, 255]);
@@ -384,6 +393,41 @@ mod tests {
         }
         images.halves.end_screen();
         assert_eq!(small(&mut images), before);
+    }
+
+    /// A sharp shadow comes with its halves: the window does not wait for them, now or after an Undo.
+    #[test]
+    fn a_shadow_made_beside_the_window_has_its_halves_and_keeps_them() {
+        let mut page = Page::new(Size::new(4.0, 4.0));
+        for i in 0..KEPT_UNUSED * 2 {
+            let kind = ItemKind::Photo { source: "photo".into() };
+            let id = page.add(kind, Placement::new(1.0, 1.0, 1.0 + i as f64 / 10.0, 1.0));
+            page.set_shadow(id, Shadow { enabled: true, ..Shadow::default() }).unwrap();
+        }
+        let mut images = Images::new();
+        images.picture_added("photo", None, picture_from_rgba(image::RgbaImage::new(8, 8)));
+        let draw = |page: &Page, images: &mut Images| {
+            screen_scene(page, images, 50.0, || {});
+            images.start_loading();
+        };
+        let shadows = |images: &Images| -> Vec<ImageData> {
+            images.shadows_of("").map(|(_, shadow)| shadow.image.clone()).collect()
+        };
+        let began = std::time::Instant::now();
+        while {
+            draw(&page, &mut images);
+            images.page_loads()
+        } {
+            assert!(began.elapsed().as_secs() < 60, "the page loads for ever");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            images.take_loaded();
+        }
+        let made = shadows(&images);
+        assert_eq!(made.len(), KEPT_UNUSED * 2);
+        assert!(made.iter().all(|shadow| images.halves.has_all(shadow)));
+        // Another page is shown, and none of them is on it.
+        draw(&Page::new(Size::new(4.0, 4.0)), &mut images);
+        assert!(made.iter().all(|shadow| images.halves.has_all(shadow)));
     }
 
     #[test]

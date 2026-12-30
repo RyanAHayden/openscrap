@@ -93,14 +93,17 @@ pub(super) fn fitting_scene(
             break;
         }
     }
+    let on_card = images.ids_on_card();
     let Copies { limit, made, used, last_limit, found, tried } = &mut images.copies;
     *last_limit = limit.take();
     *found = last_limit.map(|limit| (shapes, limit));
     tried.drain(..tried.len().saturating_sub(KEPT_SIDES));
     let shown: HashSet<u64> = used.iter().map(|(id, _)| *id).collect();
     let mut spare = KEPT_UNUSED;
-    made.retain(|key, _| {
-        (shown.contains(&key.0) && tried.contains(&key.1)) || {
+    made.retain(|key, copy| {
+        // One the graphics card has may be all it has of its picture: a full card can be given no other.
+        let there = on_card.contains(&copy.data.id());
+        there || (shown.contains(&key.0) && tried.contains(&key.1)) || {
             let keep = Some(key.1) == *last_limit && spare > 0;
             spare -= usize::from(keep);
             keep
@@ -257,6 +260,7 @@ fn scaled_down(image: &ImageData, limit: u32) -> ImageData {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::page_render::follow::OnCard;
     use crate::page_render::picture_from_rgba;
 
     /// The longest side found for a page with too much picture is used again while its pictures
@@ -288,5 +292,30 @@ mod tests {
         pictures.push(picture_from_rgba(image::RgbaImage::new(8, 8)).data);
         assert!(draw(&mut images, &pictures).unwrap() > 100);
         assert!(first > 100);
+    }
+
+    /// The side found goes up and down while a shadow grows and shrinks. A copy that is no longer
+    /// needed stays while the graphics card has it: a full card may have nothing else of its picture.
+    #[test]
+    fn a_copy_the_graphics_card_has_is_kept_when_the_page_needs_it_no_more() {
+        let picture = |side| picture_from_rgba(image::RgbaImage::new(side, side)).data;
+        let many: Vec<ImageData> = (0..5).map(|_| picture(4096)).collect();
+        let copy = |side| Copy { key: (picture(8).data.id(), side), image: picture(4) };
+        let (there, gone) = (copy(7), copy(6));
+        let (id, there_key, gone_key) = (there.image.data.id(), there.key, gone.key);
+        let mut images = Images::new();
+        images.copies.add(there);
+        images.copies.add(gone);
+        images.follow(false, Some(OnCard { pictures: HashSet::from([id]), full: true }));
+        fitting_scene(&mut images, |images| {
+            let mut scene = Scene::new();
+            for picture in &many {
+                let (image, back) = images.fitted(picture);
+                scene.draw_image(&image, back);
+            }
+            scene
+        });
+        assert!(images.copies.made.contains_key(&there_key));
+        assert!(!images.copies.made.contains_key(&gone_key));
     }
 }

@@ -413,6 +413,8 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - T83, in a real window: the stretched shadow is clean, but its blur is stretched with the photo. At twice the size it is about twice as wide, then it jumps to the right width about 0.2 s after the mouse stops. Filed as B77.
 - Journal with the pictures and numbers: `journal/2026-12-30-T83-stretched-shadow-by-mouse/README.md`.
 - B77 fixed it: a small shadow is made during the drag, at most 5 of 255 colour steps from the sharp one (was 56); slowest frame 13.1 ms.
+- B84 fixed text at 300 % with a strong blur. Slowest frame before, best of three on main: 34.5 ms (journal resize) and 36.2 ms (ribbon bend). After: 7.8 to 8.4 ms and 10.9 to 11.4 ms, 3 of 3 runs passed. Cause: copies of pictures let go while the card still needed them, and a shadow's halves made inside the frame.
+- Journal with the numbers: `journal/2026-12-30-B84-text-at-300-percent-is-smooth/README.md`.
 
 ## Slowest steps, first to last
 

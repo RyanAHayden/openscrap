@@ -49,7 +49,8 @@ pub(super) enum Made {
     /// A picture or a mask; `None` when it cannot be read.
     Read(Option<Prepared>),
     Halves(Prepared),
-    Shadow(ShadowPicture),
+    /// A shadow and its halves: a page with too much picture may be drawn from one of them.
+    Shadow(ShadowPicture, Vec<ImageData>),
     Copy(Copy),
 }
 
@@ -355,7 +356,10 @@ impl Images {
                 let mask = made.ok().and_then(|made| self.take_prepared(made));
                 self.keep_mask((source, invert), mask);
             }
-            (What::Shadow(name), Ok(Made::Shadow(shadow))) => self.keep_shadow(name, shadow),
+            (What::Shadow(name), Ok(Made::Shadow(shadow, halves))) => {
+                self.halves.add(&shadow.image, halves);
+                self.keep_shadow(name, shadow);
+            }
             (_, Ok(Made::Copy(copy))) => self.copies.add(copy),
             (_, Ok(made)) => {
                 self.take_prepared(made);
@@ -482,7 +486,11 @@ impl Images {
         make: impl FnOnce() -> ShadowPicture + Send + 'static,
     ) {
         self.loading.item_waits = true;
-        self.loading.want(What::Shadow(name.to_string()), move || Made::Shadow(make()));
+        self.loading.want(What::Shadow(name.to_string()), move || {
+            let shadow = make();
+            let halves = all_halves(&shadow.image);
+            Made::Shadow(shadow, halves)
+        });
     }
 
     /// Whether this can be drawn: false when the page has too much picture and waits for the
