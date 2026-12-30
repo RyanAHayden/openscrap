@@ -1,0 +1,182 @@
+diff --git i/src/editor/render/page_picture.rs w/src/editor/render/page_picture.rs
+index 31a2bce..1d106c5 100644
+--- i/src/editor/render/page_picture.rs
++++ w/src/editor/render/page_picture.rs
+@@ -27,6 +27,13 @@ impl PageDrawer {
+         let (width, height) = page_render::pixel_size(page, pixels_per_inch);
+         let mut view = self.0.lock().ok()?;
+         if view.gpu.has_room(&scene) {
++            if std::env::var_os("R24_UNLOCK").is_some() {
++                let texture = view.gpu.texture(width, height);
++                let drawn = view.gpu.render(&scene, &texture);
++                let other = page_render::Gpu::new(view.gpu.device.clone(), view.gpu.queue.clone());
++                drop(view);
++                return Some(drawn.and_then(|()| other?.read_back(&texture)));
++            }
+             return Some(picture_with(&mut view.gpu, &scene, width, height));
+         }
+         // Neither must the window wait for a new renderer, nor for the first drawing with it, which
+@@ -60,9 +67,14 @@ fn picture_with(
+     width: u32,
+     height: u32,
+ ) -> Result<image::RgbaImage, String> {
++    let at = || std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_millis() % 100_000;
+     let texture = gpu.texture(width, height);
++    eprintln!("R24 at {} preview {width}x{height} begins", at());
+     gpu.render(scene, &texture)?;
+-    gpu.read_back(&texture)
++    eprintln!("R24 at {} preview submitted", at());
++    let done = gpu.read_back(&texture);
++    eprintln!("R24 at {} preview read back", at());
++    done
+ }
+ 
+ impl Editor {
+diff --git i/src/editor/render/screen.rs w/src/editor/render/screen.rs
+index 447c05a..fd804cf 100644
+--- i/src/editor/render/screen.rs
++++ w/src/editor/render/screen.rs
+@@ -38,6 +38,8 @@ impl Editor {
+         let part = Part { pixels_per_inch, corner: (x, y), size: (width, height), stage };
+         // A preview is drawn beside the window with the same renderer, which can take long. The
+         // window does not wait for that while it shows the same page as before.
++        let r24_lock = std::time::Instant::now();
++        let r24_busy = matches!(view.try_lock(), Err(TryLockError::WouldBlock));
+         let mut view = match view.try_lock() {
+             Ok(view) => view,
+             Err(TryLockError::Poisoned(_)) => return false,
+@@ -53,6 +55,9 @@ impl Editor {
+                 view
+             }
+         };
++        if r24_busy || r24_lock.elapsed().as_millis() > 100 {
++            eprintln!("R24 lock busy {r24_busy}, got after {:.1?}", r24_lock.elapsed());
++        }
+         let most = view.gpu.device.limits().max_texture_dimension_2d;
+         let size = (width.min(most), height.min(most));
+         let stale_size = view.texture.as_ref().is_none_or(|(t, _)| {
+@@ -78,7 +83,11 @@ impl Editor {
+         }
+         let corner = (f64::from(x), f64::from(y));
+         let in_view = KRect::from_origin_size(corner, (f64::from(size.0), f64::from(size.1)));
++        let r24 = std::time::Instant::now();
+         self.refresh_scene(&mut view, painter.ctx(), pixels_per_inch, in_view);
++        if r24.elapsed().as_millis() > 5 {
++            eprintln!("R24 refresh_scene {:.1?}", r24.elapsed());
++        }
+         if view.shown.as_ref() != Some(&part) {
+             let PageView { gpu, texture, scene, .. } = &mut *view;
+             let (Some((texture, _)), Some(whole)) = (texture.as_ref(), scene.as_ref()) else {
+diff --git i/src/page_render/gpu.rs w/src/page_render/gpu.rs
+index 09157bb..242c018 100644
+--- i/src/page_render/gpu.rs
++++ w/src/page_render/gpu.rs
+@@ -197,10 +197,19 @@ impl Gpu {
+             antialiasing_method: AaConfig::Area,
+         };
+         let renderer = &mut self.renderer;
+-        during(Step::Card, || {
++        let r24 = std::time::Instant::now();
++        let r24_sizes: Vec<_> = pictures.iter().map(|p| (p.width, p.height)).collect();
++        let done = during(Step::Card, || {
+             renderer.render_to_texture(&self.device, &self.queue, scene, &view, &params)
+         })
+-        .map_err(|e| e.to_string())
++        .map_err(|e| e.to_string());
++        eprintln!("R24 render_to_texture {:.1?} pictures {r24_sizes:?}", r24.elapsed());
++        if std::env::var_os("R24_POLL").is_some() {
++            let r24 = std::time::Instant::now();
++            let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
++            eprintln!("R24 wait after it {:.1?}", r24.elapsed());
++        }
++        done
+     }
+ 
+     /// The texture's pixels, read back from the GPU.
+diff --git i/tests/app_same_picture_twice.rs w/tests/app_same_picture_twice.rs
+index 8c9b865..90b2c7e 100644
+--- i/tests/app_same_picture_twice.rs
++++ w/tests/app_same_picture_twice.rs
+@@ -145,8 +145,42 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
+         app.borrow_mut().editor.attach_gpu(&made).unwrap();
+         let mut h = builder()
+             .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
+-            .build_ui(|ui| app.borrow_mut().ui(ui));
++            .build_ui(|ui| {
++                let r24 = Instant::now();
++                app.borrow_mut().ui(ui);
++                if r24.elapsed().as_millis() > 100 {
++                    eprintln!("R24 ui {:.1?}", r24.elapsed());
++                }
++            });
+         h.run();
++        if std::env::var_os("R24_WARM").is_some() {
++            let began = Instant::now();
++            h.render().unwrap();
++            eprintln!("R24 first drawing waited for: {:.1?}", began.elapsed());
++        }
++        let small = usize::from(std::env::var_os("R24_SMALL").is_some());
++        if small == 1 {
++            image::RgbImage::from_fn(600, 400, grain)
++                .save(folder.0.join("pictures/small.jpg"))
++                .unwrap();
++            h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
++            h.run();
++            h.get_by_role_and_label(Role::ListBoxOption, "small.jpg").click();
++            h.run();
++            press(&mut h, "OK");
++            for _ in 0..600 {
++                std::thread::sleep(Duration::from_millis(5));
++                h.step();
++            }
++            press(&mut h, "OK");
++            for _ in 0..50 {
++                std::thread::sleep(Duration::from_millis(5));
++                h.step();
++            }
++            h.render().unwrap();
++            assert_eq!(app.borrow().editor.page.len(), 1);
++            eprintln!("R24 small photo is drawn");
++        }
+         for (time, longest) in longest.iter_mut().enumerate() {
+             h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+             h.run();
+@@ -161,23 +195,36 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
+                 h.step();
+             }
+             press(&mut h, "OK");
++            eprintln!(
++                "R24 at {} OK",
++                std::time::SystemTime::UNIX_EPOCH.elapsed().unwrap().as_millis() % 100_000
++            );
++            let r24 = Instant::now();
+             let mut most_of_all = Took::time_of(|| h.step());
++            eprintln!("R24 {time} OK frame {:.1?}", r24.elapsed());
+             if time == 1 {
+                 // The frame that takes the OK leaves it to another thread to compare the files.
+-                assert_eq!(app.borrow().editor.page.len(), 1, "that frame compared them itself");
++                assert_eq!(app.borrow().editor.page.len(), 1 + small, "that frame compared");
+             }
+             let mut after = 0;
+             while after < 5 {
++                let r24 = Instant::now();
+                 most_of_all = most_of_all.longer(Took::time_of(|| h.step()));
+-                if app.borrow().editor.page.len() == time + 1 {
++                eprintln!("R24 {time} step {:.1?} len {}", r24.elapsed(), app.borrow().editor.page.len());
++                if app.borrow().editor.page.len() == time + 1 + small {
+                     after += 1;
++                    let r24 = Instant::now();
+                     h.render().unwrap();
++                    eprintln!("R24 render {:.1?}", r24.elapsed());
+                 }
+                 assert!(Instant::now() < until, "the photo is never on the page");
+                 std::thread::sleep(Duration::from_millis(2));
+             }
+             longest.push(most_of_all);
+         }
++        if small == 1 {
++            continue;
++        }
+         for item in app.borrow().editor.page.items() {
+             let ItemKind::Photo { source } = &item.kind else { panic!("no photo") };
+             assert_eq!(source, "AutoPlay\\Images\\large.jpg");

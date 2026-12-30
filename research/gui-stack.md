@@ -280,3 +280,14 @@ B47's test on Windows (release):
 - The real App window with present on Linux. The timing tool (`journal/2026-12-29-R23-adjust-to-fit-slow-frame/zz_r23_timing.rs`) has no swapchain, present or vsync.
 - Change Picture and New photo frames with this tool. Only picking for an empty photo frame was timed.
 - Which part of B47's slow step stretches under load.
+
+## The slow frame after the first large photo on Windows (R24)
+
+Measured 2026-12-29. Details in `journal/2026-12-29-R24-first-large-photo-slow-frame/README.md`.
+
+- **Answer.** The wait is the window's very first drawing on a new graphics device, in Windows' software renderer (WARP). It is not the photo.
+- **What takes the time.** On a VM with no graphics card, that first drawing of an empty page takes 2.5 to 3.1 s. The Adjust to Fit
+  preview queues behind it, so the frame after the first OK waits 1.1 to 2.2 s.
+- **Why the test saw it.** The test never waits for that first drawing. It times only `h.step`, not `h.render`.
+- **Fix:** the test should wait for the first drawing before anything is timed. Filed as T78. Not changed in R24.
+- **Not checked.** A graphics card on Windows, Windows 10 or 11, and the real App window. The cause of the 2.5 to 3.1 s is inferred, not measured.
