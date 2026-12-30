@@ -289,7 +289,7 @@ impl Window {
     }
 
     /// Give the graphics card what the window shows, as eframe does.
-    fn paint(&mut self, output: FullOutput) {
+    fn paint(&mut self, mut output: FullOutput) {
         let RenderState { device, queue, renderer, .. } = &self.card;
         let mut renderer = renderer.write();
         for (id, images) in &output.textures_delta.set {
@@ -320,6 +320,8 @@ impl Window {
         for id in &output.textures_delta.free {
             renderer.free_texture(id);
         }
+        // Debug builds stop when they are dropped as if nobody had seen to them.
+        output.textures_delta.clear();
     }
 
     /// Frames in which nothing happens, until what went before has settled.

@@ -241,8 +241,7 @@ fn a_paste_that_waits_is_finished_before_the_page_changes_or_is_saved() {
 /// From Ctrl+V until the page has the photo and was drawn with it, no frame waits.
 #[test]
 fn pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up() {
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
-    let bytes = photo(width, height);
+    let bytes = photo(6000, 4000);
     // Another only near its end, so that comparing them takes as long as it can.
     let mut another = bytes.clone();
     let near_end = another.len() - 100;

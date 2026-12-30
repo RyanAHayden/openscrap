@@ -827,9 +827,7 @@ fn step_until(h: &mut Harness<'_>, what: &str, done: impl Fn(&Harness<'_>) -> bo
 fn a_large_dropped_picture_does_not_hold_the_window_up() {
     let kept = Folder::new();
     let large = kept.0.join("large.jpg");
-    // A debug build is many times slower: a smaller one there.
-    let (width, height) = if cfg!(debug_assertions) { (2400, 1600) } else { (6000, 4000) };
-    green_noise(width, height).save(&large).unwrap();
+    green_noise(6000, 4000).save(&large).unwrap();
     let reading = Took::time_of(|| drop(openscrap::page_render::read_picture(&large).unwrap()));
     // What is picked, or `None` when nothing is asked, and whether it is read before OK.
     let mut cases = vec![(Some("Photo"), false), (Some("Background (tile)"), false), (None, false)];

@@ -40,6 +40,14 @@ spellbook = "0.4"
 encoding_rs = "0.8"
 sys-locale = "0.3"
 
+# Debug builds: a heavy page opens in 6 s, not 61 s, and all tests run in under a third of the time.
+# A build from nothing takes four times as long, once. The numbers are in research/performance.md.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
 [target.'cfg(windows)'.dependencies]
 # Asks Windows where the Documents folder is: it can be moved, as OneDrive does.
 dirs = "7"
