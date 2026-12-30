@@ -8,7 +8,7 @@
   - Mac: HOME
   - Linux: HOME and XDG_CACHE_HOME
 - It searches with what the app itself uses, against a server the test runs itself.
-- It checks that the list and the small pictures are in the documented folder.
+- It does one Clipart Search and one Stock Photo Search, and checks that both lists and the small picture are in the documented folder.
 - Then a new start, with the server gone, finds them again.
 - On Linux and Mac it also checks that only the user can read the folder.
 - The user's own cache is not touched.
@@ -17,7 +17,7 @@
 ## Results
 
 - Linux: passed.
-- Windows: passed, in 0.22 s. Run once.
+- Windows: passed, in 0.18 s. Run once as it is now, and once before Stock Photo Search was added after the spec review.
 
 ## How it ran on Windows
 
@@ -63,6 +63,6 @@
 ## Not verified
 
 - macOS, until T98 has run.
-- Stock Photo Search in the real window on Windows. It uses the same cache. F103's tests cover it with a test server.
+- Stock Photo Search in the real window on Windows. The new test covers it there, with a server of the test's own.
 - Windows 10 or 11.
 - A user name with non-English letters as a real Windows account. Only a folder name with é was tested.

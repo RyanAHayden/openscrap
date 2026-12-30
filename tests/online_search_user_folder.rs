@@ -1,6 +1,7 @@
-//! Where the app itself keeps what Clipart Search found: this system's own place for it, as
-//! research/online-search.md says. The app is told that the user's folders are elsewhere, so the
-//! user's own cache is not touched. That needs a program of its own, so the test starts itself again.
+//! Where the app itself keeps what Clipart Search and Stock Photo Search found: this system's own
+//! place for it, as research/online-search.md says. The app is told that the user's folders are
+//! elsewhere, so the user's own cache is not touched. That needs a program of its own, so the test
+//! starts itself again.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Cursor, Write};
@@ -8,7 +9,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use openscrap::online_search::{Http, clipart};
+use openscrap::online_search::{Http, clipart, photos};
 
 const NAME: &str = "what_was_found_is_kept_in_this_systems_own_folder_for_it";
 /// Set in the program that searches: the address of the services.
@@ -48,18 +49,18 @@ fn what_was_found_is_kept_in_this_systems_own_folder_for_it() {
         let address = format!("http://{}", listener.local_addr().unwrap());
         let server = std::thread::spawn({
             let address = address.clone();
-            // The list and the small picture. Then nothing answers any more.
-            move || (0..2).for_each(|_| answer(listener.accept().unwrap().0, &address))
+            // Two lists, and the small picture that is in both. Then nothing answers any more.
+            move || (0..3).for_each(|_| answer(listener.accept().unwrap().0, &address))
         });
         searches_as(variable, &user.0, &address);
         server.join().unwrap();
         println!("{variable}: kept in {}", kept.display());
-        assert_eq!(files(&kept), 2, "the list and the small picture, in {}", kept.display());
+        assert_eq!(files(&kept), 3, "two lists and the small picture, in {}", kept.display());
         only_for_the_user(&kept);
 
         // A new start, with the services gone.
         searches_as(variable, &user.0, &address);
-        assert_eq!(files(&kept), 2);
+        assert_eq!(files(&kept), 3);
     }
 }
 
@@ -78,14 +79,26 @@ fn searches_as(variable: &str, user: &Path, services: &str) {
 
 /// What the app does for a search, with what it asks with.
 fn search(services: &str) {
+    let at = |path: &str| format!("{services}/{path}");
     let http = Http::of_app();
-    let services = clipart::Services {
-        commons: format!("{services}/commons"),
-        openverse: format!("{services}/openverse"),
-    };
+    let services = clipart::Services { commons: at("commons"), openverse: at("openverse") };
     let part = clipart::search(&http, &services, "flower", None).unwrap();
     assert_eq!(part.found.len(), 1);
     http.small(&part.found[0].small, 96).unwrap();
+
+    let http = Http::of_app();
+    let services = photos::Services {
+        commons: at("commons"),
+        openverse: at("openverse"),
+        pexels: at("pexels"),
+        unsplash: at("unsplash"),
+        keys: photos::Keys::default(),
+    };
+    let asked =
+        photos::Question { words: "flower".to_string(), orientation: photos::Orientation::All };
+    let part = photos::search(&http, &services, &asked, None).unwrap();
+    assert_eq!(part.photos.len(), 1);
+    http.small(&part.photos[0].found.small, 96).unwrap();
 }
 
 fn files(folder: &Path) -> usize {
@@ -108,11 +121,13 @@ fn answer(mut stream: TcpStream, address: &str) {
     let first = lines.next().unwrap();
     // The rest is read too: closing before that would cut the answer off.
     lines.take_while(|line| !line.is_empty()).for_each(drop);
+    // Only photos are asked for as JPEG.
+    let kind = if first.contains("jpeg") { "image/jpeg" } else { "image/png" };
     let body = if first.contains("/commons") {
         format!(
             r#"{{"query":{{"pages":[{{"title":"File:Flower.png","index":1,"imageinfo":[{{
             "width":3000,"height":2000,"url":"{address}/full.png","thumburl":"{address}/small.png",
-            "mime":"image/png","extmetadata":{{"License":{{"value":"cc0"}}}}}}]}}]}}}}"#
+            "mime":"{kind}","extmetadata":{{"License":{{"value":"cc0"}}}}}}]}}]}}}}"#
         )
         .into_bytes()
     } else {
