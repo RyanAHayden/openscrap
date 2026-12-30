@@ -412,6 +412,7 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Logs: target/b51-before.log, target/b51-before-calm.log, target/b51-final-4.log to target/b51-final-6.log, target/b51-table.log.
 - T83, in a real window: the stretched shadow is clean, but its blur is stretched with the photo. At twice the size it is about twice as wide, then it jumps to the right width about 0.2 s after the mouse stops. Filed as B77.
 - Journal with the pictures and numbers: `journal/2026-12-30-T83-stretched-shadow-by-mouse/README.md`.
+- B77 fixed it: a small shadow is made during the drag, at most 5 of 255 colour steps from the sharp one (was 56); slowest frame 13.1 ms.
 
 ## Slowest steps, first to last
 

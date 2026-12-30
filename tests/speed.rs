@@ -906,11 +906,15 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
     };
     let photos = of(|kind| matches!(kind, ItemKind::Photo { .. }));
     // The second is cut by a shape, and has the strongest blur there is: 50 pixels.
-    let (photo, cut) = (photos[18], photos[21]);
+    // The third is cut too, and has a light one: its small shadows are the most work.
+    let (photo, cut, light) = (photos[18], photos[21], photos[9]);
     let texts = of(|kind| matches!(kind, ItemKind::Text(_)));
     let (caption, ribbon) = (texts[0], texts[5]);
     let style = ShadowStyle { blur: 50.0 / 400.0, ..Shadow::default().style };
     window.app.editor.page.set_shadow(cut, Shadow { enabled: true, global: false, style }).unwrap();
+    let style = ShadowStyle { blur: 12.0 / 400.0, ..style };
+    let shadow = Shadow { enabled: true, global: false, style };
+    window.app.editor.page.set_shadow(light, shadow).unwrap();
     println!("Load before: {}", first_line_with("/proc/loadavg", ""));
     let gestures = [
         ("Resize a photo", photo, "object resize", None),
@@ -919,6 +923,8 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
         ("Turn a photo", photo, "object rotate", Some(300.0)),
         ("Resize a cut photo", cut, "object resize", None),
         ("Resize a cut photo", cut, "object resize", Some(300.0)),
+        ("Resize a cut photo, light blur", light, "object resize", None),
+        ("Resize a cut photo, light blur", light, "object resize", Some(300.0)),
         ("Resize a caption", caption, "object resize", Some(100.0)),
         ("Turn a caption", caption, "object rotate", Some(100.0)),
         ("Bend a ribbon text", ribbon, "bend text", Some(100.0)),

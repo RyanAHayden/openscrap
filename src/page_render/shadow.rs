@@ -11,7 +11,7 @@ use vello::kurbo::{
 use vello::peniko::{Blob, Fill, ImageAlphaType, ImageBrush, ImageData, ImageFormat, ImageQuality};
 
 use super::pictures::{Content, Images, Picture, any_see_through};
-use super::reshaped::{Shape as Reshaped, small_scale, small_size};
+use super::reshaped::{Shape as Reshaped, small_scale, small_side, small_size};
 use super::steps::{Step, during};
 use super::text::{Unit, outline_stroke};
 use super::{color, item_transform};
@@ -117,7 +117,7 @@ pub(super) fn draw_shadow(
                 // An empty frame's too: with no picture they are the same.
                 None => Content::Stretched(picture.as_ref()),
             };
-            make_shadow(&p, ppi, &look, &content, (&cuts, see_through), phase, false)
+            make_shadow(&p, ppi, &look, &content, (&cuts, see_through), phase, None)
         }
     });
     if let Some(made) = made.filter(|_| seen) {
@@ -147,16 +147,21 @@ fn make_small_shadow(
     let blur = look.shadow.style.blur.max(0.0) * ppi;
     let (across, down) = half_sides(p);
     let (across, down) = ((across * ppi + blur) * 2.0 + 8.0, (down * ppi + blur) * 2.0 + 8.0);
-    let (scale, _) = small_size(blur, across.max(down));
     let cut_by = [see_through, look.eraser.is_some(), look.shape.is_some()];
     let each = 1 + cut_by.into_iter().filter(|cut| *cut).count() * SMALL_READINGS * SMALL_READINGS;
+    let side = small_side(each);
+    let (scale, radius) = small_size(blur, across.max(down), side);
+    if radius == 0 {
+        // Too small for a blur as narrow as this: a stretched one looks better.
+        return;
+    }
     let reads = (across * down * scale * scale) as usize * each;
     if !images.wants_small_shadow(&name.look, &name.shape, blur, reads) {
         return;
     }
     let made = during(Step::Shadows, || {
         let cuts = Cuts::of(look, images);
-        make_shadow(p, ppi, look, content, (&cuts, see_through), name.phase, true)
+        make_shadow(p, ppi, look, content, (&cuts, see_through), name.phase, Some(side))
     });
     images.small_shadows.keep(&name.look, made);
 }
@@ -267,8 +272,8 @@ impl Cuts {
     }
 }
 
-/// The shadow of a picture in its frame. `see_through`: whether any of its own pixels are. `small`: it
-/// is one to be made in a moment, drawn until the sharp one is there.
+/// The shadow of a picture in its frame. `see_through`: whether any of its own pixels are. `small`: the
+/// longest side of one to be made in a moment, drawn until the sharp one is there.
 fn make_shadow(
     p: &Placement,
     ppi: f64,
@@ -276,22 +281,22 @@ fn make_shadow(
     content: &Content,
     (cuts, see_through): (&Cuts, bool),
     phase: (f64, f64),
-    small: bool,
+    small: Option<f64>,
 ) -> ShadowPicture {
     let (w, h) = (p.size.width, p.size.height);
     let (sin, cos) = p.rotation.to_radians().sin_cos();
     let blur = look.shadow.style.blur.max(0.0);
     let (half_w, half_h) = half_sides(p);
     let longest = (half_w.max(half_h) + blur) * 2.0 * ppi + 8.0;
-    let (scale, radius) = if small {
-        small_size(blur * ppi, longest)
+    let (scale, radius) = if let Some(side) = small {
+        small_size(blur * ppi, longest, side)
     } else {
         let scale = (MAX_SHADOW_SIDE / longest).min(1.0);
         (scale, (blur * ppi * scale).round() as usize)
     };
     let pixels_per_inch = ppi;
     let ppi = ppi * scale;
-    let readings = if small { SMALL_READINGS } else { READINGS };
+    let readings = if small.is_some() { SMALL_READINGS } else { READINGS };
     let side = |half: f64| (half * ppi).ceil() as usize + radius + 2;
     let (left, top) = (side(half_w), side(half_h));
     let (bw, bh) = (left * 2 + 1, top * 2 + 1);

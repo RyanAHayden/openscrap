@@ -7,6 +7,7 @@
 
 use vello::kurbo::{Affine, Vec2};
 
+use super::follow::READ_AT_ONCE;
 use super::shadow::ShadowPicture;
 use crate::model::Placement;
 
@@ -76,13 +77,19 @@ const SMALL_STEPS: f64 = 8.0;
 
 /// How many pixels a small shadow of a picture has for one of the page's, and how many it is blurred
 /// over, when it is blurred this far and this long there. Its blur is just as wide as the sharp one's,
-/// so that nothing is seen to jump when that takes its place.
-pub(super) fn small_size(blur: f64, longest: f64) -> (f64, usize) {
+/// so that nothing is seen to jump when that takes its place. It is no longer than `side` pixels.
+pub(super) fn small_size(blur: f64, longest: f64, side: f64) -> (f64, usize) {
     // A blur over so many pixels ends one further.
     let steps = blur.round() + 1.0;
-    let most = SMALL_SIDE / longest.max(SMALL_SIDE);
+    let most = side / longest.max(side);
     let small = (steps * most).floor().min(SMALL_STEPS);
     if small < 1.0 { (most, 0) } else { (small / steps, small as usize - 1) }
+}
+
+/// The longest side of a small shadow of a picture for which this many places are read for each of its
+/// pixels: one is never more work than is done for one drawing.
+pub(super) fn small_side(reads: usize) -> f64 {
+    (READ_AT_ONCE as f64 / reads as f64).sqrt().floor().min(SMALL_SIDE)
 }
 
 /// The small shadows of the pictures being resized, until the sharp ones are there.
@@ -156,7 +163,7 @@ mod tests {
     #[test]
     fn a_small_shadow_of_a_picture_has_a_blur_as_wide_as_the_sharp_one() {
         for (blur, longest) in [(50.0, 1000.0), (12.0, 3000.0), (5.0, 300.0), (30.0, 9000.0)] {
-            let (scale, radius) = small_size(blur, longest);
+            let (scale, radius) = small_size(blur, longest, SMALL_SIDE);
             assert!(longest * scale <= SMALL_SIDE && scale <= 1.0);
             assert!(
                 ((radius as f64 + 1.0) / scale - (blur + 1.0)).abs() < 1e-9,
@@ -164,7 +171,7 @@ mod tests {
             );
         }
         // One too long for its blur has none.
-        assert_eq!(small_size(1.0, 2048.0), (0.25, 0));
+        assert_eq!(small_size(1.0, 2048.0, SMALL_SIDE), (0.25, 0));
     }
 
     #[test]

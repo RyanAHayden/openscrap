@@ -26,9 +26,9 @@ const SMALL: u32 = 256;
 /// small one is made.
 const BLUR_OFF: f64 = 1.0 / 32.0;
 const BLUR_OFF_PIXELS: f64 = 1.0;
-/// How many places of pictures are read for the small shadows of one drawing, or for one shadow when
-/// that is more: some 4 ms.
-const READ_AT_ONCE: usize = 400_000;
+/// How many places of pictures are read for the small shadows of one drawing, at most: some
+/// 4 ms.
+pub(super) const READ_AT_ONCE: usize = 400_000;
 
 /// The pictures on the graphics card.
 #[derive(Debug, Clone, Default)]
@@ -255,7 +255,7 @@ impl Images {
         if off <= BLUR_OFF || off * blur <= BLUR_OFF_PIXELS {
             return false;
         }
-        if self.follow.read > 0 && self.follow.read + reads > READ_AT_ONCE {
+        if self.follow.read + reads > READ_AT_ONCE {
             return false;
         }
         self.follow.read += reads;
