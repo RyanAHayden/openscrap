@@ -13,6 +13,7 @@ use vello::{AaConfig, RenderParams, Renderer, Scene, wgpu};
 use super::atlas::{Atlas, fits};
 use super::gpu::{Gpu, new_renderer};
 use super::pictures::picture_from_rgba;
+use super::turns::Turn;
 
 /// How many bytes of pictures the graphics card is given at once, or one picture when that is larger,
 /// and the time left for the window's own drawings after each.
@@ -231,6 +232,7 @@ fn renderer_with(
         for picture in part {
             scene.draw_image(picture, Affine::IDENTITY);
         }
+        let _turn = Turn::wait();
         renderer
             .render_to_texture(device, queue, &scene, &view, &params)
             .map_err(|e| e.to_string())?;

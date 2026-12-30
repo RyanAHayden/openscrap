@@ -68,6 +68,7 @@ mod room;
 mod shadow;
 mod steps;
 mod text;
+mod turns;
 
 pub(crate) use first_copies::copy_once;
 pub use fit::{
@@ -94,6 +95,7 @@ use pictures::{Content, draw_picture, draw_with_look, embellishment_look};
 use shadow::{draw_shadow, draw_text_shadow};
 use steps::during;
 use text::{draw_text, text_units};
+pub(crate) use turns::{have_card_alone, share_card};
 
 /// Points per inch: text sizes are in points.
 const POINTS_PER_INCH: f64 = 72.0;

@@ -291,3 +291,25 @@ Measured 2026-12-29. Details in `journal/2026-12-29-R24-first-large-photo-slow-f
 - **Why the test saw it.** The test never waits for that first drawing. It times only `h.step`, not `h.render`.
 - **Fix:** the test should wait for the first drawing before anything is timed. Filed as T78. Not changed in R24.
 - **Not checked.** A graphics card on Windows, Windows 10 or 11, and the real App window. The cause of the 2.5 to 3.1 s is inferred, not measured.
+
+## Setting the window up again (B70)
+
+Details in `journal/2026-12-29-B70-window-set-up-race/README.md`.
+
+- **When egui sets the surface up.** egui-wgpu calls wgpu's `Surface::configure`:
+  - at the start,
+  - on each size change,
+  - on macOS also when a resize ends,
+  - when the system says the surface is outdated or lost.
+- **What can fail.** wgpu-core 30.0.2 (`Device::configure_surface`) waits for all work to finish, then checks that the queue is empty. If another thread submitted work meanwhile, it gives `ConfigureSurfaceError::GpuWaitTimeout` ("Failed to wait for GPU to come idle before reconfiguring the Surface"). Nothing timed out. wgpu's default handler panics.
+- **Not only on Macs.** Reproduced on Linux, Vulkan, AMD (radv).
+- **A failed configure.** The old surface stays as it was, at the old size. egui would then draw the new size into it, which is a further error. So it must be set up again before the next paint.
+- **Decision.**
+  - `src/app/surface.rs` lets only that error through. Any other error still ends the app, as before.
+  - At the end of the App window's part of the next frame, it makes egui configure again before it paints. egui only does so for different settings, so the frame latency is switched between `Some(2)` and `None`, which wgpu takes as the same.
+  - During that paint the window has the card alone. `src/page_render/turns.rs` makes the page renderer's other threads (page pictures, previews, publishing) wait before they hand over work. The wait ends when the next frame begins, or after 20 s at most. A hidden window is not drawn again, so the 20 s is what ends it there.
+- **A lost surface.** egui makes a new one in the next paint. The window has the card alone for that too, because a surface that was never configured cannot be drawn to at all.
+- **Not chosen.**
+  - Keeping other threads off during every window event. The window would wait for a part of the pictures in each frame.
+  - Wrapping eframe's event loop. Its errors at the start would be lost.
+  - A patched copy of egui-wgpu.

@@ -28,7 +28,8 @@ pub fn run(mut app: App) -> Result<(), String> {
     // Only here: an app without its window, as the tests have, never reaches a printer.
     app.printing.use_system(SystemPrinting::default());
     let mut tried_gpu = false;
-    eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
+    let surface = super::surface::Surface::default();
+    let window = surface.run_window(crate::NAME, options, move |ui, frame| {
         let first = !tried_gpu;
         if first {
             tried_gpu = true;
@@ -48,6 +49,6 @@ pub fn run(mut app: App) -> Result<(), String> {
         if first && let Some(rs) = frame.wgpu_render_state() {
             super::first_frame::wait_until_drawn(&rs.device);
         }
-    })
-    .map_err(|e| e.to_string())
+    });
+    window.map_err(|e| e.to_string())
 }
