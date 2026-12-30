@@ -165,7 +165,7 @@ pub(crate) use render::PageDrawer;
 use render::PageView;
 pub use scroll::BAR;
 use selection::Others;
-pub use snap::{SNAP_REACH, snap_offset};
+pub use snap::{SNAP_GUIDE, SNAP_REACH, SnapGuide, snap_offset};
 pub use text_properties::TextProperties;
 use zoom::Zoom;
 pub use zoom::{WHEEL_STEP, ZOOM_BOUNDS, ZOOM_LEVELS};
@@ -210,6 +210,8 @@ pub struct Editor {
     others: Others,
     /// Align > To Page: whether the Align menu's commands go by the page, not the dominant item.
     pub align_to_page: bool,
+    /// Whether what is moved snaps to the other objects and the page. On at first.
+    pub snap: bool,
     /// Whether Shift was held last frame.
     shift: bool,
     /// The keys held when the mouse button last went down.
@@ -292,6 +294,7 @@ impl Editor {
             selected: None,
             others: Others::default(),
             align_to_page: false,
+            snap: true,
             shift: false,
             pressed_with: Modifiers::NONE,
             extras,
@@ -775,6 +778,8 @@ impl Editor {
             let stroke = Stroke::new(1.0, colour(DRAGGED_RECTANGLE));
             painter.rect_stroke(dragged, CornerRadius::ZERO, stroke, egui::StrokeKind::Middle);
         }
+
+        self.draw_snap_guides(&painter);
 
         match pointer {
             Some((_, Pointer::Arrow)) | None => {}

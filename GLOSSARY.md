@@ -197,11 +197,18 @@ _In code_: app::save::Save::folder
 _Avoid_: library, workspace
 
 **Snapping**:
-While an object is moved, its edge jumps onto the page's edge when it comes close; Ctrl held during the move stops it
-_Said_: snapping, magnet, snap to the page edge
-_On screen_: no words: the object stops on the page's edge
-_In code_: editor::SNAP_REACH, snap_offset, Snapping
+While objects are moved, their edges and middle jump onto those of other objects and of the page when they come close; Ctrl held stops it
+_Said_: snapping, magnet, snap to the page edge, snap to objects
+_On screen_: a guide line shows each line snapped to
+_In code_: Editor::snap, editor::SNAP_REACH, snap_offset, Snapping
 _Avoid_: sticky edges
+
+**Guide line**:
+A thin line shown while the button is held in a move, for each line the moved objects have snapped to
+_Said_: guide, guideline, smart guide
+_On screen_: a magenta line, no words
+_In code_: editor::SnapGuide, Editor::snap_guides, SNAP_GUIDE
+_Avoid_: ruler line, grid line
 
 **Bendable caption**:
 A caption whose top and bottom lines can be bent; it resizes only with Shift held

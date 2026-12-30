@@ -39,7 +39,7 @@ impl Line {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Gesture {
     /// Moving the selected items: the page point (inches) the pointer was at last frame, the one
-    /// direction the move keeps to while Shift is held, and how they snap to the page's edge.
+    /// direction the move keeps to while Shift is held, and how they snap.
     Move { items: Vec<ItemId>, last: (f64, f64), line: Option<Line>, snapping: Snapping },
     /// Dragging a rectangle to select what it touches, between these page points.
     Rectangle { from: (f64, f64), to: (f64, f64) },
@@ -108,11 +108,12 @@ impl Editor {
                     Some(Line::UpDown) => step.0 = 0.0,
                     None => {}
                 }
-                // Ctrl stops the snapping. A direction the move does not go in stays as it is.
-                let reach = if held.command { 0.0 } else { SNAP_REACH / self.points_per_inch };
+                // Ctrl stops the snapping, as the switch does. A direction the move does not go in stays as it is.
+                let free = held.command || !self.snap;
+                let reach = if free { 0.0 } else { SNAP_REACH / self.points_per_inch };
                 let snaps = |other: Line| (line != Some(other)).then_some(f64::from(reach));
                 let reach = (snaps(Line::UpDown), snaps(Line::Sideways));
-                let step = snapping.step(step, self.page.size, reach);
+                let step = snapping.step(step, reach);
                 for item in &items {
                     self.move_by(*item, step.0, step.1);
                 }

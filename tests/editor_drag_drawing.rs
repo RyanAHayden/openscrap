@@ -102,6 +102,8 @@ struct Window<'a> {
 fn editor(page: Page, rs: &egui_wgpu::RenderState) -> RefCell<Editor> {
     let mut editor = Editor::new(page, Extras::none());
     editor.points_per_inch = PIXELS_PER_INCH;
+    // No guide lines over what is looked at.
+    editor.snap = false;
     editor.attach_gpu(rs).unwrap();
     RefCell::new(editor)
 }

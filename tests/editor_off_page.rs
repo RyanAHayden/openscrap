@@ -62,6 +62,8 @@ struct Window<'a> {
 fn editor(page: Page) -> RefCell<Editor> {
     let mut editor = Editor::new(page, Extras::none());
     editor.points_per_inch = SCALE;
+    // No guide lines over what is looked at.
+    editor.snap = false;
     RefCell::new(editor)
 }
 
@@ -191,7 +193,6 @@ fn a_paper_dragged_off_the_page_is_seen_on_the_stage_and_comes_back() {
             let from = window.middle_of(id);
             window.carry(from, to);
             let middle = window.middle_of(id);
-            // It may snap to the page's edge.
             assert!((middle - to).length() < 12.0, "{what}: {middle:?}, not {to:?}");
             paper_is_whole(&window.shown(&format!("{what}-drag")), middle, &what);
             window.button(to, false);

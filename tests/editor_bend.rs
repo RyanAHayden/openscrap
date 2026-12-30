@@ -210,6 +210,8 @@ fn a_drag_on_a_captions_line_moves_that_line_and_on_a_ribbons_curve_the_text() {
     assert_dots(&caption, BendLine::Top, &[(3.0, 3.0), (5.0, 3.0), (7.0, 3.0)]);
 
     let (ribbon, _) = app(ribbon(), BOX);
+    // The text is to go exactly as far as the pointer.
+    ribbon.borrow_mut().editor.snap = false;
     let mut h = harness(&ribbon);
     let arch = [(3.0, 5.0), (5.0, 3.0), (7.0, 5.0)];
     let (_, at, _) = nearest_on_ribbon(&arch, 1.0, false, (3.8, 3.4)).unwrap();
