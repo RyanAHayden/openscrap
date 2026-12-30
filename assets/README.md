@@ -1,7 +1,7 @@
 # Built-in content
 
 What openscrap comes with. Everything here is free to share: made for openscrap, public domain (CC0), or
-under an open licence kept beside it. Nothing from Scrapbook MAX! 2 goes here.
+under an open licence kept beside it. Nothing from the original goes here.
 
 - `Gallery/Images/{Backgrounds,Embellishments,Paper Scraps,Shapes}/<set>/`: PNG and JPEG pictures. A set's
   `_sbmax.jpg` is its icon.

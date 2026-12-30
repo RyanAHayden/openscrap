@@ -40,9 +40,9 @@ Blank Scrapbook is not a file. The app always lists it.
 - No clipart went in.
 - No AI image generator output went in.
 - The layout code was written by Claude, an AI coding agent, for this project.
-- Nothing was copied or traced from Scrapbook MAX! 2.
-- No Scrapbook MAX! 2 template was used to make them.
-- Nothing was looked at in Scrapbook MAX! 2 to make them.
+- Nothing was copied or traced from the original.
+- No template of the original was used to make them.
+- Nothing was looked at in the original to make them.
 
 ## How to redraw
 

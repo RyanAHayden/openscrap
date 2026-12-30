@@ -6,7 +6,7 @@
 - They were made by openscrap's own program, `examples/make_papers/` (Rust).
 - The program computes each picture from numbers: noise, geometry and colours.
 - It reads no picture, font or other file.
-- Nothing is copied or traced from Scrapbook MAX! 2 or from any third party.
+- Nothing is copied or traced from the original or from any third party.
 - The `_sbmax.jpg` set icons were made the same way.
 
 ## Licence of the pictures
@@ -82,7 +82,7 @@ background. Together about 210 KB.
   built-in image generator, from written prompts.
 - The only picture given to the generator was openscrap's own first sheet of 16 icons (made the same way on
   2026-12-28), as a style reference.
-- Nothing was copied or traced from Scrapbook MAX! 2 or from any third party.
+- Nothing was copied or traced from the original or from any third party.
 
 ### Licence of the icons
 

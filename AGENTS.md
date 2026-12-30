@@ -1,11 +1,14 @@
 # Agent notes
 
-openscrap: a standalone, clean-room Rust take on Scrapbook MAX! 2 (Windows digital scrapbooking app by Bluegrass
-Publishing). It keeps the original's features (except Movie and Slideshow publishing) and file formats, then makes
-them better.
+openscrap: an open-source digital scrapbooking app, written from scratch in Rust. It is a standalone, clean-room
+take on an older Windows program, called "the original". It keeps the original's features (except Movie and
+Slideshow publishing) and file formats, then makes them better.
 
 ## Non-negotiable
 
+- **Do not name the original program or its maker** in README, docs, app text, release notes, commit messages or
+  pull requests. Say "the original", or name the file types (`.sbm`, `.sm2t`). The one exception is a real folder
+  or file value that people or the code need, such as where old scrapbooks are.
 - **The original's files never enter git.** Installer, installed program, its content (papers,
   embellishments, fonts, templates), decompiles, dumps and screenshots of it live in git-ignored `context/`.
   About to `git add` something under `context/`? Stop. openscrap needs no install. Bundled content under `assets/`
@@ -51,7 +54,7 @@ them better.
 
 ## Extras (features beyond the original)
 
-- Anything Scrapbook MAX! 2 never had is an extra: add it to `Extra` in `src/features.rs` (name, short
+- Anything the original never had is an extra: add it to `Extra` in `src/features.rs` (name, short
   description). All are off by default; the user turns one on in the settings file (`extras = a, b`) or with
   `OPENSCRAP_FEATURES=a,b` for testing.
 - Every UI element an extra adds is shown only when `Extras::highlight(extra)` returns `Some`, and is drawn

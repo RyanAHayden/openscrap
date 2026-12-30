@@ -4,7 +4,7 @@ The app shows this text in Help > openscrap Help (F1). Each heading is a topic. 
 
 ## Getting started
 
-openscrap is a remake of Scrapbook MAX! 2, for making digital scrapbook pages.
+openscrap is an open-source app for making digital scrapbook pages.
 
 openscrap opens on the welcome screen. It asks what you want to do: make a new scrapbook, or open a saved one.
 
@@ -386,7 +386,7 @@ Remove Background is an extra. It is off until you turn it on. While it is off, 
 ## Opening a scrapbook
 
 - File > Open... (Ctrl+O) shows the Select A Scrapbook window.
-- It lists your scrapbooks, and the old ones you saved in Scrapbook MAX! 2 (Documents, Scrapbook MAX! 2.0, Projects).
+- It lists your scrapbooks, and the old ones you saved in the original (they are in Documents, Scrapbook MAX! 2.0, Projects).
 - Pick a picture and press OK, or double-click it.
 - To open a scrapbook kept somewhere else, press Browse and pick its project file.
 - To delete a scrapbook, right-click its picture and choose Delete. It goes to the trash.
@@ -537,7 +537,7 @@ Edit > Preferences opens a window with six pages. Pick a page on the left. OK ke
 
 - Document: auto-saves, and how many changes Undo can take back.
 - Environment: the colors of selected, grouped and pinned objects, the stage color, and whether a dropped picture is made at once.
-- Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with Scrapbook MAX! 2.
+- Content: Show project files, ticked by default. Untick it and File > Open no longer lists the scrapbooks you made with the original.
 - Content, Fonts: Show only template-safe fonts, unticked at first. Ticked, the font lists in the text windows show only the fonts that come with openscrap.
 - Spell Checker: which words are checked as you type, whether wrong words are put right, the custom dictionary and the main dictionaries. See "Spell checker" below.
 - Blank Project Defaults: the size of the page a Blank Scrapbook starts with. At first it is 4K - Wide, 3840 by 2160 pixels, at 400 pixels per inch. Picking 4K - Wide sets pixels at 400 per inch. Picking any other preset sets inches at 200 per inch.
