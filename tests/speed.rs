@@ -714,6 +714,15 @@ fn the_speed_of_a_heavy_page() {
     fs::write(folder.join(format!("{build}.md")), report).unwrap();
 }
 
+/// Only saves the heavy page, as `Heavy.sbm`, for a check that opens it in the real app
+/// (tools/mac_many_photos.py). It draws nothing.
+#[test]
+#[ignore = "makes some 300 MB of photos, for the check many-photos"]
+fn the_heavy_page_is_saved() {
+    let file = save(&folder(), "Heavy.sbm", heavy_page());
+    assert!(file.is_file());
+}
+
 /// Opening the page keeps every frame shorter than a screen's own at 60 a second. One of three tries of
 /// five openings must be smooth, as other programs hold up a frame now and then.
 #[test]

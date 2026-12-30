@@ -18,6 +18,7 @@ import sys
 import time
 from pathlib import Path
 
+import mac_many_photos
 import mac_same_photo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -111,14 +112,32 @@ TIMING_TESTS = [
     ("app_first_text_window", "the_first_text_window_opens_at_once"),
 ]
 ONLY_TESTS = {"timing-tests": TIMING_TESTS}
+# These start the app themselves, in a release build.
+FROM_THE_START = {"many-photos": mac_many_photos.check}
 # What the app opens in a check; the sample page in the others.
 OPENS = {"same-photo-twice": mac_same_photo.scrapbook}
 
 
-def in_the_app(name: str) -> None:
-    check, _ = CHECKS[name]
+def build_screen() -> None:
     source = ROOT / "tools" / "mac_screen.swift"
     subprocess.run(["swiftc", str(source), "-o", str(SCREEN)], check=True)
+
+
+def from_the_start(check) -> int:
+    """A check that starts the app itself, to watch it from its first moment. No test stands in for it."""
+    PICTURES.mkdir(parents=True, exist_ok=True)
+    try:
+        build_screen()
+        check(Screen)
+    except (RuntimeError, subprocess.CalledProcessError) as why:
+        print(f"::error::{why}", flush=True)
+        return 1
+    return 0
+
+
+def in_the_app(name: str) -> None:
+    check, _ = CHECKS[name]
+    build_screen()
     build = TARGET / ("release" if name in RELEASE else "debug")
     opens = [str(OPENS[name]())] if name in OPENS else []
     app = subprocess.Popen([str(build / "openscrap"), "--editor", *opens])
@@ -166,10 +185,12 @@ def only_tests(check: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("check", choices=[*CHECKS, *ONLY_TESTS])
+    parser.add_argument("check", choices=[*CHECKS, *ONLY_TESTS, *FROM_THE_START])
     check = parser.parse_args().check
     if check in ONLY_TESTS:
         return only_tests(check)
+    if check in FROM_THE_START:
+        return from_the_start(FROM_THE_START[check])
     PICTURES.mkdir(parents=True, exist_ok=True)
     try:
         in_the_app(check)
