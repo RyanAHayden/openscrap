@@ -829,12 +829,17 @@ fn the_windows_are_drawn() {
             (&object::RIBBON_TEXT, "ribbon"),
             (&object::JOURNAL_TEXT, "journal"),
         ] {
+            // The preview is drawn beside the window.
+            let shows = |h: &mut Harness<'_>, colour: [u8; 3]| {
+                let picture = h.render().unwrap();
+                count(h, &picture, colour) > 200
+            };
             run(&mut h, &app, command);
-            let picture = shot(&mut h, name);
-            assert!(count(&h, &picture, [0, 0, 0]) > 200, "{name}: the words show");
+            wait(&mut h, "the words show", |h| shows(h, [0, 0, 0]));
+            shot(&mut h, name);
             colour(&mut h, "Fill color", [200, 10, 20]);
+            wait(&mut h, "they follow the colour", |h| shows(h, [200, 10, 20]));
             let picture = shot(&mut h, &format!("{name}-red"));
-            assert!(count(&h, &picture, [200, 10, 20]) > 200, "{name}: they follow the colour");
             assert_eq!(count(&h, &picture, [0, 0, 0]), 0);
             tab(&mut h, "Advanced");
             shot(&mut h, &format!("{name}-advanced"));
