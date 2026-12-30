@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # T92, on the T490 as its user: starts the throwaway Windows VM. The first start installs Windows (about 10 minutes).
 # "vm.sh plain": with no card. "vm.sh card": with the whole Intel card, after `whole-card.sh on`.
-# More QEMU settings for the card can follow "card", such as ",x-igd-lpc=on" (which needs MACHINE=pc and bus=pci.0).
+# More QEMU settings for the card can follow "card". ",x-igd-lpc=on" also needs edits below:
+# "-e MACHINE=pc -e VGA=virtio-vga,addr=0x13", and pci.0 in place of pcie.0.
 # answers.xml comes from old_bios_answers.py.
 set -x
 here=/home/rytp/.local/share/openscrap-t92

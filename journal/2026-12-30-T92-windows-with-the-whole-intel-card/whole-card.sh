@@ -29,6 +29,7 @@ case "$1" in
     [ ! -e $drivers/vfio-pci/$card ] || echo $card >$drivers/vfio-pci/unbind
     echo >$devices/$card/driver_override
     modprobe i915
+    modprobe -a mei_pxp mei_hdcp
     [ -e $devices/$card/driver ] || echo $card >/sys/bus/pci/drivers_probe
     sleep 3
     echo $audio >$drivers/snd_hda_intel/bind
