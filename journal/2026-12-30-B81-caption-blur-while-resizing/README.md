@@ -2,7 +2,7 @@
 
 Result: while a caption is resized, its shadow's blur keeps its width. No jump when the mouse stops.
 
-- Why B44c's check missed it: it timed moving objects (frame under 16 ms). It compared pages after a move, resize and turn, with a full drawing.
+- Why B44c's check missed it: it timed moving objects (frame under 16 ms). It compared frames during a move, resize and turn, and the page after, with a full drawing, but only of a photo: no caption was resized.
 - Back then each frame of a resize waited for a sharp shadow. So there was no stretched blur to see.
 - Stretching came later, with B51. B77 fixed it for photos, and its check had only photos.
 
@@ -43,6 +43,7 @@ Result: while a caption is resized, its shadow's blur keeps its width. No jump w
   - Strong blur at Fit All: 5.3, 4.8, 5.3.
   - Strong blur at 300 %: 9.0, 5.4, 4.9.
 - Logs: target/b81-speed-1.log to target/b81-speed-3.log.
+- Run once more after the spec review's fix: passed. The same three rows: 6.6, 4.9, 5.6 ms. Log: target/b81-speed-4.log.
 - The speed before the fix was not measured.
 
 ## Also passed
@@ -58,7 +59,9 @@ Result: while a caption is resized, its shadow's blur keeps its width. No jump w
 
 ## Spec review
 
-- Skipped, small change.
+- Fixed: a wide, low caption was counted as if it were square, so with several captions resized at once some would have stayed stretched sooner than needed.
+- Fixed: this journal did not say that B44c's test only resized a photo.
+- Kept: the extra cases in the new test and the two new speed rows. They check this fix.
 
 ## Not verified
 

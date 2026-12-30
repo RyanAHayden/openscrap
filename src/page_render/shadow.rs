@@ -534,7 +534,8 @@ pub(super) fn draw_text_shadow(
         // Its letters are one path, and so is their outline: each goes over all the pixels once.
         let each = 1 + units.len() * (1 + usize::from(outline_stroke(text).is_some()));
         let small = small_size(blur, longest, small_side(each));
-        let reads = (longest * small.0).powi(2) as usize * each;
+        let (across, down) = (ink.width() + 2.0 * blur + 8.0, ink.height() + 2.0 * blur + 8.0);
+        let reads = (across * down * small.0 * small.0) as usize * each;
         // Without a radius it is too small for a blur as narrow as this: a stretched one looks better.
         if small.1 > 0 && images.wants_small_shadow(&name.look, &shape, blur, reads) {
             let made = during(Step::Shadows, work(small));
