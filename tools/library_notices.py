@@ -3,7 +3,8 @@
 
     python3 tools/library_notices.py [FILE]     FILE is target/package/LIBRARY-LICENSES.txt when left out
 
-The libraries are those Cargo.lock names for the Windows and the Linux build, and the code in src/cutout.
+The libraries are those Cargo.lock names for the Windows and the Linux build, the code in src/cutout, and what the
+compiler builds in (toolchain_notices.py).
 """
 
 import json
@@ -12,6 +13,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import toolchain_notices
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "LIBRARY-LICENSES.txt"
@@ -130,6 +133,10 @@ def notices(manifest=ROOT / "Cargo.toml"):
         raise SystemExit("no licence text for:\n  " + "\n  ".join(missing))
     listed.append("Code in openscrap's src/cutout, adapted from PhotoCraft\n    Licence: MIT")
     add("src/cutout, from PhotoCraft", (ROOT / "src/cutout/LICENSE-photocraft").read_text(encoding="utf-8").strip())
+    for entries, found in (toolchain_notices.rust(TARGETS), toolchain_notices.mingw()):
+        listed += entries
+        for who, text in found:
+            add(who, text)
     head = (
         "openscrap is built with the libraries listed here, which others wrote. Their licences and notices follow\n"
         "the list. openscrap's own licence is in the file LICENSE."
