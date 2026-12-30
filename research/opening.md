@@ -95,6 +95,9 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
 - A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks more than 0.3 s and one frame apart are two single clicks (B22, fixed).
   - The two clicks must also be within 6 points of each other.
   - The same rule holds for themes, pages to import, pictures in the Picture picker and objects on the page (B31).
+  - On the page, the second press counts, before the button is let go (B87a).
+    - The button does nothing more until it is let go.
+    - Lists still wait for the release (B87a).
 - A slow project file no longer freezes the window (B75, fixed).
   - The project file is read on a thread of its own.
   - If it is not read within 50 ms, an "Opening Scrapbook" box says `Opening "NAME"...` with a Cancel button. Most files are read by 50 ms, so the box would only flash. Hence the wait.

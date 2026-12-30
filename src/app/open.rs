@@ -523,6 +523,39 @@ pub(super) fn right_click_menu(response: &egui::Response, rows: impl FnOnce(&mut
 /// The second click came in after the frame before this one began, so that frame's time counts.
 /// To be asked in every frame, not only in one with a click.
 pub(crate) fn double_clicked(response: &egui::Response) -> bool {
+    follow_clicks(response, false)
+}
+
+/// [`double_clicked`], but told when the button goes down for the second click, not when it is let
+/// go. A second click that came in one frame, press and all, is told of then.
+pub(crate) fn double_pressed(response: &egui::Response) -> bool {
+    let pressed = response.is_pointer_button_down_on()
+        && response.ctx.input(|input| input.pointer.primary_pressed());
+    follow_clicks(response, pressed) || clicked_and_pressed(response)
+}
+
+/// Whether the first click was let go and the button went down again there, all in this frame: a
+/// slow one.
+fn clicked_and_pressed(response: &egui::Response) -> bool {
+    let reach = response.ctx.options(|options| options.input_options.max_click_dist);
+    response.clicked_by(egui::PointerButton::Primary)
+        && response.ctx.input(|input| {
+            let let_go = input.events.iter().rev().find_map(|event| match event {
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                } => Some(*pos),
+                _ => None,
+            });
+            let again = input.pointer.press_origin().filter(|_| input.pointer.primary_down());
+            let_go.zip(again).is_some_and(|(first, second)| first.distance(second) < reach)
+        })
+}
+
+/// Whether this was double-clicked, or the button `pressed` on it now is the second click's.
+fn follow_clicks(response: &egui::Response, pressed: bool) -> bool {
     /// What was clicked, when, and where.
     type First = (egui::Id, f64, egui::Pos2);
     let ctx = &response.ctx;
@@ -539,7 +572,7 @@ pub(crate) fn double_clicked(response: &egui::Response) -> bool {
     // Two objects of the page can be clicked one after the other.
     let again = first
         .is_some_and(|(_, first, at)| now - frame - first < most && at.distance(place) < reach);
-    let double = response.double_clicked() || clicked && again;
+    let double = response.double_clicked() || (clicked || pressed) && again;
     if double {
         ctx.data_mut(|data| data.remove::<First>(id));
     } else if clicked {

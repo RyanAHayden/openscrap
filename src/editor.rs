@@ -263,6 +263,8 @@ pub struct Editor {
     paste_failure: Option<String>,
     /// The item that was double-clicked, until the app asks for it.
     double_clicked: Option<ItemId>,
+    /// The button that opened a window with its second press, until it is let go.
+    second_press: pictures::SecondPress,
     /// Where the page's top-left corner was drawn last frame, in screen points.
     origin: Pos2,
     /// The project file open in the editor, when one is.
@@ -316,6 +318,7 @@ impl Editor {
             pastings: VecDeque::new(),
             paste_failure: None,
             double_clicked: None,
+            second_press: pictures::SecondPress::default(),
             origin: Pos2::ZERO,
             project: None,
             images: Images::new(),
@@ -629,8 +632,10 @@ impl Editor {
             vec2(self.page.size.width as f32, self.page.size.height as f32) * self.points_per_inch;
         let page_rect = Rect::from_min_size(self.origin, page_size);
 
-        self.handle_pointer(&response);
-        self.note_double_click(&response);
+        if !self.second_press.is_held(ui.ctx()) {
+            self.handle_pointer(&response);
+            self.note_double_click(&response);
+        }
         let pointer = response
             .hover_pos()
             .or(response.interact_pointer_pos())
