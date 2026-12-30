@@ -1,0 +1,100 @@
+diff --git i/src/app/window.rs w/src/app/window.rs
+index d125c07..e638a4b 100644
+--- i/src/app/window.rs
++++ w/src/app/window.rs
+@@ -28,7 +28,11 @@ pub fn run(mut app: App) -> Result<(), String> {
+     // Only here: an app without its window, as the tests have, never reaches a printer.
+     app.printing.use_system(SystemPrinting::default());
+     let mut tried_gpu = false;
++    let start = std::time::Instant::now();
++    let mut ended = start;
+     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
++        let began = std::time::Instant::now();
++        let outside = began - ended;
+         if !tried_gpu {
+             tried_gpu = true;
+             match frame.wgpu_render_state() {
+@@ -44,6 +48,8 @@ pub fn run(mut app: App) -> Result<(), String> {
+             app.own_file_windows(frame);
+         }
+         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
++        ended = std::time::Instant::now();
++        eprintln!("B67 at {:?}: outside {outside:?} ui {:?}", began - start, ended - began);
+     })
+     .map_err(|e| e.to_string())
+ }
+diff --git i/src/editor/render.rs w/src/editor/render.rs
+index f7d9191..69e5541 100644
+--- i/src/editor/render.rs
++++ w/src/editor/render.rs
+@@ -57,11 +57,21 @@ impl Editor {
+     /// [`page_render`]). Without it the editor draws plain stand-ins for pictures. An error when
+     /// vello cannot start on that device.
+     pub fn attach_gpu(&mut self, render_state: &egui_wgpu::RenderState) -> Result<(), String> {
+-        let gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
++        let t0 = std::time::Instant::now();
++        let mut gpu = page_render::Gpu::new(render_state.device.clone(), render_state.queue.clone())?;
++        eprintln!("B67 renderer made {:?}", t0.elapsed());
+         // Before the window is seen: no frame after it waits for the driver then.
+         if let Err(e) = page_render::copy_once(&gpu.device, &gpu.queue) {
+             eprintln!("page render: {e}");
+         }
++        eprintln!("B67 copied {:?}", t0.elapsed());
++        if std::env::var_os("B67_WARM").is_some() || std::path::Path::new("C:\\t73\\warm").exists() {
++            for _ in 0..2 {
++                let t = std::time::Instant::now();
++                eprintln!("B67 {:?}", page_render::draw_once(&mut gpu));
++                eprintln!("B67 draw_once took {:?}", t.elapsed());
++            }
++        }
+         let egui = render_state.renderer.clone();
+         let view = PageView {
+             gpu,
+diff --git i/src/page_render.rs w/src/page_render.rs
+index 3d6fa8d..cd84789 100644
+--- i/src/page_render.rs
++++ w/src/page_render.rs
+@@ -49,6 +49,7 @@ mod atlas;
+ mod bend;
+ mod copies;
+ mod first_copies;
++mod first_drawing;
+ mod fit;
+ mod follow;
+ mod fonts;
+@@ -70,6 +71,7 @@ mod steps;
+ mod text;
+ 
+ pub(crate) use first_copies::copy_once;
++pub(crate) use first_drawing::draw_once;
+ pub use fit::{
+     font_families, font_sample, journal_height, letters_height, text_fits, text_picture,
+ };
+diff --git i/src/page_render/first_drawing.rs w/src/page_render/first_drawing.rs
+new file mode 100644
+index 0000000..981d61b
+--- /dev/null
++++ w/src/page_render/first_drawing.rs
+@@ -0,0 +1,22 @@
++//! The first drawing of a page. Windows' software renderer makes its programs only then, for some
++//! seconds, and a window on that device waits for it at its next frame. So something is drawn once
++//! before the window is seen. See `research/performance.md`.
++
++use vello::kurbo::{Affine, Circle};
++use vello::peniko::{Color, Fill};
++use vello::{Scene, wgpu};
++
++use super::Gpu;
++
++/// The size of what is drawn: which programs are made does not depend on it.
++const SIDE: u32 = 64;
++
++/// Draw something on this device as a page is drawn, and wait for it.
++pub(crate) fn draw_once(gpu: &mut Gpu) -> Result<(), String> {
++    let mut scene = Scene::new();
++    let circle = Circle::new((32.0, 32.0), 20.0);
++    scene.fill(Fill::NonZero, Affine::IDENTITY, Color::BLACK, None, &circle);
++    let texture = gpu.texture(SIDE, SIDE);
++    gpu.render_over(&scene, &texture, Color::WHITE)?;
++    gpu.device.poll(wgpu::PollType::wait_indefinitely()).map(drop).map_err(|e| e.to_string())
++}

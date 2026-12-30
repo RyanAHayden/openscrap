@@ -297,7 +297,17 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Cost: start 113 to 135 ms longer the first time with an empty shader folder, 11 to 20 ms after that.
 - Only checked on the AMD Radeon 8060S with Mesa 26.3.1. Other drivers and cards not checked.
 - T73 on Intel UHD 620 (Mesa 26.3.1), real app, 60-object page with 40 photos: once the App window is seen, the longest stall is 9 to 28 ms. Also with the driver's files locked for 24 s.
-- T73 on Windows with no graphics card (software renderer, VM): the App window stands still about 2.6 s after it is first visible, even with an empty scrapbook. With 40 photos it is 4.8 s, then 0.4 to 1.1 s for nearly every redraw while they come in. The cause is not known. Follow-up B67.
+- T73 on Windows with no graphics card (software renderer, VM): the App window stands still about 2.6 s after it is first visible, even with an empty scrapbook. With 40 photos it is 4.8 s, then 0.4 to 1.1 s for nearly every redraw while they come in. The cause was found in B67, see the next section.
+
+## The first frame without a graphics card (B67)
+
+- Cause: eframe shows the App window once the first frame is handed over, not when it is drawn. The software renderer (WARP) then still has the page renderer's first drawing to do, 2.2-2.9 s, most likely (inferred) because it makes its programs then. Each redraw of the App window's own part also painted the same area three times, 0.21-0.24 s.
+- Fix: `src/app/first_frame.rs`, called from `src/app/window.rs`, waits until the first page is drawn (20 s at most) before the App window is shown. This covers all graphics cards. `src/editor.rs` and `src/editor/render/screen.rs` no longer paint the stage colour under the page's picture when that covers the stage.
+- Cost: the window appears later, by about the time it used to stand still (about 1 s before, 3.4-4.3 s after on the software renderer).
+- Before (check fails on main): Windows VM, empty scrapbook, 2583 and 2488 ms (limit 500). Throwaway VM: 3259 and 3102 ms.
+- After (throwaway VM): empty scrapbook 360-413 ms, passes. Wait alone, without the stage change: 443-547 ms.
+- Left: 40 photos of 6000 x 4000, first wait 7.8 and 5.8 s before, 2.75 and 2.70 s after. Then nearly every redraw is still about 1 s while large photos come in. Not changed.
+- Details, machines and what was not verified: `journal/2026-12-29-B67-first-drawing-before-the-window/README.md`.
 
 ## Resize, turn and bend with a shadow, before and after B51
 
