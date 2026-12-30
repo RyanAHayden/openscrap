@@ -313,3 +313,22 @@ Details in `journal/2026-12-29-B70-window-set-up-race/README.md`.
   - Keeping other threads off during every window event. The window would wait for a part of the pictures in each frame.
   - Wrapping eframe's event loop. Its errors at the start would be lost.
   - A patched copy of egui-wgpu.
+
+## DirectX 12 before Vulkan on Windows (B78)
+
+Details in `journal/2026-12-30-B78-crash-in-intels-vulkan-driver/README.md`.
+
+- **Cause.** On Windows with an Intel UHD 620, Intel's Vulkan driver (`igvk64.dll`) crashes in
+  `vkCreateDescriptorPool`, while the device is made at the start. The driver very likely reads its own
+  uninitialised memory. Our code cannot avoid it.
+- **Rule.** Built (B78, `src/app/device.rs`). On Windows, with `WGPU_BACKEND` not set: if a DirectX 12 adapter
+  is a real card with wgpu's default limits, only DirectX 12 is allowed and Vulkan is not loaded. Otherwise wgpu
+  chooses as before. `WGPU_BACKEND` still wins. It covers all cards, not only Intel.
+- **Cost.** About 0.2 s or less on a later start, on one Intel card. The starts vary more than that. With no card,
+  the software renderer opens after about 3.3 to 3.7 s.
+- **Not used by the app.** `Gpu::headless` keeps wgpu's own choice (tests and the template maker). Tests that make
+  their own instance need `WGPU_BACKEND=dx12` on such a card on Windows.
+- **How to re-check.** In a Windows VM with a card slice (as in T84), start the release app 6 times with
+  `WGPU_BACKEND` unset. Each start should open the App window, with the longest wait under 500 ms. Then run
+  `tests/window_first_frame.rs` built for `x86_64-pc-windows-gnu`. With `WGPU_BACKEND=vulkan` it should still
+  crash, which shows the setting still wins.
