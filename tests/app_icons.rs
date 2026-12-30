@@ -93,8 +93,11 @@ fn greyed_icons_are_grey_and_fainter_and_still_show() {
             let greyed = icons::pixels(icon, side, Some(set.bars.greys));
             let grey = |p: &Color32| p.r().abs_diff(p.g()).max(p.g().abs_diff(p.b())) <= 1;
             assert!(greyed.pixels().iter().all(grey), "{name}");
-            let share = standing_out(&greyed, face, 1.8);
-            assert!(share >= 0.08, "{name}: {share} shows");
+            // On a menu, and on the window's colour, as in a toolbar.
+            for face in [face, set.window] {
+                let share = standing_out(&greyed, face, 1.8);
+                assert!(share >= 0.08, "{name}: {share} shows on {face:?}");
+            }
             let best = |picture: &ColorImage| {
                 let shown = picture.pixels().iter().map(|p| contrast(face.blend(*p), face));
                 shown.fold(0.0, f32::max)

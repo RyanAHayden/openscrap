@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs on the desktop (ssh omarchy-desktop 'bash -s' -- <round> [sheet...] < gen.sh): one agy call per sheet, side by side.
+# Runs on the desktop (ssh omarchy-desktop 'bash -s' -- <round> [sheet...] < make.sh): one agy call per sheet, side by side.
 # It prints each picture's path. The style is held by giving agy the approved sheet, icons-line.jpg, as a reference.
 round=$1; shift
 out=~/.cache/openscrap-art/f100/$round
@@ -23,6 +23,9 @@ light="A sheet of 16 toolbar icons for a desktop scrapbooking app, $grid $style 
 
 # Still faint on the dark look's picked menu row (20,66,122): red ones, help, and thin ones.
 coral="A sheet of 16 toolbar icons for a desktop scrapbooking app, $grid $style In this sheet do not use dark blue or dark red as a fill: red is always light coral red #FF8273, blue is always light sky blue #8CC8F5, metal is near white. All shapes are chunky and fat. In reading order. Row 1: scissors, open, blades up, with very wide near white blades and big fat coral ring handles; the same scissors turned to the right; delete (one very fat coral X); capital letter T with serifs, very fat, coral. Row 2: push pin, tilted, with a very big coral head and a short thick near white needle; round-headed push pin with a big coral ball and a thick near white needle; help (light sky blue circle with a very fat near white question mark that has a dark outline); help (near white circle with a very fat light sky blue question mark that has a dark outline). Row 3: select all (a square outline of four very fat light sky blue L-shaped corners and four short fat bars between them, empty inside, the bars three times as thick as their outline); select all (a square outline of eight fat light sky blue square blocks with gaps, empty inside); check mark, very fat, green; arrow pointing left, very fat, light sky blue. Row 4: scissors, closed, blades pointing up, very fat; capital letter T without serifs, very fat, coral; push pin upright, very big coral head; delete (coral circle with a fat near white X)."
+
+# The first sheet, icons-line.jpg, was made on 2026-12-28 for the page of styles, with no reference picture, from:
+# A sheet of 16 toolbar icons for a desktop scrapbooking app, in a strict grid of 4 columns and 4 rows, equal square cells, each icon centred in its cell with a wide empty margin, all the same size. No words, no grid lines, no frames around the icons. Plain flat pure magenta #FF00FF background, no shadows on the background, no magenta or pink in the icons. Every icon must still read at 16 pixels: one or two big shapes, strong contrast, no fine detail. In reading order: row 1: new blank page with a small plus; open yellow folder; blue floppy disk (save); printer. Row 2: undo arrow curving left; redo arrow curving right; scissors; clipboard with paper. Row 3: photo print of a person; flower (embellishment); torn piece of patterned paper; capital letter T (caption). Row 4: closed padlock; push pin; eraser; magnifying glass. Style: modern two-tone, thick rounded dark slate outlines with one bright accent fill each.
 
 one() {
     mkdir -p "$out/$1"; cp "$ref" "$out/$1/"; cd "$out/$1" || exit 1
