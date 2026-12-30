@@ -24,6 +24,8 @@ const FEW: usize = 8 << 20;
 /// A whole page's scene, and what it was made from.
 pub(super) struct PageScene {
     pub(super) scene: Scene,
+    /// The window it is shown in.
+    ctx: egui::Context,
     page: Page,
     pixels_per_inch: f64,
     /// The pictures' generation ([`page_render::Images::generation`]).
@@ -62,6 +64,21 @@ impl PageScene {
     }
 }
 
+impl PageView {
+    /// Have the next renderer made with the pictures of the page on screen, after this one had no
+    /// room for a preview's: the window goes on with this one until then. False when there is no such
+    /// page, or it cannot be done.
+    pub(super) fn begin_next_with_page(&mut self) -> bool {
+        let Some(shown) = self.scene.as_ref().filter(|_| !self.next_card.failed()) else {
+            return false;
+        };
+        let Some(next) = page_render::ForNextCard::of_scene(&shown.scene) else { return false };
+        let waker = shown.ctx.clone();
+        self.next_card.begin(&self.gpu, next, move || waker.request_repaint());
+        self.next_card.is_coming(&self.gpu)
+    }
+}
+
 impl Editor {
     /// Take in the pictures that arrived, and make the scene in `view` again when the page, the
     /// zoom, a picture or which pictures are in view changed since it was made. `part`: the part of
@@ -77,6 +94,10 @@ impl Editor {
         if let Some(used) = view.next_card.take(&mut view.gpu) {
             if used {
                 view.drawn_with = Some(view.gpu.renderers());
+            }
+            if let Some(spare) = view.spare.take() {
+                // Giving back its room takes a while.
+                std::thread::spawn(move || drop(spare));
             }
             if let Some(scene) = &mut view.scene {
                 scene.unfinished.again = true;
@@ -235,6 +256,7 @@ impl Editor {
         let page = self.page.clone();
         PageScene {
             scene,
+            ctx: ctx.clone(),
             page,
             pixels_per_inch,
             generation,

@@ -7,8 +7,9 @@
 //! It needs a graphics card, so it only runs when asked to. All it checks is that the page opens
 //! smoothly, in `opening_a_heavy_page_is_smooth`, a drag, in `dragging_on_a_heavy_page_is_smooth`, a zoom, in `zooming_on_a_heavy_page_is_smooth`, with
 //! shadows, zoomed in and for a double-click in `a_heavy_page_is_smooth_with_shadows_and_zoomed_in`,
-//! and changing what has a shadow, in `resizing_and_turning_with_a_shadow_is_smooth`; add one of those
-//! names to run it alone.
+//! changing what has a shadow, in `resizing_and_turning_with_a_shadow_is_smooth`, and a drag after many
+//! double-clicks, in `the_first_drag_after_double_clicks_is_smooth`; add one of those names to run it
+//! alone.
 //!
 //! ```text
 //! cargo test --release --test speed -- --ignored --nocapture
@@ -951,4 +952,40 @@ fn resizing_and_turning_with_a_shadow_is_smooth() {
     }
     println!("Load after: {}", first_line_with("/proc/loadavg", ""));
     assert!(slow.is_empty(), "the slowest frame took too long: {slow:?}");
+}
+
+/// The first drag after 20 double-clicks to Photo Properties, each closed again, holds no frame up.
+#[test]
+#[ignore = "a measurement, for a machine with a graphics card and in release"]
+fn the_first_drag_after_double_clicks_is_smooth() {
+    let folder = folder();
+    let heavy = save(&folder, "Clicked.sbm", heavy_page());
+    let mut window = Window::new();
+    window.app.editor.show_instead(Editor::open(&heavy, Extras::none()).unwrap());
+    window.rest();
+    let items = window.app.editor.page.items();
+    let of = |wanted: fn(&ItemKind) -> bool| -> Vec<ItemId> {
+        items.iter().filter(|item| wanted(&item.kind)).map(|item| item.id).collect()
+    };
+    let photos = of(|kind| matches!(kind, ItemKind::Photo { .. }));
+    let caption = of(|kind| matches!(kind, ItemKind::Text(_)))[0];
+    println!("Load before: {}", first_line_with("/proc/loadavg", ""));
+    let mut slowest = Vec::new();
+    for round in 0..3 {
+        for i in 0..OPENINGS * 4 {
+            let at = window.spot(photos[i * 7 % PHOTOS]);
+            window.double_click_to("Photo Properties", at);
+        }
+        let at = window.spot(caption);
+        let (mut timed, moves) = window.drag_from_start(at, frames_wanted());
+        assert_eq!(window.app.editor.redo_name(), Some("object move"));
+        timed.extend(moves);
+        let first: Vec<String> =
+            timed.iter().take(8).map(|frame| format!("{:.1}", ms(frame.whole))).collect();
+        println!("Round {round}, the first frames: {}", first.join(", "));
+        slowest.push(ms(timed.iter().map(|frame| frame.whole).max().unwrap()));
+        row(&mut String::new(), "The first drag after double-clicks", timed);
+    }
+    println!("Load after: {}", first_line_with("/proc/loadavg", ""));
+    assert!(slowest.iter().all(|slowest| *slowest < 16.0), "a frame took too long: {slowest:?}");
 }

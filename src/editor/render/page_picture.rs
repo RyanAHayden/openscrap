@@ -51,6 +51,13 @@ impl PageDrawer {
         (done, other.join().unwrap())
     }
 
+    /// Whether the window's page renderer has the pictures of the page on screen.
+    #[cfg(test)]
+    pub(super) fn holds_page(&self) -> bool {
+        let view = self.0.lock().unwrap();
+        view.scene.as_ref().is_some_and(|shown| view.gpu.holds(&shown.scene))
+    }
+
     /// Whether the window's page renderer has room for the pictures of this scene.
     #[cfg(test)]
     pub(super) fn has_room(&self, scene: &Scene) -> bool {
@@ -97,11 +104,14 @@ impl PageDrawer {
             return Some(picture_with(&mut view.gpu, &scene, width, height));
         }
         // Neither must the window wait for a new renderer, nor for the first drawing with it, which
-        // is slow: the window gets it once this picture is made.
+        // is slow. Nor must it get one that lacks the page's pictures: the next drawing of the page, as
+        // the first step of a drag, would have to send them all. One that has them is made beside the
+        // window; only when that cannot be done it gets this one, once this picture is made.
         let (device, queue) = (view.gpu.device.clone(), view.gpu.queue.clone());
         let before = view.gpu.renderers();
+        let spare = view.spare.take();
         drop(view);
-        let mut new = match page_render::Gpu::new(device, queue) {
+        let mut new = match spare.map_or_else(|| page_render::Gpu::new(device, queue), Ok) {
             Ok(new) => new,
             Err(why) => return Some(Err(why)),
         };
@@ -111,10 +121,16 @@ impl PageDrawer {
             // One that came meanwhile has the pictures of the window's page: it stays.
             && view.gpu.renderers() == before
         {
-            let old = view.gpu.go_on_as(new);
-            drop(view);
-            // Giving back its room takes a while, too.
-            drop(old);
+            if view.begin_next_with_page() {
+                let old = view.spare.replace(new);
+                drop(view);
+                drop(old);
+            } else {
+                let old = view.gpu.go_on_as(new);
+                drop(view);
+                // Giving back its room takes a while, too.
+                drop(old);
+            }
         }
         Some(made)
     }

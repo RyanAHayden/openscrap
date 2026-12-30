@@ -182,3 +182,37 @@ fn a_preview_without_room_is_drawn_on_another_device() {
     longest_frame(&ctx, &mut editor);
     assert!(device(&drawer) == Some(apart), "another one was made");
 }
+
+/// After a preview without room the graphics card still has the page's pictures: were they to be sent
+/// again, the first step of the next drag would hold the window up.
+#[test]
+fn a_preview_without_room_leaves_the_card_the_pictures_of_the_page() {
+    let Some((mut editor, _)) = editor() else { return };
+    let blue = image::RgbaImage::from_pixel(300, 300, image::Rgba([30, 30, 200, 255]));
+    editor.images.picture_added("blue.png", None, page_render::picture_from_rgba(blue));
+    let kind = ItemKind::Photo { source: "blue.png".into() };
+    editor.page.add(kind, Placement::new(1.0, 1.0, 4.0, 4.0));
+    let ctx = Context::default();
+    let drawer = editor.page_drawer().unwrap();
+    for _ in 0..5 {
+        frame(&ctx, &mut editor);
+    }
+    assert!(drawer.holds_page());
+    fill(&drawer);
+    let before = drawer.renderers();
+    // The second comes before the window has the next page renderer.
+    for _ in 0..2 {
+        let (page, mut images) = preview();
+        let picture = drawer.picture_of(&page, &mut images, 600).unwrap().unwrap();
+        assert_eq!(picture.get_pixel(300, 300).0, [200, 30, 30, 255]);
+        assert!(drawer.holds_page(), "the page's pictures must be sent again");
+    }
+    let began = Instant::now();
+    while drawer.renderers() == before {
+        assert!(began.elapsed() < Duration::from_secs(60), "the next page renderer does not come");
+        frame(&ctx, &mut editor);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(drawer.holds_page());
+    assert!(drawer.has_room(&pictures(1, 100)), "it is still full");
+}

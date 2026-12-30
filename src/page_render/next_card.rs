@@ -10,7 +10,7 @@ use vello::kurbo::Affine;
 use vello::peniko::{Color, ImageData};
 use vello::{AaConfig, RenderParams, Renderer, Scene, wgpu};
 
-use super::atlas::{Atlas, fits};
+use super::atlas::{Atlas, fits, pictures};
 use super::gpu::{Gpu, new_renderer};
 use super::pictures::picture_from_rgba;
 use super::turns::Turn;
@@ -38,6 +38,13 @@ impl ForNextCard {
     /// None yet, but the most room there can be.
     pub(crate) fn only_room() -> ForNextCard {
         ForNextCard { pictures: Vec::new(), others: Default::default(), wide: true }
+    }
+
+    /// The pictures of this scene; `None` when it has none, or a new renderer has no room for them all.
+    pub(crate) fn of_scene(scene: &Scene) -> Option<ForNextCard> {
+        let pictures = pictures(scene);
+        let can_be = !pictures.is_empty() && fits(&pictures);
+        can_be.then(|| ForNextCard { pictures, others: Default::default(), wide: false })
     }
 
     fn that_fit(self) -> Vec<ImageData> {
