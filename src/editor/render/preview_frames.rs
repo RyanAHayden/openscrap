@@ -110,8 +110,8 @@ fn longest_frame(ctx: &Context, editor: &mut Editor) -> (Duration, Duration) {
     (longest, took)
 }
 
-/// The middle one of the longest frames while previews are drawn: with room for their pictures in the
-/// window's page renderer, or each with a new one.
+/// The middle one of the longest frames while previews are drawn: with a page renderer that is there
+/// already, or each with a new one.
 fn middle_frame(ctx: &Context, editor: &mut Editor, new: bool) -> Duration {
     let mut frames = Vec::new();
     for _ in 0..TRIES {

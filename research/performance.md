@@ -326,7 +326,7 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - Hitch at the 20th double-click: 37 to 60 ms in 3 of 5 runs, when the card's picture room is full and a new renderer is made (B59).
 - Bending ribbon text with a shadow at 100 %: middle 12.6 ms, one frame of 210 ms on the card. Fixed in B51.
 - Since B55, the first drawing with a new page renderer is done outside the lock. Its swap-in is the only part under the lock.
-- On software Vulkan, a changed page's frame could wait 17 to 81 ms in the graphics driver, because the preview and the window shared one queue (B55). This was so until B66. Where the processor draws, previews without room now get a graphics device of their own (`src/editor/render/apart.rs`). Middle longest frame: 22 to 24 ms before, 6 to 8 ms after (debug, two cores).
+- On software Vulkan, a changed page's frame could wait 17 to 81 ms in the graphics driver, because the preview and the window shared one queue (B55). This was so until B66. Where the processor draws, previews without room now get a graphics device of their own (`src/editor/render/apart.rs`). Middle longest frame: 22 to 24 ms before, 6 to 8 ms after (debug, two cores). Since B79 all previews do there, with room or without.
 - Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
 
 ## Double-clicks and drags in a real window (T82)
