@@ -11,12 +11,12 @@ use std::time::SystemTime;
 const AT_ONCE: u64 = 1024 * 1024;
 
 /// A file, its length, and when it was last changed.
-type Stamped = (PathBuf, u64, Option<SystemTime>);
+pub(super) type Stamped = (PathBuf, u64, Option<SystemTime>);
 
 /// What long files were compared, and whether they are the same.
 static COMPARED: Mutex<Option<HashMap<(Stamped, Stamped), bool>>> = Mutex::new(None);
 
-fn stamped(file: &Path) -> Option<Stamped> {
+pub(super) fn stamped(file: &Path) -> Option<Stamped> {
     let about = fs::metadata(file).ok().filter(fs::Metadata::is_file)?;
     Some((file.to_path_buf(), about.len(), about.modified().ok()))
 }

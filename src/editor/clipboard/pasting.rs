@@ -3,11 +3,10 @@
 //! thread of their own. The objects are on the page once all is there: at once when no file is long.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Weak};
 
+use super::super::pictures::copied::Part;
 use super::super::pictures::copy;
 use super::super::{Editor, compared};
 use super::{Clipboard, is_plain, names_in};
@@ -28,17 +27,6 @@ pub(in crate::editor) struct Pasting {
     part: Option<Arc<Part>>,
     /// A thread that compares or copies files for it has the other end.
     working: Weak<()>,
-}
-
-/// A copy of a picture in the folder it will be in, until it gets its name there. It is gone when
-/// nobody wants it any more.
-#[derive(Debug)]
-struct Part(PathBuf);
-
-impl Drop for Part {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
 }
 
 /// How far a paste is.
@@ -86,7 +74,7 @@ impl Editor {
             }
             Some(Step::Copy(file, part)) => {
                 pasting.part = Some(part.clone());
-                Box::new(move || drop(copy(&file, &part.0)))
+                Box::new(move || drop(part.fill(&file)))
             }
             // Another paste is next.
             Some(Step::Done) | None => return ctx.request_repaint(),
@@ -114,7 +102,7 @@ impl Editor {
                     others.iter().for_each(|other| Editor::compare_files(&file, other));
                 }
                 Some(Step::Copy(file, part)) => {
-                    let _ = copy(&file, &part.0);
+                    let _ = part.fill(&file);
                     if let Some(pasting) = self.pastings.front_mut() {
                         (pasting.part, pasting.working) = (Some(part), Weak::new());
                     }
@@ -167,14 +155,11 @@ impl Editor {
             let part = pasting.part.take();
             let folder = self.pictures_folder().filter(|_| part.is_none());
             if let Some(folder) = folder.filter(|_| compared::is_long(&file)) {
-                static MADE: AtomicU32 = AtomicU32::new(0);
-                let made = MADE.fetch_add(1, Ordering::Relaxed);
-                let name = format!(".openscrap-paste-{}-{made}.part", std::process::id());
-                return Ok(Step::Copy(file, Arc::new(Part(folder.join(name)))));
+                return Ok(Step::Copy(file, Arc::new(Part::new_in(&folder))));
             }
             let (source, outside) = self.copy_in_by(&file, |file, to| {
                 // One that could not be copied is tried again here, to tell why.
-                let named = part.as_ref().is_some_and(|part| fs::rename(&part.0, to).is_ok());
+                let named = part.as_ref().is_some_and(|part| part.name(to));
                 if named { Ok(()) } else { copy(file, to) }
             })?;
             self.images.file_added(&source, outside);
