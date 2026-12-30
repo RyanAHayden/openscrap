@@ -158,6 +158,8 @@ struct Beside {
     /// It answered, but found nothing.
     nothing: Option<Part>,
     found: Option<Part>,
+    /// It does not work, and not because it is busy: asking again would only cost a search.
+    failed: bool,
 }
 
 impl Beside {
@@ -172,7 +174,7 @@ impl Beside {
         match answer {
             Ok(part) if part.found.is_empty() => self.nothing = Some(part),
             Ok(part) => self.found = Some(part),
-            Err(_) => {}
+            Err(why) => self.failed = why != SearchError::Busy,
         }
     }
 
@@ -187,8 +189,8 @@ impl Beside {
 }
 
 /// The first part: from Commons, or from Openverse when Commons does not work. When Commons stays
-/// busy, Openverse is asked too, and the first of the two that finds something is taken. When both
-/// are busy, Commons is waited for, as that is often over in seconds.
+/// busy, Openverse is asked too, and the first answer is taken: that of Commons also when it finds
+/// nothing. When both are busy, Commons is waited for, as that is often over in seconds.
 fn first(
     http: &Http,
     services: &Services,
@@ -220,7 +222,7 @@ fn first(
             if let Some(part) = beside.found.or(beside.nothing) {
                 return Ok(part);
             }
-            if waiting.is_over(why == SearchError::Busy) {
+            if beside.failed || waiting.is_over(why == SearchError::Busy) {
                 return Err(why);
             }
             let other = || openverse(http, services, words, 1);
