@@ -267,10 +267,23 @@ fn the_window_and_the_filled_frame_are_drawn() {
         let p = picture.get_pixel(at.x as u32, at.y as u32).0;
         assert!((0..3).all(|i| p[i].abs_diff(colour[i]) < 8), "{at:?} is {p:?}, not {colour:?}");
     };
+    // The preview is drawn beside the window.
+    let wait_for = |h: &mut Harness<'_>, at: Pos2, colour: [u8; 3]| {
+        let until = Instant::now() + Duration::from_secs(60);
+        loop {
+            let p = h.render().unwrap().get_pixel(at.x as u32, at.y as u32).0;
+            if (0..3).all(|i| p[i].abs_diff(colour[i]) < 8) {
+                return;
+            }
+            assert!(Instant::now() < until, "{at:?} stays {p:?}, not {colour:?}");
+            std::thread::sleep(Duration::from_millis(5));
+            h.run();
+        }
+    };
     pick_beach(&mut h, &app);
     let photo = beach(&h);
+    wait_for(&mut h, photo.center() - vec2(20.0, 0.0), RED);
     let window = shot(&mut h, "window");
-    near(&window, photo.center() - vec2(20.0, 0.0), RED);
     near(&window, photo.center() + vec2(20.0, 0.0), BLUE);
     let outside = window.get_pixel(photo.left() as u32 + 20, photo.center().y as u32).0;
     assert!(outside[0] < 150, "darker outside the box: {outside:?}");
@@ -290,8 +303,8 @@ fn the_window_and_the_filled_frame_are_drawn() {
         page.set_look(id, PictureLook { flip_x: true, ..look }).unwrap();
     }
     pick_beach(&mut h, &app);
+    wait_for(&mut h, photo.center() - vec2(20.0, 0.0), BLUE);
     let window = shot(&mut h, "mirrored");
-    near(&window, photo.center() - vec2(20.0, 0.0), BLUE);
     near(&window, photo.center() + vec2(20.0, 0.0), RED);
     drag(&mut h, photo.center(), photo.center() + vec2(photo.width(), 0.0));
     press(&mut h, "OK");

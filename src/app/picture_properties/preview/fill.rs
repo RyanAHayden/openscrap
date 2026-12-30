@@ -26,8 +26,6 @@ impl Preview {
         {
             let mut state = preview.state();
             state.fill = Some(name.to_string());
-            // The first drawing reads the fonts, too.
-            state.slow = true;
             // As of an empty page: it is never taken for what is to be drawn.
             let last = self.state().shown.clone();
             state.shown =

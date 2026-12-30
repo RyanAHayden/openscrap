@@ -209,11 +209,13 @@ Measured 2026-12-29. Details in `journal/2026-12-29-R23-adjust-to-fit-slow-frame
 - **Answer.** The wait is Windows' software renderer, not openscrap's code. With a graphics card it does not happen.
 - **What takes the time.** As Adjust to Fit opens, its preview is drawn on a thread of its own. On Windows without a
   graphics card, the software renderer (WARP) takes about 0.4 to 1.0 s to finish that drawing. The App window's own
-  frame queues behind it on the same device, so the window does not answer meanwhile.
+  frame queued behind it on the same device, so the window did not answer meanwhile. Before B79.
 - **With a graphics card** (AMD, Linux, RADV): the preview takes 7 to 34 ms on its thread. The longest frame while
   Adjust to Fit is up is 11.5 ms.
+- **Since B79:** where the processor draws, a preview is always drawn on a graphics device of its own. Without a
+  graphics card, the first preview after the app starts takes 1.0 to 1.2 s, later ones 0.20 to 0.23 s. The App window does not wait for either.
 - **Not the cause:** reading the file, the upload to the device, or our code.
-- **Fix:** none filed. A fix is needed only if a graphics card shows the same wait. It does not.
+- **Fix:** B79 (see the bullet above), checked in the window tests, not in a real App window. With a graphics card the wait did not happen.
 
 Parts of a slow frame:
 
@@ -286,8 +288,8 @@ B47's test on Windows (release):
 Measured 2026-12-29. Details in `journal/2026-12-29-R24-first-large-photo-slow-frame/README.md`.
 
 - **Answer.** The wait is the window's very first drawing on a new graphics device, in Windows' software renderer (WARP). It is not the photo.
-- **What takes the time.** On a VM with no graphics card, that first drawing of an empty page takes 2.5 to 3.1 s. The Adjust to Fit
-  preview queues behind it, so the frame after the first OK waits 1.1 to 2.2 s.
+- **What takes the time.** On a VM with no graphics card, that first drawing of an empty page takes 2.5 to 3.1 s. Before B79, the Adjust to Fit
+  preview queued behind it, so the frame after the first OK waited 1.1 to 2.2 s.
 - **Why the test saw it.** The test never waits for that first drawing. It times only `h.step`, not `h.render`.
 - **Fix:** the test should wait for the first drawing before anything is timed. Filed as T78. Not changed in R24.
 - **Not checked.** A graphics card on Windows, Windows 10 or 11, and the real App window. The cause of the 2.5 to 3.1 s is inferred, not measured.

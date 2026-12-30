@@ -138,7 +138,5 @@ impl Preview {
             Err(why) => state.shape.broken = Some(why),
         }
         state.changes.push(Box::new(move |images| images.masks_read(SHAPE, small)));
-        // The first drawing with it.
-        state.slow = true;
     }
 }

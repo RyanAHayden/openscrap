@@ -110,8 +110,8 @@ fn longest_frame(ctx: &Context, editor: &mut Editor) -> (Duration, Duration) {
     (longest, took)
 }
 
-/// The middle one of the longest frames while previews are drawn: with room for their pictures in the
-/// window's page renderer, or each with a new one.
+/// The middle one of the longest frames while previews are drawn: with a page renderer that is there
+/// already, or each with a new one.
 fn middle_frame(ctx: &Context, editor: &mut Editor, new: bool) -> Duration {
     let mut frames = Vec::new();
     for _ in 0..TRIES {
@@ -148,6 +148,23 @@ fn a_changed_page_is_not_held_up_by_a_preview() {
     assert!(new < FRAME.max(usual * 2), "{new:?}, with room {usual:?}");
 }
 
+/// Nor is a preview with room drawn with the window's page renderer where the processor draws: a page
+/// that changed meanwhile would wait until it is read back.
+#[test]
+fn a_preview_with_room_is_drawn_on_another_device() {
+    let Some((mut editor, card)) = editor() else { return };
+    frame(&Context::default(), &mut editor);
+    let drawer = editor.page_drawer().unwrap();
+    drawer.draw_apart(&card);
+    let (page, mut images) = preview();
+    let made = drawer.preview_of(&page, &mut images, 600).unwrap().unwrap();
+    assert_eq!(made.get_pixel(300, 300).0, [200, 30, 30, 255]);
+    assert!(
+        drawer.apart().unwrap().device().is_some(),
+        "it was drawn with the window's page renderer"
+    );
+}
+
 /// A preview the window's page renderer has no room for leaves that alone, and the next one is drawn
 /// with what the first was.
 #[test]
@@ -163,10 +180,6 @@ fn a_preview_without_room_is_drawn_on_another_device() {
         drawer
     };
     let device = |drawer: &PageDrawer| drawer.apart().unwrap().device();
-    let drawer = start();
-    let (page, mut images) = preview();
-    drawer.preview_of(&page, &mut images, 600).unwrap().unwrap();
-    assert!(device(&drawer).is_none(), "there was room");
     let drawer = start();
     // Only a narrow strip is left beside this one.
     assert!(drawer.has_room(&pictures(1, 8000)));
