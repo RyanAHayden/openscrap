@@ -23,11 +23,18 @@ pub(super) struct Waiting<'a> {
     /// Is told whether the search waits for a busy service, and says whether it is still wanted.
     wanted: &'a dyn Fn(bool) -> bool,
     pauses: usize,
+    /// Whether less was found than there may be, as a service failed on the way.
+    pub cut_short: bool,
 }
 
 impl<'a> Waiting<'a> {
     pub fn new(http: &'a Http, wanted: &'a dyn Fn(bool) -> bool) -> Waiting<'a> {
-        Waiting { http, wanted, pauses: 0 }
+        Waiting { http, wanted, pauses: 0, cut_short: false }
+    }
+
+    /// One that asks once and does not wait.
+    pub fn none(http: &'a Http, wanted: &'a dyn Fn(bool) -> bool) -> Waiting<'a> {
+        Waiting { pauses: PAUSES.len(), ..Waiting::new(http, wanted) }
     }
 
     /// Whether it is time to try another service.

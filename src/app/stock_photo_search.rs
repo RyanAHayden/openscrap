@@ -80,7 +80,7 @@ impl Default for StockPhotos {
     fn default() -> StockPhotos {
         let folder = format!("{}-photos-{}", crate::NAME, std::process::id());
         let folder = std::env::temp_dir().join(folder);
-        StockPhotos::new(Http::default(), Services::default(), folder)
+        StockPhotos::new(Http::of_app(), Services::default(), folder)
     }
 }
 

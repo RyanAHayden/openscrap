@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use super::cache::{Asked, COMMONS, List, OPENVERSE};
 use super::clipart::{
     commons_license, commons_once, copy_of_original, largest_copy, plain, read, text, without_tags,
 };
@@ -102,8 +103,8 @@ impl Service {
         match self {
             Service::Pexels => "Pexels",
             Service::Unsplash => "Unsplash",
-            Service::Commons => "Wikimedia Commons",
-            Service::Openverse => "Openverse",
+            Service::Commons => COMMONS,
+            Service::Openverse => OPENVERSE,
         }
     }
 }
@@ -195,7 +196,8 @@ pub fn search(
 }
 
 /// The same, for as long as it is wanted. `wanted` is told whether the search is waiting for a busy
-/// service. Once it says no, that waiting ends, and the answer means nothing.
+/// service. Once it says no, that waiting ends, and the answer means nothing. What is remembered of
+/// an earlier search is not asked for again, but a service with a key still comes first.
 pub fn search_while(
     http: &Http,
     services: &Services,
@@ -204,9 +206,59 @@ pub fn search_while(
     wanted: &dyn Fn(bool) -> bool,
 ) -> Result<Part, SearchError> {
     let mut waiting = Waiting::new(http, wanted);
+    let Some(cache) = &http.cache else {
+        return ask_services(http, services, question, from, &mut waiting);
+    };
+    let free = [Service::Commons, Service::Openverse];
+    let starts = from.map_or(free.map(start).to_vec(), |from| vec![from]);
+    let asked = |at: &More| Asked {
+        kind: "photos",
+        service: at.service.name(),
+        words: &question.words,
+        shape: question.orientation.name(),
+        from: at.from,
+    };
+    let kept = starts.iter().filter(|at| free.contains(&at.service)).find_map(|at| {
+        let List { found, more } = cache.list(&asked(at))?;
+        let photos = found.into_iter().map(|found| Photo { found, used: None }).collect();
+        Some(Part { photos, more: more.map(|from| More { service: at.service, from }) })
+    });
+    if let Some(kept) = kept {
+        if from.is_none() {
+            // There is something to show already, so these are not waited for.
+            let mut waiting = Waiting::none(http, wanted);
+            for service in services.in_turn().into_iter().filter(|one| !free.contains(one)) {
+                match ask(http, services, question, start(service), &mut waiting, false) {
+                    Err(why) if !is_refusal(&why) => {}
+                    done => return done,
+                }
+            }
+        }
+        return Ok(kept);
+    }
+    let part = ask_services(http, services, question, from, &mut waiting)?;
+    if waiting.cut_short || waiting.is_over(false) {
+        // The next search may find more.
+        return Ok(part);
+    }
+    let found: Vec<Found> = part.photos.iter().map(|photo| photo.found.clone()).collect();
+    for at in &starts {
+        // Only the service it is from keeps it, and only one that allows it.
+        cache.keep_list(&asked(at), &found, part.more.map(|more| more.from));
+    }
+    Ok(part)
+}
+
+fn ask_services(
+    http: &Http,
+    services: &Services,
+    question: &Question,
+    from: Option<More>,
+    waiting: &mut Waiting<'_>,
+) -> Result<Part, SearchError> {
     match from {
-        Some(at) => ask(http, services, question, at, &mut waiting, true),
-        None => first(http, services, question, &mut waiting),
+        Some(at) => ask(http, services, question, at, waiting, true),
+        None => first(http, services, question, waiting),
     }
 }
 
@@ -322,7 +374,10 @@ fn ask(
             }
             Err(why) if part.photos.is_empty() => return Err(why),
             // What there is already is shown; Load More asks for this again.
-            Err(_) => break,
+            Err(_) => {
+                waiting.cut_short = true;
+                break;
+            }
         }
     }
     Ok(part)
@@ -517,6 +572,12 @@ fn keyed(
         other => other,
     })?;
     read(&answer)
+}
+
+/// Whether the service does not want this question, as when its key is wrong. The user has to know
+/// that; a service that fails for another reason may work the next time.
+fn is_refusal(why: &SearchError) -> bool {
+    matches!(why, SearchError::Broken(why) if why.contains("answered with error 4"))
 }
 
 fn unsplash_key(Key(key): &Key) -> String {
