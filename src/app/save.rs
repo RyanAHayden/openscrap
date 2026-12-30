@@ -114,6 +114,9 @@ pub struct Save {
     fresh: bool,
     /// What waits for the save.
     next: Option<Next>,
+    /// The scrapbook that was being opened when the window was asked to close: it goes on if the
+    /// window stays.
+    opening: Option<opening::Opening>,
     /// The app is to close, and nothing more is asked.
     closing: bool,
     /// The window is not told yet.
@@ -129,6 +132,7 @@ impl Default for Save {
             dialog: None,
             fresh: false,
             next: None,
+            opening: None,
             closing: false,
             tell_window: false,
             welcomed: false,
@@ -392,6 +396,9 @@ pub(super) fn watch_close(app: &mut App, ctx: &egui::Context) {
     app.editor.end_drag();
     if app.editor.changed() {
         ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        if let Some(Dialog::Opening(opening)) = &app.save.dialog {
+            app.save.opening = Some(opening.clone());
+        }
         ask(app, Next::Exit);
     }
 }
@@ -586,6 +593,12 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
             answered(app, dialog, picked);
             ctx.request_repaint();
         }
+    }
+    if app.save.dialog.is_none()
+        && !app.save.closing
+        && let Some(opening) = app.save.opening.take()
+    {
+        app.save.show(Dialog::Opening(opening));
     }
     if app.save.fresh && matches!(app.save.dialog, Some(Dialog::Opening(_))) {
         // Its box is drawn next, without waiting for the pointer.

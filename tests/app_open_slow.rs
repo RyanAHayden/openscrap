@@ -12,7 +12,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use egui::{Key, Modifiers, Role, vec2};
+use egui::{Key, Modifiers, Role, ViewportEvent, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use openscrap::app::recent::Recent;
@@ -236,4 +236,29 @@ fn changes_not_saved_are_still_there_after_cancel() {
     assert_eq!(app.borrow().editor.page.len(), 1);
     assert!(app.borrow().editor.changed());
     download.finish();
+}
+
+#[test]
+fn a_close_that_is_cancelled_does_not_stop_the_opening() {
+    let folder = Folder::new();
+    let app = folder.app();
+    app.borrow_mut().editor.add_caption();
+    let download = Download::new(&folder.slow(), fs::read(fixture("text.sbm")).unwrap());
+    let mut h = harness(&app);
+    open_slow(&mut h);
+    h.get_by_role_and_label(Role::Button, "No").click();
+    h.run_steps(3);
+    assert!(shows(&h, OPENING));
+    let window = h.input_mut().viewports.get_mut(&ViewportId::ROOT).unwrap();
+    window.events.push(ViewportEvent::Close);
+    h.step();
+    // It is pressed once.
+    h.input_mut().viewports.get_mut(&ViewportId::ROOT).unwrap().events.clear();
+    h.run_steps(3);
+    assert!(shows(&h, "Save changes to"));
+    h.get_by_role_and_label(Role::Button, "Cancel").click();
+    h.run_steps(3);
+    assert!(shows(&h, OPENING), "it still opens");
+    download.finish();
+    step_until(&mut h, "it is open", |_| opened(&app).is_some());
 }

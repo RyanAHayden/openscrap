@@ -95,6 +95,14 @@ Screenshots and scripts are in git-ignored `context/screenshots/f38`. The Wine c
 - A double-click counts by when the two clicks could have come in, so a slow frame between them does not break it. With quick frames, clicks more than 0.3 s and one frame apart are two single clicks (B22, fixed).
   - The two clicks must also be within 6 points of each other.
   - The same rule holds for themes, pages to import, pictures in the Picture picker and objects on the page (B31).
+- A slow project file no longer freezes the window (B75, fixed).
+  - The project file is read on a thread of its own.
+  - If it is not read within 50 ms, an "Opening Scrapbook" box says `Opening "NAME"...` with a Cancel button. Most files are read by 50 ms, so the box would only flash. Hence the wait.
+  - Escape is Cancel. Enter is not, since it may be the Enter that picked the scrapbook.
+  - Cancel keeps the open scrapbook with its unsaved changes. From the Welcome screen, it goes back there.
+  - A cancelled scrapbook never opens later and is not put in the recent list.
+  - The read cannot be stopped. It, and OneDrive's download, goes on in the background and its result is dropped.
+  - The check whether a missing file should leave the recent list also runs off the window's thread.
 
 ## Browse and the Recycle Bin on Windows [seen T39]
 
@@ -141,7 +149,7 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with the unchan
   - At 6 s per download, opening works. The window gave no answer for 5.8 s while the project file downloaded. The pictures did not hold it up: they show grey until they arrive.
   - A failed download gives the Notice "The scrapbook could not be opened. ... project file: The version of the cloud file property store is not supported. (os error 375)". The open scrapbook stays.
     - The words come from the stand-in's status, not from a real network failure.
-  - The slow project file read is filed as B75.
+  - The slow project file read is fixed in B75. Tested on Linux with a slow pipe, not measured again on Windows.
 
 ## Not checked
 
