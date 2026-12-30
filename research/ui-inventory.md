@@ -545,7 +545,7 @@ These are openscrap's own decisions, where the notes on the original were silent
 - When MediaFiles gives no usable file, and it is a whole path, the picture is looked for in that project's Resources.
 - No XML declaration is written. One is accepted when reading.
 - Line ends are CRLF. Characters past ISO-8859-1 are character references, as in the project file.
-- For text from elsewhere, only files that are pictures are taken from the disk.
+- For text from elsewhere, only files that are pictures are taken from the disk. That is told from the start of the file, not the whole file (B71).
 - Paste shifts 10 pixels only when both the project file and the page name match. Otherwise the copy lands in the same place.
 - A picture that is not found stays missing. It gets a name that no picture here has.
 - Text on the clipboard that is not objects: Paste pastes what was last cut or copied in this window, as before F67.
