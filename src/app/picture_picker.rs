@@ -20,6 +20,7 @@ use egui::{
 
 use super::adjust_to_fit::AdjustToFit;
 use super::clipart_search::{self, Clipart};
+use super::found_picture::{self, Contrast};
 use super::open::{Picture, double_clicked};
 use super::page_settings::{self, Settings};
 use super::picture_loader::Loader;
@@ -1022,6 +1023,8 @@ impl Picker {
 /// What a tile shows over its name.
 pub(super) enum Face {
     Picture(Picture),
+    /// One from the internet.
+    Found(Picture, Contrast),
     Icon(icons::Icon),
 }
 
@@ -1057,6 +1060,7 @@ pub(super) fn tile(
             let icon = Rect::from_center_size(frame.center(), vec2(32.0, 32.0));
             icons::draw(painter, icon, icons::photo, false);
         }
+        Face::Found(picture, contrast) => found_picture::draw(ui, frame, picture, *contrast),
         Face::Icon(icon) => {
             let at = Rect::from_center_size(frame.center(), vec2(32.0, 32.0));
             icons::draw(painter, at, *icon, true);

@@ -119,6 +119,23 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Openverse terms (https://docs.openverse.org/terms_of_service.html): no word against a cache. They forbid scraping and going round rate limits. Remembering asks it less.
 - Wikimedia terms of use: no word against a cache.
 
+## Small pictures in the tiles (B86)
+
+This section covers Clipart Search only. Stock Photo Search is B89.
+
+- A tile says "Loading..." on grey while its small picture comes.
+- A picture that failed is tried 3 more times, after 2, 4 and 8 s. Only while the tile is in view. A new search tries again.
+  - A busy service (429 or 503) was asked 5 times already, 2 s apart, so that is not repeated: "No preview" after about 8 s.
+  - Then the tile shows the faded photo icon and "No preview". A screen reader hears ", no preview".
+- No moving spinner: the window would redraw all the time.
+- A see-through drawing that would not show on the tile gets a grey ground. This is when less than a quarter of the drawing stands out from the tile.
+  - White drawings get it in the light look. Black ones get it in Dark Mode.
+  - Plain grey, not the checkers used elsewhere. Their white squares would hide a white drawing.
+  - A picture without clear parts never gets it.
+  - The thin dark line that shrinking puts round white drawings is filed as B90.
+- Code: `src/app/found_picture.rs`. Tests: `tests/clipart_search_tiles.rs`. Gallery and folder tiles are unchanged.
+- B43a only checked that pictures come while busy. It never looked at the tiles.
+
 ## Privacy
 
 - The words typed are sent to these services.

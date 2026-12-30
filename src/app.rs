@@ -35,6 +35,7 @@ pub mod file;
 mod fill_picker;
 pub mod first_frame;
 mod font_picker;
+mod found_picture;
 pub mod help;
 pub mod icons;
 pub mod image_effects;

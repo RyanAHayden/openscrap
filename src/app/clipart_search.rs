@@ -11,7 +11,8 @@ use egui::{
     ScrollArea, Sense, TextEdit, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 
-use super::picture_loader::Loader;
+use super::open::Picture;
+use super::picture_loader::{Failed, Loader};
 use super::picture_picker::{FILE, Face, SIDE, tile, white};
 use super::readable::readable;
 use crate::online_search::clipart::{self, More, Part, Services};
@@ -88,8 +89,12 @@ impl Clipart {
     /// A search that asks these services and downloads to this folder.
     pub fn new(http: Http, services: Services, folder: PathBuf) -> Clipart {
         let asked = http.clone();
-        let small = Loader::reading(move |address, side| {
-            asked.small(&address.to_string_lossy(), side).ok()
+        let small = Loader::trying_again(http.pause, move |address, side| {
+            asked.small(&address.to_string_lossy(), side).map_err(|why| match why {
+                // It was asked several times already.
+                SearchError::Busy => Failed::ForGood,
+                _ => Failed::TryAgain,
+            })
         });
         Clipart { http, services, folder, state: Arc::default(), small }
     }
@@ -327,13 +332,16 @@ fn pictures(
             for (column, one) in found.iter().skip(row * columns).take(columns).enumerate() {
                 let at = row_at.min + vec2(column as f32 * FILE, 0.0);
                 let at = Rect::from_min_size(at, vec2(FILE, FILE));
-                let picture = clipart.small.get(ui.ctx(), one.small.as_ref(), SIDE as u32);
+                let small = &clipart.small;
+                let (picture, contrast) =
+                    small.get_with_contrast(ui.ctx(), one.small.as_ref(), SIDE as u32);
+                let missing = if picture == Picture::Missing { ", no preview" } else { "" };
                 let id = ("clipart", row * columns + column);
-                let face = Face::Picture(picture);
+                let face = Face::Found(picture, contrast);
                 let title = readable(ui, &one.title, UNNAMED);
                 let response = tile(ui, at, id, &title, &face, false, false);
                 let badge = one.license.badge();
-                let name = format!("{}, {badge}", one.title);
+                let name = format!("{}, {badge}{missing}", one.title);
                 response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
                 draw_badge(ui, at, badge);
                 if response.clicked() {
