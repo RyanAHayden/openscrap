@@ -8,7 +8,7 @@ Result: moved objects snap to other objects and the page, edges and middles, wit
 
 - `src/editor/snap.rs` rewritten.
 - Small edits in `src/editor/input.rs` and `src/editor.rs`.
-- New `tests/editor_snapping.rs`, with 14 tests.
+- New `tests/editor_snapping.rs`, with 15 tests.
 - Rules: `research/snapping.md`, section "Snapping to objects and middles". Terms: `GLOSSARY.md` (Snapping, Guide line).
 
 ## Choices
@@ -26,9 +26,9 @@ Result: moved objects snap to other objects and the page, edges and middles, wit
 
 - The window with a guide line was looked at in a screenshot. The test `the_window_shows_the_guide_lines_and_an_export_does_not` made it: `target/tmp/snap-guides.png`. Dark stage only.
 - An export during a drag has no guide-coloured pixel.
-
 - Snapping is switched off in seven tests about other things (`editor.rs`, `editor_bend.rs`, `editor_drag_drawing.rs`, `editor_groups.rs`, `editor_off_page.rs`). They drag to an exact place or compare pixels, and failed on the wider snapping or on guide lines in the picture.
 - After that, every test file that drags something passes (`editor_*`, `app_*`, the library's own), and so does clippy on the changed tests. The whole suite is left to the merge.
+- The review before `done` found that Shift with Ctrl kept an earlier snap in the direction Shift locks. Fixed, with a test.
 
 ## Not verified
 

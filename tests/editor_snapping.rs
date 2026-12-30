@@ -264,6 +264,24 @@ fn a_move_kept_sideways_snaps_only_sideways() {
 }
 
 #[test]
+fn ctrl_and_the_switch_also_free_the_direction_shift_keeps_still() {
+    for by_switch in [false, true] {
+        let (editor, ids) = editor(&[OTHER, MOVED]);
+        let mut window = Window::new(&editor);
+        window.grab(MOVED.centre());
+        // Its top on the other's bottom, then sideways.
+        window.carry((0.0, 4.65 - MOVED.y), NONE);
+        window.carry((0.3, 0.0), SHIFT);
+        assert_at(window.placement(ids[1]), 0.8, 4.6, "Shift keeps the snap");
+        assert_eq!(window.guides().len(), 1);
+        editor.borrow_mut().snap = !by_switch;
+        window.carry((0.3, 0.0), if by_switch { SHIFT } else { SHIFT | CTRL });
+        assert_at(window.placement(ids[1]), 1.1, 4.65, "free");
+        assert_eq!(window.guides(), []);
+    }
+}
+
+#[test]
 fn several_objects_and_a_group_are_one_box_and_no_targets() {
     // The box round them is 0.5 to 3.5 across: neither has its middle, 2.0, or both its sides.
     let (a, b) = (Placement::new(0.5, 5.0, 0.8, 0.9), Placement::new(2.4, 6.1, 1.1, 0.7));
@@ -427,7 +445,7 @@ fn a_drag_on_a_page_of_60_objects_stays_quick() {
     let (on, off) = (best(true), best(false));
     println!("first frame {:?}, then {:?}; without snapping {:?}, {:?}", on.0, on.1, off.0, off.1);
     // A frame at 60 a second is 16 ms.
-    assert!(on.0 < Duration::from_millis(100), "the first frame of a drag: {:?}", on.0);
+    assert!(on.0 < Duration::from_millis(16), "the first frame of a drag: {:?}", on.0);
     assert!(on.1 < off.1 + Duration::from_millis(2), "a frame: {:?}, not {:?}", on.1, off.1);
 }
 

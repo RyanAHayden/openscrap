@@ -108,10 +108,11 @@ impl Editor {
                     Some(Line::UpDown) => step.0 = 0.0,
                     None => {}
                 }
-                // Ctrl stops the snapping, as the switch does. A direction the move does not go in stays as it is.
+                // Ctrl stops all snapping, as the switch does. Else a direction the move does not go
+                // in stays as it is.
                 let free = held.command || !self.snap;
                 let reach = if free { 0.0 } else { SNAP_REACH / self.points_per_inch };
-                let snaps = |other: Line| (line != Some(other)).then_some(f64::from(reach));
+                let snaps = |other: Line| (free || line != Some(other)).then_some(f64::from(reach));
                 let reach = (snaps(Line::UpDown), snaps(Line::Sideways));
                 let step = snapping.step(step, reach);
                 for item in &items {

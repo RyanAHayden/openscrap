@@ -135,7 +135,7 @@ These are openscrap's own rules (F106a, asked by the person on 2026-12-30). They
 - Past the reach, the object is back under the pointer.
 - Ctrl held stops snapping, from the next pointer move on.
 - The switch `Editor::snap` is on at first. Off stops snapping too. F106b puts it in the app.
-- A direction that Shift keeps still does not snap.
+- A direction that Shift keeps still does not snap, and a snap it already has stays. Ctrl and the switch end that one too.
 - Resizing and turning do not snap.
 - Guide lines (`Editor::snap_guides`):
   - A line one screen point wide, in magenta (`SNAP_GUIDE`).
