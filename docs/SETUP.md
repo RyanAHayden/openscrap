@@ -153,6 +153,17 @@ What the machine that runs the merge gate needs outside this repo.
     - On a Mac only real time counts, as the thread's own work is not told there (tests/took/mod.rs).
     - Start: `gh workflow run mac-check.yml -f check=timing-tests`.
     - Not run on a Mac yet. The workflow must be on `main` first.
+  - `many-photos`: a release build. It saves `Heavy.sbm` with the ignored test `the_heavy_page_is_saved`
+    (tests/speed.rs), then starts the app itself four times:
+    - Heavy, twice (25 s each): 40 photos of 6000 x 4000 on one page.
+    - Empty scrapbook (8 s).
+    - Empty again, with the app stopped on purpose for 800 ms, to show that the watch sees a wait.
+    - From when macOS says the App window is on the screen, it asks the app for its windows without a pause. Each
+      start logs one line: the longest wait in ms, `window-after` (seconds from start to window), then each wait
+      over 30 ms as `when:how long`.
+    - Red when a wait is over 500 ms, or when openscrap ends by itself. No test stands in for it.
+    - Pictures: `many-first.png`, `many-second.png`, `empty.png`, `empty-stopped.png`.
+    - Start: `gh workflow run mac-check.yml -f check=many-photos`. First run 2026-12-29 (T76), about 10 minutes.
 - **Reading the result:**
   - Green with the check's pictures: the real app ran.
   - `timing-tests` has no pictures. Green there means the five tests passed.
@@ -160,7 +171,7 @@ What the machine that runs the merge gate needs outside this repo.
     come from a test instead. `letters.png` in it has the Japanese title.
   - Red: the check did not get through in the app, or a wait was too long. `last-seen.png` shows the screen at
     the end. `drawn-by-the-test/` is there too if the test could run (`stock-photos` only; `same-photo-twice`
-    draws none).
+    and `many-photos` draw none). `many-photos` has no `last-seen.png`: its four pictures are the starts.
   - A person or agent still has to look at the pictures. The check does not judge them.
 - **Add a check:**
   - Write a function, and add a line to `CHECKS` in `tools/mac_check.py`.
