@@ -121,7 +121,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 ## Small pictures in the tiles (B86)
 
-This section covers Clipart Search only. Stock Photo Search is B89.
+This section covers Clipart Search and Stock Photo Search (since B89).
 
 - A tile says "Loading..." on grey while its small picture comes.
 - A picture that failed is tried 3 more times, after 2, 4 and 8 s. Only while the tile is in view. A new search tries again.
@@ -133,7 +133,7 @@ This section covers Clipart Search only. Stock Photo Search is B89.
   - Plain grey, not the checkers used elsewhere. Their white squares would hide a white drawing.
   - A picture without clear parts never gets it.
   - The thin dark line that shrinking puts round white drawings is filed as B90.
-- Code: `src/app/found_picture.rs`. Tests: `tests/clipart_search_tiles.rs`. Gallery and folder tiles are unchanged.
+- Code: `src/app/found_picture.rs`. Tests: `tests/clipart_search_tiles.rs`, `tests/stock_photo_search_tiles.rs` (B89). Gallery and folder tiles are unchanged.
 - B43a only checked that pictures come while busy. It never looked at the tiles.
 
 ## Privacy
