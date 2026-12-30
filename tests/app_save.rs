@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::channel;
+use std::time::Duration;
 
 use egui::{Key, Modifiers, Role, ViewportCommand, ViewportEvent, ViewportId, vec2};
 use egui_kittest::Harness;
@@ -91,6 +92,8 @@ impl Folder {
             tell.send(BROWSED.take()).unwrap();
             Browsing::new(answer)
         };
+        // However busy the machine is, a project file is open at once.
+        app.open.at_once = Duration::from_secs(60);
         app.open.trash = to_trash;
         RefCell::new(app)
     }

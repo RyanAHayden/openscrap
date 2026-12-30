@@ -26,6 +26,7 @@ use super::{
 use crate::editor::Editor;
 
 mod files;
+mod opening;
 pub(crate) use files::replace_file;
 pub(super) use files::{Trash, create, save_backup, save_copy};
 
@@ -57,6 +58,8 @@ pub(super) enum Dialog {
     Overwrite(String),
     /// The scrapbooks, to open one.
     Open(Chooser),
+    /// A scrapbook is being opened.
+    Opening(opening::Opening),
     /// Whether to delete the scrapbook picked there.
     Delete(Chooser),
     /// What to do first, when the app starts.
@@ -301,21 +304,7 @@ pub fn ask(app: &mut App, next: Next) {
 fn go(app: &mut App, next: Next) {
     match next {
         Next::New => new_scrapbook::show_themes(app),
-        Next::Open(file) => match Editor::open(&file, app.editor.extras.clone()) {
-            Ok(editor) => {
-                app.editor.show_instead(editor);
-                app.recent.add(&file);
-                app.save.welcomed = false;
-            }
-            Err(why) => {
-                if !file.exists() {
-                    app.recent.remove(&file);
-                }
-                let text = format!("The scrapbook could not be opened.\n{why}");
-                let back = app.save.welcomed.then_some(Dialog::Welcome);
-                app.save.notice(&text, back);
-            }
-        },
+        Next::Open(file) => opening::start(app, file),
         Next::Exit => {
             app.save.closing = true;
             app.save.tell_window = true;
@@ -462,6 +451,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
                 open::show(app, ctx, chooser, fresh);
                 None
             }
+            Dialog::Opening(opening) => {
+                opening::show(app, ctx, opening, fresh);
+                None
+            }
             Dialog::Delete(ref chooser) => {
                 open::behind(ctx, chooser);
                 let text = chooser.delete_question();
@@ -594,6 +587,10 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context, mut held: Vec<Event>) {
             ctx.request_repaint();
         }
     }
+    if app.save.fresh && matches!(app.save.dialog, Some(Dialog::Opening(_))) {
+        // Its box is drawn next, without waiting for the pointer.
+        ctx.request_repaint();
+    }
     if std::mem::take(&mut app.save.tell_window) {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
@@ -618,7 +615,7 @@ fn answered(app: &mut App, dialog: Dialog, picked: usize) {
         (Dialog::Pictures(_) | Dialog::Properties(_) | Dialog::AdjustToFit(_), _) => {}
         (Dialog::Text(_) | Dialog::ImageEffects(_) | Dialog::Effect(_), _) => {}
         (Dialog::RedEye(_) | Dialog::Eraser(_) | Dialog::RemoveBackground(_), _) => {}
-        (Dialog::Dropped(_) | Dialog::Preferences(_), _) => {}
+        (Dialog::Dropped(_) | Dialog::Preferences(_) | Dialog::Opening(_), _) => {}
         (Dialog::Quit, 0) => go(app, Next::Exit),
         (Dialog::Quit, _) => app.save.show(Dialog::Welcome),
         (Dialog::Replace(themes), 0) => new_scrapbook::create(app, themes, true),

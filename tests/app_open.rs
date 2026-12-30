@@ -93,6 +93,8 @@ impl Folder {
         let mut app = App::blank(Extras::none());
         app.save.folder = Some(self.scrapbooks());
         app.recent = Recent::kept_in(self.0.join("config/recent"));
+        // However busy the machine is, a project file is open at once.
+        app.open.at_once = Duration::from_secs(60);
         app.open.trash = |path| {
             let to = TRASH.with_borrow(|trash| trash.join(path.file_name().unwrap()));
             fs::rename(path, to).map_err(refused)

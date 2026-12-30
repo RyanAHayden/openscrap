@@ -9,7 +9,7 @@ pub(super) fn of(dialog: &Dialog) -> &'static str {
     match dialog {
         Dialog::Welcome | Dialog::Quit => "Getting started",
         Dialog::Changes | Dialog::Name(_) | Dialog::Overwrite(_) => "Saving your scrapbook",
-        Dialog::Open(_) | Dialog::Delete(_) => "Opening a scrapbook",
+        Dialog::Open(_) | Dialog::Opening(_) | Dialog::Delete(_) => "Opening a scrapbook",
         Dialog::New(_) | Dialog::Replace(_) | Dialog::DeleteTheme(_) => "New scrapbook",
         Dialog::Template(_) => "Templates",
         Dialog::Page(page) => of_page(page),

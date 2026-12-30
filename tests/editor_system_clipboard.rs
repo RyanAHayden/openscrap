@@ -6,6 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use egui::{Event, Key, Modifiers, OutputCommand, Role, vec2};
 use egui_kittest::Harness;
@@ -102,7 +103,10 @@ const PHOTO_FILES: [(&str, [u8; 3]); 3] =
     [("beach.jpg", RED), ("heart.png", GREEN), ("eraser.png", GREY)];
 
 fn open(file: &Path) -> RefCell<App> {
-    RefCell::new(App::new(Editor::open(file, Extras::none()).unwrap()))
+    let mut app = App::new(Editor::open(file, Extras::none()).unwrap());
+    // However busy the machine is, a project file is open at once.
+    app.open.at_once = Duration::from_secs(60);
+    RefCell::new(app)
 }
 
 fn harness(app: &RefCell<App>) -> Harness<'_> {
