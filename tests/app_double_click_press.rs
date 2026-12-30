@@ -105,7 +105,7 @@ fn the_window_is_there_before_the_button_is_let_go() {
 
 #[test]
 fn letting_go_over_a_button_does_not_press_it() {
-    for kind in [photo(), text()] {
+    for (kind, over_object) in [(photo(), true), (text(), true), (empty_frame(), false)] {
         let app = app(kind);
         let mut h = harness(&app);
         let middle = app.borrow().editor.to_screen((4.0, 4.0));
@@ -125,9 +125,14 @@ fn letting_go_over_a_button_does_not_press_it() {
         h.run();
         assert!(!is_open(&h));
 
-        // The button comes up right under the pointer.
+        // The button comes up right under the pointer. Select Photo is larger than the page, with
+        // its buttons beside the object.
         let on_object = app.borrow().editor.to_page(cancel);
-        assert!((0.6..7.4).contains(&on_object.0) && (0.6..7.4).contains(&on_object.1));
+        let is_over = (0.6..7.4).contains(&on_object.0) && (0.6..7.4).contains(&on_object.1);
+        assert_eq!(is_over, over_object);
+        if !is_over {
+            continue;
+        }
         click_and_press(&mut h, [cancel, cancel], 3);
         assert!(is_open(&h));
         frame(&mut h, 0.05, vec![button(cancel, false)]);
@@ -162,6 +167,27 @@ fn the_button_still_held_drags_nothing() {
         frame(&mut h, 0.05, vec![button(at + vec2(60.0, 0.0), false)]);
         h.run();
         assert!(placement(&app).x > PLACE.x);
+    }
+}
+
+/// A slow frame can bring the end of the first click and the second press together.
+#[test]
+fn a_slow_frame_with_the_first_release_and_the_second_press_counts() {
+    for (apart, double) in [(0.0, true), (20.0, false)] {
+        let app = app(photo());
+        let mut h = harness(&app);
+        let at = app.borrow().editor.to_screen((4.0, 4.0));
+        let second = at + vec2(apart, 0.0);
+        frame(&mut h, 1.0, vec![Event::PointerMoved(at), button(at, true)]);
+        let events = vec![button(at, false), Event::PointerMoved(second), button(second, true)];
+        frame(&mut h, 0.4, events);
+        frame(&mut h, 0.05, Vec::new());
+        assert_eq!(is_open(&h), double, "{apart} points apart");
+        frame(&mut h, 0.05, vec![Event::PointerMoved(second + vec2(60.0, 0.0))]);
+        frame(&mut h, 0.05, vec![button(second + vec2(60.0, 0.0), false)]);
+        h.run();
+        assert_eq!(is_open(&h), double);
+        assert_eq!(placement(&app) == PLACE, double, "the page is dragged only with no window");
     }
 }
 

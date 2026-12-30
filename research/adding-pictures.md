@@ -63,6 +63,7 @@ Measured (kind, picture, page, result):
 ## Double-click an empty photo frame
 
 - Double-click an Empty photo frame: the Select Photo window opens, then "Adjust to Fit".
+- The Select Photo window opens on the second press, not when the button is let go (B87a). See research/opening.md.
 - Adjust to Fit text: "In order to make this image look perfect, it must be "cropped" to fit the selected object.
   Please select the area that you'd like to use."
 - The crop is centred, in the shape of the frame.

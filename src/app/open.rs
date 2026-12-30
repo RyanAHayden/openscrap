@@ -527,11 +527,31 @@ pub(crate) fn double_clicked(response: &egui::Response) -> bool {
 }
 
 /// [`double_clicked`], but told when the button goes down for the second click, not when it is let
-/// go. Two clicks that both came in one frame are told of then.
+/// go. A second click that came in one frame, press and all, is told of then.
 pub(crate) fn double_pressed(response: &egui::Response) -> bool {
     let pressed = response.is_pointer_button_down_on()
         && response.ctx.input(|input| input.pointer.primary_pressed());
-    follow_clicks(response, pressed)
+    follow_clicks(response, pressed) || clicked_and_pressed(response)
+}
+
+/// Whether the first click was let go and the button went down again there, all in this frame: a
+/// slow one.
+fn clicked_and_pressed(response: &egui::Response) -> bool {
+    let reach = response.ctx.options(|options| options.input_options.max_click_dist);
+    response.clicked_by(egui::PointerButton::Primary)
+        && response.ctx.input(|input| {
+            let let_go = input.events.iter().rev().find_map(|event| match event {
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    ..
+                } => Some(*pos),
+                _ => None,
+            });
+            let again = input.pointer.press_origin().filter(|_| input.pointer.primary_down());
+            let_go.zip(again).is_some_and(|(first, second)| first.distance(second) < reach)
+        })
 }
 
 /// Whether this was double-clicked, or the button `pressed` on it now is the second click's.
