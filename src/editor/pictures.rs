@@ -201,16 +201,9 @@ impl Editor {
         Ok(())
     }
 
-    /// The item that was double-clicked since this was last asked. One whose picture is still being
-    /// read is told of when it is there, if it is still selected then: the window must not wait.
+    /// The item that was double-clicked since this was last asked.
     pub(crate) fn take_double_clicked(&mut self) -> Option<ItemId> {
-        let id = self.double_clicked.filter(|id| self.selected == Some(*id));
-        let item = id.and_then(|id| self.page.get(id));
-        if item.is_some_and(|item| self.images.is_read_beside(item)) {
-            return None;
-        }
-        self.double_clicked = None;
-        id
+        self.double_clicked.take().filter(|id| self.selected == Some(*id))
     }
 
     /// Keep the item a double click was on, for the app to ask which photo goes in an empty frame, or

@@ -2,7 +2,7 @@
 //! show it, drawn by the page renderer, a picture from a smaller copy, so that it follows a slider.
 //! It is always drawn beside the window, which would else wait for the graphics card. So is what
 //! that takes: reading a photo that was just picked, shrinking a picture, reading a shape, an eraser
-//! or a fill. Until then the last preview stays, or only the checkers show.
+//! or a fill. Until then the last preview stays, or a coarse copy of the picture ([`first`]).
 
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -26,9 +26,11 @@ use crate::project::PictureKind;
 mod beside;
 mod compare;
 mod fill;
+pub(super) mod first;
 mod shape;
 
 use compare::Copies;
+use first::First;
 use shape::ShapeFile;
 
 /// The longest side of the copy that is drawn, in pixels.
@@ -84,6 +86,8 @@ struct State {
     file: Option<PathBuf>,
     /// The size in pixels of the checkers that were made.
     checkers: (u32, u32),
+    /// What is shown of the picture before the first drawing.
+    first: Option<First>,
     /// What was drawn last; no texture when it could not be.
     shown: Option<(Drawn, Option<TextureHandle>)>,
 }
@@ -246,11 +250,13 @@ impl Preview {
 
     /// Show this picture from now on, which is in that file.
     pub(in crate::app) fn use_picture(&self, picture: &Picture, file: Option<PathBuf>) {
+        let first = First::of(picture);
         let picture = picture.clone();
         self.change(move |images| {
             images.picture_added(PICTURE, None, smaller(&picture));
         });
-        self.state().file = file;
+        let mut state = self.state();
+        (state.file, state.first) = (file, Some(first));
     }
 
     /// Cut it by the mask in this file, which the page has already, as its [`SHAPE`] or its [`ERASER`].
@@ -304,6 +310,8 @@ impl Preview {
         if !drawn {
             let state = self.state();
             stand_in(ui, at, frame, &shown.look, state.file.as_deref(), shown.loader);
+        } else if self.is_first() {
+            self.draw_first(ui, frame, &shown);
         }
         frame
     }
@@ -452,24 +460,30 @@ fn stand_in(
     checkers(ui.painter(), at);
     let tint = Color32::WHITE.gamma_multiply(look.opacity as f32);
     if let Some(open::Picture::Shown(texture)) = file.map(|file| loader.get(ui.ctx(), file, 280)) {
-        let crop = look.crop;
-        let from = pos2(crop.x as f32, crop.y as f32);
-        let mut part = Rect::from_min_size(from, vec2(crop.width as f32, crop.height as f32));
-        // The crop is of the mirrored picture.
-        if look.flip_x {
-            (part.min.x, part.max.x) = (1.0 - part.min.x, 1.0 - part.max.x);
-        }
-        if look.flip_y {
-            (part.min.y, part.max.y) = (1.0 - part.min.y, 1.0 - part.max.y);
-        }
         let mut mesh = Mesh::with_texture(texture.id());
-        mesh.add_rect_with_uv(frame, part, tint);
+        mesh.add_rect_with_uv(frame, kept_part(look), tint);
         ui.painter().add(Shape::mesh(mesh));
     } else {
         let [r, g, b, _] = page_render::EMPTY_FRAME;
         let grey = Color32::from_rgb(r, g, b).gamma_multiply(look.opacity as f32);
         ui.painter().rect_filled(frame, egui::CornerRadius::ZERO, grey);
     }
+}
+
+/// The part of the picture that is kept, which counts as 1 by 1. Its sides are swapped when it is
+/// mirrored.
+fn kept_part(look: &PictureLook) -> Rect {
+    let crop = look.crop;
+    let from = pos2(crop.x as f32, crop.y as f32);
+    let mut part = Rect::from_min_size(from, vec2(crop.width as f32, crop.height as f32));
+    // The crop is of the mirrored picture.
+    if look.flip_x {
+        (part.min.x, part.max.x) = (1.0 - part.min.x, 1.0 - part.max.x);
+    }
+    if look.flip_y {
+        (part.min.y, part.max.y) = (1.0 - part.min.y, 1.0 - part.max.y);
+    }
+    part
 }
 
 /// The copy [`smaller`] gives, when there is nothing left to make.

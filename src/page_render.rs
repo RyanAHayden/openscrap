@@ -81,6 +81,7 @@ pub use gpu::*;
 pub(crate) use halves::all_halves;
 pub use in_view::SeenPlaces;
 pub use ink::text_ink;
+pub(crate) use loading::{NOT_READ, item_source};
 pub(crate) use next_card::{ForNextCard, NextCard};
 pub use pictures::*;
 pub use recolour::screen_scene;

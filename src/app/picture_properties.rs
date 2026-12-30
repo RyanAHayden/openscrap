@@ -7,8 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Button, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder};
-use egui::{CornerRadius, WidgetInfo, vec2};
+use egui::{Color32, CornerRadius, Label, Layout, RichText, WidgetInfo, vec2};
 
+use super::image_effects::NOT_FOUND;
 use super::page_settings::{group, tab_button, words};
 use super::picture_picker::{self, Picker};
 use super::plain_window::{buttons, window as plain_window};
@@ -20,7 +21,7 @@ use crate::model::{
     AdjustColour, Crop, ItemId, ItemKind, Mask, PATTERN_AS_IS, Paper, PictureLook, Shadow,
     ShadowStyle, Size,
 };
-use crate::page_render::Picture;
+use crate::page_render::{self, Picture};
 use crate::project::PictureKind;
 
 pub(super) mod crop;
@@ -68,6 +69,10 @@ pub(super) struct Properties {
     base: Crop,
     /// It is pinned: its frame stays as it is.
     pinned: bool,
+    /// The page is still reading the picture, beside the window.
+    loading: bool,
+    /// Why there is no picture, when the page's could not be read.
+    unreadable: Option<&'static str>,
     /// The picture's own size; `None` while there is none, or it is not found.
     pixels: Option<(u32, u32)>,
     /// An empty photo frame.
@@ -123,10 +128,6 @@ impl Properties {
         };
         let look = item.look;
         let preview = Preview::default();
-        let picture = editor.images.get(&source);
-        if let Some(picture) = &picture {
-            preview.use_picture(picture, editor.images.resolve(&source));
-        }
         let find = |name: &str, mask: &Option<Mask>| {
             let file = editor.images.resolve(&mask.as_ref()?.source)?;
             preview.use_mask(name, &file);
@@ -135,14 +136,16 @@ impl Properties {
         find(ERASER, &look.eraser);
         let file = find(SHAPE, &look.shape);
         let shape = look.shape.as_ref();
-        Some(Properties {
+        let mut properties = Properties {
             of: Of::Item(id),
             kind,
             tab: Tab::Settings,
             size: item.placement.size,
             base: look.crop,
             pinned: editor.page.is_pinned(id),
-            pixels: picture.map(|picture| picture.own_size),
+            loading: true,
+            unreadable: None,
+            pixels: None,
             empty: source.is_empty(),
             changed: None,
             shaped: shape.is_some(),
@@ -158,7 +161,36 @@ impl Properties {
             waiting: false,
             picked_in: None,
             shadow: None,
-        })
+        };
+        properties.take_picture(editor);
+        Some(properties)
+    }
+
+    /// Get the object's picture from the page, unless that is still reading it: then it is asked
+    /// for again in the next frame.
+    fn take_picture(&mut self, editor: &mut Editor) {
+        let Of::Item(id) = self.of else { return };
+        let Some(item) = editor.page.get(id).filter(|_| self.loading) else { return };
+        if editor.images.is_read_beside(item) {
+            return;
+        }
+        self.loading = false;
+        let Some(source) = page_render::item_source(item).map(str::to_string) else { return };
+        let file = editor.images.resolve(&source);
+        match editor.images.get(&source) {
+            Some(picture) => {
+                self.pixels = Some(picture.own_size);
+                self.preview.use_picture(&picture, file);
+            }
+            None if file.is_none() => self.unreadable = Some(NOT_FOUND),
+            None => self.unreadable = Some("The picture cannot be read."),
+        }
+    }
+
+    /// What is said over the preview when it has no picture to show.
+    fn says(&self) -> Option<&'static str> {
+        let loading = self.loading || self.preview.read().is_none();
+        if loading { Some("Loading the picture...") } else { self.unreadable }
     }
 
     /// The properties a new item of this kind starts with, its file picked in that window. An error
@@ -179,6 +211,8 @@ impl Properties {
             size: frame_of_new(editor, kind, own),
             base: Crop::WHOLE,
             pinned: false,
+            loading: false,
+            unreadable: None,
             pixels: Some(own),
             empty: false,
             changed: None,
@@ -232,6 +266,7 @@ impl Properties {
         }
         self.base = self.look.crop;
         self.pixels = Some(own);
+        (self.loading, self.unreadable) = (false, None);
         self.empty = false;
         self.cropping = false;
         // What was erased was of the other picture, and so was the pattern's place.
@@ -382,6 +417,7 @@ pub(super) fn show(
     fresh: bool,
 ) {
     let one = &mut *properties;
+    one.take_picture(&mut app.editor);
     if let Some((picker, why)) = picture_picker::unreadable(&one.preview, &mut one.picked_in) {
         window(app, ctx, one, false, false);
         return picture_picker::not_added(app, ctx, picker, &why);
@@ -575,8 +611,19 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
         loader: &app.pictures.loader,
     };
     // The page is about to be drawn: it must not wait for a preview nobody will see.
-    properties.preview.hold(properties.waiting);
+    // Nor is there anything to draw before the page has the picture.
+    properties.preview.hold(properties.waiting || properties.loading);
     let frame = properties.preview.draw(ui, at, shown);
+    if whole.is_none() && properties.preview.is_first() {
+        as_on_page(app, ui, frame, properties);
+    }
+    if let Some(says) = properties.says() {
+        // What is under it is light in dark mode, too.
+        let says = RichText::new(says).size(13.0).color(Color32::from_gray(40));
+        let middle = Layout::centered_and_justified(egui::Direction::TopDown);
+        ui.new_child(UiBuilder::new().max_rect(at).layout(middle))
+            .add(Label::new(says).selectable(false));
+    }
     if whole.is_some() {
         let (keep, drag) = (properties.keep_aspect, &mut properties.drag);
         crop::show(ui, at, frame, &mut properties.look.crop, keep, drag);
@@ -585,6 +632,20 @@ fn preview(app: &App, ui: &mut Ui, at: Rect, properties: &mut Properties) {
     }
     let edge = Stroke::new(1.0, colours::windows::of(ui.ctx()).preview_edge);
     ui.painter().rect_stroke(at, CornerRadius::ZERO, edge, StrokeKind::Inside);
+}
+
+/// Until the preview is drawn, the object is shown in this frame as the page has it, if nothing was
+/// changed yet and the page shows all of it.
+fn as_on_page(app: &App, ui: &Ui, frame: Rect, properties: &Properties) {
+    let editor = &app.editor;
+    let Of::Item(id) = properties.of else { return };
+    let look = properties.look_with(None);
+    let same = properties.changed.is_none()
+        && properties.shadow.is_none()
+        && editor.page.get(id).is_some_and(|item| item.look == look);
+    if let Some((texture, corners)) = editor.as_on_page(id).filter(|_| same && !properties.empty) {
+        preview::first::paint(ui, frame, texture, corners, Color32::WHITE);
+    }
 }
 
 fn settings_tab(ui: &mut Ui, properties: &mut Properties) -> Option<Answer> {
