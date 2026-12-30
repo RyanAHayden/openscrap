@@ -1,9 +1,9 @@
 //! The shadow of an object while it is resized, turned or bent: the window does not wait for a sharp
 //! one at every step. It is drawn from one made for another size or turn of the same object, stretched
 //! and turned to where the object is now. A text whose letters lie otherwise than before has a small one
-//! made of them at once ([`small_scale`]). So has a picture or a caption that is stretched so far that its
-//! blur would be seen to widen or narrow with it ([`small_size`]). The sharp shadow is made beside the window once the object stays as it is
-//! ([`super::follow`]).
+//! made of them at once. So has a picture or a caption that is stretched so far that its blur would be
+//! seen to widen or narrow with it ([`small_size`]). The sharp shadow is made beside the window once the
+//! object stays as it is ([`super::follow`]).
 
 use vello::kurbo::{Affine, Vec2};
 
@@ -66,8 +66,9 @@ impl Shape {
 const SMALL_BLUR: f64 = 3.0;
 const SMALL_SIDE: f64 = 512.0;
 
-/// How many pixels a small shadow has for one of the page's, when it is blurred this far and this long
-/// there. It is made in a moment, and looks much like the sharp one, as a blur has nothing fine in it.
+/// How many pixels the smallest shadow of a text has for one of the page's, when it is blurred this far
+/// and this long there. It is made in a moment, and looks much like the sharp one, as a blur has nothing
+/// fine in it, but its blur is somewhat wider than that of [`small_size`].
 pub(super) fn small_scale(blur: f64, longest: f64) -> f64 {
     (SMALL_BLUR / blur.max(SMALL_BLUR)).min(SMALL_SIDE / longest.max(SMALL_SIDE))
 }

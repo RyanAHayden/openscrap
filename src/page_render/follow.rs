@@ -255,6 +255,12 @@ impl Images {
         if off <= BLUR_OFF || off * blur <= BLUR_OFF_PIXELS {
             return false;
         }
+        self.reads_now(reads)
+    }
+
+    /// Whether so many places may still be read for the small shadows of this drawing. They then count
+    /// as read.
+    pub(super) fn reads_now(&mut self, reads: usize) -> bool {
         if self.follow.read + reads > READ_AT_ONCE {
             return false;
         }
