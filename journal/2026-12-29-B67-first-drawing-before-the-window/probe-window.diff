@@ -1,0 +1,31 @@
+diff --git i/src/app/window.rs w/src/app/window.rs
+index d125c07..d32d2d7 100644
+--- i/src/app/window.rs
++++ w/src/app/window.rs
+@@ -31,6 +31,13 @@ pub fn run(mut app: App) -> Result<(), String> {
+     eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
+         if !tried_gpu {
+             tried_gpu = true;
++            if let Some(rs) = frame.wgpu_render_state() {
++                let d = rs.device.clone();
++                std::thread::spawn(move || loop {
++                    let _ = d.poll(eframe::wgpu::PollType::Poll);
++                    std::thread::sleep(std::time::Duration::from_millis(5));
++                });
++            }
+             match frame.wgpu_render_state() {
+                 Some(rs) => {
+                     if let Err(e) = app.editor.attach_gpu(rs) {
+@@ -43,7 +50,12 @@ pub fn run(mut app: App) -> Result<(), String> {
+             app.drops.listen(frame, ui.ctx());
+             app.own_file_windows(frame);
+         }
++        eprintln!("B67w {:?} ui starts", eframe::egui_wgpu::b67());
+         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| app.ui(ui));
++        if let Some(rs) = frame.wgpu_render_state() {
++            rs.queue.on_submitted_work_done(|| eprintln!("B67w {:?} page's drawing done", eframe::egui_wgpu::b67()));
++        }
++        eprintln!("B67w {:?} ui ends", eframe::egui_wgpu::b67());
+     })
+     .map_err(|e| e.to_string())
+ }

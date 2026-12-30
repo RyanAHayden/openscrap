@@ -1,0 +1,53 @@
+diff -ru ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui-wgpu-0.38.1/src/lib.rs target/b67/patch/egui-wgpu-0.38.1/src/lib.rs
+--- ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui-wgpu-0.38.1/src/lib.rs	2006-07-23 21:21:28.000000000 -0400
++++ target/b67/patch/egui-wgpu-0.38.1/src/lib.rs	2026-12-29 19:49:54.186826890 -0500
+@@ -585,3 +585,8 @@
+         _ => "Unknown",
+     }
+ }
++
++pub fn b67() -> core::time::Duration {
++    static S: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
++    S.get_or_init(std::time::Instant::now).elapsed()
++}
+diff -ru ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui-wgpu-0.38.1/src/winit.rs target/b67/patch/egui-wgpu-0.38.1/src/winit.rs
+--- ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/egui-wgpu-0.38.1/src/winit.rs	2006-07-23 21:21:28.000000000 -0400
++++ target/b67/patch/egui-wgpu-0.38.1/src/winit.rs	2026-12-29 19:49:54.184473445 -0500
+@@ -868,6 +868,8 @@
+             pixels_per_point,
+         };
+ 
++        let b67 = web_time::Instant::now();
++        eprintln!("B67w {:?} paint starts", crate::b67());
+         let user_cmd_bufs = {
+             let mut renderer = render_state.renderer.write();
+             #[expect(clippy::iter_over_hash_type)] // Order doesn't matter here
+@@ -899,8 +901,10 @@
+         let output_frame = {
+             profiling::scope!("get_current_texture");
+             // This is what vsync-waiting happens on my Mac.
++            eprintln!("B67w {:?} uploads+configure took {:?}", crate::b67(), b67.elapsed());
+             let start = web_time::Instant::now();
+             let output_frame = surface_state.surface.get_current_texture();
++            eprintln!("B67w {:?} acquire took {:?}", crate::b67(), start.elapsed());
+             vsync_sec += start.elapsed().as_secs_f32();
+             output_frame
+         };
+@@ -1065,6 +1069,9 @@
+             let submission = render_state
+                 .queue
+                 .submit(core::iter::chain(user_cmd_bufs, [encoded]));
++            eprintln!("B67w {:?} submit took {:?}", crate::b67(), start.elapsed());
++            render_state.queue.on_submitted_work_done(|| eprintln!("B67w {:?} frame's drawing done", crate::b67()));
++            if std::path::Path::new("C:\\t73\\warm").exists() { let _ = render_state.device.poll(wgpu::PollType::wait_indefinitely()); }
+             vsync_sec += start.elapsed().as_secs_f32();
+             submission
+         };
+@@ -1099,6 +1106,7 @@
+             // wgpu doesn't document where vsync can happen. Maybe here?
+             let start = web_time::Instant::now();
+             render_state.queue.present(output_frame);
++            eprintln!("B67w {:?} present took {:?}", crate::b67(), start.elapsed());
+             vsync_sec += start.elapsed().as_secs_f32();
+         }
+ 
