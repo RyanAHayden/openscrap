@@ -31,8 +31,10 @@ Terms are in GLOSSARY.md: Picture look, Global shadow, Empty photo frame, Pictur
 - Transparency percentages (the picture's, and the shadow colour's) are cut down to whole 255ths when saved.
 - An embellishment's saved shape is kept in the file, but not shown or changed in its window.
 - The preview is drawn by the Page renderer from a copy with a longest side of at most 900 px.
-- The copy is made beside the window the first time, and after a new picture, shape or eraser.
-  - Until it is ready, the last preview stays, or only the checkers show.
+- The preview is always drawn beside the App window, and the copy is made there too (B79). This is the same for an empty photo frame's preview, Adjust to Fit and the Drag and Drop Assistant.
+  - One drawing at a time. Until it is done, the last preview stays, or only the checkers show the first time.
+  - When it is done, the newest state is drawn next. What changed in between is skipped.
+  - A preview that has not changed is not drawn again.
   - The small copies of the last 16 pictures are kept while the program runs.
   - A newly picked large photo is also read beside the window. A broken one brings Select Photo back, with the old properties kept.
   - OK gives the page that same picture, and waits beside the window if it is still being read. See Adjust to Fit in `research/adding-pictures.md` (B50).

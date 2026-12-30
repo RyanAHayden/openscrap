@@ -8,8 +8,8 @@ use eframe::egui_wgpu::{self, wgpu};
 
 use crate::page_render::Gpu;
 
-/// The page renderer previews are drawn with when the window's has no room for their pictures. It is
-/// kept: a new one takes long.
+/// The page renderer previews are drawn with, never the window's. It is kept: a new one takes
+/// long.
 #[derive(Clone)]
 pub(super) struct Apart(Arc<Mutex<Option<Gpu>>>, Arc<Window>);
 

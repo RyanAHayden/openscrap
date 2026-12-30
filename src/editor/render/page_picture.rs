@@ -65,8 +65,8 @@ impl PageDrawer {
     }
 
     /// What [`Editor::picture_of`] gives, for a preview that is drawn while the window goes on. Where the
-    /// processor draws, one without room for its pictures in the window's page renderer is drawn apart
-    /// from that.
+    /// processor draws, it is drawn apart from the window's page renderer: a page that changed
+    /// meanwhile would wait for that until the preview is read back.
     pub(crate) fn preview_of(
         &self,
         page: &Page,
@@ -77,14 +77,8 @@ impl PageDrawer {
             return self.picture_of(page, images, side);
         };
         let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
-        // Before the window's renderer is taken, as below.
         let scene = page_render::scene(page, images, pixels_per_inch);
         let (width, height) = page_render::pixel_size(page, pixels_per_inch);
-        let mut view = self.0.lock().ok()?;
-        if view.gpu.has_place_for(&scene) && view.gpu.has_room(&scene) {
-            return Some(picture_with(&mut view.gpu, &scene, width, height));
-        }
-        drop(view);
         Some(apart.draw(|gpu| picture_with(gpu, &scene, width, height)))
     }
 

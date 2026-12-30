@@ -232,8 +232,8 @@ fn is_quick(what: &str, took: &[Took], slow: Took) {
     assert!(!quickest.reaches(slow, 2), "{what} took {quickest:?}, shrinking a photo {slow:?}");
 }
 
-/// The window of a photo of 6000 by 4000 pixels is there at once, its preview a moment later, and at
-/// once the second time.
+/// The window of a photo of 6000 by 4000 pixels is there at once, the first time and the second, and
+/// its preview a moment later.
 #[test]
 fn a_large_photo_opens_at_once() {
     let folder = Folder::new();

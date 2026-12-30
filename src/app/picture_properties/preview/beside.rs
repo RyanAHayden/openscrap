@@ -5,6 +5,7 @@ use egui::{Context, Pos2, RawInput};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
+use super::super::Properties;
 use super::*;
 use crate::app::{App, object};
 use crate::features::Extras;
@@ -157,7 +158,6 @@ fn picture_properties_opens_again_while_the_page_renderer_is_busy() {
         h.step();
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    let small = small_copy(&picture);
     h.get_by_label("Cancel").click();
     h.run();
     assert!(h.query_by_label("Preview").is_none(), "the window is still open");
@@ -165,7 +165,40 @@ fn picture_properties_opens_again_while_the_page_renderer_is_busy() {
     let ((), in_time) = drawer.while_busy(|| h.run_steps(3));
     assert!(h.query_by_label("Preview").is_some(), "no window");
     assert!(in_time, "the App window waited for the page renderer");
-    assert_eq!(small_copy(&picture), small, "the small copy was made again");
+}
+
+/// What the second window's preview was drawn with is the small copy made for the first.
+#[test]
+fn picture_properties_opened_again_draws_with_the_small_copy_that_was_kept() {
+    let picture = large_picture();
+    let Some(mut app) = app_with(ItemKind::Photo { source: "photo".into() }, &picture) else {
+        return;
+    };
+    let id = app.editor.picture_selected().unwrap();
+    let ctx = Context::default();
+    let drawn_with = [(); 2].map(|()| {
+        let mut properties = Properties::of_item(&mut app.editor, id).unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let at = Rect::from_min_size(Pos2::ZERO, vec2(500.0, 150.0));
+            let input = RawInput { screen_rect: Some(at), ..RawInput::default() };
+            let mut output = ctx.run_ui(input, |ui| {
+                super::super::preview(&app, ui, at, &mut properties);
+            });
+            // Nothing draws it.
+            output.textures_delta.clear();
+            let mut state = properties.preview.state();
+            if matches!(state.shown, Some((_, Some(_)))) && !state.busy {
+                break state.images.get(PICTURE).unwrap().data.data.id();
+            }
+            drop(state);
+            assert!(std::time::Instant::now() < until, "the preview never shows the photo");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    });
+    let small = small_copy(&picture);
+    assert!(small.is_some_and(|small| small != picture.data.data.id()), "no small copy is kept");
+    assert_eq!(drawn_with.map(Some), [small; 2], "the small copy was made again");
 }
 
 #[test]
