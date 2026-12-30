@@ -292,7 +292,8 @@ fn a_turned_object_does_not_snap() {
 #[test]
 fn several_objects_and_a_group_snap_by_the_box_round_them() {
     // The box is 1 to 3 across and 5 to 6 down, as the one photo's; the second is turned.
-    let (a, b) = (Placement::new(1.0, 5.0, 0.8, 0.9), Placement::new(2.4, 5.4, 0.6, 0.6));
+    let (a, b) =
+        (Placement::new(1.0, 5.0, 0.8, 0.9), Placement::new(2.4, 5.4, 0.6, 0.6).rotated(90.0));
     for grouped in [false, true] {
         let (editor, ids) = editor(&[(photo(), OTHER), (photo(), a), (photo(), b)]);
         let mut chosen = vec![ids[1], ids[2]];

@@ -27,6 +27,9 @@ Result: a resize snaps its dragged edge or corner to other objects and the page,
 ## Checks
 
 - The new tests, tests/editor_resize_rules.rs and tests/editor_snapping.rs pass.
+- So do the library's tests and every `editor_*` and `app_*` test file. One test in tests/editor_groups.rs failed at first: it checks a size measured in the original, and that drag now snaps. Snapping is switched off in it, as F106a did in others.
+- Clippy passes on the library and the changed resize tests. The whole suite is left to the merge.
+- The review before `done` found nothing missing or wrong.
 - The test the_window_shows_the_guide_line_of_a_resize makes a screenshot of a resize with its guide line: `target/tmp/resize-snap-guide.png`.
 
 ## Not verified
