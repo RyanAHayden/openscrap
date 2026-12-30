@@ -107,6 +107,7 @@ Measured (kind, picture, page, result):
   - A large photo is read beside the window. Checkers show until it is ready. A broken file is told a moment later, over Select Photo, which is back as it was.
   - OK uses the photo that was read for the window; it is not read again. If it is still being read, the window waits as it was at OK, and can be cancelled. If the file has changed since, it is read again, beside the window (B50).
   - A picture file the scrapbook may have already (same name and length) is compared with that one beside the window when it is over 1 MB; the window waits meanwhile and can be cancelled (B62).
+  - A picture file over 1 MB that the scrapbook does not have is copied beside the window at OK; the window waits meanwhile and can be cancelled, which leaves nothing. When it cannot be copied, a notice says why and OK tries again (B68).
   - Decisions where research was silent: Cancel closes everything, not back to Select Photo. The window also opens when the photo already has the frame's shape. No Help button, as in the Picture picker.
 - Paper Scraps keep their exact aspect, from the menu too.
 - Dropped items keep their own kind's name, not "PhotoN".
