@@ -393,6 +393,8 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 
 - Middle frame, photo at Fit All: 12 to 13 ms before. 5.0 ms (resize) and 4.4 ms (turn) after, in the table run.
 - Logs: target/b51-before.log, target/b51-before-calm.log, target/b51-final-4.log to target/b51-final-6.log, target/b51-table.log.
+- T83, in a real window: the stretched shadow is clean, but its blur is stretched with the photo. At twice the size it is about twice as wide, then it jumps to the right width about 0.2 s after the mouse stops. Filed as B77.
+- Journal with the pictures and numbers: `journal/2026-12-30-T83-stretched-shadow-by-mouse/README.md`.
 
 ## Slowest steps, first to last
 
