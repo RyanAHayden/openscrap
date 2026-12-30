@@ -288,6 +288,13 @@ fn cancel_while_a_large_photo_is_copied_leaves_nothing() {
     press(&mut h, "OK");
     h.step();
     assert_eq!(app.borrow().editor.page.len(), 0, "that frame copied the file itself");
+    // The copying thread can start late on a busy machine, and before that there is no copy either.
+    // No frame is drawn meanwhile: one could put the photo on the page when the copy is done.
+    let until = Instant::now() + Duration::from_secs(60);
+    while folder.copied() == 0 {
+        assert!(Instant::now() < until, "never: the copy is begun");
+        std::thread::sleep(Duration::from_millis(2));
+    }
     // The next frame has the key. A click takes a few, and the photo can be on the page before the last.
     h.key_press(Key::Escape);
     h.step();
