@@ -4,13 +4,13 @@
 //! before it is drawn, and has the card alone meanwhile. See `research/gui-stack.md`.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
-use eframe::Frame;
 use eframe::egui_wgpu::{SurfaceConfig, WgpuConfiguration};
 use eframe::wgpu::wgc::present::ConfigureSurfaceError;
 use eframe::wgpu::{CurrentSurfaceTexture, Device, Error};
+use eframe::{Frame, NativeOptions};
 
 use crate::page_render::{have_card_alone, share_card};
 
@@ -25,6 +25,8 @@ pub struct Surface {
     failed: Arc<AtomicBool>,
     /// The system took it away: egui makes a new one before it draws the next frame.
     lost: Arc<AtomicBool>,
+    /// How many times it was set up again.
+    again: Arc<AtomicU32>,
 }
 
 /// Whether this is wgpu's error for work another thread handed the card meanwhile.
@@ -51,8 +53,36 @@ fn same_again(config: SurfaceConfig) -> SurfaceConfig {
 }
 
 impl Surface {
+    /// Open a window that outlives that error, as eframe's `run_ui_native`. Returns when it closes.
+    pub fn run_window(
+        &self,
+        name: &str,
+        mut options: NativeOptions,
+        mut ui_of_frame: impl FnMut(&mut egui::Ui, &mut Frame) + 'static,
+    ) -> eframe::Result {
+        self.listen(&mut options.wgpu_options);
+        let surface = self.clone();
+        let mut first = true;
+        eframe::run_ui_native(name, options, move |ui, frame| {
+            surface.begin_frame();
+            // Before anything else gets to draw with this device.
+            if std::mem::take(&mut first)
+                && let Some(card) = frame.wgpu_render_state()
+            {
+                surface.outlive(&card.device, ui.ctx());
+            }
+            ui_of_frame(ui, frame);
+            surface.end_frame(ui.ctx(), frame);
+        })
+    }
+
+    /// How many times the window was set up again.
+    pub fn times_again(&self) -> u32 {
+        self.again.load(Ordering::SeqCst)
+    }
+
     /// Have egui tell of a window the system took away.
-    pub fn listen(&self, configuration: &mut WgpuConfiguration) {
+    fn listen(&self, configuration: &mut WgpuConfiguration) {
         let before = Arc::clone(&configuration.on_surface_status);
         let lost = Arc::clone(&self.lost);
         configuration.on_surface_status = Arc::new(move |status| {
@@ -64,7 +94,7 @@ impl Surface {
     }
 
     /// Outlive that error on this device. Any other ends the app, as before.
-    pub fn outlive(&self, device: &Device, ctx: &egui::Context) {
+    fn outlive(&self, device: &Device, ctx: &egui::Context) {
         let (failed, ctx) = (Arc::clone(&self.failed), ctx.clone());
         device.on_uncaptured_error(Arc::new(move |error| {
             if !came_between(&error) {
@@ -76,24 +106,24 @@ impl Surface {
     }
 
     /// The window's next frame begins: what the last one needed the card alone for is done.
-    pub fn begin_frame(&self) {
+    fn begin_frame(&self) {
         share_card();
     }
 
     /// All of the frame but egui's part is drawn. When the window must be set up again, egui does so
-    /// before it draws. Returns whether it must.
-    pub fn end_frame(&self, ctx: &egui::Context, frame: &mut Frame) -> bool {
+    /// before it draws.
+    fn end_frame(&self, ctx: &egui::Context, frame: &mut Frame) {
         let failed = self.failed.swap(false, Ordering::SeqCst);
         let lost = self.lost.swap(false, Ordering::SeqCst);
         if failed && let Some(config) = frame.wgpu_surface_config() {
             frame.set_wgpu_surface_config(same_again(config));
         }
         if failed || lost {
+            self.again.fetch_add(1, Ordering::SeqCst);
             have_card_alone(LONGEST);
             // The others go on with the next frame.
             ctx.request_repaint();
         }
-        failed || lost
     }
 }
 

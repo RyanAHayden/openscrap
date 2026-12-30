@@ -16,11 +16,8 @@ fn system_clipboard_text() -> Option<String> {
 
 /// Open the app's window. Returns when it closes.
 pub fn run(mut app: App) -> Result<(), String> {
-    let surface = super::surface::Surface::default();
-    let mut wgpu_options = super::device::configuration();
-    surface.listen(&mut wgpu_options);
     let options = eframe::NativeOptions {
-        wgpu_options,
+        wgpu_options: super::device::configuration(),
         viewport: egui::ViewportBuilder::default()
             .with_title(crate::NAME)
             .with_inner_size([1000.0, 720.0]),
@@ -31,14 +28,13 @@ pub fn run(mut app: App) -> Result<(), String> {
     // Only here: an app without its window, as the tests have, never reaches a printer.
     app.printing.use_system(SystemPrinting::default());
     let mut tried_gpu = false;
-    eframe::run_ui_native(crate::NAME, options, move |ui, frame| {
-        surface.begin_frame();
+    let surface = super::surface::Surface::default();
+    let window = surface.run_window(crate::NAME, options, move |ui, frame| {
         let first = !tried_gpu;
         if first {
             tried_gpu = true;
             match frame.wgpu_render_state() {
                 Some(rs) => {
-                    surface.outlive(&rs.device, ui.ctx());
                     if let Err(e) = app.editor.attach_gpu(rs) {
                         eprintln!("the page renderer cannot start, pictures are not shown: {e}");
                     }
@@ -53,7 +49,6 @@ pub fn run(mut app: App) -> Result<(), String> {
         if first && let Some(rs) = frame.wgpu_render_state() {
             super::first_frame::wait_until_drawn(&rs.device);
         }
-        surface.end_frame(ui.ctx(), frame);
-    })
-    .map_err(|e| e.to_string())
+    });
+    window.map_err(|e| e.to_string())
 }

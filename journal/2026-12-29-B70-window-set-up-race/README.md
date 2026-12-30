@@ -39,6 +39,13 @@ Result: fixed. The window sets its graphics surface up again when wgpu refuses t
 - Calls in `src/app/window.rs`, `src/page_render/gpu.rs` and `src/page_render/next_card.rs`.
 - `tests/page_render_gpu_resize_race.rs` (new): the window test. It has `harness = false` in `Cargo.toml`, because a window can only be opened on a program's first thread.
 
+## The review
+
+- It said the window test made the set-up calls itself, so it did not cover those of the App window. Both now open
+  their window with `Surface::run_window`. The runs above were before that change; after it the test passed again.
+- The first version of the test, for main's code, was the same with eframe's own `run_ui_native`.
+- The unit test prints how often the card is busy without protection, and does not demand it: that depends on the machine.
+
 ## The real app
 
 - Release build with `Heavy.sbm` (40 photos of 6000 x 4000), in a private headless sway, the App window resized about
