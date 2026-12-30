@@ -14,6 +14,45 @@ use crate::page_render;
 pub(crate) struct PageDrawer(Arc<Mutex<PageView>>);
 
 impl PageDrawer {
+    /// The page renderer for previews.
+    #[cfg(test)]
+    pub(super) fn apart(&self) -> super::apart::Apart {
+        self.0.lock().unwrap().apart.clone()
+    }
+
+    /// How many page renderers the window had before this one.
+    #[cfg(test)]
+    pub(super) fn renderers(&self) -> u64 {
+        self.0.lock().unwrap().gpu.renderers()
+    }
+
+    /// Whether the window's page renderer has room for the pictures of this scene.
+    #[cfg(test)]
+    pub(super) fn has_room(&self, scene: &Scene) -> bool {
+        self.0.lock().unwrap().gpu.has_room(scene)
+    }
+
+    /// What [`Editor::picture_of`] gives, for a preview that is drawn while the window goes on: without
+    /// room for its pictures in the window's page renderer it is drawn apart from that.
+    pub(crate) fn preview_of(
+        &self,
+        page: &Page,
+        images: &mut page_render::Images,
+        side: u32,
+    ) -> Option<Result<image::RgbaImage, String>> {
+        let pixels_per_inch = f64::from(side) / page.size.width.max(page.size.height);
+        // Before the window's renderer is taken, as below.
+        let scene = page_render::scene(page, images, pixels_per_inch);
+        let (width, height) = page_render::pixel_size(page, pixels_per_inch);
+        let mut view = self.0.lock().ok()?;
+        if view.gpu.has_room(&scene) {
+            return Some(picture_with(&mut view.gpu, &scene, width, height));
+        }
+        let apart = view.apart.clone();
+        drop(view);
+        Some(apart.draw(|gpu| picture_with(gpu, &scene, width, height)))
+    }
+
     /// What [`Editor::picture_of`] gives.
     pub(crate) fn picture_of(
         &self,
