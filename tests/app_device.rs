@@ -1,8 +1,9 @@
 //! Which graphics adapters are asked for their own limits, so the page renderer can draw pictures
-//! on them (F85). The rest get egui's default, and stand-ins on OpenGL.
+//! on them (F85). The rest get egui's default, and stand-ins on OpenGL. And which adapters have
+//! Windows draw with DirectX 12 (B78).
 
-use openscrap::app::device::wants_own_limits;
-use vello::wgpu::{AdapterInfo, Backend, DeviceType};
+use openscrap::app::device::{prefers_directx, wants_own_limits};
+use vello::wgpu::{AdapterInfo, Backend, DeviceType, Limits};
 
 fn adapter(backend: Backend, device_type: DeviceType, driver_info: &str) -> AdapterInfo {
     AdapterInfo { driver_info: driver_info.into(), ..AdapterInfo::new(device_type, backend) }
@@ -56,4 +57,23 @@ fn other_backends_keep_the_default() {
 fn software_opengl_keeps_the_default() {
     let info = adapter(Backend::Gl, DeviceType::Cpu, "4.5 (Core Profile) Mesa 26.3.1");
     assert!(!wants_own_limits(&info));
+}
+
+#[test]
+fn windows_draws_with_directx_12_on_a_card_that_has_it() {
+    for device_type in [DeviceType::IntegratedGpu, DeviceType::DiscreteGpu] {
+        let info = adapter(Backend::Dx12, device_type, "31.0.101.2145");
+        assert!(prefers_directx(&info, &Limits::default()), "{device_type:?}");
+    }
+}
+
+/// A computer with only these must still open the window, so wgpu chooses there as before.
+#[test]
+fn without_such_a_card_the_choice_stays_open() {
+    let software = adapter(Backend::Dx12, DeviceType::Cpu, "10.0.26100.32230");
+    assert!(!prefers_directx(&software, &Limits::default()));
+    let small = adapter(Backend::Dx12, DeviceType::IntegratedGpu, "20.19.15.4531");
+    assert!(!prefers_directx(&small, &Limits::downlevel_defaults()));
+    let vulkan = adapter(Backend::Vulkan, DeviceType::IntegratedGpu, "31.0.101.2145");
+    assert!(!prefers_directx(&vulkan, &Limits::default()));
 }

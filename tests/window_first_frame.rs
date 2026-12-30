@@ -18,9 +18,9 @@ const WINDOW: (u32, u32) = (1000, 720);
 /// A graphics card, or `None` when this machine has none. Set `OPENSCRAP_REQUIRE_GPU=1` to make that
 /// a failure instead of a skip.
 fn card() -> Option<RenderState> {
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     let configuration = device::configuration();
+    // As eframe makes it: the configuration says which graphics systems it may use.
+    let instance = pollster::block_on(configuration.wgpu_setup.new_instance());
     let made = RenderState::create(&configuration, &instance, None, RendererOptions::default());
     match pollster::block_on(made) {
         Ok(card) => Some(card),
