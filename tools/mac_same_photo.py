@@ -18,6 +18,13 @@ PHOTOS = Path.home() / "Pictures"
 TEST = ("app_same_picture_twice", "ok_with_the_same_large_photo_twice_does_not_hold_the_window_up", None)
 # A camera's photo, and one so long that comparing it takes far longer than any frame.
 LONG = {"plain": 0, "padded": 400_000_000}
+# Now and then one wait is 200 to 450 ms long, also at Cancel and seconds after a small photo was added. It is
+# most likely GitHub's Mac that stands still then (B72; not measured). The freezes the app had came back each
+# time, so an OK is slow only when it is in all of these tries. Each has words for its file's name that are
+# easy to find on the screen.
+TRIES = ["", "again", "third"]
+# How much longer than Cancel an OK may take, in ms.
+MORE = 100
 
 
 def make_photos() -> None:
@@ -73,22 +80,38 @@ def check(screen) -> None:
     seen = watch("stopped on purpose for 500 ms", 3)
     if seen < 400:
         raise RuntimeError("the watch does not see a window that stands still")
-    slow = []
+    slow, added = [], []
     for name in LONG:
-        pick(name)
-        cancel = watch(f"{name}, Cancel", 5, "escape")
-        for time_ in ("first", "second"):
-            if time_ == "second":
-                # The app knows its own copy of a file until that is touched: now it has to compare.
-                os.utime(PHOTOS / f"{name}.jpg")
+        cancels = []
+        for _ in range(2):
             pick(name)
-            took = watch(f"{name}, OK the {time_} time", 10, "return")
-            screen.picture(f"{name}-{time_}")
-            if took > cancel + 100:
-                slow.append(f"{name}, the {time_} time: {took} ms, Cancel {cancel} ms")
+            cancels.append(watch(f"{name}, Cancel", 5, "escape"))
+        # A stall in one of them must not let a slow OK pass.
+        cancel = min(cancels)
+        for time_ in ("first", "second"):
+            tries = []
+            for again in TRIES:
+                photo = name
+                if time_ == "second":
+                    # The app knows its own copy of a file until that is touched: now it has to compare.
+                    os.utime(PHOTOS / f"{name}.jpg")
+                elif again:
+                    # The scrapbook has the photo now. By another name it is copied again.
+                    photo = name + again
+                    (PHOTOS / f"{photo}.jpg").unlink(missing_ok=True)
+                    os.link(PHOTOS / f"{name}.jpg", PHOTOS / f"{photo}.jpg")
+                if time_ == "first":
+                    added.append(f"{photo}.jpg")
+                pick(photo)
+                tries.append(watch(f"{photo}, OK the {time_} time, try {len(tries) + 1}", 10, "return"))
+                screen.picture(f"{name}-{time_}{again and '-' + again}")
+                if tries[-1] <= cancel + MORE:
+                    break
+            if min(tries) > cancel + MORE:
+                slow.append(f"{name}, the {time_} time: {tries} ms, Cancel {cancel} ms")
     copies = sorted(file.name for file in BOOK.rglob("*.jpg"))
     print("In the scrapbook:", copies, flush=True)
-    if copies != sorted(f"{name}.jpg" for name in LONG):
-        raise RuntimeError(f"each photo should be in the scrapbook once: {copies}")
+    if copies != sorted(added):
+        raise RuntimeError(f"each photo should be in the scrapbook once: {copies}, not {sorted(added)}")
     if slow:
         raise RuntimeError(f"the window stood still at OK: {slow}")
