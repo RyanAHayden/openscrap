@@ -277,10 +277,32 @@ pub fn open_picture(path: &Path) -> Result<image::DynamicImage, GalleryError> {
     decoded.map_err(|error| GalleryError::Decode { path: path.to_path_buf(), error })
 }
 
-/// A picture file's width and height in pixels.
+/// A picture file's width and height in pixels, from the start of the file: the window waits for it.
 pub fn picture_size(path: &Path) -> Result<(u32, u32), GalleryError> {
-    let size = reader(path)?.into_dimensions();
+    let reader = reader(path)?;
+    let size = match reader.format() {
+        Some(image::ImageFormat::Jpeg) => jpeg_size(reader.into_inner()),
+        _ => reader.into_dimensions(),
+    };
     size.map_err(|error| GalleryError::Decode { path: path.to_path_buf(), error })
+}
+
+/// The size of a JPEG picture. The decoder takes all it is given before it tells the size, so it is
+/// given the file's start, and more only while that is not enough. A broken file is read to its end.
+fn jpeg_size(mut file: impl io::Read) -> image::ImageResult<(u32, u32)> {
+    use image::ImageDecoder as _;
+    use io::Read as _;
+    let mut start = Vec::new();
+    let mut wanted = 64 * 1024;
+    loop {
+        let more = wanted - start.len();
+        let read = file.by_ref().take(more as u64).read_to_end(&mut start)?;
+        let decoder = image::codecs::jpeg::JpegDecoder::new(io::Cursor::new(&start));
+        match decoder {
+            Err(_) if read == more => wanted *= 4,
+            decoder => return decoder.map(|decoder| decoder.dimensions()),
+        }
+    }
 }
 
 /// Decodes a picture of this format.

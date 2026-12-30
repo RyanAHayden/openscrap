@@ -292,17 +292,17 @@ fn pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up() {
             h.render().unwrap();
             let had = app.borrow().editor.page.len();
             h.event(Event::Paste(text));
-            // A frame that reads half the file's bytes, over those it may, compares or copies it itself.
-            let frame = |h: &mut Harness<'_>, may: usize| {
+            // A frame that reads half the file's bytes compares or copies it itself. The one that takes
+            // the paste sees at the file's start that it is a picture.
+            let frame = |h: &mut Harness<'_>| {
                 let before = bytes_read();
                 let took = Took::time_of(|| h.step());
                 let read = before.zip(bytes_read()).map_or(0, |(before, after)| after - before);
-                let most = (may + bytes.len() / 2) as u64;
+                let most = bytes.len() as u64 / 2;
                 assert!(read < most, "{there:?}: a frame read {read} bytes itself");
                 took
             };
-            // The one that takes the paste reads the file once, to see that it is a picture.
-            let mut most_of_all = frame(&mut h, bytes.len());
+            let mut most_of_all = frame(&mut h);
             // It leaves it to another thread to compare and copy the files.
             let on_page = app.borrow().editor.page.len();
             assert_eq!(on_page, had, "{there:?}: that frame did it all itself");
@@ -310,7 +310,7 @@ fn pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up() {
             let mut after = 0;
             // Until the page was drawn a few times with all of it.
             while after < 5 {
-                most_of_all = most_of_all.longer(frame(&mut h, 0));
+                most_of_all = most_of_all.longer(frame(&mut h));
                 let there_now = app.borrow().editor.page.len() == had + 1;
                 if there_now && !app.borrow().editor.page_loads() {
                     after += 1;
