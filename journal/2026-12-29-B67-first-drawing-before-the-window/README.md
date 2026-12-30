@@ -9,7 +9,7 @@ Result: fixed. The check that failed on main now passes. The window appears late
 - eframe shows the App window about 9 ms into the first frame, once that frame is handed over, not when it is drawn.
 - The software renderer (WARP) then still has the page renderer's drawing to do. The window answers nobody until it is done.
 - The very first page drawing on a device takes 2.2-2.9 s. The same drawing later takes 0.4 s.
-  - It makes its programs then. A tiny 64 px warm-up drawing took 2.6-2.7 s; its repeat took 5-10 ms.
+  - Most likely it makes its programs then. A tiny 64 px warm-up drawing took 2.6-2.7 s; its repeat took 5-10 ms.
 - Second cause: each redraw of the App window's own part took 0.21-0.24 s (off screen, empty scrapbook, 1000 x 720).
   - It painted the same area three times: window background about 110 ms, stage colour about 87 ms, and the page's picture about 85 ms. The picture hides the other two there.
   - The first wait held about two such redraws.
@@ -64,7 +64,7 @@ Result: fixed. The check that failed on main now passes. The window appears late
 
 - `tests/window_first_frame.rs` checks that nothing is left to draw after the wait.
 - It passes here on AMD and passed in the VM.
-- It does not fail on main as such, because the function is new. The proof is `window_windows.py`.
+- It does not fail on main as such, because the function is new. It calls the wait itself, so it does not notice if `src/app/window.rs` stops calling it. The proof is `window_windows.py`.
 
 ## Files in this folder
 
@@ -82,6 +82,7 @@ Result: fixed. The check that failed on main now passes. The window appears late
 ## Not verified
 
 - The Windows VM itself after the fix.
+- What the 2.7 s first wait with 40 photos is made of. Likely the page drawn anew with the first photos and texts; not measured.
 - A Mac. T76 measured 142 ms with an empty scrapbook and 283-436 ms with 40 photos at the same moment. The wait should cover the page's part, but this was not measured.
 - Windows 10/11, and a real graphics card on Windows.
 - Why WARP needs 2.6 s is inferred to be program making.

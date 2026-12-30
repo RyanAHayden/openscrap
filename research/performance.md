@@ -301,7 +301,7 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 
 ## The first frame without a graphics card (B67)
 
-- Cause: eframe shows the App window once the first frame is handed over, not when it is drawn. The software renderer (WARP) then still has the page renderer's first drawing to do, 2.2-2.9 s, because it makes its programs then. Each redraw of the App window's own part also painted the same area three times, 0.21-0.24 s.
+- Cause: eframe shows the App window once the first frame is handed over, not when it is drawn. The software renderer (WARP) then still has the page renderer's first drawing to do, 2.2-2.9 s, most likely (inferred) because it makes its programs then. Each redraw of the App window's own part also painted the same area three times, 0.21-0.24 s.
 - Fix: `src/app/first_frame.rs`, called from `src/app/window.rs`, waits until the first page is drawn (20 s at most) before the App window is shown. This covers all graphics cards. `src/editor.rs` and `src/editor/render/screen.rs` no longer paint the stage colour under the page's picture when that covers the stage.
 - Cost: the window appears later, by about the time it used to stand still (about 1 s before, 3.4-4.3 s after on the software renderer).
 - Before (check fails on main): Windows VM, empty scrapbook, 2583 and 2488 ms (limit 500). Throwaway VM: 3259 and 3102 ms.
