@@ -118,6 +118,10 @@ TIMING_TESTS = [
     ("app_paste_large_picture", "pasting_a_large_photo_from_another_scrapbook_does_not_hold_the_window_up"),
 ]
 ONLY_TESTS = {"timing-tests": TIMING_TESTS}
+# One test, named by the person who starts it. A debug build, as in the gate, and several times: a test that
+# races something can pass once by luck.
+ONE_TEST = "one-test"
+ONE_TEST_TIMES = 10
 # These start the app themselves, in a release build.
 FROM_THE_START = {"many-photos": mac_many_photos.check}
 # What the app opens in a check; the sample page in the others.
@@ -189,10 +193,35 @@ def only_tests(check: str) -> int:
     return 1 if failed else 0
 
 
+def one_test(file: str, name: str) -> int:
+    """The same test over and over, also after a time it failed."""
+    # A name that no test has would run nothing, and pass.
+    command = ["cargo", "test", "--locked", "--test", file, name, "--", "--exact", "--list"]
+    listed = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    if f"{name}: test" not in listed.stdout.splitlines():
+        print(f"::error::No test {name} in {file}, or it does not build", flush=True)
+        return 1
+    failed = 0
+    for time_ in range(1, ONE_TEST_TIMES + 1):
+        print(f"== {file}: {name}, {time_} of {ONE_TEST_TIMES}", flush=True)
+        try:
+            run_test(file, name, release=False)
+        except subprocess.CalledProcessError:
+            failed += 1
+    print(f"{'::error::' if failed else ''}Failed {failed} of {ONE_TEST_TIMES} times", flush=True)
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("check", choices=[*CHECKS, *ONLY_TESTS, *FROM_THE_START])
-    check = parser.parse_args().check
+    parser.add_argument("check", choices=[*CHECKS, *ONLY_TESTS, *FROM_THE_START, ONE_TEST])
+    parser.add_argument("--test", nargs=2, metavar=("FILE", "NAME"), help=f"the test {ONE_TEST} runs")
+    args = parser.parse_args()
+    check = args.check
+    if (check == ONE_TEST) != (args.test is not None):
+        parser.error(f"--test goes with {ONE_TEST}, and only with it")
+    if check == ONE_TEST:
+        return one_test(*args.test)
     if check in ONLY_TESTS:
         return only_tests(check)
     if check in FROM_THE_START:
