@@ -1,10 +1,10 @@
-# Newer release check
+# Updates
 
-How openscrap finds out whether GitHub has a newer release.
+How openscrap finds out whether GitHub has a newer release, and how it downloads that release's file.
 
-The code is in `src/update.rs`. The tests are in `tests/update_check.rs`.
+The check is in `src/update.rs`. Its tests are in `tests/update_check.rs`.
 
-The module has no window. Nothing in the app calls it yet. Later parts of F102 do the download and the popup.
+The module has no window. Nothing in the app calls it yet. The download is in its own section below. Later parts of F102 do the popup.
 
 ## What is asked
 
@@ -63,6 +63,47 @@ Other fields are ignored.
 - Offline: GitHub cannot be reached, or the question takes longer than 20 s.
 - Busy: 403, 429 or 5xx.
 - Broken: any other status, an answer that is not as it should be, or an answer over 4 MB.
+
+## The download
+
+The code is in `src/update/download.rs`. The tests are in `tests/update_download.rs`.
+
+### Which file
+
+- A Windows copy in the folder that the installer recorded gets the setup file, `openscrap-X.Y.Z-windows-x64-setup.exe`.
+- The installer records its folder as `InstallLocation` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\openscrap`.
+- The two folders are compared as real folders on disk. How a path is written does not matter.
+- Any other Windows copy gets the `.zip`. That includes an unpacked copy beside an installed one.
+- Linux gets `openscrap-X.Y.Z-linux-x64.tar.gz`.
+- A Mac gets no file. A build from source gets no file.
+- Why a mark: a program's place cannot tell a download from a build from source, since a Linux user may move the program alone anywhere. So the packaging scripts set `OPENSCRAP_PACKAGED=1` while they build.
+
+### Where it goes
+
+- Windows: `%LOCALAPPDATA%\openscrap\updates`.
+- Linux: `$XDG_CACHE_HOME/openscrap/updates`, or `~/.cache/openscrap/updates` when `XDG_CACHE_HOME` is not set.
+
+### Order
+
+1. `SHA256SUMS.txt` comes first. It gives the SHA-256 that the file must have.
+2. The file comes next, as `NAME.part`. Its SHA-256 is worked out as the bytes arrive.
+3. The `.part` file gets its real name only when its SHA-256 is right.
+
+- Anything wrong, too long, or cut off is deleted.
+- A right file already there is not downloaded again. `SHA256SUMS.txt` is still asked for.
+- Downloads of other versions, and leftover `.part` files, are deleted. So at most one is kept.
+- A lock file keeps two openscraps from downloading at once. The second one stops with `Underway`.
+
+### Time limits
+
+- There is no limit on the whole download.
+- 30 s without a new byte gives up as offline.
+- When the first address is https, every redirect must be https too. GitHub sends on to another server, so that one is checked as well.
+
+### What the SHA-256 protects against
+
+- It protects against damaged or cut-off downloads.
+- It does not protect against someone who can change the release itself. The sums come from the same place as the file.
 
 ## Checked
 

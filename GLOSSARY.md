@@ -494,3 +494,10 @@ _Said_: the light grey box while a photo loads
 _On screen_: a light grey box where a photo will appear
 _In code_: loading, draw_stand_in, page_loads
 _Avoid_: placeholder (that is a picture that was not found), spinner
+
+**Update download**:
+The file of a newer release that fits the way this copy of openscrap was put on the computer, kept only once it is known to be undamaged.
+_Said_: the update file
+_On screen_: not shown yet
+_In code_: update::download, Package, Downloads
+_Avoid_: patch, upgrade package

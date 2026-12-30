@@ -1,7 +1,10 @@
 //! The release workflow starts on a version tag, checks it against Cargo.toml, makes the Windows and Linux
 //! downloads, and publishes only for a tag. Reads the workflow; nothing is built or published.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
+
+use openscrap::update::download::{Package, SUMS};
 
 fn read(path: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(path);
@@ -65,4 +68,28 @@ fn only_a_tag_publishes_and_only_with_every_download() {
     // Only this job may write to the repository, with the workflow's own token.
     assert!(publish.contains("contents: write") && publish.contains("github.token"), "{publish}");
     assert!(head().contains("contents: read"));
+}
+
+/// openscrap finds its update by the file's name, so an older openscrap finds none once a name changes.
+#[test]
+fn the_updater_knows_every_download_by_its_name() {
+    let packages = [Package::WindowsInstaller, Package::WindowsZip, Package::LinuxArchive];
+    let known: BTreeSet<String> = packages.iter().map(|it| it.file_name("*")).collect();
+    let jobs = job("windows") + "\n" + &job("linux");
+    let made = jobs.lines().filter_map(|line| Some(line.split_once("target/package/")?.1));
+    let made: BTreeSet<String> = made.map(|name| name.trim().to_owned()).collect();
+    assert_eq!(made, known, "see docs/RELEASING.md before you change a name");
+    let publish = job("publish");
+    let sums = format!("sha256sum -- openscrap-* > {SUMS}\n");
+    assert!(publish.contains(&sums), "{publish}");
+}
+
+/// Without the mark a download takes itself for a build from source, and never updates.
+#[test]
+fn the_downloads_are_marked_as_such() {
+    for script in ["tools/package_windows.py", "tools/package_linux.py"] {
+        let script = read(script);
+        assert!(script.contains("\"OPENSCRAP_PACKAGED\": \"1\"") && script.contains("env=marked"));
+    }
+    assert!(read("src/update/download.rs").contains("option_env!(\"OPENSCRAP_PACKAGED\")"));
 }
