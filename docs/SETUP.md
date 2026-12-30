@@ -162,7 +162,7 @@ What the machine that runs the merge gate needs outside this repo.
     - All eleven run even when one fails. Red when any fails. The last line names the test files that failed.
     - On a Mac only real time counts, as the thread's own work is not told there (tests/took/mod.rs).
     - Start: `gh workflow run mac-check.yml -f check=timing-tests`.
-    - First run 2026-12-30 (T79), about 19 minutes. Red: 10 of 11 passed. A double-click on a text took 46 ms. The app's fault; the fix is B74.
+    - First run 2026-12-30 (T79) was red: a double-click on a text took 46 ms, fixed in B74. The run of 2026-12-30 (T87), with B74, is green: all eleven passed, about 11 minutes once a Mac was free (16 with the wait).
   - `many-photos`: a release build. It saves `Heavy.sbm` with the ignored test `the_heavy_page_is_saved`
     (tests/speed.rs), then starts the app itself four times:
     - Heavy, twice (25 s each): 40 photos of 6000 x 4000 on one page.
