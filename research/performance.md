@@ -321,6 +321,26 @@ Whole frame times, in milliseconds. Run at load 30 to 40.
 - On software Vulkan, a changed page's frame could wait 17 to 81 ms in the graphics driver, because the preview and the window shared one queue (B55). This was so until B66. Where the processor draws, previews without room now get a graphics device of their own (`src/editor/render/apart.rs`). Middle longest frame: 22 to 24 ms before, 6 to 8 ms after (debug, two cores).
 - Zoom to 400 % and back to Fit All: 2.5 to 5.6 s (B58).
 
+## Double-clicks and drags in a real window (T82)
+
+- Method, to repeat it:
+  - Release build, main at 6393967. Load 6 to 8, AMD Radeon 8060S.
+  - Page: `Heavy.sbm` from the ignored test `the_heavy_page_is_saved` in `tests/speed.rs`. 60 objects, 40 photos of 6000 x 4000.
+  - `openscrap --editor Heavy.sbm` in a private headless sway, output 3840 x 2160 at 60 Hz, with its own settings folder.
+  - Virtual mouse: a scratch copy of `research/gui-stack/vpointer` without its 30 ms pause per line, moving every 8 ms.
+  - `WAYLAND_DEBUG=1` on the app logs each mouse event and each frame handed over (wl_surface commit), with times.
+  - Measure the longest gap between frames while the mouse moves, and the time from a mouse move to the next frame. Take a picture after each step with grim.
+  - Count each mouse event once: the log has it twice, one per pointer object.
+- Double-clicks: 20 per round, on 20 different photos, 2 rounds. Longest gap in the 0.8 s after each: 18.4 and 20.7 ms. No gap over 25 ms.
+- Drags: 5 per round, 1.7 s of movement each. Usual gap 16 ms.
+  - Long gaps: 39.2 ms on the first drag (2 ms after the press) and 52.0 ms on a photo (1.7 s in) in round 1; 38.5 ms on the first drag in round 2.
+  - 12 drags with no double-clicks before, in a fresh start: none over 18.6 ms.
+  - The 52 ms frame was not seen again in 4 more drags of that photo. Cause unknown.
+- Control: the app frozen on purpose for 150 ms in a drag showed as 161 and 153 ms, so the method sees a lag.
+- B57's speed checks, run again: both pass. Slowest frame after a double-click 7.6 ms; slowest drag frame 8.1 ms at Fit All to 400 %.
+- Follow-up: B76, the 39 ms first-drag frame. Its check is a test in `tests/speed.rs`, with a real-window timing if that does not show it.
+- Journal: `journal/2026-12-30-T82-double-click-and-drag-in-a-real-window/README.md`.
+
 ## The driver's first copies (B63)
 
 - The graphics driver (Mesa, AMD) makes a shader the first time it needs one for a copy, clear or picture read back.
