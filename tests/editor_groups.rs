@@ -278,6 +278,7 @@ fn a_group_of_a_turned_group_goes_round_its_box() {
 fn a_click_on_a_member_selects_the_group_and_its_bare_middle_only_moves_it() {
     let (app, s) = measured();
     let g = group(&app, &[s.a, s.e]);
+    app.borrow_mut().editor.snap = false;
     let mut h = harness(&app);
     let gap = (900.0, 800.0);
     click(&mut h, &app, BARE, NONE);
@@ -541,6 +542,7 @@ fn unlock_all_unlocks_every_object_and_leaves_the_selection() {
 #[test]
 fn a_pinned_object_is_selected_but_does_not_move() {
     let (app, s) = measured();
+    app.borrow_mut().editor.snap = false;
     select(&app, &[s.p]);
     assert!(lit(&app, &edit::PIN) && !lit(&app, &edit::UNPIN));
     run(&app, &edit::PIN);

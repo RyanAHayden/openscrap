@@ -116,14 +116,45 @@ Traps for later runs:
 
 Driver: `journal/2026-12-26-T38-resize-snapping-on-windows/drv.py`. It runs in the VM's console session, started by a scheduled task. The container is on the user's desktop machine (`agent-runner hosts` names it), reached by ssh; it is often stopped.
 
+## Snapping to objects and middles
+
+These are openscrap's own rules (F106a, asked by the person on 2026-12-30). They go further than the original. The measurements above stay as history.
+
+- The moved object has six lines: left, middle, right; top, middle, bottom.
+- Any of its three across lines snaps to any of the three across lines of a target. The same goes for the three down lines. So left can meet right, and objects can sit side by side.
+- Targets:
+  - the page's edges and middle;
+  - every other object on the page;
+  - pinned and locked objects;
+  - objects lying off the page on the stage.
+- A group is one target, by the box round it. What is in it is not a target.
+- The nearest line wins, each direction by itself. If two are equally near, the page's line wins first, then the lower object.
+- Reach: a gap under 8 screen points, the same at every zoom (`SNAP_REACH`; it was 4, as the original).
+- Several moved objects, or a group, count as one upright box round them all. The moved ones are not targets.
+- Boxes are measured as Align does: a turned object by the upright box round its corners, a text by its letters.
+- Past the reach, the object is back under the pointer.
+- Ctrl held stops snapping, from the next pointer move on.
+- The switch `Editor::snap` is on at first. Off stops snapping too. F106b puts it in the app.
+- A direction that Shift keeps still does not snap, and a snap it already has stays. Ctrl and the switch end that one too.
+- Resizing and turning do not snap.
+- Guide lines (`Editor::snap_guides`):
+  - A line one screen point wide, in magenta (`SNAP_GUIDE`).
+  - One for each line of the moved box that lies on a target's line, in a direction that snaps. So three when the object is exactly as wide as the target.
+  - Each runs along the moved box and all targets on that line.
+  - Shown only while the button is held.
+  - The window draws them over the page. They are never part of the page, so never in an export.
+- Speed: the lines are measured once, when the drag starts, so a page with many objects stays quick. With 61 objects (20 captions), the drag's first frame took 0.25 ms and later ones 0.03 ms. That is the same as without snapping (test build, no graphics card drawing).
+- Decided here, not in the ask: any-to-any lines; pinned, locked and off-page targets; the guide's colour and length.
+
 ## openscrap
 
-- Files: `src/editor/snap.rs` (new), `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs`.
+- Files: `src/editor/snap.rs`, `src/editor/geometry.rs`; tests in `tests/editor_resize_rules.rs` and `tests/editor_snapping.rs`.
 - Letting go of Shift mid-resize (B16a, B16b):
   - A caption whose resize started with Shift keeps its aspect, as in the original.
   - A photo's corner keeps the aspect it had at that moment, and journal text's right side the height it had then, as in the original.
   - Decided, not measured: the other sides of journal text, and a photo's sides, do the same. So do embellishments and papers. A caption's side, with Shift pressed only after the button, goes back to the height at the start.
 - Differences from the original:
+  - Snap reach and snap targets differ from the original. See "Snapping to objects and middles" above.
   - With Shift on one ribbon text or caption, the box is round its frame, not its letters.
   - Was a difference until F48: ribbon text and bendable captions showed the eight handles without Shift. They now show control dots, as in the original (see research/bending.md). A drag on a dot bends the text.
 

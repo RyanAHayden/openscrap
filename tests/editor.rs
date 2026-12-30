@@ -101,6 +101,8 @@ fn dragging_moves_by_the_page_distance() {
 fn a_drag_on_the_screen_selects_and_moves_the_photo() {
     // No renderer: egui runs the frames and the pointer events, nothing is drawn to pixels.
     let ed = std::cell::RefCell::new(Editor::sample(Extras::none()));
+    // It is to go exactly as far as the pointer.
+    ed.borrow_mut().snap = false;
     let mut h = egui_kittest::Harness::builder()
         .with_size(vec2(560.0, 520.0))
         .build_ui(|ui| ed.borrow_mut().ui(ui));

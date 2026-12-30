@@ -1,5 +1,6 @@
 //! Resizing each kind of item with and without Shift, and items snapping to the page's edge while
-//! they are moved. What is expected was measured in the original (research/snapping.md).
+//! they are moved. What is expected was measured in the original, but for the reach
+//! (research/snapping.md). Snapping to objects and middles is in tests/editor_snapping.rs.
 
 use std::cell::RefCell;
 
@@ -161,8 +162,9 @@ fn ribbon_text_and_bendable_captions_resize_only_with_shift() {
         let ItemKind::Text(text) = &kind else { unreachable!() };
         let size = text.point_size;
         // Without Shift the corners have control dots, that bend it (tests/editor_bend.rs).
-        let moved = resize(kind.clone(), Handle::Side(1), (1.0, 0.2), NONE);
-        assert_box(&moved, 4.0, 3.2, 4.0, 2.0, &what);
+        // Not by a whole inch: the letters' middle would snap to the page's.
+        let moved = resize(kind.clone(), Handle::Side(1), (0.5, 0.2), NONE);
+        assert_box(&moved, 3.5, 3.2, 4.0, 2.0, &what);
         assert_eq!(point_size(&moved), size);
         for handle in [Handle::Corner(2), Handle::Side(1)] {
             let resized = resize(kind.clone(), handle, (1.0, 0.2), SHIFT);
@@ -352,11 +354,13 @@ fn scale() -> f32 {
 
 #[test]
 fn an_edge_less_than_the_reach_from_the_pages_snaps_to_it() {
-    assert_eq!(snap_offset(0.05, 2.0, 12.0, 0.06), -0.05);
-    assert_eq!(snap_offset(-0.05, 2.0, 12.0, 0.06), 0.05);
-    assert_eq!(snap_offset(0.06, 2.0, 12.0, 0.06), 0.0);
-    assert!((snap_offset(9.0, 11.97, 12.0, 0.06) - 0.03).abs() < 1e-9);
-    assert_eq!(snap_offset(0.02, 11.99, 12.0, 0.06), 12.0 - 11.99, "the nearer edge");
+    let snap =
+        |from: f64, to: f64| snap_offset([from, (from + to) / 2.0, to], [0.0, 6.0, 12.0], 0.06);
+    assert_eq!(snap(0.05, 2.0), Some(-0.05));
+    assert_eq!(snap(-0.05, 2.0), Some(0.05));
+    assert_eq!(snap(0.06, 2.0), None);
+    assert!((snap(9.0, 11.97).unwrap() - 0.03).abs() < 1e-9);
+    assert_eq!(snap(0.02, 11.995), Some(12.0 - 11.995), "the nearest line");
 }
 
 #[test]
