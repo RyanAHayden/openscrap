@@ -29,7 +29,7 @@ from pathlib import Path
 
 import library_notices
 
-ROOT =Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "target/package"
 TARGET = "x86_64-pc-windows-gnu"
 

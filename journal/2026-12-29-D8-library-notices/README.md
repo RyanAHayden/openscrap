@@ -11,7 +11,9 @@
 - `tools/package_linux.py` has a new `--list` option. It prints the names of the packaged files.
 - `tools/windows_installer.nsi` installs the file and removes it.
 - `README.md` has a Licence section that covers the notices.
-- The MPL sources (spellbook and option-ext) are linked from the README and from the file, at the exact version used.
+- The MPL sources (spellbook and option-ext): the README links their repositories, the file the exact versions used.
+- The review found: the Linux `--list` was apart from what goes in the tar.gz, the kept texts were matched by repository name alone, and a licence with both "OR" and "AND MPL" got no source link. All three are fixed.
+- The kept texts are matched by owner and repository, not by version: after an update they are not fetched again.
 - `.gitignore` now ignores `__pycache__/`.
 
 ## Size
@@ -29,4 +31,6 @@
 - Whether the texts meet each licence's terms. No lawyer has read them.
 - The setup.exe was not installed on a real Windows machine.
 - The Rust standard library and the MinGW runtime, which are linked into the programs, are not in the file. Filed as D11.
-- The package script runs are being checked by the main agent, who will add their result.
+- The list of files inside the setup.exe was not read back (no tool here for it). It was built from the same files as the zip, and `tests/windows_installer.rs` checks the installer script.
+
+Both package scripts were run here: the tar.gz and the zip hold `LIBRARY-LICENSES.txt`, and the setup.exe builds. The Windows build showed one older warning, filed as B73.

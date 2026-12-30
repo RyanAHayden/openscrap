@@ -20,9 +20,17 @@ TARGETS = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"]
 # folders that is built in.
 NOTICE_FILE = re.compile(r"^(licen[cs]e|copying|copyright|notice|unlicense|third.party)|-license\.txt$|^[ou]fl\.txt$", re.I)
 # A library must have one of these in its top folder. For one published without, tools/library_licences/ keeps the
-# texts from its repository, in a folder with the repository's name.
+# texts from its repository, in the folder named here.
 LICENCE_FILE = re.compile(r"(licen[cs]e|copying|unlicense)", re.IGNORECASE)
 KEPT = ROOT / "tools/library_licences"
+KEPT_FROM = {
+    "github.com/AccessKit/accesskit": "accesskit",
+    "github.com/DoumanAsh/clipboard-win": "clipboard-win",
+    "github.com/emilk/egui": "egui",
+    "github.com/aclysma/profiling": "profiling",
+    "github.com/gfx-rs/rspirv": "rspirv",
+    "github.com/nical/rust_debug": "rust_debug",
+}
 # Folders of a library that are only for its own tests. spellbook's vendor/ holds dictionaries to test with.
 NOT_BUILT_IN = {"tests", "benches", "examples", "target"}
 ONLY_TESTS = {"spellbook": "vendor"}
@@ -69,9 +77,9 @@ def licence_texts(package):
         files[package["license_file"]] = folder / package["license_file"]
     has_licence = package.get("license_file") or any("/" not in n and LICENCE_FILE.match(n) for n in files)
     if not has_licence:
-        named = re.match(r"https?://[^/]+/[^/]+/([^/#?]+)", package["repository"] or "")
-        repository = named.group(1).removesuffix(".git") if named else ""
-        kept = sorted((KEPT / repository).iterdir()) if repository and (KEPT / repository).is_dir() else []
+        named = re.match(r"https?://([^/]+/[^/]+/[^/#?]+)", package["repository"] or "")
+        kept_in = KEPT_FROM.get(named.group(1).removesuffix(".git")) if named else None
+        kept = sorted((KEPT / kept_in).iterdir()) if kept_in else []
         if not any(LICENCE_FILE.match(file.name) for file in kept):
             return []
         files.update({file.name: file for file in kept})
@@ -86,7 +94,7 @@ def licence_texts(package):
 
 def only_mpl(licence):
     """Whether the Mozilla Public License is one the library must be used under, not one of a choice."""
-    return "MPL" in licence and " OR " not in licence
+    return any("MPL" in part and " OR " not in part for part in licence.split(" AND "))
 
 
 def notices(manifest=ROOT / "Cargo.toml"):

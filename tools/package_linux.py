@@ -28,10 +28,14 @@ TARGET = "x86_64-unknown-linux-gnu"
 TEXTS = ["README.md", "LICENSE"]
 
 
+def packaged():
+    """The names of every file in the package."""
+    return ["openscrap", *(text for text in TEXTS if (ROOT / text).exists()), library_notices.NAME]
+
+
 def main():
     if sys.argv[1:] == ["--list"]:
-        texts = [text for text in TEXTS if (ROOT / text).exists()]
-        print("\n".join(["openscrap", *texts, library_notices.NAME]))
+        print("\n".join(packaged()))
         return
     if sys.argv[1:]:
         raise SystemExit(__doc__)
@@ -63,15 +67,16 @@ def main():
         return entry
 
     with tarfile.open(package, "w:gz") as out:
-        out.add(program, f"{name}/openscrap", filter=nobody)
-        for text in TEXTS:
-            if (ROOT / text).exists():
-                out.add(ROOT / text, f"{name}/{text}", filter=nobody)
-        entry = tarfile.TarInfo(f"{name}/{library_notices.NAME}")
-        entry.size = len(notices)
-        entry.mode = 0o644
-        entry.mtime = int(program.stat().st_mtime)
-        out.addfile(entry, io.BytesIO(notices))
+        # By the same list as --list prints.
+        for file in packaged():
+            if file == library_notices.NAME:
+                entry = tarfile.TarInfo(f"{name}/{file}")
+                entry.size = len(notices)
+                entry.mode = 0o644
+                entry.mtime = int(program.stat().st_mtime)
+                out.addfile(entry, io.BytesIO(notices))
+            else:
+                out.add(program if file == "openscrap" else ROOT / file, f"{name}/{file}", filter=nobody)
     print(f"{package.stat().st_size:>12,}  {package.relative_to(ROOT)}")
 
 
