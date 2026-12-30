@@ -180,3 +180,23 @@ What the machine that runs the merge gate needs outside this repo.
     `options`.
 - **Never run it on a Mac someone is using:** `tools/mac_check.py` moves the pointer and types.
 - **First run:** 2026-12-28 (T56) on `macos-26-arm64`. Clicks are allowed, and the real app ran. It took about 3.5 minutes, plus the wait for a runner.
+
+## Tests that open a window
+
+- **What:** `tests/page_render_gpu_resize_race.rs`. It opens a real window for 10 s and resizes it each frame, while another thread draws.
+  - The usual `cargo test` prints "skipped" for it.
+- **Run it:**
+
+  ```
+  OPENSCRAP_WINDOW_TESTS=1 cargo test --test page_render_gpu_resize_race
+  ```
+
+- **With no screen, on Linux:** use a private headless sway.
+  - Start it with `WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 sway -c FILE`.
+  - Set `XDG_RUNTIME_DIR` to an empty folder with mode 700.
+  - The config FILE says:
+    - `xwayland disable`
+    - `for_window [app_id=".*"] floating enable`
+    - `exec` of the test, with `OPENSCRAP_WINDOW_TESTS=1` in its environment.
+- **Result:** it fails when the window was not resized, or when the race never came.
+- The gate does not run it. The gate has the unit test in `src/page_render/turns.rs`, which needs no window.

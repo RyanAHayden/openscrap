@@ -67,6 +67,7 @@ mod shadow_settings;
 pub mod spelling;
 pub mod status_bar;
 pub mod stock_photo_search;
+pub mod surface;
 pub mod templates;
 mod text_properties;
 pub mod thumbnails;

@@ -8,6 +8,7 @@ use super::atlas::{Atlas, pictures};
 use super::follow::OnCard;
 use super::next_card::Filled;
 use super::steps::{Step, during};
+use super::turns::Turn;
 
 /// An error when a device with these limits is too small for vello's shaders, naming what is
 /// missing. OpenGL devices are: egui asks for no storage buffers and no compute shaders there.
@@ -210,6 +211,7 @@ impl Gpu {
         };
         let renderer = &mut self.renderer;
         during(Step::Card, || {
+            let _turn = Turn::wait();
             renderer.render_to_texture(&self.device, &self.queue, scene, &view, &params)
         })
         .map_err(|e| e.to_string())
@@ -242,7 +244,9 @@ impl Gpu {
             },
             texture.size(),
         );
+        let turn = Turn::wait();
         self.queue.submit([encoder.finish()]);
+        drop(turn);
         let slice = buffer.slice(..);
         slice.map_async(wgpu::MapMode::Read, |r| {
             if let Err(e) = r {
