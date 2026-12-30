@@ -391,6 +391,9 @@ fn a_large_photo_is_read_beside_the_window() {
                 .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
                 .build_ui(|ui| app.borrow_mut().ui(ui));
             h.run();
+            // Wait for the window's first drawing, as a real window is drawn long before a photo is picked.
+            // On Windows without a graphics card it takes 2.5 to 3.1 s in the software renderer (R24).
+            h.render().unwrap();
             if window == Shows::ChangePicture {
                 pick_beach(&mut h, &app);
                 press(&mut h, "OK");
@@ -522,6 +525,9 @@ fn ok_with_a_large_photo_does_not_hold_the_window_up() {
                 .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
                 .build_ui(|ui| app.borrow_mut().ui(ui));
             h.run();
+            // Wait for the window's first drawing, as a real window is drawn long before a photo is picked.
+            // On Windows without a graphics card it takes 2.5 to 3.1 s in the software renderer (R24).
+            h.render().unwrap();
             if window == Shows::ChangePicture {
                 pick_beach(&mut h, &app);
                 press(&mut h, "OK");

@@ -1,0 +1,69 @@
+diff --git i/src/app/picture_properties/preview.rs w/src/app/picture_properties/preview.rs
+index c05d677..4778be7 100644
+--- i/src/app/picture_properties/preview.rs
++++ w/src/app/picture_properties/preview.rs
+@@ -349,12 +349,16 @@ impl Preview {
+         let mut state = self.state();
+         let reading = state.reading || state.shape.reading;
+         if !state.busy && !reading && !state.held {
+-            if state.slow || text {
++            if state.slow || text || std::env::var_os("T85_BESIDE").is_some() {
+                 if !state.shows(&drawing) {
+                     self.draw_beside(&mut state, ui.ctx(), drawing);
+                 }
+             } else {
++                let from = std::time::Instant::now();
+                 state.draw(ui.ctx(), drawing);
++                if from.elapsed().as_millis() > 3 {
++                    eprintln!("T85 preview drawn on the window's thread: {:?}", from.elapsed());
++                }
+             }
+         }
+         match &state.shown {
+diff --git i/src/editor/render/page_picture.rs w/src/editor/render/page_picture.rs
+index 1f5e705..6cc52b5 100644
+--- i/src/editor/render/page_picture.rs
++++ w/src/editor/render/page_picture.rs
+@@ -75,10 +75,16 @@ impl PageDrawer {
+         let (width, height) = page_render::pixel_size(page, pixels_per_inch);
+         let mut view = self.0.lock().ok()?;
+         if view.gpu.has_place_for(&scene) && view.gpu.has_room(&scene) {
+-            return Some(picture_with(&mut view.gpu, &scene, width, height));
++            let from = std::time::Instant::now();
++            let made = picture_with(&mut view.gpu, &scene, width, height);
++            eprintln!("T85 preview {width}x{height} had the page renderer for {:?}", from.elapsed());
++            return Some(made);
+         }
+         drop(view);
+-        Some(apart.draw(|gpu| picture_with(gpu, &scene, width, height)))
++        let from = std::time::Instant::now();
++        let made = apart.draw(|gpu| picture_with(gpu, &scene, width, height));
++        eprintln!("T85 preview drawn apart in {:?}", from.elapsed());
++        Some(made)
+     }
+ 
+     /// What [`Editor::picture_of`] gives.
+diff --git i/src/editor/render/screen.rs w/src/editor/render/screen.rs
+index 6807991..4298d91 100644
+--- i/src/editor/render/screen.rs
++++ w/src/editor/render/screen.rs
+@@ -49,7 +49,9 @@ impl Editor {
+                     painter.ctx().request_repaint_after(BUSY);
+                     return true;
+                 }
++                let from = std::time::Instant::now();
+                 let Ok(view) = view.lock() else { return false };
++                eprintln!("T85 the page waited for the page renderer: {:?}", from.elapsed());
+                 view
+             }
+         };
+@@ -91,7 +93,9 @@ impl Editor {
+             drawing.fill(Fill::NonZero, to_part, Color::WHITE, None, &below);
+             drawing.append(&whole.scene, Some(to_part));
+             let [r, g, b, _] = stage.to_array();
++            let from = std::time::Instant::now();
+             let drawn = gpu.render_over(&drawing, texture, Color::from_rgba8(r, g, b, 255));
++            eprintln!("T85 the page drawn in {:?}", from.elapsed());
+             self.images.start_loading();
+             if let Err(e) = drawn {
+                 eprintln!("page render: {e}");

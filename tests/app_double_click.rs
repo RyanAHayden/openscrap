@@ -256,6 +256,9 @@ fn a_large_photo_opens_at_once() {
             .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
             .build_ui(|ui| app.borrow_mut().ui(ui));
         h.run();
+        // Wait for the window's first drawing, as a real window is drawn before a double-click.
+        // On Windows without a graphics card it takes 2.5 to 3.1 s in the software renderer (R24).
+        h.render().unwrap();
         // The middle of the preview: red once the photo is in it.
         let shows_photo = |h: &mut Harness<'_>| {
             let top = h.get_by_label("Preview").rect().bottom();
