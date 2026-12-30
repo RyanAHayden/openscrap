@@ -28,15 +28,40 @@ pub(super) fn is_long(file: &Path) -> bool {
 
 /// Whether the two are the same, where that is known without reading long files.
 pub(super) fn known(one: &Path, other: &Path) -> Option<bool> {
-    let Some(both) = stamped(one).zip(stamped(other)) else { return Some(false) };
-    if both.0.1 != both.1.1 {
+    let Some((first, second)) = stamped(one).zip(stamped(other)) else { return Some(false) };
+    if one == other {
+        return Some(true);
+    }
+    if first.1 != second.1 {
         return Some(false);
     }
-    if both.0.1 <= AT_ONCE {
+    if first.1 <= AT_ONCE {
         return Some(same_bytes(one, other));
     }
     let compared = COMPARED.lock().unwrap_or_else(PoisonError::into_inner);
-    compared.as_ref()?.get(&both).copied()
+    let compared = compared.as_ref()?;
+    let both = (first, second);
+    compared.get(&both).or_else(|| compared.get(&(both.1, both.0))).copied()
+}
+
+/// `to` is a copy of this file as it was then: what the file was compared with, the copy was too.
+pub(super) fn copied(of: &Stamped, to: &Path) {
+    let Some(to) = stamped(to).filter(|to| to.1 == of.1 && to.1 > AT_ONCE) else { return };
+    let mut compared = COMPARED.lock().unwrap_or_else(PoisonError::into_inner);
+    let compared = compared.get_or_insert_default();
+    let others = compared.iter().filter_map(|((one, other), same)| {
+        let with = if one == of {
+            other
+        } else if other == of {
+            one
+        } else {
+            return None;
+        };
+        Some(((with.clone(), to.clone()), *same))
+    });
+    let others: Vec<_> = others.collect();
+    compared.extend(others);
+    compared.insert((of.clone(), to), true);
 }
 
 /// Compare them, however long they are, and remember it.
@@ -89,6 +114,36 @@ mod tests {
         assert_eq!(known(&one, &other), Some(true), "short ones are compared at once");
         fs::remove_file(&other).unwrap();
         assert_eq!(known(&one, &other), Some(false), "one is gone");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_of_a_long_file_is_known_as_the_file_is() {
+        let folder = std::env::temp_dir().join(format!("openscrap-known-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let [file, same, another, copy] =
+            ["file", "same", "another", "copy"].map(|name| folder.join(name));
+        let mut bytes = vec![7; AT_ONCE as usize + 1];
+        fs::write(&file, &bytes).unwrap();
+        fs::write(&same, &bytes).unwrap();
+        bytes[0] = 8;
+        fs::write(&another, &bytes).unwrap();
+        assert_eq!(known(&file, &file), Some(true), "it is itself");
+        assert!(compare(&file, &same));
+        assert!(!compare(&another, &file));
+        assert_eq!(known(&file, &another), Some(false), "either way round");
+
+        let of = stamped(&file).unwrap();
+        fs::copy(&file, &copy).unwrap();
+        assert_eq!(known(&file, &copy), None, "nobody told");
+        copied(&of, &copy);
+        assert_eq!(known(&file, &copy), Some(true));
+        assert_eq!(known(&same, &copy), Some(true));
+        assert_eq!(known(&another, &copy), Some(false));
+
+        let later = SystemTime::now() + std::time::Duration::from_secs(5);
+        fs::File::options().write(true).open(&copy).unwrap().set_modified(later).unwrap();
+        assert_eq!(known(&file, &copy), None, "it was changed");
         fs::remove_dir_all(&folder).unwrap();
     }
 }

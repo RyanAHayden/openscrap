@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use super::super::compared::{Stamped, stamped};
+use super::super::compared::{self, Stamped, stamped};
 use super::{copy, not_copied};
 
 /// A copy of a picture in the folder it will be in, until it gets its name there. It is gone when
@@ -73,7 +73,8 @@ impl Copied {
     }
 }
 
-/// Copy a file to a name nothing has yet: with the copy that waits in that folder, when there is one.
+/// Copy a file to a name nothing has yet: with the copy that waits in that folder, when there is
+/// one. The file and that copy do not have to be compared any more.
 pub(super) fn copy_or_name(file: &Path, to: &Path) -> io::Result<()> {
     let now = stamped(file);
     let part = {
@@ -81,7 +82,12 @@ pub(super) fn copy_or_name(file: &Path, to: &Path) -> io::Result<()> {
         let mut parts = waiting.iter().filter(|(of, _)| now.as_ref() == Some(of));
         parts.find_map(|(_, part)| part.upgrade().filter(|part| part.0.parent() == to.parent()))
     };
-    if part.is_some_and(|part| part.name(to)) { Ok(()) } else { copy(file, to) }
+    if let Some(of) = now.filter(|_| part.is_some_and(|part| part.name(to))) {
+        compared::copied(&of, to);
+        Ok(())
+    } else {
+        copy(file, to)
+    }
 }
 
 #[cfg(test)]

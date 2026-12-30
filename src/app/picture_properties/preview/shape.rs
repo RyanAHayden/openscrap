@@ -67,11 +67,13 @@ impl Preview {
 
     /// The mask of the shape in this file, for the page, as [`Preview::whole`] gives the picture:
     /// `None` while it is being read, compared or copied, and the editor's images get its halves.
+    /// `picture` is the file of the new picture that goes to the page with it.
     pub(in crate::app) fn whole_shape(
         &self,
         ctx: &egui::Context,
         file: PathBuf,
         invert: bool,
+        picture: Option<&Path>,
         asked: bool,
         editor: &mut Editor,
     ) -> Option<Result<(PathBuf, Picture), String>> {
@@ -92,6 +94,9 @@ impl Preview {
             drop(state);
             if let Err(why) = self.can_take_in(ctx, editor, &file, asked)? {
                 return Some(Err(why));
+            }
+            if picture.is_some_and(|other| !self.can_take_in_both(ctx, editor, &file, other)) {
+                return None;
             }
             editor.images.halves_made(&mask.data, halves);
             return Some(Ok((file, mask)));

@@ -464,9 +464,10 @@ fn apply(app: &mut App, ctx: &egui::Context, mut properties: Box<Properties>) {
         if first { None } else { one.preview.whole(ctx, file, one.waiting, &mut app.editor) }
     };
     let read = file.map(whole);
-    let shape = one
-        .new_shape()
-        .map(|file| one.preview.whole_shape(ctx, file, one.invert, one.waiting, &mut app.editor));
+    let shape = one.new_shape().map(|shape| {
+        let editor = &mut app.editor;
+        one.preview.whole_shape(ctx, shape, one.invert, file, one.waiting, editor)
+    });
     let unread = matches!(read, Some(None)) || matches!(shape, Some(None));
     // One that is broken is told without waiting for the other.
     let broken = matches!(read, Some(Some(Err(_)))) || matches!(shape, Some(Some(Err(_))));
