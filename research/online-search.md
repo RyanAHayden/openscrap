@@ -65,9 +65,52 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Up to 40 MB is read. Anything else is refused.
 - Clipart that is not a drawing (a PNG or JPEG) uses the same copy rule as photos, from Commons and from Openverse. Code: `largest_copy` and `copy_of_original` in `src/online_search/clipart.rs`.
 
+## What is remembered (F103)
+
+- Clipart Search and Stock Photo Search remember what they found. The same words again show the pictures at once, even when the services are busy or offline, and also after a restart.
+- Code: `src/online_search/cache.rs`. Tests: `tests/online_search_cache.rs`.
+
+### Kept and not kept
+
+- Kept: the lists of results, each part and Load More too. Also the small pictures.
+- Not kept: the page-size pictures. Adding a picture still needs the internet.
+- Not kept: errors, and an empty answer (nothing found). So a picture added later can still turn up.
+- Not kept: anything from Pexels or Unsplash. See the terms below.
+
+### Key and order
+
+- Key: service, words (capitals and spaces evened out), kind (clipart or photos), shape, and where the part starts.
+- First part: Commons is looked for first, then Openverse. So an Openverse answer given while Commons was busy is shown for up to 30 days.
+- With the user's own Pexels or Unsplash key, that service is still asked first. If it is busy or offline and Commons or Openverse has something remembered, that is shown at once instead of waiting. A refused key is still said.
+
+### Where it goes
+
+- Linux: `$XDG_CACHE_HOME/openscrap/online-search`, or `~/.cache/openscrap/online-search`.
+- Mac: `~/Library/Caches/openscrap/online-search`.
+- Windows: `%LOCALAPPDATA%\openscrap\cache\online-search`.
+- New folders are readable by the user only, on Linux and Mac.
+- Deleting the folder forgets everything.
+
+### Limits and damage
+
+- 30 days from when a result was found. Using it does not make it newer.
+- About 200 MB. The oldest files go out first.
+- Old files are removed the first time a search is used in a run, and as more is written. Not at app start: without another search, an old file stays on the disk, but is not used.
+- Each file has a checksum. A damaged file is ignored, removed and made again.
+- If the folder cannot be written, the search works as before, without remembering.
+
+### Terms (looked up 2026-12-30)
+
+- Pexels and Unsplash are never kept on disk.
+  - Unsplash API Guidelines (https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines): "All API uses must use the hotlinked image URLs returned by the API", for all uses of the image, not just search results. So a copy on disk is not allowed.
+  - Pexels Terms of Service (https://www.pexels.com/terms-of-service/, updated 20 October 2026, read through the Internet Archive as the site refused our request): "Bulk, large-scale or systematic copying of Content is strictly prohibited unless explicit permission has been granted by us." Nothing in it says that a cache is allowed. The Pexels API documentation page could not be read.
+- Openverse terms (https://docs.openverse.org/terms_of_service.html): no word against a cache. They forbid scraping and going round rate limits. Remembering asks it less.
+- Wikimedia terms of use: no word against a cache.
+
 ## Privacy
 
 - The words typed are sent to these services.
+- The words typed, and what Commons or Openverse found, are kept on this computer for about 30 days (until the first search after that), in the folder named in "What is remembered (F103)". Words sent only to Pexels or Unsplash are not kept. Deleting the folder forgets them.
 - The User-Agent is generic. It names neither the app nor the user.
 
 ## Where the files go
@@ -80,7 +123,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 - One click adds the picture to the page.
 - Cancel during a download adds nothing.
-- What was found stays for the next opening in the same run.
+- What was found stays for the next opening, in the same run or later. Commons and Openverse results are kept on disk for up to 30 days. Pexels and Unsplash results are not (see "What is remembered (F103)").
 
 ## Not an Extra
 

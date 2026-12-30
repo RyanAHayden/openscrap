@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 
+use super::cache::{Asked, COMMONS, List, OPENVERSE};
 use super::waiting::Waiting;
 use super::{Found, Http, License, SearchError};
 
@@ -46,6 +47,34 @@ pub enum More {
     Openverse(u64),
 }
 
+/// Where the first part is, of each service.
+const STARTS: [More; 2] = [More::Commons(0), More::Openverse(1)];
+
+impl More {
+    /// What is asked for here, as it is remembered.
+    fn asked(self, words: &str) -> Asked<'_> {
+        let (service, from) = match self {
+            More::Commons(from) => (COMMONS, from),
+            More::Openverse(from) => (OPENVERSE, from),
+        };
+        Asked { kind: "clipart", service, words, shape: "", from }
+    }
+
+    /// The same service, from here on.
+    fn at(self, from: u64) -> More {
+        match self {
+            More::Commons(_) => More::Commons(from),
+            More::Openverse(_) => More::Openverse(from),
+        }
+    }
+
+    fn from(self) -> u64 {
+        match self {
+            More::Commons(from) | More::Openverse(from) => from,
+        }
+    }
+}
+
 /// A part of what was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Part {
@@ -65,8 +94,33 @@ pub fn search(
 }
 
 /// The same, for as long as it is wanted. `wanted` is told whether the search is waiting for a busy
-/// service. Once it says no, that waiting ends, and the answer means nothing.
+/// service. Once it says no, that waiting ends, and the answer means nothing. What is remembered of
+/// an earlier search is not asked for again.
 pub fn search_while(
+    http: &Http,
+    services: &Services,
+    words: &str,
+    from: Option<More>,
+    wanted: &dyn Fn(bool) -> bool,
+) -> Result<Part, SearchError> {
+    let Some(cache) = &http.cache else { return ask(http, services, words, from, wanted) };
+    let starts = from.map_or(STARTS.to_vec(), |from| vec![from]);
+    let kept = |at: &More| {
+        let List { found, more } = cache.list(&at.asked(words))?;
+        Some(Part { found, more: more.map(|more| at.at(more)) })
+    };
+    if let Some(part) = starts.iter().find_map(kept) {
+        return Ok(part);
+    }
+    let part = ask(http, services, words, from, wanted)?;
+    for asked in starts.iter().map(|at| at.asked(words)) {
+        // Only the service it is from keeps it.
+        cache.keep_list(&asked, &part.found, part.more.map(More::from));
+    }
+    Ok(part)
+}
+
+fn ask(
     http: &Http,
     services: &Services,
     words: &str,
@@ -212,7 +266,7 @@ fn commons(
             title: title.to_string(),
             creator: about("Artist").map(|artist| without_tags(&artist)).filter(|a| !a.is_empty()),
             license,
-            source: "Wikimedia Commons",
+            source: COMMONS,
             small,
             file,
         })
@@ -256,7 +310,7 @@ fn openverse(
             title: text(&one["title"]).unwrap_or_else(|| "Clipart".to_string()),
             creator: text(&one["creator"]),
             license,
-            source: "Openverse",
+            source: OPENVERSE,
             small: small.unwrap_or_else(|| file.clone()),
             file,
         })

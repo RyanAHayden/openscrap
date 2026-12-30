@@ -14,6 +14,7 @@ use std::time::Duration;
 use image::{ImageFormat, RgbaImage};
 use resvg::{tiny_skia, usvg};
 
+pub mod cache;
 pub mod clipart;
 pub mod photos;
 mod waiting;
@@ -109,6 +110,8 @@ pub struct Http {
     pub pause: Duration,
     /// The services that are not asked for now.
     refusals: waiting::Refusals,
+    /// Where what was found is kept, if it is.
+    cache: Option<cache::Cache>,
 }
 
 impl Default for Http {
@@ -123,11 +126,22 @@ impl Default for Http {
             agent: config.into(),
             pause: Duration::from_secs(2),
             refusals: waiting::Refusals::default(),
+            cache: None,
         }
     }
 }
 
 impl Http {
+    /// The app's: it remembers what was found, also after a new start.
+    pub fn of_app() -> Http {
+        Http { cache: cache::Cache::of_user(), ..Http::default() }
+    }
+
+    /// The same, but it remembers what was found in this place.
+    pub fn remembering(self, cache: cache::Cache) -> Http {
+        Http { cache: Some(cache), ..self }
+    }
+
     /// What is at this address. A busy service is asked again a few times.
     pub fn get(&self, address: &str, query: &[(&str, &str)]) -> Result<Vec<u8>, SearchError> {
         self.patiently(address, || self.get_once(address, query, None))
@@ -179,8 +193,20 @@ impl Http {
         ask()
     }
 
-    /// The small picture at this address, `side` pixels at most each way.
+    /// The small picture at this address, `side` pixels at most each way. One that is remembered is
+    /// not asked for again.
     pub fn small(&self, address: &str, side: u32) -> Result<RgbaImage, SearchError> {
+        if let Some(kept) = self.cache.as_ref().and_then(|cache| cache.small(address, side)) {
+            return Ok(kept);
+        }
+        let picture = self.small_from_service(address, side)?;
+        if let Some(cache) = &self.cache {
+            cache.keep_small(address, side, &picture);
+        }
+        Ok(picture)
+    }
+
+    fn small_from_service(&self, address: &str, side: u32) -> Result<RgbaImage, SearchError> {
         let bytes = self.get(address, &[])?;
         if is_drawing(&bytes) {
             return draw(&bytes, side);

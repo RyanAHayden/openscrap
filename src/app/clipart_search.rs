@@ -78,7 +78,7 @@ impl Default for Clipart {
     fn default() -> Clipart {
         let folder = format!("{}-clipart-{}", crate::NAME, std::process::id());
         let folder = std::env::temp_dir().join(folder);
-        Clipart::new(Http::default(), Services::default(), folder)
+        Clipart::new(Http::of_app(), Services::default(), folder)
     }
 }
 

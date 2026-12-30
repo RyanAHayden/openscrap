@@ -30,6 +30,11 @@ impl<'a> Waiting<'a> {
         Waiting { http, wanted, pauses: 0 }
     }
 
+    /// One that asks once and does not wait.
+    pub fn none(http: &'a Http, wanted: &'a dyn Fn(bool) -> bool) -> Waiting<'a> {
+        Waiting { http, wanted, pauses: PAUSES.len() }
+    }
+
     /// Whether it is time to try another service.
     pub fn is_long(&self) -> bool {
         self.pauses >= FIRST_PAUSES
