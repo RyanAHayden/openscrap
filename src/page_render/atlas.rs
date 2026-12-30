@@ -118,6 +118,17 @@ impl Atlas {
         !self.full && self.bytes + bytes <= all / 4 * 3
     }
 
+    /// Whether these surely find a place in it as it is. Asking changes nothing, other than
+    /// [`Atlas::draw`]: after that says no, nothing can be added.
+    pub(super) fn has_place_for(&self, pictures: &[ImageData]) -> bool {
+        if self.held.is_empty() {
+            return !self.full && fits(pictures);
+        }
+        let new = pictures.iter().filter(|picture| !self.held.contains(&picture.data.id()));
+        let bytes = new.map(|picture| picture.width as usize * picture.height as usize * 4).sum();
+        bytes == 0 || self.has_room_for(bytes)
+    }
+
     /// Find each picture its place, as the renderer will. Whether all surely have one.
     fn place(&mut self, pictures: &[ImageData], ids: &[u64]) -> bool {
         let mut scene = Scene::new();
@@ -151,12 +162,16 @@ mod tests {
         let picture = |side| picture_from_rgba(image::RgbaImage::new(side, side)).data;
         let mut atlas = Atlas::default();
         assert!(!atlas.has_room_for(1));
+        assert!(atlas.has_place_for(&[picture(8000)]));
+        assert!(!atlas.has_place_for(&[picture(8000), picture(8000)]));
         let first = picture(500);
         assert!(atlas.draw(std::slice::from_ref(&first)));
         // vello's first room is 1024 x 1024.
         assert!(atlas.has_room_for(2_000_000) && !atlas.has_room_for(3_000_000));
         // Drawn again it takes no more.
         assert!(atlas.draw(&[first]) && atlas.has_room_for(2_000_000));
+        // Asked for too much it still takes what fits.
+        assert!(!atlas.has_place_for(&[picture(8000)]) && atlas.has_place_for(&[picture(700)]));
         assert!(atlas.draw(&[picture(1500)]));
         assert!(atlas.has_room_for(2_500_000) && !atlas.has_room_for(4_000_000));
     }

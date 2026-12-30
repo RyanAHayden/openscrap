@@ -23,8 +23,8 @@ pub(super) use screen::Painted;
 /// shows.
 pub(super) struct PageView {
     gpu: page_render::Gpu,
-    /// Another one, for previews.
-    apart: apart::Apart,
+    /// Another one, for previews, where that helps.
+    apart: Option<apart::Apart>,
     /// egui's renderer, to show the page texture through.
     egui: Arc<RwLock<egui_wgpu::Renderer>>,
     /// The page texture and its id in egui.
@@ -70,7 +70,7 @@ impl Editor {
         let egui = render_state.renderer.clone();
         let view = PageView {
             gpu,
-            apart: apart::Apart::new(render_state),
+            apart: apart::Apart::where_it_helps(render_state),
             egui,
             texture: None,
             scene: None,

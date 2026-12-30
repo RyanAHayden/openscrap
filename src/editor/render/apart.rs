@@ -1,6 +1,6 @@
-//! A graphics device for previews alone. A graphics driver can make the window wait for its turn while
-//! another thread draws on the same device, most of all where the processor draws. Previews are read
-//! back anyway, so they need not be on the window's.
+//! A graphics device for previews alone, where the processor draws. The graphics driver makes the window
+//! wait for its turn there while another thread draws on the same device. Previews are read back
+//! anyway, so they need not be on the window's. With a graphics card there is no such wait.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -21,6 +21,13 @@ struct Window {
 }
 
 impl Apart {
+    /// One where it helps: not with a graphics card, nor with OpenGL, where all devices take turns.
+    pub(super) fn where_it_helps(window: &egui_wgpu::RenderState) -> Option<Apart> {
+        let info = window.adapter.get_info();
+        let helps = info.device_type == wgpu::DeviceType::Cpu && info.backend != wgpu::Backend::Gl;
+        helps.then(|| Apart::new(window))
+    }
+
     /// None yet: it is made when the first preview needs it.
     pub(super) fn new(window: &egui_wgpu::RenderState) -> Apart {
         let window = Window {
@@ -62,22 +69,20 @@ impl Apart {
 }
 
 impl Window {
-    /// A page renderer on another device of the same graphics card, or on the window's where there is
-    /// no other.
+    /// A page renderer on another device, or on the window's where there is no other.
     fn another(&self) -> Result<Gpu, String> {
-        // All devices of OpenGL take turns.
-        if self.adapter.get_info().backend != wgpu::Backend::Gl {
-            let wanted = wgpu::DeviceDescriptor {
-                label: Some("openscrap previews"),
-                required_features: self.device.features(),
-                required_limits: self.device.limits(),
-                ..Default::default()
-            };
-            match pollster::block_on(self.adapter.request_device(&wanted)) {
-                Ok((device, queue)) => return Gpu::new(device, queue),
-                Err(why) => eprintln!("previews are drawn on the window's graphics device: {why}"),
+        let wanted = wgpu::DeviceDescriptor {
+            label: Some("openscrap previews"),
+            required_features: self.device.features(),
+            required_limits: self.device.limits(),
+            ..Default::default()
+        };
+        match pollster::block_on(self.adapter.request_device(&wanted)) {
+            Ok((device, queue)) => Gpu::new(device, queue),
+            Err(why) => {
+                eprintln!("previews are drawn on the window's graphics device: {why}");
+                Gpu::new(self.device.clone(), self.queue.clone())
             }
         }
-        Gpu::new(self.device.clone(), self.queue.clone())
     }
 }

@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use eframe::egui_wgpu::wgpu;
+use eframe::egui_wgpu::{RenderState, wgpu};
 use egui::{Context, Pos2, RawInput, Rect, vec2};
 use vello::Scene;
 use vello::kurbo::Affine;
@@ -20,7 +20,7 @@ const TRIES: usize = 9;
 const FRAME: Duration = Duration::from_millis(16);
 
 /// An editor on a graphics card; `None` on a machine without one.
-fn editor() -> Option<Editor> {
+fn editor() -> Option<(Editor, RenderState)> {
     let made = std::panic::catch_unwind(|| {
         egui_kittest::wgpu::create_render_state(
             egui_kittest::wgpu::default_wgpu_setup(),
@@ -35,7 +35,7 @@ fn editor() -> Option<Editor> {
     let made = made.ok()?;
     println!("on {}", made.adapter.get_info().name);
     editor.attach_gpu(&made).unwrap();
-    Some(editor)
+    Some((editor, made))
 }
 
 /// A red picture on a white page, as a preview is, and where it is looked up: another one each time.
@@ -49,21 +49,26 @@ fn preview() -> (Page, page_render::Images) {
     (page, images)
 }
 
-/// Leave no room for other pictures in the window's page renderer.
-fn fill(drawer: &PageDrawer) {
+/// So many pictures of this size.
+fn pictures(count: usize, side: u32) -> Scene {
     let mut scene = Scene::new();
-    for _ in 0..2 {
+    for _ in 0..count {
         // Only their sizes count here, so they have no pixels.
         let picture = ImageData {
             data: Blob::from(Vec::new()),
             format: ImageFormat::Rgba8,
             alpha_type: ImageAlphaType::Alpha,
-            width: 8000,
-            height: 8000,
+            width: side,
+            height: side,
         };
         scene.draw_image(&picture, Affine::IDENTITY);
     }
-    assert!(!drawer.has_room(&scene));
+    scene
+}
+
+/// Leave no room for other pictures in the window's page renderer.
+fn fill(drawer: &PageDrawer) {
+    assert!(!drawer.has_room(&pictures(2, 8000)));
 }
 
 /// A frame of the window whose page changed: how long it took.
@@ -113,7 +118,9 @@ fn middle_frame(ctx: &Context, editor: &mut Editor, new: bool) -> Duration {
         if new {
             let drawer = editor.page_drawer().unwrap();
             fill(&drawer);
-            drawer.apart().forget();
+            if let Some(apart) = drawer.apart() {
+                apart.forget();
+            }
         }
         frames.push(longest_frame(ctx, editor));
     }
@@ -125,10 +132,13 @@ fn middle_frame(ctx: &Context, editor: &mut Editor, new: bool) -> Duration {
 }
 
 /// The graphics driver does not make the window wait for a preview's new page renderer, neither where
-/// the processor draws.
+/// the processor draws. Only there does it show, and only while the machine has little else to do: a
+/// preview with a new page renderer takes long, so more of what others do falls into it.
+/// [`a_preview_without_room_is_drawn_on_another_device`] is the check for everywhere.
 #[test]
+#[ignore = "a measurement, for software Vulkan on a quiet machine"]
 fn a_changed_page_is_not_held_up_by_a_preview() {
-    let Some(mut editor) = editor() else { return };
+    let Some((mut editor, _)) = editor() else { return };
     let ctx = Context::default();
     for _ in 0..20 {
         frame(&ctx, &mut editor);
@@ -142,23 +152,33 @@ fn a_changed_page_is_not_held_up_by_a_preview() {
 /// with what the first was.
 #[test]
 fn a_preview_without_room_is_drawn_on_another_device() {
-    let Some(mut editor) = editor() else { return };
+    let Some((mut editor, card)) = editor() else { return };
     let ctx = Context::default();
-    frame(&ctx, &mut editor);
-    let drawer = editor.page_drawer().unwrap();
-    longest_frame(&ctx, &mut editor);
-    assert!(drawer.apart().device().is_none(), "there was room");
-    fill(&drawer);
+    // Each with a page renderer that has no pictures yet.
+    let mut start = || {
+        editor.attach_gpu(&card).unwrap();
+        frame(&ctx, &mut editor);
+        let drawer = editor.page_drawer().unwrap();
+        drawer.draw_apart(&card);
+        drawer
+    };
+    let device = |drawer: &PageDrawer| drawer.apart().unwrap().device();
+    let drawer = start();
+    let (page, mut images) = preview();
+    drawer.preview_of(&page, &mut images, 600).unwrap().unwrap();
+    assert!(device(&drawer).is_none(), "there was room");
+    let drawer = start();
+    // Only a narrow strip is left beside this one.
+    assert!(drawer.has_room(&pictures(1, 8000)));
     let before = drawer.renderers();
     longest_frame(&ctx, &mut editor);
-    let apart = drawer.apart().device().expect("it was drawn with the window's page renderer");
+    let apart = device(&drawer).expect("it was drawn with the window's page renderer");
     assert_eq!(drawer.renderers(), before, "the window's page renderer was replaced");
-    let (window, _) = editor.graphics_device().unwrap();
-    // OpenGL has no other.
-    if window.adapter_info().backend != wgpu::Backend::Gl {
-        assert!(apart != window);
+    assert!(drawer.has_room(&pictures(1, 100)), "the strip is not to be used any more");
+    // OpenGL may have no other.
+    if card.adapter.get_info().backend != wgpu::Backend::Gl {
+        assert!(apart != card.device);
     }
-    fill(&drawer);
     longest_frame(&ctx, &mut editor);
-    assert!(drawer.apart().device() == Some(apart));
+    assert!(device(&drawer) == Some(apart), "another one was made");
 }
