@@ -39,8 +39,8 @@ fn says(h: &Harness<'_>, text: &str) -> bool {
     h.query_by_label_contains(text).is_some()
 }
 
-/// Search for "beach" in the window with the app's own pauses, and see it say that it tries again
-/// and then show photos.
+/// Search for "beach" in the window with the app's own pauses, and see it show photos, and before
+/// that say that it tries again if that takes more than 5 s.
 fn waits_and_then_shows_photos(name: &str, services: Services) {
     let folder = format!("openscrap-busy-live-{name}-{}", std::process::id());
     let folder = Folder(std::env::temp_dir().join(folder));
@@ -86,7 +86,8 @@ fn waits_and_then_shows_photos(name: &str, services: Services) {
         assert!(start.elapsed() < Duration::from_secs(120), "no answer");
         std::thread::sleep(Duration::from_millis(20));
     }
-    println!("{name}: shows photos after {:.1?}", start.elapsed());
+    let took = start.elapsed();
+    println!("{name}: shows photos after {took:.1?}");
     // The small pictures come after the answer.
     let end = Instant::now() + Duration::from_secs(15);
     while Instant::now() < end {
@@ -94,7 +95,9 @@ fn waits_and_then_shows_photos(name: &str, services: Services) {
         std::thread::sleep(Duration::from_millis(50));
     }
     h.render().unwrap().save(shots.join(format!("{name}-found.png"))).unwrap();
-    assert!(waited.is_some(), "Commons was not busy, so nothing was checked: run it again later");
+    // The first pause is 2 s.
+    let busy = waited.is_some() || took > Duration::from_secs(2);
+    assert!(busy, "Commons was not busy, so nothing was checked: run it again later");
 }
 
 #[test]

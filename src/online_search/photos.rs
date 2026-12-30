@@ -4,6 +4,7 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -11,7 +12,7 @@ use super::cache::{Asked, COMMONS, List, OPENVERSE};
 use super::clipart::{
     commons_license, commons_once, copy_of_original, largest_copy, plain, read, text, without_tags,
 };
-use super::waiting::Waiting;
+use super::waiting::{Coming, Waiting};
 use super::{Found, Http, License, SearchError};
 
 /// How many photos are asked for at once: the most Openverse gives without an account.
@@ -70,7 +71,8 @@ impl Default for Services {
 }
 
 impl Services {
-    /// The services in the order they are asked: the next one when one is busy.
+    /// The services in the order they are asked: the next one when one is busy. Openverse is asked
+    /// beside a busy Commons.
     pub fn in_turn(&self) -> Vec<Service> {
         let keyed = [
             (Service::Pexels, self.keys.pexels.is_some()),
@@ -262,8 +264,94 @@ fn ask_services(
     }
 }
 
-/// The first part, from the first service that has it. When none has, one that is only busy is
-/// waited for: Commons, as that is often over in seconds, or else Openverse.
+/// What Openverse is asked beside a busy Commons, once in a search.
+#[derive(Default)]
+struct Beside {
+    /// How often Commons said that it is busy.
+    busy: u32,
+    asked: bool,
+    coming: Option<Coming<Part>>,
+    /// It answered, but found nothing.
+    nothing: Option<Part>,
+    found: Option<Part>,
+    /// It does not work, and not because it is busy: asking again would only cost a search.
+    failed: bool,
+}
+
+impl Beside {
+    fn ask(&mut self, http: &Http, services: &Services, question: &Question) {
+        self.asked = true;
+        let (http, services, question) = (http.clone(), services.clone(), question.clone());
+        let page = start(Service::Openverse).from;
+        self.coming = Some(Coming::of(move || openverse(&http, &services, &question, page)));
+    }
+
+    fn take(&mut self, answer: Result<Part, SearchError>) {
+        self.coming = None;
+        match answer {
+            Ok(part) if part.photos.is_empty() => self.nothing = Some(part),
+            Ok(part) => self.found = Some(part),
+            Err(why) => self.failed = why != SearchError::Busy,
+        }
+    }
+
+    /// Whether it has found something by now.
+    fn has_found(&mut self) -> bool {
+        let answer = self.coming.as_ref().and_then(|coming| coming.within(Duration::ZERO));
+        if let Some(answer) = answer {
+            self.take(answer);
+        }
+        self.found.is_some()
+    }
+
+    /// Wait for the answer that is on its way, if one is.
+    fn finish(&mut self, waiting: &Waiting<'_>) {
+        if let Some(coming) = &self.coming
+            && let Some(answer) = waiting.wait_for(coming, || false)
+        {
+            self.take(answer);
+        }
+    }
+
+    /// The part of Commons that starts at `from`. When Commons stays busy, Openverse is asked too.
+    /// Once that has found something, Commons is not waited for any more, and counts as busy.
+    fn commons(
+        &mut self,
+        http: &Http,
+        services: &Services,
+        question: &Question,
+        from: u64,
+        waiting: &mut Waiting<'_>,
+    ) -> Result<Part, SearchError> {
+        loop {
+            let own = {
+                let (http, services, question) = (http.clone(), services.clone(), question.clone());
+                Coming::of(move || commons(&http, &services, &question, from))
+            };
+            match waiting.wait_for(&own, || self.has_found()) {
+                Some(Err(SearchError::Busy)) => self.busy += 1,
+                Some(done) => return done,
+                // Openverse was first, or the search is not wanted any more.
+                None => return Err(SearchError::Busy),
+            }
+            // Commons may know what Openverse does not, but is not waited for much longer then.
+            let enough = waiting.is_long() && self.nothing.is_some();
+            if enough || http.refusals.holds(&services.commons) || waiting.is_over(true) {
+                return Err(SearchError::Busy);
+            }
+            // The search may have waited for a service with a key before: Commons gets its second try.
+            if !self.asked && self.busy > 1 && waiting.is_time_for(&services.openverse) {
+                self.ask(http, services, question);
+            }
+            if !waiting.pause_unless(|| self.has_found()) || self.found.is_some() {
+                return Err(SearchError::Busy);
+            }
+        }
+    }
+}
+
+/// The first part, from the first service that has it. Those with a key are asked in turn. Then
+/// Commons is, with Openverse beside it when it stays busy.
 fn first(
     http: &Http,
     services: &Services,
@@ -271,58 +359,87 @@ fn first(
     waiting: &mut Waiting<'_>,
 ) -> Result<Part, SearchError> {
     let mut first = None;
-    let mut busy = Vec::new();
-    for service in services.in_turn() {
-        let answer = ask(http, services, question, start(service), waiting, false);
-        let why = match answer {
+    let keyed = |one: &Service| matches!(one, Service::Pexels | Service::Unsplash);
+    for service in services.in_turn().into_iter().filter(keyed) {
+        match ask(http, services, question, start(service), waiting, false) {
+            Err(SearchError::Busy) => {}
             // Another service cannot be reached either, and one that refuses the key says so.
-            Err(why @ SearchError::Broken(_))
-                if matches!(service, Service::Pexels | Service::Unsplash) =>
-            {
-                return Err(why);
-            }
-            Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
-            Err(why) => return Err(why),
-            Ok(part) => return Ok(of_the_shape(http, services, question, part, waiting)),
-        };
-        let is_busy = why == SearchError::Busy;
-        if waiting.is_over(is_busy) {
-            return Err(why);
+            done => return done,
         }
-        if is_busy {
-            busy.push(service);
+        if waiting.is_over(true) {
+            return Err(SearchError::Busy);
         }
-        first.get_or_insert(why);
+        first = Some(SearchError::Busy);
     }
-    for service in [Service::Commons, Service::Openverse] {
-        if !busy.contains(&service) || http.refusals.holds(services.address(service)) {
-            continue;
-        }
-        if !waiting.pause() {
-            break;
-        }
-        match ask(http, services, question, start(service), waiting, true) {
-            Err(SearchError::Busy | SearchError::Broken(_)) => {}
-            Err(why) => return Err(why),
-            Ok(part) => return Ok(of_the_shape(http, services, question, part, waiting)),
-        }
-    }
-    Err(first.unwrap_or(SearchError::Busy))
+    first_free(http, services, question, waiting).map_err(|why| match why {
+        SearchError::Busy | SearchError::Broken(_) => first.unwrap_or(why),
+        why => why,
+    })
 }
 
-/// This first part, or that of Openverse when Commons has none of the shape wanted yet: Openverse
-/// can look for shapes. Without its help, Load More goes on in Commons.
+/// The first part from Commons, or from Openverse when Commons does not work or stays busy. When
+/// both are busy, Commons is waited for, as that is often over in seconds.
+fn first_free(
+    http: &Http,
+    services: &Services,
+    question: &Question,
+    waiting: &mut Waiting<'_>,
+) -> Result<Part, SearchError> {
+    let mut beside = Beside::default();
+    let at = start(Service::Commons);
+    let answer = in_parts(question, at, waiting, |waiting, from, some| {
+        if some {
+            // Photos that are there already are not held back for long, and need no other service.
+            let once = || commons(http, services, question, from);
+            waiting.ask_briefly(&services.commons, once)
+        } else {
+            beside.commons(http, services, question, from, waiting)
+        }
+    });
+    let why = match answer {
+        Ok(part) => return Ok(of_the_shape(http, services, question, part, beside, waiting)),
+        Err(why @ (SearchError::Busy | SearchError::Broken(_))) => why,
+        Err(why) => return Err(why),
+    };
+    let busy = why == SearchError::Busy;
+    // Whether waiting for Commons is no use.
+    let useless = !busy || http.refusals.holds(&services.commons);
+    if useless && beside.found.is_none() {
+        beside.finish(waiting);
+    }
+    if let Some(part) = beside.found.or(beside.nothing) {
+        return Ok(part);
+    }
+    if !useless || beside.failed || waiting.is_over(busy) {
+        return Err(why);
+    }
+    match ask(http, services, question, start(Service::Openverse), waiting, true) {
+        Err(SearchError::Busy | SearchError::Broken(_)) => Err(why),
+        done => done,
+    }
+}
+
+/// This first part of Commons, or that of Openverse when Commons has none of the shape wanted yet:
+/// Openverse can look for shapes. Without its help, Load More goes on in Commons.
 fn of_the_shape(
     http: &Http,
     services: &Services,
     question: &Question,
     part: Part,
+    mut beside: Beside,
     waiting: &mut Waiting<'_>,
 ) -> Part {
-    let none_yet = question.orientation != Orientation::All
-        && part.photos.is_empty()
-        && part.more.is_some_and(|more| more.service == Service::Commons);
+    let none_yet =
+        question.orientation != Orientation::All && part.photos.is_empty() && part.more.is_some();
     if !none_yet || waiting.is_over(false) {
+        return part;
+    }
+    // It may have been asked already.
+    beside.finish(waiting);
+    if let Some(found) = beside.found {
+        return found;
+    }
+    if beside.nothing.is_some() || beside.failed || waiting.is_over(false) {
         return part;
     }
     let other = ask(http, services, question, start(Service::Openverse), waiting, false);
@@ -334,9 +451,8 @@ fn start(service: Service) -> More {
     More { service, from: if service == Service::Commons { 0 } else { 1 } }
 }
 
-/// Ask this service. A part may hold nothing that is free to use or of the shape wanted, with more
-/// after it: then the next is asked for too, a few times. `long`: a busy service is waited for as
-/// long as a search may take, and not only until it is time to try another one.
+/// Ask this service. `long`: a busy service is waited for as long as a search may take, and not
+/// only until it is time to try another one.
 fn ask(
     http: &Http,
     services: &Services,
@@ -347,30 +463,39 @@ fn ask(
 ) -> Result<Part, SearchError> {
     let service = at.service;
     let address = services.address(service);
-    let mut one = |from, long| {
+    in_parts(question, at, waiting, |waiting, from, some| {
         let once = || match service {
             Service::Pexels => pexels(http, services, question, from),
             Service::Unsplash => unsplash(http, services, question, from),
             Service::Commons => commons(http, services, question, from),
             Service::Openverse => openverse(http, services, question, from),
         };
-        let part =
-            if long { waiting.ask(address, once) } else { waiting.ask_briefly(address, once) };
-        // Whether to go on asking: not when nobody wants the answer any more.
-        part.map(|part| (part, !waiting.is_over(false)))
-    };
-    let choosing = service == Service::Commons && question.orientation != Orientation::All;
+        // Photos that are there already are not held back for long.
+        if long && !some { waiting.ask(address, once) } else { waiting.ask_briefly(address, once) }
+    })
+}
+
+/// What `one` gives from here on. A part may hold nothing that is free to use or of the shape
+/// wanted, with more after it: then the next is asked for too, a few times. `one` is told where to
+/// start, and whether there are photos already.
+fn in_parts<'a>(
+    question: &Question,
+    at: More,
+    waiting: &mut Waiting<'a>,
+    mut one: impl FnMut(&mut Waiting<'a>, u64, bool) -> Result<Part, SearchError>,
+) -> Result<Part, SearchError> {
+    let choosing = at.service == Service::Commons && question.orientation != Orientation::All;
     let enough = if choosing { ENOUGH } else { 1 };
-    let (mut part, mut goes_on) = one(at.from, long)?;
+    let mut part = one(waiting, at.from, false)?;
     for _ in 1..ASKS {
+        // Nothing else is asked when nobody wants the answer any more.
+        let goes_on = !waiting.is_over(false);
         let more = part.more.filter(|_| goes_on && part.photos.len() < enough);
         let Some(more) = more else { break };
-        // Photos that are there already are not held back for long.
-        match one(more.from, long && part.photos.is_empty()) {
-            Ok((next, wanted)) => {
+        match one(waiting, more.from, !part.photos.is_empty()) {
+            Ok(next) => {
                 part.photos.extend(next.photos);
                 part.more = next.more;
-                goes_on = wanted;
             }
             Err(why) if part.photos.is_empty() => return Err(why),
             // What there is already is shown; Load More asks for this again.

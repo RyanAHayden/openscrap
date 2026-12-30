@@ -5,6 +5,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use egui::{
     Align, Button, Key, Layout, Rect, RichText, Role, ScrollArea, Sense, TextEdit, Ui, UiBuilder,
@@ -51,7 +52,8 @@ struct State {
     found: Arc<Vec<Photo>>,
     more: Option<More>,
     busy: Option<Task>,
-    /// Whether that waits for a service that is busy.
+    /// Since when, and whether that waits for a service that is busy.
+    since: Option<Instant>,
     waiting: bool,
     failed: Option<(SearchError, Task)>,
     /// The photo that is ready to be put on the page.
@@ -149,6 +151,7 @@ impl StockPhotos {
         state.turn += 1;
         state.failed = None;
         state.busy = Some(task.clone());
+        state.since = Some(Instant::now());
         state.waiting = false;
         let (turn, question) = (state.turn, state.asked.clone());
         drop(state);
@@ -208,7 +211,14 @@ pub(super) fn view(ui: &mut Ui, stock: &StockPhotos, frame: bool) {
     let state = stock.state();
     let (found, asked, list_number) = (state.found.clone(), state.asked.clone(), state.list);
     let (busy, failed, more) = (state.busy.clone(), state.failed.clone(), state.more.is_some());
-    let waiting = state.waiting;
+    // A busy service is often waited for only shortly, and that is not worth a word. This is 5 s
+    // with the app's pause.
+    let quiet = stock.http.pause * 5 / 2;
+    let quiet = quiet.saturating_sub(state.since.map_or(Duration::ZERO, |since| since.elapsed()));
+    let waiting = state.waiting && quiet.is_zero();
+    if state.waiting && !waiting {
+        ui.ctx().request_repaint_after(quiet);
+    }
     drop(state);
 
     let inside = white(ui, list);
