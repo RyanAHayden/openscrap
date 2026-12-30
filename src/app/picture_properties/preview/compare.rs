@@ -49,6 +49,31 @@ impl Preview {
         None
     }
 
+    /// Whether these two files, which the editor can take in one by one, can go to the page together.
+    /// The second to come may have to be compared with the first. When not (`false`), that is done
+    /// beside the window, as in [`Preview::can_take_in`].
+    pub(super) fn can_take_in_both(
+        &self,
+        ctx: &egui::Context,
+        editor: &Editor,
+        one: &Path,
+        other: &Path,
+    ) -> bool {
+        // Either can be the first.
+        let mut pairs = Vec::new();
+        for (file, before) in [(one, other), (other, one)] {
+            let others = editor.not_compared_after(file, Some(before));
+            pairs.extend(others.into_iter().map(|other| (file.to_path_buf(), other)));
+        }
+        if pairs.is_empty() {
+            return true;
+        }
+        self.take_in_beside(ctx, move |_| {
+            pairs.iter().for_each(|(file, other)| Editor::compare_files(file, other));
+        });
+        false
+    }
+
     /// Do this on a thread of its own, then have the window drawn again.
     fn take_in_beside(&self, ctx: &egui::Context, work: impl FnOnce(&Preview) + Send + 'static) {
         self.state().taking_in = true;

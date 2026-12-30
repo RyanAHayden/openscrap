@@ -232,10 +232,18 @@ impl Editor {
     /// The long files this one has to be compared with before it can be taken in, and was not yet:
     /// [`Editor::compare_files`] does that, on any thread. Taking it in is quick then.
     pub(crate) fn not_compared(&self, file: &Path) -> Vec<PathBuf> {
-        let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        self.not_compared_after(file, None)
+    }
+
+    /// [`Editor::not_compared`] for a file that is taken in right after this other one, which may
+    /// have got the first free name by then.
+    pub(crate) fn not_compared_after(&self, file: &Path, before: Option<&Path>) -> Vec<PathBuf> {
+        let absolute =
+            |file: &Path| std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        let (file, mut before) = (absolute(file), before.map(absolute));
         let mut others = Vec::new();
-        for other in self.names_for(file).map_while(|(_, taken)| taken) {
-            match compared::known(file, &other) {
+        for other in self.names_for(&file).map_while(|(_, taken)| taken.or_else(|| before.take())) {
+            match compared::known(&file, &other) {
                 Some(true) => break,
                 Some(false) => {}
                 None => others.push(other),

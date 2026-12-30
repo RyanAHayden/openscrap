@@ -78,6 +78,9 @@ def check(screen) -> None:
         pick(name)
         cancel = watch(f"{name}, Cancel", 5, "escape")
         for time_ in ("first", "second"):
+            if time_ == "second":
+                # The app knows its own copy of a file until that is touched: now it has to compare.
+                os.utime(PHOTOS / f"{name}.jpg")
             pick(name)
             took = watch(f"{name}, OK the {time_} time", 10, "return")
             screen.picture(f"{name}-{time_}")

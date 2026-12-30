@@ -189,6 +189,14 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
         // the frame after the first OK would wait for it: 1.1 to 2.2 s, and 16 to 23 ms without (R24).
         h.render().unwrap();
         for (time, longest) in longest.iter_mut().enumerate() {
+            if time == 1 {
+                // The app knows its own copy of a file, until the file is touched or the app is
+                // started again.
+                let photo =
+                    fs::File::options().write(true).open(folder.0.join("pictures/large.jpg"));
+                let later = std::time::SystemTime::now() + Duration::from_secs(5);
+                photo.unwrap().set_modified(later).unwrap();
+            }
             pick(&mut h, reading.real);
             let until = Instant::now() + Duration::from_secs(120);
             press(&mut h, "OK");
