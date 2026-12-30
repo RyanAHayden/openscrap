@@ -12,6 +12,8 @@ use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
 use crate::page_render::{self, Picture};
 use crate::project::PictureKind;
 
+pub(super) mod copied;
+
 /// The folder a project's pictures are in, as its project file writes it.
 pub(super) const PICTURES: [&str; 2] = ["AutoPlay", "Images"];
 
@@ -201,7 +203,7 @@ impl Editor {
     /// The copying part of [`Editor::take_in`]. Gives back the name, and the file it is in until
     /// the project has a folder; [`Editor::images`] is not told yet.
     pub(super) fn copy_in(&self, file: &Path) -> Result<(String, Option<PathBuf>), String> {
-        self.copy_in_by(file, copy)
+        self.copy_in_by(file, copied::copy_or_name)
     }
 
     /// [`Editor::copy_in`] with this to copy a file to a name nothing has yet.
@@ -220,9 +222,7 @@ impl Editor {
                 return Ok((source_of(&name), folder.is_none().then_some(other)));
             }
             if let Some(folder) = &folder {
-                copy(file, &folder.join(&name)).map_err(|why| {
-                    format!("The picture could not be copied to {}: {why}", folder.display())
-                })?;
+                copy(file, &folder.join(&name)).map_err(|why| not_copied(folder, &why))?;
             }
             return Ok((source_of(&name), folder.is_none().then(|| file.clone())));
         }
@@ -242,6 +242,17 @@ impl Editor {
             }
         }
         others
+    }
+
+    /// The folder this file is copied to when it is taken in, if it is a long one: with a
+    /// [`copied::Copied`] of it there, taking it in is quick. Ask once nothing is
+    /// [`Editor::not_compared`].
+    pub(crate) fn folder_to_copy_to(&self, file: &Path) -> Option<PathBuf> {
+        let file = &std::path::absolute(file).unwrap_or_else(|_| file.to_path_buf());
+        let folder = self.pictures_folder().filter(|_| compared::is_long(file))?;
+        let mut others = self.names_for(file).map_while(|(_, taken)| taken);
+        let is_there = others.any(|other| compared::known(file, &other) == Some(true));
+        (!is_there).then_some(folder)
     }
 
     /// Compare a picture file with one the project has, and remember whether they are the same.
@@ -310,6 +321,11 @@ pub(super) fn safe_name(file: &Path) -> (String, String) {
 /// Whether two files hold the same bytes.
 pub(super) fn same_contents(one: &Path, other: &Path) -> bool {
     compared::compare(one, other)
+}
+
+/// What is told when a picture could not be copied to this folder.
+fn not_copied(folder: &Path, why: &io::Error) -> String {
+    format!("The picture could not be copied to {}: {why}", folder.display())
 }
 
 /// Copy a file to a name nothing has yet. One that fails leaves nothing.

@@ -66,7 +66,7 @@ impl Preview {
     }
 
     /// The mask of the shape in this file, for the page, as [`Preview::whole`] gives the picture:
-    /// `None` while it is being read or compared, and the editor's images get its halves.
+    /// `None` while it is being read, compared or copied, and the editor's images get its halves.
     pub(in crate::app) fn whole_shape(
         &self,
         ctx: &egui::Context,
@@ -76,7 +76,7 @@ impl Preview {
         editor: &mut Editor,
     ) -> Option<Result<(PathBuf, Picture), String>> {
         let state = self.state();
-        if state.shape.reading || state.comparing {
+        if state.shape.reading || state.taking_in {
             return None;
         }
         if let Some(why) = state.shape.broken.clone().filter(|_| asked) {
@@ -90,8 +90,8 @@ impl Preview {
             let (mask, halves) = &read.whole[usize::from(invert)];
             let (mask, halves) = (mask.clone(), halves.clone());
             drop(state);
-            if !self.is_compared(ctx, editor, &file) {
-                return None;
+            if let Err(why) = self.can_take_in(ctx, editor, &file, asked)? {
+                return Some(Err(why));
             }
             editor.images.halves_made(&mask.data, halves);
             return Some(Ok((file, mask)));

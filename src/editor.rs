@@ -157,6 +157,7 @@ pub use pages::MAX_PAGES;
 use pages::{OpenProject, PageChange};
 pub use picture_effects::{EffectFile, grey_png, see_through};
 pub use picture_properties::PictureProperties;
+pub(crate) use pictures::copied::Copied;
 pub use pictures::{fitting_crop, new_picture_size};
 pub use preferences::EditorPreferences;
 use preferences::handle_edge;
