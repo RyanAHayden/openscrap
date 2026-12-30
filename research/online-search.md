@@ -17,7 +17,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 
 ## When Commons is busy
 
-- This section is about Clipart Search. Stock Photo Search is in "Free photos (F80)" below.
+- This section covers Clipart Search and Stock Photo Search. Stock Photo Search's extra rules (Pexels, Unsplash, shapes) are in "Free photos (F80)" below.
 - Commons often answers `cirrussearch-too-busy-error` inside a 200 answer.
 - Commons is asked at the same pace as before: pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s, 60 s in all.
   - Not faster: every 0.5 s soon gave 429 (measured 2026-12-30).
@@ -41,7 +41,7 @@ Measured on 2026-12-28 with real requests, unless a line says otherwise.
 - Load More keeps the service it is on. Commons pages stay on Commons, and Openverse pages stay on Openverse.
 - Measured 2026-12-28 with the app's request: Commons answered `cirrussearch-too-busy-error` on and off for about 16 s, then 28 good answers in a row. Openverse answered 429 with retry-after 49509, because its 10 searches a day were used up.
 - Measured again 2026-12-29 through the Stock Photo Search window: Commons was busy by itself, and photos were shown after 7.0 s (Commons only) and 9.4 s (with Openverse, by timing). `tests/stock_photo_busy_live.rs` repeats it.
-- Stock Photo Search waits the same way, with one wait of 60 s in all. See "Free photos (F80)" below.
+- Stock Photo Search uses the same switch. See "Free photos (F80)" below.
 - Code: `src/online_search/waiting.rs`.
 
 ## Openverse
@@ -157,9 +157,14 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 
 - Pexels, then Unsplash. Each is asked only with the user's own key for it. Without a key, it is skipped.
 - Then Wikimedia Commons, then Openverse. Neither needs a key.
-- The services are asked in turn. A busy one is asked again until the first 8 s are used, then the next one is asked.
-- The 8 s are shared. Once they are used up, each later service is asked once.
-- One search waits 60 s in all, in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s. The pauses are the same as Clipart Search's. Its Openverse wait stays at 8 s until B85b.
+- With a key, Pexels and Unsplash are asked in turn, before Commons. A busy one is asked again until the first 8 s are used, then the next one is asked.
+- The 8 s are shared. Once they are used up, the rest of Pexels and Unsplash are asked once each, and Commons goes on at its own pace.
+- Their pauses count too. After such a wait, Openverse is asked as soon as Commons is busy once.
+- Commons is asked in pauses of 2, 2, 2, 2, 4, 6, 8, 10, 12 and 12 s, 60 s in all. The pauses are the same as Clipart Search's.
+- When Commons is still busy at its second question (about 2 s), Openverse is asked at once, once. Commons goes on being asked. The first answer is shown.
+- With 3 or fewer of Openverse's 10 daily searches left, Openverse is asked only after 4 pauses (8 s). The rule is the same as Clipart Search's.
+- If Openverse finds nothing, Commons is still asked until 8 s are over, then "nothing was found" is shown.
+- If Openverse failed (not busy), it is not asked again in that search.
 - When all failed, Commons is asked until the 60 s are over, if it was only busy.
 - If Commons is refused for long (429 with a long retry-after) or its answer cannot be read, Openverse is waited for instead. This happens if it was only busy and is not refused for long.
 - Pexels and Unsplash are not waited for beyond their turn.
@@ -167,9 +172,9 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 - A refused key is said at once, not skipped. The message says to check the key in the settings file.
 - Offline is said at once. No other service is asked.
 - Load More waits up to the full 60 s, on its own service only. It stays on its service.
-- With a shape wanted, Commons is asked for further parts. Once there are photos to show, a further part is waited for only within the first 8 s. Then what is there is shown, and Load More goes on from there.
+- With a shape wanted, Commons is asked for further parts. If a further part is busy and there are no photos yet, the same switch to Openverse applies. Once there are photos to show, Openverse is not asked, and a further part is waited for only within the first 8 s. Then what is there is shown, and Load More goes on from there.
 - A search no longer wanted asks nothing more.
-- While a busy service is waited for, the window says the same text as Clipart Search: "The online search is busy. Trying again for up to a minute...". Clipart Search says it only after 5 s. Stock Photo Search says it at once until B85b.
+- The window says "Searching for ..." (Load More: "Loading more...") for the first 5 s, as Clipart Search does. Only then, while a busy service is waited for, does it say: "The online search is busy. Trying again for up to a minute...".
 - A new search, closing the window or going to another tab of Select Photo stops the asking.
 - A stopped search shows the start text again.
 - A stopped Load More keeps what was found.
@@ -190,7 +195,7 @@ The Stock Photo Search is the Stock Photos tab of Select Photo. It finds photos,
 
 - `category=photograph`. Same licence filter as clipart.
 - `aspect_ratio` is `wide`, `tall` or `square` for the shape wanted. None is sent for All.
-- When Commons finds none of the shape in its first part, but has more, Openverse's first page is asked (F80a1).
+- When Commons has none of the shape yet, but has more, Openverse's first page is asked (F80a1). This is done even with 3 or fewer searches left, as only Openverse can help. An answer already on its way is used, not asked twice.
 - If Openverse gives none, or fails, the empty Commons part is kept. Load More goes on in Commons.
 - Measured 2026-12-28: "beach", Square: 0 in the first 200 of Commons, 20 on the first page of Openverse.
 
