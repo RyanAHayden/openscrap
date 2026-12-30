@@ -27,6 +27,23 @@ def make_scrapbooks() -> None:
     shutil.copy(ROOT / "tests" / "fixtures" / "project" / "blank.sbm", EMPTY)
 
 
+def watch_opening(app: subprocess.Popen, seconds: float) -> str | None:
+    """What the watch says of the app's window. None when the app ended by itself meanwhile."""
+    command = [str(ROOT / "target" / "mac_screen"), "opening", str(app.pid), str(seconds)]
+    watch = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
+    while watch.poll() is None:
+        # The watch would go on waiting for an answer.
+        if app.poll() is not None:
+            watch.kill()
+        time.sleep(0.2)
+    said = watch.communicate()[0].strip()
+    if app.poll() is not None:
+        return None
+    if watch.returncode != 0:
+        raise RuntimeError("the watch of the window failed")
+    return said
+
+
 def check(new_screen) -> None:
     """`new_screen` gives the screen for a program that was started."""
     make_scrapbooks()
@@ -38,7 +55,7 @@ def check(new_screen) -> None:
         ("empty", EMPTY, 8, False),
         ("empty-stopped", EMPTY, 8, True),
     ]
-    slow = []
+    wrong = []
     for name, scrapbook, seconds, stopped in starts:
         app = subprocess.Popen([str(ROOT / "target" / "release" / "openscrap"), "--editor", str(scrapbook)])
         screen = new_screen(app)
@@ -47,16 +64,18 @@ def check(new_screen) -> None:
                 # Well after the window is there: an empty scrapbook is open by then.
                 threading.Timer(5, lambda: os.kill(app.pid, signal.SIGSTOP)).start()
                 threading.Timer(5.8, lambda: os.kill(app.pid, signal.SIGCONT)).start()
-            said = screen.do("opening", app.pid, seconds)
-            print(f"{name}: {said}", flush=True)
-            if app.poll() is not None:
-                raise RuntimeError(f"openscrap ended by itself, with exit code {app.returncode}")
+            said = watch_opening(app, seconds)
             screen.picture(name)
+            if said is None:
+                print(f"{name}: openscrap ended by itself, with exit code {app.returncode}", flush=True)
+                wrong.append(f"{name}: openscrap ended by itself")
+                continue
+            print(f"{name}: {said}", flush=True)
             longest = float(said.split()[0])
             if stopped and longest < 700:
                 raise RuntimeError("the watch does not see a window that stands still")
             if not stopped and longest > LIMIT_MS:
-                slow.append(f"{name}: {longest} ms")
+                wrong.append(f"{name}: the window stood still for {longest} ms, more than {LIMIT_MS}")
         finally:
             app.terminate()
             try:
@@ -65,5 +84,5 @@ def check(new_screen) -> None:
                 app.kill()
                 app.wait()
         time.sleep(2)
-    if slow:
-        raise RuntimeError(f"the window stood still for more than {LIMIT_MS} ms: {slow}")
+    if wrong:
+        raise RuntimeError("; ".join(wrong))
