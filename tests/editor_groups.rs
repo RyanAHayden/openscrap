@@ -588,6 +588,8 @@ fn shifts_box_leaves_pinned_objects_out() {
     select(&app, &[s.p]);
     run(&app, &edit::PIN);
     select(&app, &[s.p, s.c, s.b]);
+    // The original does not snap a resize.
+    app.borrow_mut().editor.snap = false;
     let mut h = harness(&app);
     h.event(egui::Event::ModifiersChanged(SHIFT));
     h.run();

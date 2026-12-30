@@ -1,6 +1,7 @@
 //! Resizing each kind of item with and without Shift, and items snapping to the page's edge while
 //! they are moved. What is expected was measured in the original, but for the reach
-//! (research/snapping.md). Snapping to objects and middles is in tests/editor_snapping.rs.
+//! (research/snapping.md). Snapping to objects and middles is in tests/editor_snapping.rs, and while
+//! resizing in tests/editor_resize_snapping.rs.
 
 use std::cell::RefCell;
 
@@ -441,10 +442,10 @@ fn several_items_snap_as_one_box() {
 }
 
 #[test]
-fn resizing_does_not_snap() {
+fn a_resized_photos_side_snaps_to_the_pages_edge() {
     let s = scale();
     let p = resize(photo(), Handle::Side(3), (-3.0 + 2.0 / s, 0.0), NONE).placement;
-    assert!((p.x - f64::from(2.0 / s)).abs() < 1e-4, "{p:?}");
+    assert!(p.x.abs() < 1e-9 && (p.size.width - 7.0).abs() < 1e-9, "{p:?}");
 }
 
 /// A 400 px photo turned 30 degrees, its sides dragged with Shift held in the original.

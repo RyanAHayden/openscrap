@@ -191,7 +191,7 @@ impl Handle {
 
     /// Which way the handle points from the item's centre in its own frame: -1, 0 or 1 on each
     /// axis (x right, y down).
-    fn signs(self) -> (f64, f64) {
+    pub(super) fn signs(self) -> (f64, f64) {
         match self {
             Handle::Corner(0) => (-1.0, -1.0),
             Handle::Corner(1) => (1.0, -1.0),

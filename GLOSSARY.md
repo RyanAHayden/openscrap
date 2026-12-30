@@ -197,14 +197,14 @@ _In code_: app::save::Save::folder
 _Avoid_: library, workspace
 
 **Snapping**:
-While objects are moved, their edges and middle jump onto those of other objects and of the page when they come close; Ctrl held stops it
+While objects are moved, their edges and middle jump onto those of other objects and of the page when they come close; in a resize, the edge or corner being dragged does the same. Ctrl held stops it
 _Said_: snapping, magnet, snap to the page edge, snap to objects
 _On screen_: a guide line shows each line snapped to
-_In code_: Editor::snap, editor::SNAP_REACH, snap_offset, Snapping
+_In code_: Editor::snap, editor::SNAP_REACH, snap_offset, Snapping, ResizeSnapping
 _Avoid_: sticky edges
 
 **Guide line**:
-A thin line shown while the button is held in a move, for each line the moved objects have snapped to
+A thin line shown while the button is held in a move or resize, for each line the moved objects have snapped to
 _Said_: guide, guideline, smart guide
 _On screen_: a magenta line, no words
 _In code_: editor::SnapGuide, Editor::snap_guides, SNAP_GUIDE
