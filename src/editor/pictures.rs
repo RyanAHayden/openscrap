@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::{Editor, compared};
-use crate::app::open::double_clicked;
+use crate::app::open::double_pressed;
 use crate::gallery;
 use crate::model::{Crop, ItemId, ItemKind, Paper, Placement, Size};
 use crate::page_render::{self, Picture};
@@ -64,6 +64,43 @@ pub(super) fn read(file: &Path) -> Result<Read, String> {
     let (width, height) = gallery::picture_size(file).map_err(|e| e.to_string())?;
     let picture = page_render::read_picture(file)?;
     Ok(Read { picture, size: (f64::from(width), f64::from(height)) })
+}
+
+/// The mouse button from the second press of a double-click, which opens a window, until it is let
+/// go. The page does nothing with it meanwhile: it would drag the object, or click it once more.
+#[derive(Debug, Clone, Default)]
+pub(super) struct SecondPress {
+    held: bool,
+    /// What takes the keyboard from a text field, as it was before the button was let go.
+    focus_rule: Option<egui::SurrenderFocusOn>,
+}
+
+impl SecondPress {
+    /// Whether the button is still held, or let go in this frame. To be asked in every frame,
+    /// before the windows are drawn.
+    pub(super) fn is_held(&mut self, ctx: &egui::Context) -> bool {
+        if let Some(rule) = self.focus_rule.take() {
+            ctx.options_mut(|options| options.input_options.surrender_focus_on = rule);
+        }
+        if !self.held {
+            return false;
+        }
+        let (down, let_go) =
+            ctx.input(|input| (input.pointer.primary_down(), input.pointer.primary_released()));
+        if let_go {
+            // egui takes it for a click beside the new window's text field, which would lose the
+            // keyboard.
+            self.focus_rule = Some(ctx.options_mut(|options| {
+                let rule = &mut options.input_options.surrender_focus_on;
+                std::mem::replace(rule, egui::SurrenderFocusOn::Never)
+            }));
+            ctx.request_repaint();
+        }
+        // egui can run a frame twice, so the hold ends in the frame after, unless the button is
+        // pressed again already.
+        self.held = down != let_go;
+        down || let_go
+    }
 }
 
 impl Editor {
@@ -177,10 +214,11 @@ impl Editor {
     }
 
     /// Keep the item a double click was on, for the app to ask which photo goes in an empty frame, or
-    /// to show its properties.
+    /// to show its properties. The second press counts, before the button is let go.
     pub(super) fn note_double_click(&mut self, response: &egui::Response) {
-        let held = response.ctx.input(|input| input.modifiers);
-        if !double_clicked(response) || held.command || held.shift {
+        let (keys, down) =
+            response.ctx.input(|input| (input.modifiers, input.pointer.primary_down()));
+        if !double_pressed(response) || keys.command || keys.shift {
             return;
         }
         // The first click selected it.
@@ -189,6 +227,16 @@ impl Editor {
             let item = self.page.get(*id).zip(clicked);
             item.is_some_and(|(item, at)| super::contains(&item.placement, at))
         });
+        // The second press can still drag an object that has no window.
+        self.second_press.held = down && self.double_clicked.is_some_and(|id| self.has_window(id));
+    }
+
+    /// Whether a double click on this selected item opens a window.
+    fn has_window(&self, id: ItemId) -> bool {
+        let kind = self.page.get(id).map(|item| &item.kind);
+        matches!(kind, Some(ItemKind::Photo { source }) if source.is_empty())
+            || self.picture_selected() == Some(id)
+            || self.text_selected() == Some(id)
     }
 
     /// Copy a picture file into the project's `Resources` and give back the name its pages use for
