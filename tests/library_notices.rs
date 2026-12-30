@@ -70,6 +70,11 @@ fn the_notices_hold_what_the_compiler_builds_in() {
         assert!(text.lines().any(named), "{inside}");
     }
     assert!(!listed("getopts "));
+    // Their licence texts too, not only their names.
+    assert!(text.contains("Copyright: The Rust Project Developers (see https://thanks.rust-lang.org)"));
+    for of in ["hashbrown ", "compiler_builtins (LICENSE.txt)"] {
+        assert!(text.lines().any(|line| line.starts_with("For: ") && line.contains(of)), "the text of {of}");
+    }
     assert!(listed("The MinGW-w64 runtime"));
     assert!(text.contains("Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project"));
     assert!(text.contains("Lockless"), "winpthreads' notice");

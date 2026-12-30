@@ -11,6 +11,8 @@
 - Rust's page leaves out crates that are built in: 1.99.1 lacks adler2, miniz_oxide, object and addr2line; 1.101.0
   lacks addr2line. Their texts are kept in `tools/library_licences/rust-std/` (addr2line's from its repository, the
   others from the downloaded crates). The script fails when a crate has neither.
+- The review found that compiler_builtins (with its maths code from musl) had no notice of its own: its
+  LICENSE.txt, from its repository, is now kept there too.
 
 ## Checked
 - `cargo test --test library_notices` with 1.99.1; the script also run with 1.101.0 (stable).

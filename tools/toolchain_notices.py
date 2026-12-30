@@ -18,7 +18,7 @@ KEPT = MINGW.parent / "rust-std"
 ONLY_TESTS = {"getopts", "test"}
 # The parts of the standard library written in its own repository: its licence covers them.
 IN_TREE = set(
-    "alloc compiler_builtins core panic_abort panic_unwind proc_macro profiler_builtins std std_detect sysroot unwind "
+    "alloc core panic_abort panic_unwind proc_macro profiler_builtins std std_detect sysroot unwind "
     "rustc_std_workspace_alloc rustc_std_workspace_core rustc_std_workspace_std".split()
 )
 
@@ -32,7 +32,7 @@ def sysroot():
 
 def built_libraries(root, targets):
     """The names of the standard library's parts, for those of the targets that are installed. A computer need not
-    have both, and they differ in no library from others."""
+    have both: the one that makes the Windows package has Windows', so that package misses none."""
     files = [file for target in targets for file in (root / "lib/rustlib" / target / "lib").glob("lib*.rlib")]
     return {file.stem.removeprefix("lib").rsplit("-", 1)[0] for file in files} - ONLY_TESTS
 
