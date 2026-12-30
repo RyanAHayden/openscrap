@@ -146,10 +146,16 @@ Measured on Windows Server 2025 (build 26100) in the windows-vm, with the unchan
 - With a sync program running [seen T81]. The sync program was a stand-in using the Cloud Files API, not the real OneDrive program:
   - All three scrapbooks in the moved folder are listed. Listing downloads nothing.
   - At 2 s per download, opening one works and both pictures are drawn. The window's longest wait was 1.9 s.
-  - At 6 s per download, opening works. The window gave no answer for 5.8 s while the project file downloaded. The pictures did not hold it up: they show grey until they arrive.
+  - At 6 s per download, opening works. The window gave no answer for 5.8 s before B75 while the project file downloaded. The pictures did not hold it up: they show grey until they arrive.
   - A failed download gives the Notice "The scrapbook could not be opened. ... project file: The version of the cloud file property store is not supported. (os error 375)". The open scrapbook stays.
     - The words come from the stand-in's status, not from a real network failure.
-  - The slow project file read is fixed in B75. Tested on Linux with a slow pipe, not measured again on Windows.
+  - The slow project file read is fixed in B75 [seen T91]. Checked on Windows, it passes. No product code changed.
+    - Longest wait of the window while the project file downloaded: Beach 0.28 s, Garden 0.24 s and 0.23 s, Wedding 0.24 s.
+    - After Cancel, the longest wait until the download had ended: 0.16 s, both times.
+    - Cancel keeps the open scrapbook both times. The box was gone within about 1 s of the click.
+    - Without Cancel, Garden opened both times, about 6 s after picking.
+    - Not a fault of the read: after the box closes, the old page stays up for up to about 0.9 s. The longest wait of all was 0.74 s, while the opened scrapbook's pictures were drawn. Likely the debug build and Windows' software renderer; cause not looked into.
+    - Not verified: the real OneDrive program, a real graphics card or release build, Cancel with unsaved changes or from the Welcome screen on Windows, Windows 10 or 11.
 
 ## Not checked
 
