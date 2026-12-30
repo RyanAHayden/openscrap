@@ -19,7 +19,8 @@ Result: both files wait for the App window's first drawing in the three tests wi
 
 ## Found
 
-- What misled: the first probe stopped at the test's own check that the preview is there at once, before it printed any times.
+- The first probe was replaced before it ran: with the preview drawn beside the App window, the test's own check that
+  the preview is there at once would have stopped it before it printed any times.
 - Text test: before 2.8 s alone and 6.9 s busy. Now 2.1 and 2.2 ms alone, 2.3 ms busy. Passes.
   - The gain comes from B74, which changed both app and test, not from this edit.
 - Empty photo frame: 2.1 and 2.0 ms alone, 2.5 ms busy. Passes.
