@@ -184,6 +184,10 @@ fn ok_with_the_same_large_photo_twice_does_not_hold_the_window_up() {
             .renderer(egui_kittest::wgpu::WgpuTestRenderer::from_render_state(made))
             .build_ui(|ui| app.borrow_mut().ui(ui));
         h.run();
+        // Wait for the window's first drawing, as a real window has been drawn long before anyone picks
+        // a photo. On Windows without a graphics card it takes 2.5 to 3.1 s in the software renderer, and
+        // the frame after the first OK would wait for it: 1.1 to 2.2 s, and 16 to 23 ms without (R24).
+        h.render().unwrap();
         for (time, longest) in longest.iter_mut().enumerate() {
             pick(&mut h, reading.real);
             let until = Instant::now() + Duration::from_secs(120);
