@@ -1,8 +1,8 @@
 //! The shadow of an object while it is resized, turned or bent: the window does not wait for a sharp
 //! one at every step. It is drawn from one made for another size or turn of the same object, stretched
 //! and turned to where the object is now. A text whose letters lie otherwise than before has a small one
-//! made of them at once ([`small_scale`]). So has a picture that is stretched so far that its blur would be
-//! seen to widen or narrow with it ([`small_size`]). The sharp shadow is made beside the window once the object stays as it is
+//! made of them at once ([`small_scale`]). So has a picture or a caption that is stretched so far that its
+//! blur would be seen to widen or narrow with it ([`small_size`]). The sharp shadow is made beside the window once the object stays as it is
 //! ([`super::follow`]).
 
 use vello::kurbo::{Affine, Vec2};
