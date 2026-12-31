@@ -501,3 +501,10 @@ _Said_: the update file
 _On screen_: not shown yet
 _In code_: update::download, Package, Downloads
 _Avoid_: patch, upgrade package
+
+**Look**:
+The colors of openscrap's own windows, menus and toolbars, such as Light or Dark; it never changes the page, saved files, exports or prints
+_Said_: environment theme, app theme, dark mode
+_On screen_: Look
+_In code_: app::colours
+_Avoid_: theme (that is a set of pages), skin
