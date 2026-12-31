@@ -1,6 +1,6 @@
 [package]
 name = "openscrap"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "A Rust remake of a Windows digital scrapbooking app, reading its content from the user's own install"
 license = "GPL-3.0-only"
